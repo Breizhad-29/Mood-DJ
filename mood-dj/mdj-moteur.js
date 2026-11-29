@@ -28,14 +28,20 @@ function ambianceEn(s) {
 const moodLabel = (id) => (C.MOODS.find((m) => m[0] === id) || [])[1] || '';
 const eraLabel = (id) => C.eraText(id);
 
-function newSession(snap, opts) {
+// D'où viennent les titres d'une ambiance : description (Claude), radio automatique, similaires, J'aime, nouveautés,
+// ou le catalogue intégré.
+function sourceOf(snap) {
   const useClaude = !!(snap.prompt && snap.prompt.trim()) && hasKey;
-  const mo = C.momentById(snap.moment);
   let source = useClaude ? 'claude' : 'catalog';
   if (snap.source === 'auto') source = hasKey ? 'auto' : 'catalog';
   else if (snap.source === 'similar') source = 'similar';
   else if (snap.source === 'likes') source = 'likes';
   else if (snap.era === 'actuel') source = 'live';
+  return source;
+}
+function newSession(snap, opts) {
+  const mo = C.momentById(snap.moment);
+  const source = sourceOf(snap);
   const s = {
     id: uid(), startedAt: Date.now(), mode: snap.mode, source, discover: snap.source === 'discover', sel: snap,
     label: selLabel(snap), levels: C.catalogLevels(CATALOG, snap),
@@ -283,13 +289,15 @@ function needMore(s) {
 function ensureQueue() {
   const s = session;
   if (!s) return Promise.resolve();
+  // 2.51 : une nouvelle source se prépare (switchSource) : la file attend qu'elle soit prête.
+  if (s.switching) return Promise.resolve();
   if (s.filling) return s.fillPromise;
   s.filling = true;
   s.fillPromise = (async () => {
     try {
       let guard = 0;
       let misses = 0;
-      while (session === s && s.status !== 'ended' && guard++ < 300 && needMore(s)) {
+      while (session === s && s.status !== 'ended' && !s.switching && guard++ < 300 && needMore(s)) {
         if (s.source === 'claude' && availablePool(s) < 3 && !s.poolExhausted) {
           const before = s.pool.length;
           try { await fetchClaudePool(s, 12); } catch (e) { s.poolError = e.message; }
@@ -360,13 +368,104 @@ function ensureQueue() {
 }
 
 async function waitQueue(s, n, ms) {
-  const end = Date.now() + ms;
-  while (Date.now() < end && session === s) {
+  const start = Date.now();
+  while (session === s) {
     if (s.queue.length >= n) return true;
-    if (!s.filling) return s.queue.length >= n;
+    const waited = Date.now() - start;
+    // 2.51 : une nouvelle source se prépare (switchSource) et remplira la file : on l'attend, jusqu'à 3 minutes.
+    // Avant, une file vide à ce moment-là (des titres passés vite) aurait fini l'émission.
+    if (s.switching ? waited >= Math.max(ms, 180000) : waited >= ms || !s.filling) break;
     await sleep(200);
   }
   return s.queue.length >= n;
+}
+
+// Prépare la source des titres d'une émission : tes J'aime, les artistes similaires, les nouveautés, un premier bloc
+// de radio automatique, ou la sélection écrite d'après une description. Au lancement, et depuis la 2.51 quand on
+// change de source en cours d'émission, sans couper la musique (switchSource). Renvoie '' si c'est prêt, 'replaced'
+// si l'émission a été remplacée entre-temps, ou le message d'une erreur qui empêche cette source (J'aime illisibles).
+// Ailleurs, une source qui ne répond pas laisse la place au catalogue intégré, et un message le dit.
+async function prepareSource(s) {
+  const snap = s.sel;
+  if (s.discover || s.source === 'likes') {
+    try {
+      s.note = "Lecture de tes J'aime…";
+      render();
+      await loadLikes(false);
+    } catch (e) {
+      if (s.source === 'likes') return e.message;
+      toast(e.message + ' La découverte écarte seulement ton historique Mood DJ.', null, 8000);
+    }
+    if (session !== s) return 'replaced';
+  }
+  if (s.source === 'likes') {
+    try {
+      await buildLikesPool(s);
+    } catch (e) {
+      return e.message;
+    }
+    if (session !== s) return 'replaced';
+    const ratio = Number(s.sel.likesMix) || 0;
+    if (ratio > 0) {
+      s.mix = { ratio, n: 0, pool: [], poolKeys: new Set(), levels: [], exhausted: false };
+      try {
+        await buildSimilarPool(s);
+        dlog('similaires', "mélange avec tes J'aime", { pour_un_jaime: ratio, titres_similaires: s.mix.pool.length });
+      } catch (e) {
+        dlog('similaires', 'mélange impossible : ' + e.message);
+        toast('Titres similaires indisponibles (' + e.message + "). Je joue tes J'aime seuls.", null, 7000);
+        s.mix = null;
+      }
+      if (session !== s) return 'replaced';
+    }
+  } else if (s.source === 'similar') {
+    try {
+      await buildSimilarPool(s);
+    } catch (e) {
+      toast('Artistes similaires : ' + e.message + '. Je prends le catalogue intégré.', null, 8000);
+      dlog('similaires', 'échec : ' + e.message);
+      s.source = 'catalog';
+      s.levels = C.catalogLevels(CATALOG, s.sel);
+    }
+    if (session !== s) return 'replaced';
+  } else if (s.source === 'live') {
+    try {
+      await buildLivePool(s);
+    } catch (e) {
+      toast('Nouveautés : ' + e.message + '. Je prends les années 2020 à la place.', null, 8000);
+      s.sel.era = '2020';
+      s.source = snap.prompt.trim() && hasKey ? 'claude' : 'catalog';
+      s.levels = C.catalogLevels(CATALOG, s.sel);
+    }
+    if (session !== s) return 'replaced';
+  }
+
+  if (s.source === 'auto') {
+    s.note = 'Les animateurs préparent la programmation…';
+    render();
+    try {
+      await fetchAutoBlock(s, AUTO_FIRST);
+      if (!s.pool.length) throw new Error('aucun titre reçu');
+    } catch (e) {
+      if (session !== s) return 'replaced';
+      autoFallback(s, e.message);
+    }
+    if (session !== s) return 'replaced';
+  }
+  if (s.source === 'claude') {
+    s.note = 'Claude prépare la sélection…';
+    render();
+    try {
+      const n = s.mode === 'fixe' ? Math.ceil(s.targetSec / 220) + 6 : 16;
+      await fetchClaudePool(s, Math.min(60, n));
+      if (!s.pool.length) throw new Error('aucun titre reçu');
+    } catch (e) {
+      s.source = 'catalog';
+      toast('Claude : ' + e.message + '. Je prends le catalogue intégré.');
+    }
+    if (session !== s) return 'replaced';
+  }
+  return '';
 }
 
 async function startSession(snap, opts) {
@@ -397,93 +496,14 @@ async function startSession(snap, opts) {
   if (!opts.saveOnly) { tab = 'encours'; liveView = 'direct'; }
   render();
 
-  if (s.discover || s.source === 'likes') {
-    try {
-      s.note = "Lecture de tes J'aime…";
-      render();
-      await loadLikes(false);
-    } catch (e) {
-      if (s.source === 'likes') {
-        s.status = 'ended';
-        s.note = e.message;
-        render();
-        toast(e.message);
-        return;
-      }
-      toast(e.message + ' La découverte écarte seulement ton historique Mood DJ.', null, 8000);
-    }
-    if (session !== s) return;
-  }
-  if (s.source === 'likes') {
-    try {
-      await buildLikesPool(s);
-    } catch (e) {
-      s.status = 'ended';
-      s.note = e.message;
-      render();
-      toast(e.message);
-      return;
-    }
-    if (session !== s) return;
-    const ratio = Number(s.sel.likesMix) || 0;
-    if (ratio > 0) {
-      s.mix = { ratio, n: 0, pool: [], poolKeys: new Set(), levels: [], exhausted: false };
-      try {
-        await buildSimilarPool(s);
-        dlog('similaires', "mélange avec tes J'aime", { pour_un_jaime: ratio, titres_similaires: s.mix.pool.length });
-      } catch (e) {
-        dlog('similaires', 'mélange impossible : ' + e.message);
-        toast('Titres similaires indisponibles (' + e.message + "). Je joue tes J'aime seuls.", null, 7000);
-        s.mix = null;
-      }
-      if (session !== s) return;
-    }
-  } else if (s.source === 'similar') {
-    try {
-      await buildSimilarPool(s);
-    } catch (e) {
-      toast('Artistes similaires : ' + e.message + '. Je prends le catalogue intégré.', null, 8000);
-      dlog('similaires', 'échec : ' + e.message);
-      s.source = 'catalog';
-      s.levels = C.catalogLevels(CATALOG, s.sel);
-    }
-    if (session !== s) return;
-  } else if (s.source === 'live') {
-    try {
-      await buildLivePool(s);
-    } catch (e) {
-      toast('Nouveautés : ' + e.message + '. Je prends les années 2020 à la place.', null, 8000);
-      s.sel.era = '2020';
-      s.source = snap.prompt.trim() && hasKey ? 'claude' : 'catalog';
-      s.levels = C.catalogLevels(CATALOG, s.sel);
-    }
-    if (session !== s) return;
-  }
-
-  if (s.source === 'auto') {
-    s.note = 'Les animateurs préparent la programmation…';
+  const err = await prepareSource(s);
+  if (err === 'replaced') return;
+  if (err) {
+    s.status = 'ended';
+    s.note = err;
     render();
-    try {
-      await fetchAutoBlock(s, AUTO_FIRST);
-      if (!s.pool.length) throw new Error('aucun titre reçu');
-    } catch (e) {
-      if (session !== s) return;
-      autoFallback(s, e.message);
-    }
-    if (session !== s) return;
-  }
-  if (s.source === 'claude') {
-    s.note = 'Claude prépare la sélection…';
-    render();
-    try {
-      const n = s.mode === 'fixe' ? Math.ceil(s.targetSec / 220) + 6 : 16;
-      await fetchClaudePool(s, Math.min(60, n));
-      if (!s.pool.length) throw new Error('aucun titre reçu');
-    } catch (e) {
-      s.source = 'catalog';
-      toast('Claude : ' + e.message + '. Je prends le catalogue intégré.');
-    }
-    if (session !== s) return;
+    toast(err);
+    return;
   }
 
   if (opts.saveOnly) {

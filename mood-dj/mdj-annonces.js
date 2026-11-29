@@ -260,14 +260,19 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     plan.angle = { id: 'changement', txt: ch.auto
       ? (duo ? "Le virage promis tout à l'heure arrive avec ce titre : celui qui l'avait voulu savoure, l'autre réagit (ravi, taquin ou sceptique), puis ils lancent le titre."
         : "Le virage que tu avais promis tout à l'heure arrive avec ce titre : rappelle-le avec gourmandise, puis lance le titre.")
-      : duo
-        ? "L'ambiance change avec ce titre : ils l'annoncent avec entrain, l'un réagit au virage (surpris, ravi ou taquin), puis ils lancent le titre."
-        : "L'ambiance change avec ce titre : annonce le virage avec entrain, puis le titre." };
+      : ch.teased
+        ? (duo ? "Le changement d'ambiance annoncé tout à l'heure arrive avec ce titre : ils le rappellent en quelques mots, comme une promesse tenue, l'un réagit, puis ils lancent le titre."
+          : "Le changement d'ambiance annoncé tout à l'heure arrive avec ce titre : rappelle-le en quelques mots, comme une promesse tenue, puis lance le titre.")
+        : duo
+          ? "L'ambiance change avec ce titre : ils l'annoncent avec entrain, l'un réagit au virage (surpris, ravi ou taquin), puis ils lancent le titre."
+          : "L'ambiance change avec ce titre : annonce le virage avec entrain, puis le titre." };
     plan.long = false;
     if (duo && progList && progList.length >= 2) plan.turns = Math.max(plan.turns, 3);
   }
   // Titres verrouillés avant un changement : ils appartiennent encore à l'ancienne ambiance.
   const oldAmb = s.ambianceChange && !s.ambianceChange.done && next && s.ambianceChange.locked.includes(next.key) ? s.ambianceChange.from : '';
+  // 2.51 : ces titres servent de sas ; la première intervention qui tombe dedans annonce le changement à venir.
+  const soon = !ch && kind !== 'intro' && kind !== 'outro' && !s.demo ? changeSoonFor(s, next) : null;
   const c = {
     host: (settings.hostName || 'Alex').trim() || 'Alex', cohost: (settings.cohostName || 'Sam').trim() || 'Sam',
     // Le prénom de l'auditeur ne sert plus qu'à signer ses dédicaces : les animateurs parlent à tous les auditeurs.
@@ -472,7 +477,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     const payload = {
         kind, host: me.name, style: me.style, solo: duo ? '' : soloB ? 'B' : 'A', sparse: settings.radioFreq === 'change', time: tp.time, partOfDay: tp.part, lang: radioLang(),
         ambiance: oldAmb || (plan.momentOk || (s.sel && s.sel.prompt && s.sel.prompt.trim()) ? c.ambiance : isAuto(s.sel) ? autoLabel(s.sel) : styleText(s.sel)),
-        change: ch ? { from: ch.from, to: ch.to, auto: !!ch.auto, by: ch.by || '' } : null, auto: s.demo ? null : autoPayload(s, next, whimDue),
+        change: ch ? Object.assign({ from: ch.from, to: ch.to, auto: !!ch.auto, by: ch.by || '' }, ch.teased ? { teased: true } : {}) : null, auto: s.demo ? null : autoPayload(s, next, whimDue),
+        changeSoon: soon ? { from: soon.ch.from, to: soon.ch.to, left: soon.left } : null,
         previous: prev ? desc(prev) : '', next: desc(next), trend: c.trend,
         weather: c.weather, recent: (s.lastLines || []).slice(aiPower() === 'max' ? -8 : aiPower() === 'eco' ? -3 : -5),
         angle: plan.angle ? plan.angle.txt : '', sayTime: plan.sayTime, sayStation: plan.sayStation,
@@ -631,7 +637,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     express, rubrique: fromClaude && rub ? rub.name : '', sting: fromClaude && gTalks && gPhase === 'arrivee' ? 'invite' : fromClaude && rub ? rub.sting : '',
     guestPhase: fromClaude ? gPhase : '', guestName: guest ? guest.name : '', sfx, dedic,
     memory: fromClaude ? memory : null, told: toldNote, pickRefs: fromClaude && picks ? picks.refs : null, solo: duo ? '' : soloB ? 'B' : 'A', air,
-    autoCap: fromClaude ? autoCap : null, nextKey: next ? next.key : '' };
+    autoCap: fromClaude ? autoCap : null, nextKey: next ? next.key : '', changeSoon: fromClaude && soon ? soon.ch : null };
   // ann.voice() : fabrique la voix (une seule fois, même demandée de plusieurs endroits) et rend l'annonce complète.
   ann.voice = () => ann.voiceP || (ann.voiceP = synth().then((v) => { ann.audio = v.audio; ann.engine = v.engine; ann.info = infoOf(v.voiceInfo); ann.voiced = true; return ann; }));
   if (!opts || opts.voice !== 'later') await ann.voice();
@@ -679,6 +685,11 @@ async function sayIt(ann, opts) {
   if (s && !s.demo && ann.air) airNote(Object.assign({ t: Date.now() }, ann.air));
   // Radio automatique : l'envie de virage vient d'être dite ; la programmation la suit après les titres annoncés.
   if (s && !s.demo && ann.autoCap) autoWhimAired(s, ann.autoCap, ann.nextKey);
+  // 2.51 : le changement d'ambiance à venir vient d'être annoncé (pendant le sas) : il sera rappelé, pas redécouvert.
+  if (s && !s.demo && ann.changeSoon && ann.changeSoon === s.ambianceChange && !ann.changeSoon.done) {
+    ann.changeSoon.teased = true;
+    dlog('annonce', 'changement d’ambiance annoncé à l’avance', { vers: ann.changeSoon.to });
+  }
   // Mémoire et choix des animateurs : retenus maintenant que l'annonce passe vraiment.
   if (s && !s.demo && ann.memory) {
     for (const m of ann.memory.souvenirs) rememberSelf(m.who, m.text);

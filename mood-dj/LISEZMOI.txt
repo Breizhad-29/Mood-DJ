@@ -1,5 +1,78 @@
-MOOD DJ POUR YOUTUBE MUSIC — version 2.50.0
+MOOD DJ POUR YOUTUBE MUSIC — version 2.51.0
 ============================================
+
+2.51.0 : CHANGER D'AMBIANCE SANS COUPER LA MUSIQUE
+Le constat
+- Passer de la radio automatique à une ambiance composée (ou à tes
+  J'aime, aux artistes similaires, aux nouveautés, à une description)
+  demandait de relancer la sélection : une nouvelle émission, son
+  intro, et le titre en cours coupé. Le bouton « Lancer en continu »,
+  toujours en bas de l'onglet Ambiance, coupait lui aussi la musique.
+
+« Mettre à jour l'ambiance », quel que soit le changement
+- Pendant une émission en continu, la mise à jour vaut maintenant pour
+  tous les changements, la source comprise : radio automatique ou
+  ambiance composée, J'aime (et leur mélange), artistes similaires (et
+  leur point de départ), nouveautés, description.
+- C'est la même émission : le titre en cours finit, les titres déjà
+  annoncés restent, rien ne s'arrête et il n'y a pas de nouvelle intro.
+- Pendant que la nouvelle source se prépare (le premier bloc de la
+  radio automatique, la lecture de tes J'aime…), la musique continue.
+  Un message le dit, et une carte de l'onglet En cours.
+- « Dès le titre suivant » saute le sas, une fois la nouvelle source
+  prête (le prochain titre reste si son annonce est déjà en route).
+- « Annuler » rétablit l'ancienne source telle qu'elle était, sa réserve
+  et ses titres compris, tant que la nouvelle n'a pas commencé.
+- Si la nouvelle source ne peut pas être préparée (J'aime illisibles),
+  l'émission garde la sienne et un message le dit. La modification
+  reste en attente dans l'onglet Ambiance : la réessayer, ou l'annuler.
+- Seule une sélection fixe demande encore de relancer : sa liste est
+  prête d'avance.
+
+Le sas entre deux ambiances
+- Les titres déjà annoncés (verrouillés) passent avant la nouvelle
+  ambiance : ils servent de sas. La radio automatique part du dernier
+  titre du sas, pour enchaîner en douceur.
+- Pendant le sas, les animateurs peuvent annoncer le changement : sur
+  un titre du sas, l'IA reçoit « CHANGEMENT À VENIR » (de quelle
+  ambiance vers laquelle, et après combien de titres), à annoncer comme
+  un programme ou à amener doucement, sans présenter encore de titre de
+  la nouvelle ambiance. Une fois dit, il n'est pas répété.
+- À l'arrivée, un changement déjà annoncé est rappelé comme une
+  promesse tenue, plus comme une surprise. Sans annonce préalable, il
+  est annoncé franchement, comme avant.
+- Pas de « changement à venir » pour un virage de la radio automatique
+  (l'envie a déjà été dite à l'antenne), ni après « Dès le titre
+  suivant », ni tant que la nouvelle source se prépare (elle pourrait
+  encore échouer). Pendant la préparation, les titres du sas sont
+  présentés avec l'ancienne ambiance, et aucune envie de virage ne naît.
+
+Le bas de l'onglet Ambiance
+- Pendant une émission, le bouton du bas s'appelle « Nouvelle
+  émission » et n'est plus le bouton principal : il repart de zéro,
+  avec son intro, et coupe le titre en cours. Une ligne le dit, et
+  rappelle que « Mettre à jour l'ambiance » change l'ambiance sans
+  couper la musique. Sans émission, il reste « Lancer en continu ».
+
+Pendant la préparation
+- La file attend la nouvelle source : si les titres du sas passent
+  tous (des « Passer » rapides), l'émission attend jusqu'à 3 minutes au
+  lieu de s'arrêter faute de titre.
+- Ni « Changer maintenant », ni « Annuler », ni une autre mise à jour
+  ne s'en mêlent : un message demande un instant.
+- Le journal technique note le changement de source : d'où, vers
+  quoi, le titre en cours et le nombre de titres du sas.
+
+Vérifications
+- 9 nouveaux tests (214 en tout) : mise à jour ou relance, radio
+  automatique vers ambiance composée et l'inverse, « Dès le titre
+  suivant », l'annulation, l'échec, la préparation, la file vide, le
+  sas à l'antenne (annoncé une fois, rappelé à l'arrivée), la consigne
+  des animateurs, l'écran. Sans le changement, les neuf échouent.
+- Écran vérifié dans un navigateur de test, en pleine page, thème clair
+  et sombre, français et anglais : le bandeau de mise à jour, la carte
+  de préparation, le changement prévu après le sas.
+- Non vérifié : dans Chrome, sur YouTube Music.
 
 2.50.0 : LES PERSONNAGES DE L'ÉQUIPE ONT LEUR MENU
 Le constat

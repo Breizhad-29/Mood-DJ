@@ -4,7 +4,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.50.0.
+Up to date with version 2.51.0.
 
 ---
 
@@ -121,7 +121,11 @@ Touching the Vibe tab during a show doesn't change anything right away. A banner
 - **From the next track**: without waiting;
 - **Cancel changes**: the tab goes back to the show's vibe.
 
-Once applied, a new vibe can still be undone (**Undo**, in the message and in Now playing) as long as it hasn't started. A change to the energy curve alone can be undone for 10 minutes. Requested or dedicated tracks are always kept. A new description, source or fixed selection offers **Restart selection** instead. The hosts announce the change of mood.
+**Update vibe** works for any change, the source included (2.51): from the automatic radio to a vibe you build or back, to your likes (and their mix), similar artists (and their starting point), new releases or a description. It's the same show: the current track finishes, nothing stops, no new intro. The tracks already announced still play first and act as a buffer: time for the new source to get ready (the music keeps playing meanwhile, and Now playing says so) and for the hosts to announce the change, or bring it in gently. When it arrives, they recall it as a promise kept. If the new source can't be prepared (likes unreadable), the show keeps its own and your change stays pending. Only a fixed selection still offers **Restart selection**, since its list is ready in advance.
+
+Once applied, a new vibe can still be undone (**Undo**, in the message and in Now playing) as long as it hasn't started; a previous source comes back exactly as it was. A change to the energy curve alone can be undone for 10 minutes. Requested or dedicated tracks are always kept. The hosts announce the change of mood.
+
+During a show, the button at the bottom of the Vibe tab is called **New show** and is no longer the main one: it starts over, with its intro, and cuts the current track. Without a show, it's **Start continuous**.
 
 ### Now playing tab
 

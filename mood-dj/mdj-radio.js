@@ -281,7 +281,19 @@ const betterKind = (a, b) => ((KIND_RANK[b] || 0) > (KIND_RANK[a] || 0) ? b : a)
 // Changement d'ambiance en cours : le premier titre de la nouvelle ambiance est annoncé.
 function changeFor(s, t) {
   const ch = s && s.ambianceChange;
-  return ch && !ch.done && t && !ch.locked.includes(t.key) ? ch : null;
+  return ch && !ch.done && !ch.pending && t && !ch.locked.includes(t.key) ? ch : null;
+}
+// 2.51 : les titres déjà annoncés servent de sas entre deux ambiances. Tant que le titre qui va passer en fait partie, et
+// que le changement n'a pas encore été annoncé, les animateurs peuvent l'annoncer ou l'amener doucement. Pas pour un
+// virage de la radio automatique (l'envie a déjà été dite), ni après « Dès le titre suivant » (pas de sas), ni tant que
+// la nouvelle ambiance se prépare (pending : elle pourrait encore échouer).
+// left : titres de l'ancienne ambiance qui restent, celui qui va passer compris (d'après la file : un titre du sas a pu
+// en être retiré).
+function changeSoonFor(s, t) {
+  const ch = s && s.ambianceChange;
+  if (!ch || ch.done || ch.pending || ch.auto || ch.now || ch.teased || !t || !ch.locked.includes(t.key)) return null;
+  const i = s.queue.findIndex((x) => x.key === t.key);
+  return { ch, left: 1 + s.queue.slice(i + 1).filter((x) => ch.locked.includes(x.key)).length };
 }
 
 // ------------------------------------------- programme : cycle de 3 titres

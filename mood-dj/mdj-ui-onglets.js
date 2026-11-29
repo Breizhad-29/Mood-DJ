@@ -354,17 +354,22 @@ function tabAmbiance() {
   if (bar) foot.appendChild(bar);
   R.summary = h('div', { class: 'muted' }, summaryText());
   foot.appendChild(R.summary);
-  if (session && (session.status === 'playing' || session.status === 'preparing' || session.status === 'suspended')) {
-    foot.appendChild(h('div', { class: 'muted' }, bar ? 'Ou lance une nouvelle sélection avec ces réglages : elle remplace celle en cours.'
-      : 'Une émission est en cours : tes changements ici attendront que tu cliques sur « Mettre à jour l’ambiance ». Lancer une nouvelle sélection remplace celle en cours.'));
+  // 2.51 : pendant une émission, l'action principale est la mise à jour (bandeau), sans couper la musique. Le bouton
+  // du bas, lui, repart de zéro : nouvelle émission, intro, titre en cours coupé. Il ne s'appelle plus « Lancer en
+  // continu » et n'est plus le bouton principal.
+  const onAir = !!(session && (session.status === 'playing' || session.status === 'preparing' || session.status === 'suspended'));
+  if (onAir) {
+    foot.appendChild(h('div', { class: 'muted' }, bar ? 'Ou repars de zéro avec ces réglages : « Nouvelle émission » relance tout, avec son intro, et coupe le titre en cours.'
+      : 'Une émission est en cours : ce que tu changes ici s’applique avec « Mettre à jour l’ambiance », sans couper la musique. « Nouvelle émission » repart de zéro, avec son intro.'));
   }
+  const mainClass = onAir ? 'btn grow' : 'btn primary grow';
   if (sel.mode === 'fixe') {
     foot.appendChild(h('div', { class: 'btns' },
-      h('button', { class: 'btn primary grow', type: 'button', disabled: starting, onclick: () => startFromUi(false) }, 'Créer la sélection'),
+      h('button', { class: mainClass, type: 'button', disabled: starting, onclick: () => startFromUi(false) }, 'Créer la sélection'),
       h('button', { class: 'btn', type: 'button', disabled: starting, onclick: () => startFromUi(true) }, 'Enregistrer en playlist')));
   } else {
     foot.appendChild(h('div', { class: 'btns' },
-      h('button', { class: 'btn primary grow', type: 'button', disabled: starting, onclick: () => startFromUi(false) }, 'Lancer en continu')));
+      h('button', { class: mainClass, type: 'button', disabled: starting, onclick: () => startFromUi(false) }, onAir ? 'Nouvelle émission' : 'Lancer en continu')));
   }
   return [body, foot];
 }
@@ -465,7 +470,11 @@ function tabEnCours() {
   }
   // Nouvelle ambiance en attente derrière les titres déjà prévus : on peut l'avancer.
   const ch = s.ambianceChange;
-  if (ch && !ch.done && s.status === 'playing') {
+  if (ch && ch.pending && !ch.done && s.status !== 'ended') {
+    // 2.51 : une nouvelle source se prépare, la musique continue.
+    colA.push(h('div', { class: 'card' }, h('div', { class: 'muted' },
+      rawText(inLang('Préparation de la nouvelle ambiance : « ' + ch.to + ' »… La musique continue.', 'Preparing the new vibe: “' + (ch.toEn || ch.to) + '”… The music keeps playing.')))));
+  } else if (ch && !ch.done && s.status === 'playing') {
     const waiting = s.queue.filter((t) => ch.locked.includes(t.key)).length;
     const after = (waiting ? ', après ' + (waiting === 1 ? 'le titre déjà prévu' : 'les ' + waiting + ' titres déjà prévus') : ', dès le prochain titre') + '.';
     // Le cap d'un virage est écrit par l'IA : affiché tel quel, sans traduction par morceaux.

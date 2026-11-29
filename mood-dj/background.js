@@ -1048,7 +1048,17 @@ async function writeAnnouncement(p) {
   if (p.change && p.change.to && p.change.auto) {
     lines.push("VIRAGE : avec ce titre, on prend le cap lancé à l'antenne tout à l'heure" + (p.change.by ? ' par ' + String(p.change.by).slice(0, 40) : '') + ' (« ' + String(p.change.to).slice(0, 120) + ' »). ' +
       "C'est une promesse tenue : rappelle-la en quelques mots (qui l'avait voulu, pourquoi), puis lance le titre. Ne dis pas « changement d'ambiance ».");
+  } else if (p.change && p.change.to && p.change.teased) {
+    lines.push("CHANGEMENT D'AMBIANCE : comme annoncé tout à l'heure, à partir de ce titre on passe de « " + p.change.from + ' » à « ' + p.change.to + " » : la programmation de la station change. Rappelle-le en quelques mots, comme une promesse tenue (pas comme une surprise), puis lance le titre.");
   } else if (p.change && p.change.to) lines.push("CHANGEMENT D'AMBIANCE : à partir de ce titre, on passe de « " + p.change.from + ' » à « ' + p.change.to + " » : c'est la programmation de la station qui change. Annonce ce virage clairement, puis le titre.");
+  // 2.51 : le sas entre deux ambiances. Les titres déjà annoncés passent encore ; la nouvelle ambiance vient après.
+  const soon = p.changeSoon;
+  if (soon && soon.to && !(p.change && p.change.to)) {
+    const n = Math.max(1, Math.round(Number(soon.left) || 1));
+    lines.push("CHANGEMENT À VENIR : la programmation de la station va changer, de « " + String(soon.from || '').slice(0, 120) + ' » à « ' + String(soon.to).slice(0, 120) + ' », ' +
+      (n === 1 ? 'juste après ce titre' : n === 2 ? 'après ce titre et le suivant' : 'après ce titre et les ' + (n - 1) + ' suivants') + '. ' +
+      "Glisse-le en une ou deux phrases : annonce-le comme un programme (ce qui arrive, et quand), ou amène-le doucement (un lien entre ce qui passe et ce qui vient). Ne présente encore aucun titre de la nouvelle ambiance, et lance normalement le titre prévu.");
+  }
   const nots = [];
   if (p.time && p.sayTime !== false) lines.push('Heure : ' + p.time + (p.partOfDay ? ' (' + p.partOfDay + ')' : '') + ', donne-la.');
   else {

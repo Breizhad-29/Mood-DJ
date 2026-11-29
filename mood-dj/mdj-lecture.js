@@ -329,7 +329,7 @@ function crossfadeAllowed(s, cur, nx) {
 // les titres demandés ou dédicacés.
 function changeAmbianceNow() {
   const s = session;
-  if (!s || s.status !== 'playing' || !s.ambianceChange || s.ambianceChange.done) return;
+  if (!s || s.status !== 'playing' || !s.ambianceChange || s.ambianceChange.done || s.switching) return;
   const keep = s.fadeVoice ? 1 : 0;
   const head = s.queue.slice(0, keep);
   const rest = s.queue.slice(keep);
@@ -367,10 +367,13 @@ function pendingAmb(s) {
   const curve = !sameJ(sel.curve, s.sel.curve);
   const mix = (sel.likesMix || 'off') !== (s.sel.likesMix || 'off');
   if (!prompt && !others && !curve && !mix) return null;
-  const relaunch = prompt ? 'description' : s.mode !== 'continu' && (others || curve) ? 'fixe'
-    : sel.source !== s.sel.source || (sel.era === 'actuel') !== (s.sel.era === 'actuel') ? 'source'
-      : mix && !others && !curve ? 'melange' : '';
-  return { prompt, others, curve, mix, relaunch, curveOnly: curve && !others && !prompt };
+  // 2.51 : seule une sélection fixe demande encore de relancer (sa liste est prête d'avance). Une autre source (radio
+  // automatique ou ambiance composée, J'aime, similaires et leur point de départ, nouveautés, description, mélange)
+  // s'applique à l'émission en cours, sans couper la musique (switchSource).
+  const relaunch = s.mode !== 'continu' && (others || curve || prompt || mix) ? 'fixe' : '';
+  const source = !relaunch && (prompt || mix || sel.source !== s.sel.source || (sel.era === 'actuel') !== (s.sel.era === 'actuel') ||
+    (sel.source === 'similar' && !sameJ(sel.seed, s.sel.seed)));
+  return { prompt, others, curve, mix, relaunch, source, curveOnly: curve && !others && !prompt && !mix };
 }
 // Les réglages de l'onglet Ambiance reprennent ceux de l'émission en cours.
 function revertSelToSession(s) {
@@ -407,14 +410,12 @@ function applyAmbiance(now) {
   const s = session;
   const p = pendingAmb(s);
   if (!p) return;
+  if (s.switching) { toast('La nouvelle ambiance se prépare encore : un instant.', null, 4000); return; }
   if (p.relaunch) {
-    const why = { description: 'Nouvelle description : il faut relancer la sélection pour que l’IA repense les titres.',
-      fixe: 'En sélection fixe, la liste est déjà prête : il faut relancer la sélection.',
-      source: 'Nouvelle source de titres : il faut relancer la sélection.',
-      melange: 'Nouveau mélange avec les titres similaires : il faut relancer la sélection.' }[p.relaunch];
-    toast(why, { label: 'Relancer', fn: () => startFromUi(false) }, 8000);
+    toast('En sélection fixe, la liste est déjà prête : il faut relancer la sélection.', { label: 'Relancer', fn: () => startFromUi(false) }, 8000);
     return;
   }
+  if (p.source) return switchSource(now);
   const undo = { sel: clone(s.sel), change: s.ambianceChange ? clone(s.ambianceChange) : null, removed: [], lockedDropped: [], curveOnly: p.curveOnly, at: Date.now() };
   const keepN = lockedCount(s);
   const cut = s.queue.splice(keepN);
@@ -446,10 +447,90 @@ function applyAmbiance(now) {
   render();
 }
 
+// 2.51 : changer de source pendant une émission, sans couper la musique : passer de la radio automatique à une
+// ambiance composée (ou l'inverse), à tes J'aime, aux artistes similaires, aux nouveautés, à une description. Avant,
+// il fallait relancer la sélection : une nouvelle émission, son intro, et le titre en cours coupé. Maintenant, le titre
+// en cours finit et les titres déjà annoncés restent : ils servent de sas, le temps que la nouvelle source se prépare
+// et que les animateurs annoncent le changement. Puis ses titres suivent. Si elle ne peut pas être préparée (J'aime
+// illisibles…), l'émission garde l'ancienne. « Annuler » la rétablit tant que la nouvelle n'a pas commencé.
+const SOURCE_KEYS = ['sel', 'source', 'label', 'levels', 'pool', 'poolKeys', 'poolExhausted', 'fetchingPool', 'discover', 'sim', 'mix', 'auto', 'loop', 'span', 'spanOffset'];
+async function switchSource(now) {
+  const s = session;
+  const p = pendingAmb(s);
+  if (!s || !p || !p.source || s.switching) return;
+  s.switching = true;
+  // L'ambiance demandée, telle qu'elle est au moment du clic.
+  let snap = Object.assign(clone(sel), { mode: s.sel.mode });
+  if (snap.source === 'auto') snap = autoSnap(snap);
+  toast('Préparation de la nouvelle ambiance… La musique continue.', null, 6000);
+  // Un remplissage de la file en cours s'arrête d'abord (il suit encore l'ancienne source).
+  if (s.filling && s.fillPromise) await s.fillPromise.catch(() => null);
+  if (session !== s) return;
+  const old = {};
+  for (const k of SOURCE_KEYS) old[k] = s[k];
+  const oldChange = s.ambianceChange;
+  const fromLabel = oldChange && !oldChange.done ? oldChange.from : plainLabel(s.sel);
+  // Le sas : les titres déjà annoncés restent ; les autres laissent la place dès maintenant. Ainsi, la nouvelle source
+  // part du dernier titre du sas (la radio automatique enchaîne après lui, en douceur).
+  const keepN = lockedCount(s);
+  const lockedKeys = s.queue.slice(0, keepN).map((t) => t.key);
+  const removed = [];
+  for (const t of s.queue.splice(keepN)) {
+    if (t.dedic && !t.dedic.done) { s.queue.push(t); continue; }
+    s.usedKeys.delete(t.key);
+    removed.push(t);
+  }
+  Object.assign(s, { sel: snap, source: sourceOf(snap), discover: snap.source === 'discover', levels: C.catalogLevels(CATALOG, snap),
+    pool: [], poolKeys: new Set(), poolExhausted: false, fetchingPool: false, sim: null, mix: null, auto: undefined });
+  if (s.source === 'auto') s.auto = autoState(s);
+  if (snap.seed && snap.seed.artist) s.usedKeys.add(C.keyOf(snap.seed.artist, snap.seed.title || ''));
+  // L'onglet Ambiance montre l'ambiance de l'émission (celle d'une radio automatique est complétée par son format).
+  revertSelToSession(s);
+  // Pendant la préparation, les titres du sas sont encore présentés avec l'ancienne ambiance, et rien n'est annoncé
+  // (pending) : ni le changement, ni une envie de virage.
+  s.ambianceChange = { from: fromLabel, to: plainLabel(snap), toEn: ambianceEn(snap), locked: lockedKeys, at: Date.now(), done: false, pending: true };
+  dlog('session', 'nouvelle source, sans couper la musique', { de: old.source, vers: s.source, ambiance: plainLabel(snap), titre_en_cours: s.current ? s.current.title : '', sas: lockedKeys.length });
+  render();
+  let err = '';
+  try { err = await prepareSource(s); } catch (e) { err = e.message || 'erreur'; }
+  if (err === 'replaced' || session !== s) return;
+  s.switching = false;
+  s.note = '';
+  if (s.status === 'ended') return;
+  if (err) {
+    // La nouvelle source ne peut pas être préparée : l'ancienne revient, avec ses titres.
+    for (const k of SOURCE_KEYS) s[k] = old[k];
+    s.ambianceChange = oldChange;
+    for (const t of removed) s.usedKeys.add(t.key);
+    s.queue = s.queue.concat(removed);
+    dlog('session', 'nouvelle source impossible : ' + err);
+    toast(rawText(err + inLang(' : l’émission garde son ambiance.', ': the show keeps its vibe.')), null, 9000);
+    ensureQueue();
+    render();
+    return;
+  }
+  if (s.hook && !s.queue.some((t) => t.key === s.hook.forKey)) s.hook = null;
+  // Ceux du sas encore à venir (un titre a pu finir pendant la préparation).
+  const locked = s.queue.filter((t) => lockedKeys.includes(t.key));
+  s.ambianceChange = { from: fromLabel, to: plainLabel(s.sel), toEn: ambianceEn(s.sel), locked: locked.map((t) => t.key), at: Date.now(), done: false };
+  s.label = selLabel(s.sel);
+  s.loop = C.momentById(s.sel.moment).loop;
+  setSpan(s, C.cycleMinutes(s.sel));
+  applySound();
+  s.ambUndo = { sel: old.sel, change: oldChange ? clone(oldChange) : null, removed, lockedDropped: [], curveOnly: false, at: Date.now(), src: old };
+  dlog('session', "changement d'ambiance", { de: fromLabel, vers: s.ambianceChange.to, source: s.source, apres: locked.map((t) => t.title) });
+  ensureQueue();
+  if (now && s.status === 'playing') { changeAmbianceNow(); return; }
+  const n = locked.length;
+  toast(n ? 'Nouvelle ambiance après le titre en cours et ' + (n === 1 ? 'le titre déjà prévu' : 'les ' + n + ' titres déjà prévus') + (settings.radio ? " : l'animateur l'annoncera." : '.')
+    : 'Les prochains titres suivent ta nouvelle ambiance.', { label: 'Annuler', fn: undoAmbiance }, 9000);
+  render();
+}
+
 // Annuler la dernière mise à jour, tant que la nouvelle ambiance n'a pas commencé.
 function canUndoAmb(s) {
   const u = s && s.ambUndo;
-  if (!u || !(s.status === 'playing' || s.status === 'suspended')) return false;
+  if (!u || s.switching || !(s.status === 'playing' || s.status === 'suspended')) return false;
   if (u.curveOnly) return Date.now() - u.at < 10 * 60e3;
   return !!(s.ambianceChange && !s.ambianceChange.done);
 }
@@ -469,7 +550,8 @@ function undoAmbiance() {
   s.queue = keep.concat(back, asked);
   s.sel = u.sel;
   s.ambianceChange = u.change;
-  refreshSessionSel(s);
+  // 2.51 : un changement de source annulé : l'ancienne source revient telle qu'elle était, sa réserve comprise.
+  if (u.src) { for (const k of SOURCE_KEYS) s[k] = u.src[k]; applySound(); } else refreshSessionSel(s);
   revertSelToSession(s);
   dlog('session', 'mise à jour d\'ambiance annulée', { retour: plainLabel(s.sel), titres_revenus: back.length });
   ensureQueue();
@@ -497,8 +579,8 @@ function pendingAmbBar() {
   btns.push(h('button', { class: 'btn small', type: 'button', onclick: cancelPendingAmb }, 'Annuler les modifications'));
   return h('div', { class: 'card pendingamb', role: 'status' },
     h('div', { class: 'label white' }, what),
-    h('div', { class: 'muted' }, p.relaunch === 'description' ? "Pour une nouvelle description, l'IA doit repenser toute la sélection."
-      : p.relaunch ? 'Ce changement demande de relancer la sélection.'
+    h('div', { class: 'muted' }, p.relaunch ? 'En sélection fixe, la liste est déjà prête : ce changement demande de relancer la sélection.'
+      : p.source ? 'La musique continue : les titres déjà annoncés restent et servent de sas, le temps que la nouvelle ambiance se prépare et que les animateurs l’annoncent.'
         : "Rien ne change dans l'émission tant que tu n'as pas validé." + (p.curveOnly ? '' : ' Les titres déjà annoncés restent.')),
     h('div', { class: 'btns' }, btns));
 }
