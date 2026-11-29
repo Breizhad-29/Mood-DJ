@@ -45,15 +45,15 @@ const REGIE_SETTINGS = {
   stationLore: 'Jeff et Laeti viennent d’une petite équipe de reportage : une journaliste, un cadreur, une ingénieure du son, une éclairagiste. Une équipe née d’hier, déjà indissociable. Ils ont tourné partout et n’ont d’attache nulle part : ils connaissent mille routes et n’en appellent aucune « chez moi ». ' +
     'La musique est venue des trajets : sur les longs retours de tournage, Laeti faisait la playlist et Jeff la commentait. « La playlist du retour » est devenue un rituel, puis l’équipe l’a réclamée ; aujourd’hui, ils la font pour tous ceux qui les écoutent. ' +
     'Ils animent depuis une régie mobile, un vieux camion de tournage reconverti. Où est-il garé ? « Quelque part. Il y a du réseau, c’est l’essentiel. » ' +
-    'Hors antenne, deux figures reviennent : Marielle, la journaliste de l’équipe, leur ancienne patronne, qu’on n’entend jamais (c’est la seule que Jeff appelle cheffe, et il la taquinait : « T’as une sale mine, cheffe » ; ils en parlent avec respect et un peu de crainte) ; et Annaëlle, dite Anna, l’éclairagiste, la troisième du trio, calme, rare, redoutable, qu’ils invoquent quand il faut un arbitre. ' +
-    'Deux autres passent parfois au micro : Camille, la serveuse du Ty Loup, le bar de Locronan, qui les a percés à jour dès le premier soir ; et Arthur, un habitué du Ty Loup, plus rare, qui ne reste jamais longtemps.'
+    'Hors antenne, deux figures reviennent : Marielle, la journaliste de l’équipe, leur ancienne patronne, qu’on n’entend jamais (c’est la seule que Jeff appelle cheffe, et il la taquinait : « T’as une sale mine, cheffe » ; ils en parlent avec respect et un peu de crainte) ; et Annaëlle, dite Anna, l’éclairagiste, la troisième du trio, calme, rare, redoutable, qu’ils invoquent quand il faut un arbitre.'
 };
-// Deux personnages du roman passent au micro sur le créneau des invités : ils prennent la place d'un animateur
-// pendant quelques interventions (Gemini ne fait que deux voix par dialogue). D'après le Codex des personnages de
-// l'auteur : seulement ce qu'un auditeur peut savoir d'eux (le métier, le lieu, le caractère), rien de l'intrigue
-// du roman. Leur façon de parler de musique à l'antenne a été inventée pour Mood DJ.
-// Le premier vient souvent. Le second est rare (une chance sur six, jamais deux jours de suite) et reste peu.
-// label : la ligne affichée dans l'onglet Animateurs, en français et en anglais.
+// Les deux personnages qui passaient au micro avec Jeff & Laeti, de la 2.41 à la 2.49. Depuis la 2.50, les
+// personnages se créent dans l'onglet Animateurs, et chaque équipe a les siens : ceux-là, trop personnels pour une
+// extension distribuée, ne sont plus livrés. Ils sont seulement recopiés, une fois, dans l'équipe de ceux qui les
+// avaient déjà (migrateCast, mdj-animateurs.js), où ils deviennent des personnages comme les autres.
+// D'après le Codex des personnages de l'auteur : seulement ce qu'un auditeur peut savoir d'eux (le métier, le lieu,
+// le caractère), rien de l'intrigue du roman. Le premier venait souvent ; le second était rare (jamais deux jours de
+// suite) et restait peu.
 const REGIE_CAST = [
   { key: 'perso:camille', name: 'Camille', gender: 'femme', voice: 'Laomedeia', weight: 5, restHours: 0, passages: [1, 2],
     role: 'la serveuse du Ty Loup, le bar de Locronan',
@@ -74,8 +74,8 @@ const REGIE_CAST = [
       'Il ne dit rien de plus sur lui, et personne n’insiste : si on le questionne, il esquive d’une vanne et ramène la conversation à la musique, ou à celui qui pose la question. ' +
       'Il passe rarement, reste peu, et repart sans prévenir.' }
 ];
-REGIE_CAST[0].label = { fr: 'Camille, la serveuse du bar du village : elle passe souvent.', en: 'Camille, the barmaid of the village bar: she drops by often.' };
-REGIE_CAST[1].label = { fr: 'Arthur, un habitué du bar : il passe rarement, et ne reste pas.', en: 'Arthur, a regular of the bar: he rarely drops by, and never stays.' };
+// Par équipe livrée, les personnages qu'elle avait avant la 2.50 (pour la recopie).
+const LEGACY_CASTS = { jefflaeti: REGIE_CAST };
 
 const TEAM_PACKS = [
   { id: 'mooddj', name: 'Mood DJ',
@@ -83,23 +83,21 @@ const TEAM_PACKS = [
       en: 'The house team, with no customisation: two hosts whose short profile is drawn at random. Everything can be rewritten.' },
     settings: {} },
   { id: 'jefflaeti', name: 'Jeff & Laeti',
-    desc: { fr: 'Un ancien cadreur qui regarde la musique et une ancienne ingénieure du son qui l’écoute, avec leur relation, leur univers, leurs voix et deux personnages qui passent au micro.',
-      en: 'A former camera operator who watches music and a former sound engineer who listens to it, with their relationship, their world, their voices and two characters who drop by on air.' },
+    desc: { fr: 'Un ancien cadreur qui regarde la musique et une ancienne ingénieure du son qui l’écoute, avec leur relation, leur univers et leurs voix.',
+      en: 'A former camera operator who watches music and a former sound engineer who listens to it, with their relationship, their world and their voices.' },
     settings: REGIE_SETTINGS,
-    cast: REGIE_CAST,
-    // Part des passages d'invités qui reviennent à un personnage (les autres : un spécialiste).
-    castShare: 0.6,
     // Les réglages d'avant la 2.44 étaient-ils ceux de cette équipe ? (les deux prénoms, dans un sens ou dans l'autre,
     // et leurs deux fiches)
     matches: (st) => [st.hostName, st.cohostName].map((x) => String(x || '').trim().toLowerCase()).sort().join('+') === 'jeff+laeti' &&
       /^(Jeff|Laeti) \(nom complet/.test(String(st.hostPersona || '')) && /^(Jeff|Laeti) \(nom complet/.test(String(st.cohostPersona || '')),
     // Mise à jour des textes livrés. rev : la révision actuelle. oldPrints : empreintes des textes des versions
-    // d'avant (jusqu'à la 2.34, puis 2.35 à 2.40), remplacés tout seuls s'ils n'ont pas été retouchés. oldMark : ce
-    // qui trahit un ancien texte retouché (la mise à jour est alors seulement proposée). textKey : à quel réglage
-    // correspond un texte, d'après ses premiers mots. staleMemory : souvenirs nés des anciennes fiches.
-    rev: 3,
+    // d'avant (jusqu'à la 2.34, puis 2.35 à 2.40, et l'univers de la 2.41 à la 2.49, qui nommait les personnages),
+    // remplacés tout seuls s'ils n'ont pas été retouchés. oldMark : ce qui trahit un ancien texte retouché (la mise
+    // à jour est alors seulement proposée). textKey : à quel réglage correspond un texte, d'après ses premiers mots.
+    // staleMemory : souvenirs nés des anciennes fiches.
+    rev: 4,
     oldPrints: { 'asaoop:1491': 'hostPersona', '141sles:1770': 'cohostPersona', '1vebjva:3540': 'duoRelation', '1so2n3c:1091': 'stationLore',
-  '2olbjp:1540': 'hostPersona', 'hxzpyg:1094': 'stationLore' },
+  '2olbjp:1540': 'hostPersona', 'hxzpyg:1094': 'stationLore', '1xarbn2:1312': 'stationLore' },
     oldMark: /l[’']auditeur « chef »|le nouveau « chef »|« Ça me fait un film \? »/,
     textKey: (t) => (/^Jeff \(nom complet/.test(t) ? 'hostPersona' : /^Laeti \(nom complet/.test(t) ? 'cohostPersona' : /^Jeff regarde la musique/.test(t) ? 'duoRelation' : /^Jeff et Laeti viennent/.test(t) ? 'stationLore' : ''),
     staleMemory: (t) => /\bchef\b/i.test(t) && !/marielle/i.test(t) }

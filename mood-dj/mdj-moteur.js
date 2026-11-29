@@ -17,7 +17,7 @@ function selLabel(s) {
 }
 // Ambiance dite en anglais par les phrases toutes faites (styles et moment traduits par le dictionnaire).
 function ambianceEn(s) {
-  if (isAuto(s)) { const mo = C.momentById(s.moment); return tr(autoLabel(s), true) + (mo ? ' · ' + tr(mo.label, true).toLowerCase() : ''); }
+  if (isAuto(s)) { const mo = C.momentById(s.moment); return autoLabelEn(s) + (mo ? ' · ' + tr(mo.label, true).toLowerCase() : ''); }
   if (s.prompt && s.prompt.trim()) return s.prompt.trim();
   const en = (x) => tr(x, true);
   const names = C.styleList(s.style).map((id) => { const st = C.styleById(id); return st ? en(st.label) : id; });
@@ -333,6 +333,11 @@ function ensureQueue() {
         // Radio automatique : le titre a quitté la réserve pendant sa recherche (une envie de virage, une nouvelle
         // ambiance) : il ne passe pas.
         if (s.source === 'auto' && !s.poolKeys.has(cand.key)) { s.usedKeys.delete(cand.key); continue; }
+        // 2.48.1 : un titre proposé par l'IA et absent de YouTube Music est noté au journal. Avant, il disparaissait
+        // sans trace : impossible de mesurer combien de titres de la radio automatique manquent.
+        if (!res && (s.source === 'auto' || s.source === 'claude')) {
+          dlog(s.source === 'auto' ? 'auto' : 'piste', 'titre introuvable sur YouTube Music, écarté', { artiste: cand.artist, titre: cand.title, bloc: cand.block || undefined });
+        }
         if (res && s.discover && likedIds.has(res.videoId)) res = null;
         if (!res) {
           s.usedKeys.delete(cand.key);
@@ -381,7 +386,7 @@ async function startSession(snap, opts) {
   }
   checkDuplicate(true);
   dlog('session', 'lancement', {
-    source: snap.source, format: snap.source === 'auto' ? snap.format : undefined, liberte: snap.source === 'auto' ? libertyOf(snap) + ' %' : undefined, mode: snap.mode, style: snap.style, sous: snap.sub, moment: snap.moment, energie: snap.energy, humeur: snap.mood,
+    source: snap.source, format: snap.source === 'auto' ? snap.format : undefined, sous_format: snap.source === 'auto' ? autoSub(snap).id : undefined, liberte: snap.source === 'auto' ? libertyOf(snap) + ' %' : undefined, mode: snap.mode, style: snap.style, sous: snap.sub, moment: snap.moment, energie: snap.energy, humeur: snap.mood,
     epoque: snap.era, cycle: snap.cycle, duree: snap.duration, libre: snap.prompt ? 'oui' : 'non', melange: snap.source === 'likes' ? snap.likesMix || 'off' : undefined,
     fondu: effectiveFade(), radio: settings.radio, formule: formulaName(formulaId()), annonces: settings.radioFreq, programme: programmeOn(), interludes: ilPct() + ' %', contenu: mixLine(), invites: guestEvery() ? 'toutes les ' + guestEvery() + ' min' : 'non', choix_animateurs: pickPct() + ' %', univers: lorePct() + ' %', moment_annonce: settings.announceAt,
     voix: settings.voiceEngine, duo: settings.duo, prioritaire: settings.priority, jingles: settings.jingles, fond: settings.radioBed, claude: settings.claudeAnnounce

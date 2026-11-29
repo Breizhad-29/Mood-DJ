@@ -726,22 +726,67 @@ function settingsParts() {
     // La description d'une équipe livrée vient de sa fiche (mdj-equipes.js), dans la langue de l'interface.
     h('div', { class: 'muted' }, pack ? plain(pack.desc[lang]) : 'Une de tes équipes. Tout ce que tu changes dans cet onglet est gardé avec elle.'),
     h('div', { class: 'btns' },
-      h('button', { class: 'btn small', type: 'button', onclick: newTeam, title: 'Garde les animateurs, la relation, l’univers, les voix et les souvenirs du moment sous un nouveau nom' }, 'Enregistrer comme nouvelle équipe'),
+      h('button', { class: 'btn small', type: 'button', onclick: newTeam, title: 'Garde les animateurs, la relation, l’univers, les personnages, les voix et les souvenirs du moment sous un nouveau nom' }, 'Enregistrer comme nouvelle équipe'),
       settings.duo ? h('button', { class: 'btn small', type: 'button', onclick: swapHosts, title: 'Le coanimateur devient l’animateur principal, et inversement' }, 'Inverser les animateurs') : null,
-      pack ? h('button', { class: 'btn small', type: 'button', onclick: resetTeam, title: 'Fiches, relation, univers et voix d’origine ; les souvenirs sont effacés' }, 'Remettre à neuf')
+      pack ? h('button', { class: 'btn small', type: 'button', onclick: resetTeam, title: 'Fiches, relation, univers, personnages et voix d’origine ; les souvenirs sont effacés' }, 'Remettre à neuf')
         : h('button', { class: 'btn small', type: 'button', onclick: () => deleteTeam(tid) }, 'Supprimer cette équipe')),
-    h('div', { class: 'muted' }, 'Chaque équipe garde ses animateurs, leur relation, son univers, ses voix et ses souvenirs : tu les retrouves en la choisissant de nouveau.'));
-  // Les personnages de l'équipe (s'il y en a) : ils passent au micro sur le créneau du spécialiste invité.
-  const cast = teamCast();
-  const castCard = cast.length ? h('div', { class: 'card' },
+    h('div', { class: 'muted' }, 'Chaque équipe garde ses animateurs, leur relation, son univers, ses personnages, ses voix et ses souvenirs : tu les retrouves en la choisissant de nouveau.'));
+  // Les personnages de l'équipe (2.50) : des habitués de la station qui passent au micro sur le créneau du spécialiste
+  // invité. Chaque équipe a les siens, créés ici comme les animateurs : un prénom, qui c'est, sa fiche, sa fréquence,
+  // son temps au micro, sa voix. Une fiche à la fois est dépliée.
+  const castRaw = castList().map(castClean).filter(Boolean);
+  const castBlock = (c, i) => {
+    const open = castOpen === c.key;
+    const id = 'mdj-cast-' + i;
+    const head = h('div', { class: 'row' },
+      h('div', { class: 'swtext' },
+        // Le prénom et le rôle sont des données de l'auditeur : affichés tels quels.
+        h('span', { class: 'swtitle' }, c.name ? plain(c.name) : 'Sans prénom'),
+        h('span', { class: 'muted' }, c.role ? plain(c.role) : 'Qui c’est ? Déplie sa fiche pour le dire.')),
+      h('button', { class: 'btn small', type: 'button', 'aria-expanded': open ? 'true' : 'false', onclick: () => { castOpen = open ? '' : c.key; render(); } }, open ? 'Fermer' : 'Modifier'));
+    if (!open) return h('div', { class: 'section castitem' }, head);
+    const set = (patch, redraw) => { castSet(c.key, patch); if (redraw) render(); };
+    const area = { height: 'auto', minHeight: '110px', padding: '8px 10px', resize: 'vertical', fontFamily: 'inherit', lineHeight: '1.4' };
+    return h('div', { class: 'section castitem' }, head,
+      textField(id + '-name', 'Prénom', c.name, 'ex. : Lou', (v) => set({ name: v }, true)),
+      h('div', { class: 'label' }, c.name ? rawText(c.name + inLang(' est', ' is')) : 'C’est'),
+      seg(GENDERS, c.gender, (g) => set({ gender: g, voice: '' }, true), 'Genre du personnage'),
+      h('label', { class: 'label', for: id + '-role' }, 'Qui c’est, en quelques mots'),
+      h('input', { class: 'input', id: id + '-role', type: 'text', maxlength: '120', value: c.role, placeholder: 'ex. : la serveuse du bar d’en face', onchange: (e) => set({ role: e.target.value }, true) }),
+      h('label', { class: 'label', for: id + '-fiche' }, 'Sa fiche'),
+      h('textarea', {
+        class: 'input', id: id + '-fiche', rows: '4', maxlength: '1600', spellcheck: 'true', value: c.fiche, style: area,
+        placeholder: 'Son caractère, sa façon de parler, ce qu’il ou elle aime, ce qu’on ne lui fera jamais dire…',
+        onchange: (e) => set({ fiche: e.target.value })
+      }),
+      h('div', { class: 'muted' }, 'Tout ce que l’IA sait de lui ou d’elle : rien ne s’invente au-delà, et un secret de la fiche reste secret.'),
+      h('div', { class: 'label' }, 'Il ou elle passe'),
+      seg([['souvent', 'Souvent'], ['parfois', 'Parfois'], ['rare', 'Rarement']], c.freq, (v) => set({ freq: v }, true), 'Fréquence de ses visites'),
+      h('div', { class: 'label' }, 'Au micro'),
+      seg([['moment', 'Un moment'], ['peu', 'Peu de temps']], c.stay, (v) => set({ stay: v }, true), 'Temps passé au micro'),
+      h('div', { class: 'muted' }, ({ souvent: 'Souvent : à peu près un passage d’invité sur deux.', parfois: 'Parfois : de temps en temps, jamais deux fois en six heures.', rare: 'Rarement : jamais deux fois en vingt heures.' })[c.freq],
+        ' ', c.stay === 'peu' ? 'Peu de temps : il arrive, parfois une intervention de plus, et repart.' : 'Un moment : une ou deux interventions entre son arrivée et son départ.'),
+      engine === 'gemini' ? h('label', { class: 'label', for: id + '-voice' }, 'Sa voix') : null,
+      engine === 'gemini' ? h('div', { class: 'voicepick' },
+        geminiSelect(id + '-voice', c.voice, guestVoice({ name: c.name, gender: c.gender, style: 'chaleureux' }), c.gender, (v) => set({ voice: v }, true)),
+        hasGemini ? h('button', { class: 'btn small', type: 'button', disabled: !c.name || settings.castGuests === false, title: 'Écouter ce personnage arriver au micro', 'aria-label': 'Écouter ce personnage arriver au micro', onclick: () => demoAnnouncement('perso', c.key) }, 'Tester') : null) : null,
+      engine === 'gemini' ? h('label', { class: 'label', for: id + '-vnote' }, 'Direction de la voix (Gemini)') : null,
+      engine === 'gemini' ? h('input', { class: 'input', id: id + '-vnote', type: 'text', maxlength: '200', value: c.voiceNote, placeholder: 'ex. : voix vive, répartie rapide, accent du coin', onchange: (e) => set({ voiceNote: e.target.value }) }) : null,
+      engine === 'gemini' ? null : h('div', { class: 'muted' }, 'Avec les voix Gemini (carte Voix), chaque personnage a sa propre voix.'),
+      h('div', { class: 'btns' }, h('button', { class: 'btn small', type: 'button', onclick: () => castDelete(c.key) }, 'Retirer ce personnage')));
+  };
+  const castCard = h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Personnages de l’équipe'),
-    cast.map((c) => h('div', { class: 'muted' }, plain((c.label && c.label[lang]) || c.name))),
-    h('div', { class: 'row' },
+    h('div', { class: 'muted' }, 'Des habitués de la station qui passent parfois au micro, sur le créneau du spécialiste invité, à la place d’un animateur. Ils ne sont pas spécialistes de musique : ils font la conversation, à leur façon. Chaque équipe a les siens.'),
+    castRaw.length ? castRaw.map(castBlock) : h('div', { class: 'muted' }, 'Pas encore de personnage dans cette équipe.'),
+    h('div', { class: 'btns' },
+      h('button', { class: 'btn small', type: 'button', disabled: castRaw.length >= CAST_MAX, onclick: () => { const c = castAdd(); if (c) { castOpen = c.key; render(); } } }, 'Ajouter un personnage')),
+    castRaw.length ? h('div', { class: 'row' },
       h('div', { class: 'swtext' }, h('span', { class: 'swtitle' }, 'Ils passent au micro'),
         h('span', { class: 'muted' }, !guestEvery() ? 'Règle « Spécialiste invité » ailleurs que sur Jamais (onglet Émission) pour qu’ils passent.'
-          : 'Sur le créneau du spécialiste invité, à la place d’un animateur. Ils ne sont pas spécialistes de musique : ils font la conversation, à leur façon.')),
-      h('button', { class: 'btn small', type: 'button', disabled: settings.castGuests === false, title: 'Écouter un personnage arriver au micro', 'aria-label': 'Écouter un personnage arriver au micro', onclick: () => demoAnnouncement('perso') }, 'Tester'),
-      switchBtn('Ils passent au micro', settings.castGuests !== false, (v) => { settings.castGuests = v; saveSettings(); render(); }))) : null;
+          : !hasKey || engine !== 'gemini' ? 'Il leur faut une clé pour les textes et les voix Gemini.'
+            : 'Une visite par émission au plus, chacun à son rythme ; les autres passages restent aux spécialistes.')),
+      switchBtn('Ils passent au micro', settings.castGuests !== false, (v) => { settings.castGuests = v; saveSettings(); render(); })) : null);
   // 2.47 : la formule d'émission. Même menu que les équipes : les formules livrées, puis celles de l'auditeur.
   const fid = formulaId();
   const fpack = formulaPack(fid);
@@ -767,9 +812,10 @@ function tabAnimateurs() {
   const body = h('div', { class: 'body' });
   const P = settingsParts();
   // Pleine page : l'équipe à gauche (son menu, ses personnages, ses voix, sa langue), puis les deux animateurs côte à
-  // côte et leur univers. Panneau latéral : la même chose, de haut en bas.
+  // côte et leur univers. Panneau latéral, de haut en bas : l'équipe, les animateurs et leur univers, puis les
+  // personnages (2.50), les voix et la langue.
   if (isFull()) append(body, cols([P.teamCard, P.castCard, P.voiceCard, P.radioLangCard], [P.hostCard, P.coCard ? null : P.loreCard], P.coCard ? [P.coCard, P.loreCard] : null));
-  else append(body, [P.teamCard, P.castCard, P.hostCard, P.loreCard, P.voiceCard, P.radioLangCard]);
+  else append(body, [P.teamCard, P.hostCard, P.loreCard, P.castCard, P.voiceCard, P.radioLangCard]);
   return [body];
 }
 

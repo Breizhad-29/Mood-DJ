@@ -35,12 +35,14 @@ test('le menu des équipes : la maison d’abord, les équipes livrées, puis ce
   assert.equal(p.run('teamId()'), 'mooddj');
   // Chaque équipe livrée se décrit dans les deux langues de l'interface.
   for (const t of JSON.parse(JSON.stringify(p.run('TEAM_PACKS.map((x) => x.desc)')))) assert.ok(t.fr.length > 40 && t.en.length > 40);
-  for (const c of JSON.parse(JSON.stringify(p.run("teamPack('jefflaeti').cast.map((c) => c.label)")))) assert.ok(c.fr && c.en);
+  // 2.50 : aucune équipe livrée n'a de personnages ; chacun crée les siens (onglet Animateurs).
+  assert.equal(p.run('TEAM_PACKS.some((x) => x.cast)'), false);
+  for (const t of JSON.parse(JSON.stringify(p.run('TEAM_PACKS.map((x) => x.desc)')))) assert.doesNotMatch(t.fr + ' ' + t.en, /personnage|character/i);
 });
 
 test('changer d’équipe : celle qu’on quitte est rangée telle quelle, celle qu’on choisit revient comme on l’a laissée', () => {
   const p = loadPanel();
-  p.run(STUB + "Object.assign(settings, { hostName: 'Alex', cohostName: 'Sam', hostPersona: 'Aime le funk.', cohostPersona: 'Aime le jazz.', duo: true, team: 'mooddj', teamCast: '' });" +
+  p.run(STUB + "Object.assign(settings, { hostName: 'Alex', cohostName: 'Sam', hostPersona: 'Aime le funk.', cohostPersona: 'Aime le jazz.', duo: true, team: 'mooddj', cast: [] });" +
     "hostMemory = { A: [{ t: 'Alex a raté son train.', at: 1 }], B: [], L: [] };");
   p.run("switchTeam('jefflaeti')");
   assert.equal(p.run('settings.team'), 'jefflaeti');
@@ -48,24 +50,27 @@ test('changer d’équipe : celle qu’on quitte est rangée telle quelle, celle
   assert.equal(p.run('settings.cohostName'), 'Laeti');
   assert.equal(p.run('settings.duoRelation'), p.run("teamPack('jefflaeti').settings.duoRelation"));
   assert.ok(p.run('settings.duoRelation').length > 500);
-  assert.equal(p.run('settings.teamCast'), 'jefflaeti');
-  assert.equal(p.run('castOn()'), true);
+  // 2.50 : une équipe livrée arrive sans personnages.
+  assert.deepEqual(JSON.parse(JSON.stringify(p.run('settings.cast'))), []);
+  assert.equal(p.run('castOn()'), false);
   assert.equal(p.run('settings.presetRev'), p.run("teamPack('jefflaeti').rev"));
   assert.deepEqual(JSON.parse(JSON.stringify(p.run('hostMemory'))), { A: [], B: [], L: [] }, 'une équipe arrive avec ses propres souvenirs');
   assert.match(p.run('__toasts[__toasts.length - 1]'), /^Équipe à l’antenne : Jeff & Laeti$/);
-  // On la personnalise et elle vit sa vie…
-  p.run("settings.hostVoiceNote = 'plus lent'; hostMemory.B = [{ t: 'Un souvenir de la régie.', at: 2 }];");
+  // On la personnalise (un personnage de plus) et elle vit sa vie…
+  p.run("settings.hostVoiceNote = 'plus lent'; hostMemory.B = [{ t: 'Un souvenir de la régie.', at: 2 }]; castSet(castAdd().key, { name: 'Lou', role: 'la voisine du studio' });");
+  assert.equal(p.run('castOn()'), true);
   // … puis retour à la maison : on retrouve Alex, sa fiche et son souvenir.
   p.run("switchTeam('mooddj')");
   assert.equal(p.run('settings.hostName'), 'Alex');
   assert.equal(p.run('settings.hostPersona'), 'Aime le funk.');
-  assert.equal(p.run('settings.teamCast'), '');
+  assert.deepEqual(JSON.parse(JSON.stringify(p.run('settings.cast'))), [], 'le personnage reste avec son équipe');
   assert.equal(p.run('castOn()'), false);
   assert.equal(p.run('hostMemory.A[0].t'), 'Alex a raté son train.');
   // Et l'autre équipe est restée comme on l'avait laissée.
   p.run("switchTeam('jefflaeti')");
   assert.equal(p.run('settings.hostVoiceNote'), 'plus lent');
   assert.equal(p.run('hostMemory.B[0].t'), 'Un souvenir de la régie.');
+  assert.deepEqual(JSON.parse(JSON.stringify(p.run('teamCast().map((c) => c.name + "|" + c.role)'))), ['Lou|la voisine du studio']);
   // « Annuler » remet l'équipe d'avant, avec ses réglages et ses souvenirs.
   p.run("switchTeam('mooddj'); __undo.fn();");
   assert.equal(p.run('settings.team'), 'jefflaeti');
@@ -81,7 +86,7 @@ test('changer d’équipe : celle qu’on quitte est rangée telle quelle, celle
 test('enregistrer comme nouvelle équipe, la retrouver dans le menu, la supprimer', () => {
   const p = loadPanel();
   p.run(STUB + "var __name = 'Les Noctambules'; prompt = () => __name;" +
-    "Object.assign(settings, { hostName: 'Nora', cohostName: 'Paul', hostPersona: 'Aime la nuit.', duo: true, team: 'mooddj', teamCast: '' }); hostMemory = { A: [{ t: 'Nora veille tard.', at: 1 }], B: [], L: [] };");
+    "Object.assign(settings, { hostName: 'Nora', cohostName: 'Paul', hostPersona: 'Aime la nuit.', duo: true, team: 'mooddj', cast: [] }); hostMemory = { A: [{ t: 'Nora veille tard.', at: 1 }], B: [], L: [] };");
   p.run('newTeam()');
   const id = p.run('settings.team');
   assert.match(id, /^u/);
@@ -97,9 +102,9 @@ test('enregistrer comme nouvelle équipe, la retrouver dans le menu, la supprime
   p.run("switchTeam('jefflaeti'); switchTeam('" + id + "');");
   assert.equal(p.run('settings.hostName'), 'Nora');
   assert.equal(p.run('hostMemory.A[0].t'), 'Nora veille tard.');
-  // Une équipe enregistrée à partir d'une équipe livrée garde ses personnages.
-  p.run("switchTeam('jefflaeti'); __name = 'Ma régie'; newTeam();");
-  assert.equal(p.run('settings.teamCast'), 'jefflaeti');
+  // Une équipe enregistrée à partir d'une autre garde les personnages qu'on lui a donnés.
+  p.run("switchTeam('jefflaeti'); castSet(castAdd().key, { name: 'Lou' }); __name = 'Ma régie'; newTeam();");
+  assert.deepEqual(JSON.parse(JSON.stringify(p.run('teamCast().map((c) => c.name)'))), ['Lou']);
   assert.equal(p.run('castOn()'), true);
   const copy = p.run('settings.team');
   // Supprimer l'équipe à l'antenne : la maison prend le relais ; « Annuler » la fait revenir.

@@ -200,15 +200,29 @@
   const X = { frame: null, vid: '', info: {}, timeAt: 0, phase: 'idle', err: '', timer: null, ramp: null,
     seeks: 0, lastSeekAt: 0, lead: 0.25, drift: null, unmuteAt: 0, plays: 0, listenTries: 0, created: 0, got: false,
     // 2.43.1 : ce que le second lecteur a fait (états, à combien de ms), les échecs de suite, la pause après trois.
-    states: [], fails: 0, restUntil: 0, restSaid: false };
+    states: [], fails: 0, restUntil: 0, restSaid: false,
+    // 2.48.1 : abonné aux évènements du lecteur intégré ; blocage signalé par lui ; son vraiment accepté.
+    subscribed: false, blocked: false, soundOk: false };
   // États du lecteur intégré de YouTube : -1 pas démarré, 0 fini, 1 lecture, 2 pause, 3 chargement, 5 prêt.
   function xNote(what) {
     if (X.states.length < 40) X.states.push(Math.round((Date.now() - X.created) / 100) / 10 + 's:' + what);
   }
   const X_ORIGIN = 'https://www.youtube.com';
+  // 2.48.1 : le son du second lecteur est tenu pour accepté quand il joue, non muet, deux secondes après son
+  // ouverture (le navigateur qui refuse coupe la lecture juste après).
+  const X_SOUND_OK = 2000;
 
   function xCmd(func, args) {
     try { X.frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: args || [], id: 1, channel: 'widget' }), X_ORIGIN); } catch (e) { /* ignore */ }
+  }
+
+  // 2.48.1 : le lecteur intégré n'envoie ses changements d'état, ses erreurs et ses blocages qu'à la page qui s'y
+  // abonne, comme le fait l'API officielle de YouTube. Sans cet abonnement, le journal n'en voyait passer aucun.
+  const X_EVENTS = ['onStateChange', 'onError', 'onAutoplayBlocked'];
+  function xSubscribe() {
+    if (X.subscribed || !X.frame) return;
+    X.subscribed = true;
+    for (const ev of X_EVENTS) xCmd('addEventListener', [ev]);
   }
 
   window.addEventListener('message', (e) => {
@@ -216,7 +230,8 @@
     let m = null;
     try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (err) { return; }
     if (!m) return;
-    X.got = true;
+    // La première réponse du lecteur intégré : il écoute, on s'abonne à ses évènements.
+    if (!X.got) { X.got = true; xSubscribe(); }
     if ((m.event === 'infoDelivery' || m.event === 'initialDelivery') && m.info) {
       Object.assign(X.info, m.info);
       if (typeof m.info.currentTime === 'number') X.timeAt = Date.now();
@@ -226,8 +241,32 @@
     } else if (m.event === 'onError') {
       xNote('erreur ' + m.info);
       X.err = 'erreur ' + m.info + (m.info === 101 || m.info === 150 ? ' (titre non intégrable)' : '');
+    } else if (m.event === 'onAutoplayBlocked') {
+      // Le navigateur a refusé une lecture demandée par script : il la refusera encore.
+      xNote('lecture bloquée par le navigateur');
+      X.blocked = true;
     }
   });
+
+  // 2.48.1 : ce que la page sait au moment d'un refus. Avant, le journal supposait « aucun clic sur la page », même
+  // quand l'émission venait d'être lancée d'un clic dans le panneau.
+  function xDiag() {
+    let clic = null;
+    let permis = null;
+    try { if (navigator.userActivation) clic = !!navigator.userActivation.hasBeenActive; } catch (e) { clic = null; }
+    try {
+      const pol = X.frame && (X.frame.permissionsPolicy || X.frame.featurePolicy);
+      if (pol && typeof pol.allowsFeature === 'function') permis = !!pol.allowsFeature('autoplay');
+    } catch (e) { permis = null; }
+    return { clic_sur_la_page: clic, lecture_auto_permise: permis, bloque_signale: !!X.blocked, onglet_cache: !!document.hidden };
+  }
+  function xRefused() {
+    const d = xDiag();
+    const cause = d.clic_sur_la_page === false ? 'aucun clic sur la page depuis son ouverture'
+      : d.lecture_auto_permise === false ? 'la page YouTube Music ne transmet pas au lecteur intégré le droit de jouer avec le son'
+        : d.clic_sur_la_page === true ? 'alors que la page a bien reçu un clic' : '';
+    return 'lecture avec le son refusée par le navigateur' + (cause ? ' (' + cause + ')' : '') + (d.bloque_signale ? ', blocage signalé par le lecteur YouTube' : '');
+  }
 
   function xTime() {
     const i = X.info;
@@ -260,7 +299,7 @@
     if (X.err) {
       if (X.phase !== 'failed') {
         // Le détail sert à comprendre : chez certains, le fondu enchaîné échoue à chaque titre.
-        blog('fondu enchaîné impossible : ' + X.err, { suite: X.states.join(' · '), etat: X.info.playerState, muet: X.info.muted, volume: X.info.volume, essais: X.plays, a_repondu: X.got, echecs_de_suite: X.fails + 1 });
+        blog('fondu enchaîné impossible : ' + X.err, Object.assign({ suite: X.states.join(' · '), etat: X.info.playerState, muet: X.info.muted, volume: X.info.volume, essais: X.plays, a_repondu: X.got, echecs_de_suite: X.fails + 1 }, xDiag()));
         X.phase = 'failed';
         X.fails++;
         // Trois échecs de suite : inutile de recharger le titre dans un second lecteur à chaque fin de morceau.
@@ -280,7 +319,9 @@
     const st = X.info.playerState;
     if (mainPaused) { if (st === 1) xCmd('pauseVideo'); X.drift = null; return; }
     if (X.phase === 'muted') {
-      if (st === 1 && typeof X.info.currentTime === 'number') {
+      if (X.blocked) {
+        X.err = 'lecture bloquée par le navigateur avant même l’ouverture du son';
+      } else if (st === 1 && typeof X.info.currentTime === 'number') {
         // Le son s'ouvre à volume nul : la lecture avec le son doit être acceptée maintenant, pas au
         // moment du fondu.
         xCmd('setVolume', [0]); xCmd('unMute'); xCmd('playVideo');
@@ -292,15 +333,30 @@
       return;
     }
     if (X.phase === 'unmuting' || X.phase === 'sync' || X.phase === 'ready') {
-      if (st !== 1) {
+      // 2.48.1 : blocage signalé par le lecteur intégré : le relancer n'y changerait rien.
+      if (X.blocked) { X.err = xRefused(); return; }
+      // Le son tient quand le lecteur joue et ne se dit plus muet.
+      if (st !== 1 || X.info.muted === true) {
         if (Date.now() - X.unmuteAt > 1800 * X.plays) {
-          if (X.plays >= 3) { X.err = 'lecture avec le son refusée par le navigateur (aucun clic sur la page depuis son ouverture ?)'; return; }
-          X.plays++; xCmd('playVideo');
+          if (X.plays >= 3) { X.err = xRefused(); return; }
+          X.plays++;
+          if (X.info.muted === true) xCmd('unMute');
+          xCmd('playVideo');
           xNote('relance');
         }
         return;
       }
-      if (X.phase === 'unmuting') { X.phase = 'sync'; X.fails = 0; }
+      if (X.phase === 'unmuting') X.phase = 'sync';
+      // 2.48.1 : le compteur d'échecs ne repart à zéro que quand le son a tenu deux secondes. Juste après
+      // l'ouverture du son, le lecteur dit encore « lecture » ; le navigateur qui refuse ne coupe qu'ensuite.
+      // Avant, ce premier instant remettait le compteur à zéro à chaque essai : la pause après trois échecs
+      // n'arrivait jamais, et le second lecteur s'ouvrait à chaque titre (journal du 29/11).
+      if (!X.soundOk) {
+        if (Date.now() - X.unmuteAt < X_SOUND_OK) return;
+        X.soundOk = true;
+        X.fails = 0;
+        xNote('son accepté');
+      }
       const rate = v.playbackRate || 1;
       if (Math.abs((X.info.playbackRate || 1) - rate) > 0.01) xCmd('setPlaybackRate', [rate]);
       const it = xTime();
@@ -364,7 +420,8 @@
     box.append(head, f);
     f.src = X_ORIGIN + '/embed/' + encodeURIComponent(videoId) + '?enablejsapi=1&autoplay=1&mute=1&controls=1&fs=0&rel=0&iv_load_policy=3&playsinline=1&start=' + at +
       '&origin=' + encodeURIComponent(location.origin);
-    Object.assign(X, { frame: f, box, vid: videoId, info: {}, timeAt: 0, phase: 'muted', err: '', seeks: 0, lastSeekAt: 0, lead: 0.25, drift: null, unmuteAt: 0, plays: 0, listenTries: 0, created: Date.now(), got: false, states: [] });
+    Object.assign(X, { frame: f, box, vid: videoId, info: {}, timeAt: 0, phase: 'muted', err: '', seeks: 0, lastSeekAt: 0, lead: 0.25, drift: null, unmuteAt: 0, plays: 0, listenTries: 0, created: Date.now(), got: false, states: [],
+      subscribed: false, blocked: false, soundOk: false });
     f.addEventListener('load', () => {
       try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), X_ORIGIN); } catch (e) { /* ignore */ }
     });

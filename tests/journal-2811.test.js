@@ -7,8 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
-const { DIR, loadPanel } = require('./helpers');
+const { DIR, loadPanel, loadCrossfade } = require('./helpers');
 
 const DUO = "Object.assign(settings, PRESET_JEFF_LAETI, { radio: true, claudeAnnounce: true, voiceEngine: 'gemini', guestFreq: 'rare', hostPicks: 'off', castGuests: true }); hasGemini = true; hasGemini1 = true; hasKey = true; learn.guests = {};";
 
@@ -74,30 +73,7 @@ test('humeur du jour : à l’intro, puis environ une fois sur trois, jamais deu
   assert.equal(solo.mood.A, '');
 });
 
-// Le fondu enchaîné de yt-bridge.js, isolé : un faux lecteur intégré à qui l'on fait dire ce qu'on veut.
-function loadCrossfade() {
-  const src = fs.readFileSync(path.join(DIR, 'yt-bridge.js'), 'utf8');
-  const i = src.indexOf('  const X = { frame: null');
-  const j = src.indexOf('  // -------------------------------------------------- voix, jingles, fond');
-  assert.ok(i > 0 && j > i, 'repères du fondu enchaîné introuvables');
-  const ctx = { logs: [], now: 1e12, sent: [], onMessage: null, ticks: [], main: { paused: false, playbackRate: 1, currentTime: 100 } };
-  const el = () => ({ style: {}, setAttribute() {}, addEventListener() {}, append() {}, remove() {}, contentWindow: { postMessage: (m) => ctx.sent.push(JSON.parse(m)) } });
-  const sandbox = {
-    Date: { now: () => ctx.now }, Math, JSON, Number, Object, encodeURIComponent,
-    window: { addEventListener: (t, fn) => { if (t === 'message') ctx.onMessage = fn; } },
-    document: { createElement: el, body: { appendChild() {} } }, location: { origin: 'https://music.youtube.com' },
-    setInterval: (fn) => { ctx.ticks.push(fn); return ctx.ticks.length; }, clearInterval: () => {},
-    blog: (msg, data) => ctx.logs.push({ msg, data }), player: () => ({ getCurrentTime: () => ctx.main.currentTime, getVideoData: () => ({ title: 'Titre' }), classList: { contains: () => false } }),
-    videoEl: () => ctx.main, currentId: () => ctx.vid, A: { volFallback: { base: null } }, currentGain: () => 1, fadeTo: () => {}
-  };
-  vm.createContext(sandbox);
-  vm.runInContext('(function () {\n' + src.slice(i, j) + '\n  this.api = { X, xfadePrep, xfadeGo, xSync, xfadeDrop };\n}).call(this);', sandbox);
-  ctx.api = sandbox.api;
-  // Un message du second lecteur.
-  ctx.say = (event, info) => ctx.onMessage({ source: ctx.api.X.frame.contentWindow, data: JSON.stringify({ event, info }) });
-  ctx.tick = (ms) => { ctx.now += ms || 350; ctx.api.xSync(); };
-  return ctx;
-}
+// Le fondu enchaîné de yt-bridge.js, isolé : loadCrossfade (tests/helpers.js, depuis la 2.48.1).
 // Un essai qui finit comme dans le journal : le lecteur joue en muet, puis se met en pause dès que le son s'ouvre.
 function refusedOnce(c, vid) {
   c.vid = vid;
@@ -147,17 +123,21 @@ test('fondu enchaîné : après trois échecs de suite, plus de second lecteur p
   c.vid = 'v6';
   assert.equal(c.api.xfadePrep('v6', 50).ok, true);
   assert.equal(c.api.X.fails, 0);
-  // Un essai qui marche remet le compteur à zéro.
+  // Un essai qui marche remet le compteur à zéro, une fois que le son a tenu (2.48.1 : pas au premier instant
+  // après l'ouverture du son, où le lecteur dit encore « lecture » même quand le navigateur va refuser).
   const d = loadCrossfade();
   refusedOnce(d, 'a'); d.api.xfadeDrop();
   refusedOnce(d, 'b'); d.api.xfadeDrop();
   assert.equal(d.api.X.fails, 2);
   d.vid = 'c';
   d.api.xfadePrep('c', 100);
-  d.say('initialDelivery', { playerState: 1, currentTime: 102 });
+  d.say('initialDelivery', { playerState: 1, currentTime: 102, muted: true });
   d.tick();
-  d.say('infoDelivery', { currentTime: 102.4 });
+  d.say('infoDelivery', { currentTime: 102.4, muted: false });
   d.tick();
+  assert.equal(d.api.X.fails, 2, 'le son vient de s’ouvrir : rien n’est encore prouvé');
+  for (let k = 0; k < 6; k++) d.tick();
   assert.equal(d.api.X.fails, 0);
+  assert.match(d.api.X.states.join(' · '), /son accepté/);
   assert.ok(['sync', 'ready'].includes(d.api.X.phase), d.api.X.phase);
 });

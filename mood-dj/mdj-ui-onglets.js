@@ -190,9 +190,15 @@ function tabAmbiance() {
     auto && !hasKey ? h('div', { class: 'muted warn' }, 'Sans clé Claude ou Gemini, les titres viennent du catalogue intégré, dans le style du format.') : null,
     auto && hasKey && !(settings.radio && settings.claudeAnnounce) ? h('div', { class: 'muted' }, 'Mode radio ou textes de l’IA coupés : la programmation reste automatique, sans envie de virage.') : null);
   const fmt = autoFormat(sel.format);
+  const fsub = autoSub(sel);
   const formatSec = auto ? section('Format de la radio', [
-    chips(AUTO_FORMATS.map((f) => [f.id, f.name]), fmt.id, (id) => { sel = autoSnap(Object.assign({}, sel, { format: id })); selChanged(); }),
+    // Un autre format repart de son sous-format d'office.
+    chips(AUTO_FORMATS.map((f) => [f.id, f.name]), fmt.id, (id) => { sel = autoSnap(Object.assign({}, sel, { format: id, subformat: id === fmt.id ? sel.subformat : null })); selChanged(); }),
     h('div', { class: 'muted' }, fmt.desc)]) : null;
+  // 2.49 : le sous-format, comme le sous-style d'un style : une époque, une langue ou une couleur du format.
+  const subFmtSec = auto ? section('Sous-format · ' + tr(fmt.name), [
+    chips(fmt.subs.map((u) => [u.id, u.name]), fsub.id, (id) => { sel = autoSnap(Object.assign({}, sel, { subformat: id })); selChanged(); }),
+    fsub.desc ? h('div', { class: 'muted' }, fsub.desc) : null]) : null;
   const srcSec = (h('div', { class: 'section' },
     h('h2', { class: 'label' }, 'Source des titres'),
     seg(C.SOURCES, sel.source || 'all', (id) => { sel.source = id; sel.seed = null; selChanged(); }, 'Source des titres'),
@@ -331,14 +337,15 @@ function tabAmbiance() {
     const subCol = subSec.length ? subSec : section('Sous-style', h('div', { class: 'muted' },
       styles.length ? 'Pas de sous-style pour ce choix.' : 'Choisis un ou plusieurs styles à gauche pour voir leurs sous-styles.'));
     const picker = h('div', { class: 'picker' }, pcol(styleSec), pcol(subCol), pcol(momentSec), pcol(moodSec), pcol(eraSec));
-    // Radio automatique : le format tient lieu de style, de sous-style, d'humeur et d'époque ; reste le moment.
-    const autoPicker = auto ? h('div', { class: 'picker' }, pcol(formatSec), pcol(momentSec)) : null;
+    // Radio automatique : le format et son sous-format tiennent lieu de style, de sous-style, d'humeur et d'époque ;
+    // reste le moment.
+    const autoPicker = auto ? h('div', { class: 'picker' }, pcol(formatSec), pcol(subFmtSec), pcol(momentSec)) : null;
     append(body, h('div', { class: 'ambgrid' },
       h('div', { class: 'col aleft' }, colTitle('Point de départ'), autoCard, auto ? null : promptSec, card(ambianceSection()), auto ? null : srcSec, card(showSec)),
       h('div', { class: 'col amid' }, colTitle(auto ? 'Compose ta radio' : 'Compose ton ambiance'), auto ? autoPicker : picker),
       h('div', { class: 'col aright' }, colTitle('Énergie et durée'), energySec, curve, cycleSec, modeSec, timing)));
   } else {
-    append(body, auto ? [autoCard, formatSec, ambianceSection(), momentSec, energySec, curve, cycleSec, modeSec, timing, showSec]
+    append(body, auto ? [autoCard, formatSec, subFmtSec, ambianceSection(), momentSec, energySec, curve, cycleSec, modeSec, timing, showSec]
       : [autoCard, promptSec, ambianceSection(), srcSec, divider, styleSec, subSec, momentSec, energySec, curve, cycleSec, moodSec, eraSec, modeSec, timing, showSec]);
   }
 
@@ -828,7 +835,7 @@ function showCard(e) {
       e.sel ? h('button', {
         class: 'btn small', type: 'button', title: 'Recharger les réglages de cette émission dans l\'onglet Ambiance',
         onclick: () => {
-          sel = Object.assign(clone(sel), clone(e.sel)); saveSel();
+          sel = Object.assign(clone(sel), clone(ambSnap(e.sel))); saveSel();
           // 2.47 : la formule de cette émission revient avec son ambiance.
           const f = recallFormula(e.formula, tr('Ambiance de cette émission chargée.'));
           setTab('ambiance');

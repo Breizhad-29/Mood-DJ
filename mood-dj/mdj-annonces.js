@@ -81,9 +81,10 @@ function guestVoice(g, own) {
   const gv = geminiVoices();
   // Ni la voix de l'animateur qui reçoit l'invité, ni celle de l'absent : l'un ou l'autre peut le recevoir (2.42).
   const taken = duoOnAir() ? [gv.a, gv.b] : [gv.a];
-  let v = settings.guestVoices && settings.guestVoices[g.name];
-  // own : la voix choisie pour un personnage de l'équipe.
-  if (!v) v = own || (GEMINI_DEFAULTS[g.style] || GEMINI_DEFAULTS.erudit)[g.gender];
+  // own : la voix choisie pour un personnage de l'équipe, dans son menu (2.50 : elle passe avant une voix retenue
+  // pour son prénom).
+  let v = own || (settings.guestVoices && settings.guestVoices[g.name]);
+  if (!v) v = (GEMINI_DEFAULTS[g.style] || GEMINI_DEFAULTS.erudit)[g.gender];
   if (!v || taken.includes(v)) v = (GEMINI_VOICES.find((x) => x[1] === g.gender && !taken.includes(x[0])) || [v])[0];
   return v;
 }
@@ -130,7 +131,7 @@ function guestPhaseFor(s, next) {
   dlog('annonce', 'invité prévu', { nom: g.name, specialite: g.role, style: g.style, visites: g.visits || 0, recu_par: hostNames()[s.guest.stay] });
   return 'annonce';
 }
-// Un personnage du duo en invité. Il est gardé comme les autres invités (nombre de passages, dernière venue).
+// Un personnage de l'équipe en invité. Il est gardé comme les autres invités (nombre de passages, dernière venue).
 function castGuest(c, phase) {
   learn.guests = learn.guests || {};
   const p = learn.guests[c.key] || (learn.guests[c.key] = { visits: 0 });
@@ -1011,7 +1012,7 @@ async function testGeminiVoice(which) {
 // Exemples à écouter depuis les Réglages : annonce, interlude, anecdote, spécialiste invité.
 // L'anecdote et l'invité portent sur le titre en cours s'il y en a un, sinon sur un classique.
 let demoBusy = false;
-async function demoAnnouncement(what) {
+async function demoAnnouncement(what, castKey) {
   if (demoBusy) { toast('Un exemple est déjà en préparation.', null, 2500); return; }
   if (session && session.announcing) { toast("L'animateur parle déjà : réessaie juste après.", null, 3000); return; }
   const live = settings.claudeAnnounce && hasKey;
@@ -1022,9 +1023,12 @@ async function demoAnnouncement(what) {
     if (!useGemini()) { toast('Le chant a besoin des voix Gemini : choisis Gemini dans Animateurs › Voix.', null, 5000); return; }
     if (emotionSetting() === 'sobre') { toast('Le chant marche avec les émotions Auto, Intime, Expressif ou Déchaîné.', null, 5000); return; }
   }
+  // 2.50 : « Tester » d'un personnage fait passer celui-là (sinon, le premier de l'équipe).
+  const pc = what === 'perso' ? teamCast().find((c) => c.key === castKey) || teamCast()[0] || null : null;
+  if (what === 'perso' && !pc) { toast('Ajoute d’abord un personnage, avec son prénom.', null, 4000); return; }
   demoBusy = true;
   try {
-    toast(what === 'anecdote' ? "Recherche d'une anecdote…" : what === 'guest' ? "L'invité arrive en studio…" : what === 'perso' ? (teamCast()[0] ? teamCast()[0].name : '') + ' arrive au micro…' : what === 'chant' ? 'Les animateurs chauffent leur voix…' : what === 'bavardage' ? 'Les animateurs cherchent de quoi parler…' : "Préparation de l'exemple…", null, 4000);
+    toast(what === 'anecdote' ? "Recherche d'une anecdote…" : what === 'guest' ? "L'invité arrive en studio…" : what === 'perso' ? rawText(pc.name + tr(' arrive au micro…')) : what === 'chant' ? 'Les animateurs chauffent leur voix…' : what === 'bavardage' ? 'Les animateurs cherchent de quoi parler…' : "Préparation de l'exemple…", null, 4000);
     await callSafe('initAudio');
     await sleep(500);
     const fake = { id: 'demo', sel: session ? session.sel : sel, lastLines: session ? session.lastLines : [], played: [], queue: [], demo: what };
@@ -1034,7 +1038,7 @@ async function demoAnnouncement(what) {
     const prev = mk('Riders on the Storm', 'The Doors', 2, 1971, 'rock');
     const next = (what === 'anecdote' || what === 'guest') && cur ? cur : mk('Born to Run', 'Bruce Springsteen', 5, 1975, 'rock');
     const kind = what === 'talkover' ? 'talkover' : 'interlude';
-    if (what === 'perso' && teamCast()[0]) fake.guest = castGuest(teamCast()[0], 'arrivee');
+    if (what === 'perso' && pc) fake.guest = castGuest(pc, 'arrivee');
     if (what === 'guest') {
       const role = guestRoleFor(fake, next);
       const g = guestProfile(role);

@@ -63,12 +63,13 @@ function ensurePersonas() {
 }
 // ------------------------------------------------ équipes d'animateurs (2.44)
 // Une équipe : les animateurs (prénoms, fiches, voix), la relation du duo, l'univers de la station, ses personnages
-// invités et ses souvenirs. Les équipes livrées sont décrites dans mdj-equipes.js, seul fichier qui les nomme ;
-// celles de l'auditeur n'existent que dans « teamStore ». L'équipe à l'antenne vit dans les réglages : quand on en
-// change, son état (réglages et souvenirs) est rangé, et retrouvé tel quel au retour.
+// (2.50 : les siens, créés dans l'onglet Animateurs) et ses souvenirs. Les équipes livrées sont décrites dans
+// mdj-equipes.js, seul fichier qui les nomme ; celles de l'auditeur n'existent que dans « teamStore ». L'équipe à
+// l'antenne vit dans les réglages : quand on en change, son état (réglages et souvenirs) est rangé, et retrouvé tel
+// quel au retour.
 const TEAM_KEYS = ['hostName', 'voiceGender', 'hostStyle', 'hostPersona', 'hostLore', 'hostVoiceNote', 'geminiVoice', 'voiceURI',
   'cohostName', 'cohostGender', 'cohostStyle', 'cohostPersona', 'cohostLore', 'cohostVoiceNote', 'geminiVoiceB',
-  'duo', 'duoRelation', 'stationLore', 'loreLevel', 'castGuests', 'teamCast', 'presetRev', 'hostCities'];
+  'duo', 'duoRelation', 'stationLore', 'loreLevel', 'castGuests', 'cast', 'presetRev', 'hostCities'];
 let teamStore = {};
 const cleanTeams = (x) => {
   const out = {};
@@ -91,7 +92,7 @@ const teamSnapshot = () => ({ state: Object.fromEntries(TEAM_KEYS.map((k) => [k,
 function teamFresh(pack) {
   const st = {};
   for (const k of TEAM_KEYS) st[k] = copyOf(DEFAULT_SETTINGS[k]);
-  return { state: Object.assign(st, clone(pack.settings || {}), { teamCast: pack.cast && pack.cast.length ? pack.id : '', presetRev: pack.rev || 0 }), mem: { A: [], B: [], L: [] } };
+  return { state: Object.assign(st, clone(pack.settings || {}), { presetRev: pack.rev || 0 }), mem: { A: [], B: [], L: [] } };
 }
 function teamApply(snap) {
   for (const k of TEAM_KEYS) settings[k] = snap.state[k] === undefined ? copyOf(DEFAULT_SETTINGS[k]) : copyOf(snap.state[k]);
@@ -151,11 +152,41 @@ function resetTeam() {
   if (!pack) return;
   withUndo(rawText(tr('Équipe remise à neuf : ') + pack.name), () => { teamApply(teamFresh(pack)); settings.team = pack.id; });
 }
-// ------------------------------------------------ personnages invités d'une équipe
-// Certaines équipes livrées ont des personnages qui passent au micro sur le créneau des invités : ils prennent la
-// place d'un animateur pendant quelques interventions. teamCast : l'équipe dont viennent ces personnages (elle suit
-// une équipe enregistrée à partir d'une équipe livrée).
-const teamCast = () => { const p = teamPack(settings.teamCast); return (p && p.cast) || []; };
+// ------------------------------------------------ personnages de l'équipe
+// Des habitués de la station qui passent au micro sur le créneau des invités : ils prennent la place d'un animateur
+// pendant quelques interventions (Gemini ne fait que deux voix par dialogue). 2.50 : chaque équipe a les siens,
+// créés dans l'onglet Animateurs (settings.cast, gardés avec l'équipe). Avant, ils venaient d'une équipe livrée.
+// Un personnage : key (stable : ses visites sont retenues dessous), name, gender, role (qui c'est, en quelques mots),
+// fiche, voice (voix Gemini, vide : automatique), voiceNote (direction de la voix), freq, stay, first (le prénom de
+// l'animateur qu'il rencontre en premier, facultatif).
+const CAST_MAX = 6;
+// Fréquence : son poids au tirage, et le temps de repos entre deux visites (une seule visite par émission).
+const CAST_FREQ = { souvent: { weight: 5, rest: 0 }, parfois: { weight: 2, rest: 6 }, rare: { weight: 1, rest: 20 } };
+// Temps au micro : le nombre d'interventions entre son arrivée et son départ.
+const CAST_STAY = { peu: [0, 1], moment: [1, 2] };
+// Part des passages d'invités qui reviennent à un personnage quand l'équipe en a (les autres : un spécialiste).
+const CAST_SHARE = 0.6;
+const castLine = (x, n) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, n);
+// Un personnage propre, quoi qu'on lui donne (réglages, sauvegarde, équipe rangée).
+function castClean(c) {
+  if (!c || typeof c !== 'object') return null;
+  return {
+    // Clé absente (une vieille sauvegarde) : tirée de son prénom et de son rôle, pour rester la même d'un appel à l'autre.
+    key: typeof c.key === 'string' && /^perso:[\w-]{1,40}$/.test(c.key) ? c.key : 'perso:' + textPrint(String(c.name || '') + '|' + String(c.role || '')).replace(/[^\w-]/g, '-'),
+    name: castLine(c.name, 30), gender: c.gender === 'homme' ? 'homme' : 'femme', role: castLine(c.role, 120),
+    fiche: String(c.fiche || '').trim().slice(0, 1600), voice: GEMINI_VOICES.some((v) => v[0] === c.voice) ? c.voice : '',
+    voiceNote: castLine(c.voiceNote, 200), freq: CAST_FREQ[c.freq] ? c.freq : 'parfois', stay: CAST_STAY[c.stay] ? c.stay : 'moment',
+    first: castLine(c.first, 30)
+  };
+}
+const castList = () => (Array.isArray(settings.cast) ? settings.cast : []);
+// Un personnage à l'antenne : sa fiche, avec de quoi le faire jouer (poids au tirage, repos, passages, voix).
+const castView = (c) => Object.assign({}, c, {
+  weight: CAST_FREQ[c.freq].weight, restHours: CAST_FREQ[c.freq].rest, passages: CAST_STAY[c.stay],
+  voiceStyle: c.voiceNote || 'a regular of the radio station dropping by the studio, natural and warm, everyday spoken voice'
+});
+// Les personnages qui peuvent passer : ceux qui ont un prénom.
+const teamCast = () => castList().map(castClean).filter((c) => c && c.name).map(castView);
 const castOn = () => teamCast().length > 0 && settings.castGuests !== false;
 function castPick(s) {
   if (!castOn()) return null;
@@ -167,11 +198,65 @@ function castPick(s) {
     return !((s.castSeen || []).includes(c.key)) && !(c.restHours && p && p.last && now - p.last < c.restHours * 3600e3);
   });
   // Part des passages d'invités qui reviennent à un personnage (les autres : un spécialiste, comme avant).
-  if (!ok.length || Math.random() >= (teamPack(settings.teamCast).castShare || 0.6)) return null;
+  if (!ok.length || Math.random() >= CAST_SHARE) return null;
   let r = Math.random() * ok.reduce((n, c) => n + c.weight, 0);
   return ok.find((c) => (r -= c.weight) <= 0) || ok[0];
 }
-const castOf = (g) => (g && g.cast ? TEAM_PACKS.flatMap((p) => p.cast || []).find((c) => c.key === g.cast) || null : null);
+const castOf = (g) => (g && g.cast ? teamCast().find((c) => c.key === g.cast) || null : null);
+// Ce que les animateurs savent des personnages hors de leurs visites (avant la 2.50, une phrase de l'univers de
+// l'équipe livrée les nommait) : ajouté à l'univers de la station quand il est envoyé à l'IA.
+function castLore() {
+  const cast = castOn() ? teamCast() : [];
+  return cast.length ? 'Personnages qui passent parfois au micro : ' + cast.map((c) => c.name + (c.role ? ' (' + c.role + ')' : '')).join(' ; ') + '.' : '';
+}
+const loreWithCast = () => [loreNames(settings.stationLore), castLore()].filter(Boolean).join(' ');
+// Le menu des personnages (onglet Animateurs). Chaque changement est gardé avec l'équipe à l'antenne.
+function castAdd() {
+  const list = castList();
+  if (list.length >= CAST_MAX) { toast('6 personnages au plus : retires-en un avant d’en ajouter.'); return null; }
+  const c = castClean({ key: 'perso:' + uid(), gender: list.length % 2 ? 'homme' : 'femme' });
+  settings.cast = list.concat([c]);
+  saveSettings();
+  return c;
+}
+function castSet(key, patch) {
+  settings.cast = castList().map((c) => (c && c.key === key ? castClean(Object.assign({}, c, patch)) : c));
+  saveSettings();
+}
+function castDelete(key) {
+  const c = castList().find((x) => x && x.key === key);
+  if (!c) return;
+  withUndo(rawText(tr('Personnage retiré : ') + (castLine(c.name, 30) || tr('sans nom'))), () => {
+    settings.cast = castList().filter((x) => x && x.key !== key);
+  });
+}
+// 2.50 : les personnages d'une équipe livrée (jusqu'à la 2.49) sont recopiés, une fois, dans l'équipe qui les avait,
+// à l'antenne ou rangée. Ils deviennent des personnages comme les autres : modifiables, et gardés avec l'équipe. Leur
+// clé ne change pas (leurs visites sont retenues), et une voix choisie pour leur prénom devient la leur.
+function castFromLegacy(c) {
+  const voice = (settings.guestVoices && settings.guestVoices[c.name]) || c.voice;
+  return castClean({ key: c.key, name: c.name, gender: c.gender, role: c.role, fiche: c.fiche, voice, voiceNote: c.voiceStyle,
+    freq: c.weight >= 4 ? 'souvent' : c.restHours >= 12 ? 'rare' : 'parfois', stay: c.passages && c.passages[0] === 0 ? 'peu' : 'moment', first: c.first || '' });
+}
+function migrateCast() {
+  let copied = 0;
+  const move = (st) => {
+    if (!st || typeof st !== 'object' || !st.teamCast) return;
+    const legacy = LEGACY_CASTS[st.teamCast];
+    if (legacy && !(Array.isArray(st.cast) && st.cast.length)) { st.cast = legacy.map(castFromLegacy); copied += st.cast.length; }
+    st.teamCast = '';
+  };
+  const before = copied;
+  move(settings);
+  const onAir = copied > before;
+  for (const id of Object.keys(teamStore)) move(teamStore[id] && teamStore[id].state);
+  if (!copied) return false;
+  saveSettings();
+  saveTeams();
+  dlog('session', 'personnages : recopiés dans leur équipe', { personnages: copied, a_l_antenne: onAir });
+  if (onAir) setTimeout(() => { try { toast('Nouveau : les personnages ont leur menu, dans l’onglet Animateurs. Les tiens y sont : tu peux les modifier, en ajouter ou en retirer.', null, 14000); } catch (e) { /* ignore */ } }, 9000);
+  return true;
+}
 // Conversation jouée avec un personnage au micro : il n'est pas spécialiste de musique, il n'y a donc pas de fiche.
 const CAST_ANGLES = {
   arrivee: "Un personnage de l'univers de la station arrive au micro (voir « PERSONNAGE AU MICRO ») : A l'accueille comme une vieille connaissance, l'autre répond avec son caractère, ils échangent sur ce qui l'amène, puis ils lancent le titre.",
@@ -228,7 +313,8 @@ function migrateTeams() {
     const b = (settings.cohostName || 'Sam').trim() || 'Sam';
     if (pack) {
       settings.team = pack.id;
-      settings.teamCast = pack.cast && pack.cast.length ? pack.id : '';
+      // Ses personnages d'avant la 2.50, s'il en avait : recopiés juste après (migrateCast).
+      settings.teamCast = LEGACY_CASTS[pack.id] ? pack.id : '';
     } else if (a !== DEFAULT_SETTINGS.hostName || (settings.duo && b !== DEFAULT_SETTINGS.cohostName)) {
       let name = settings.duo ? a + ' & ' + b : a;
       if (teamList().some((t) => t.name.toLowerCase() === name.toLowerCase())) name += ' (2)';
@@ -421,6 +507,12 @@ async function maybePlanPick(s) {
   s.picks = s.picks || { since: 0, n: 0, last: '' };
   s.picks.since++;
   if (s.picks.since < every || s.queue.some((t) => t.pick)) return;
+  // 2.48.1 : radio automatique, un virage est en route : le choix attend sa fin (il tomberait au milieu).
+  if (autoTurnBusy(s)) {
+    const cap = s.auto.whim.cap;
+    if (s.picks.heldFor !== cap) { s.picks.heldFor = cap; dlog('annonce', 'choix d’un animateur repoussé : un virage est en route', { virage: cap }); }
+    return;
+  }
   const duo = useGemini() && settings.duo;
   const who = duo && s.picks.last === 'A' ? 'B' : 'A';
   const S = SLOT[who];
@@ -438,7 +530,7 @@ async function maybePlanPick(s) {
     const r = await withTimeout(claude('hostpick', {
       kind, name, persona: settings[S.persona] || '', story: settings[S.story] || '',
       memories: (hostMemory[who] || []).slice(-8).map((m) => m.t),
-      lore: kind === 'lore' ? { text: loreNames(settings.stationLore), memories: (hostMemory.L || []).slice(-8).map((m) => m.t) } : null,
+      lore: kind === 'lore' ? { text: loreWithCast(), memories: (hostMemory.L || []).slice(-8).map((m) => m.t) } : null,
       ambiance: plainLabel(s.sel), styles: styleText(s.sel), energy: aimEnergy || 3,
       history: pickLog.filter((x) => x.who === who && x.name === name).slice(-6).map((x) => ({ title: x.title, skipped: !!x.skipped })),
       avoid: (s.played || []).slice(-30).concat(s.queue).map((t) => t.artist + ' – ' + t.title),
@@ -452,6 +544,13 @@ async function maybePlanPick(s) {
     if (!it) { dlog('annonce', 'choix de ' + name + ' introuvable', { artiste: r.artist, titre: r.title }); return; }
     const t = trackFromItem(it, { energy: r.energy || 3 });
     if (C.isBanned(bannedSet(), t.artist) || s.usedKeys.has(t.key)) { dlog('annonce', 'choix de ' + name + ' écarté (liste noire ou déjà passé)', { titre: t.title }); return; }
+    // 2.48.1 : une envie de virage a été dite pendant la recherche : ce choix-là est écarté, un autre viendra
+    // juste après le virage.
+    if (autoTurnBusy(s)) {
+      s.picks.since = every;
+      dlog('annonce', 'choix de ' + name + ' écarté : un virage est en route', { titre: t.title + ' — ' + t.artist, virage: s.auto.whim.cap });
+      return;
+    }
     const target = Object.assign({}, t, { id: uid(), pick: { who, name, kind, why: r.why || '', title: t.title + ' de ' + t.artist, teased: false, discussed: false } });
     s.usedKeys.add(target.key);
     s.queue.splice(Math.min(lockedCount(s), s.queue.length), 0, target);
@@ -521,6 +620,8 @@ function hostCityPair() {
 let hostMemory = { A: [], B: [], L: [] };
 // Liste des souvenirs affichée dans les Réglages (elle reste ouverte quand on en oublie un).
 const memOpen = { A: false, B: false };
+// 2.50 : le personnage dont la fiche est dépliée dans l'onglet Animateurs (sa clé).
+let castOpen = '';
 // Choix des animateurs déjà passés, et s'ils ont été écoutés jusqu'au bout ou zappés (40 derniers).
 let pickLog = [];
 // Consommation de l'IA du jour (estimation tenue par le service en arrière-plan).
@@ -653,7 +754,7 @@ function lorePayload(s, kind, chat) {
   v.loreLast = go;
   if (!go) return null;
   ensureLore();
-  return { text: loreNames(settings.stationLore), memories: (hostMemory.L || []).slice(-10).map((m) => m.t), focus: chat === 'focus' };
+  return { text: loreWithCast(), memories: (hostMemory.L || []).slice(-10).map((m) => m.t), focus: chat === 'focus' };
 }
 const aiPower = () => (settings.aiPower === 'eco' || settings.aiPower === 'max' ? settings.aiPower : 'normal');
 // Délai laissé à l'IA : la pleine puissance réfléchit plus longtemps (l'annonce est préparée à l'avance).

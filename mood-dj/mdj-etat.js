@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.48.0';
+const VERSION = '2.50.0';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -48,6 +48,9 @@ const DEFAULT_SETTINGS = {
   talkMix: null,
   // 2.47 : la formule d'émission à l'antenne (voir FORMULA_PACKS). Vide : pas encore rattachée.
   formula: '',
+  // 2.50 : les personnages de l'équipe, créés dans l'onglet Animateurs (voir castClean). teamCast, plus haut : l'équipe
+  // livrée dont venaient les personnages avant la 2.50, lue seulement pour les recopier (migrateCast).
+  cast: [],
   // voiceChosen : l'auditeur a choisi lui-même son moteur de voix ; voiceOffered : la bascule lui a déjà été proposée.
   voiceChosen: false, voiceOffered: false
 };
@@ -55,14 +58,15 @@ const DEFAULT_SEL = {
   style: 'rock', sub: 'all', moment: 'route', energy: 3, mood: null, era: 'all', prompt: '',
   mode: 'continu', duration: '90', until: '18:30', source: 'all', cycle: 'auto', likesMix: 'off', curve: null, seed: null,
   // Radio automatique (2.48) : source « auto », avec son format et la liberté laissée aux animateurs.
-  format: 'generaliste', liberty: 50
+  // 2.49 : subformat, le sous-format du format (null : celui d'office).
+  format: 'generaliste', subformat: null, liberty: 50
 };
 
 let settings = clone(DEFAULT_SETTINGS);
 let sel = clone(DEFAULT_SEL);
 // Mes ambiances : des réglages d'Ambiance enregistrés sous un nom, à recharger d'un clic.
 let savedAmb = [];
-const AMB_FIELDS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'prompt', 'mode', 'duration', 'until', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'format', 'liberty'];
+const AMB_FIELDS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'prompt', 'mode', 'duration', 'until', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'format', 'subformat', 'liberty'];
 const ambSnap = (x) => { const o = {}; for (const k of AMB_FIELDS) o[k] = x[k] === undefined ? DEFAULT_SEL[k] : x[k]; return o; };
 const sameAmb = (a, b) => AMB_FIELDS.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
 let learn = { skips: {}, skipNames: {}, recent: [] };
@@ -174,11 +178,11 @@ function downloadDebug() {
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
-    toast('Journal téléchargé : ' + a.download + '. Tu peux le joindre dans la conversation avec Claude.');
+    toast('Journal téléchargé : ' + a.download + '. Tu peux l’envoyer par mail en racontant ce qui s’est passé.');
   } catch (e) { toast('Téléchargement impossible : ' + e.message); }
 }
 async function copyDebug() {
-  try { await navigator.clipboard.writeText(debugText()); toast('Journal copié : colle-le dans la conversation avec Claude.'); }
+  try { await navigator.clipboard.writeText(debugText()); toast('Journal copié : colle-le dans ton mail en racontant ce qui s’est passé.'); }
   catch (e) { toast('Copie impossible ici : utilise « Télécharger ».'); }
 }
 function markProblem() {

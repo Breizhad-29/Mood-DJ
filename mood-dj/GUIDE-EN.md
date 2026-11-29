@@ -4,7 +4,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.48.0.
+Up to date with version 2.50.0.
 
 ---
 
@@ -85,9 +85,11 @@ Type something like "rock for driving at night in the rain" in **Describe your v
 At the top of the Vibe tab, the **Automatic radio** switch hands all the programming to the hosts. Pick a format and start: with a Claude or Gemini key, the AI programmes the tracks **in order**, in blocks of about ten, like a real radio station, without using the built-in catalog. Each track is still looked up on YouTube Music before it plays; a track that cannot be found is skipped.
 
 - **Twelve formats**: General, All-time hits, Rock, 60s–80s classics, 80s–2000s generation, Rap and R&B, Electro and dance, Jazz and soul, Classical, Chill, French chanson, Indie and discoveries. The format replaces the style, sub-style, mood, era and description; the **moment**, the **energy**, the energy curve and the length still apply.
+- **Sub-formats** (2.49), under the format, like the sub-styles of a style: an era, a language or a colour of the format. Each format has four, the first being the default. **General** now starts on **Today** (mostly tracks from recent years, nothing before 2010); **All eras** keeps the older mix, from the 60s to today. Other examples: Rock › French rock, Rap and R&B › French rap, 60s–80s classics › 1970–1979, Classical › Baroque. The sub-format goes to the AI with the format, and to the hosts, so their whims know which era the radio starts from. It is saved with the vibe and shows in the radio's name when it isn't the default ("General-interest radio · All eras"). Changing it during a show goes through **Update vibe**. A General radio saved before 2.49 starts on Today.
 - **The hosts own their picks**: each track comes with the reason for its place in the running order, and the hosts talk about it as their choice. The reason shows when you hover a track in Up next.
 - **Hosts' freedom** (five steps, from **Strict format** to **Free rein**): now and then, a conversation makes a host want to change course ("right, after this one we're off to Jamaica"). They say so on air; the music follows two or three tracks later (tracks already announced stay), with a track that bridges the two worlds, stays on the new course for a few tracks, then comes back to the format. The higher the setting, the more often it happens and the longer they stay; at **Strict format** it never does. Now playing shows the turn ahead, and **Change now** brings it forward.
 - A whim only comes out of a conversation (music talk or chit-chat), never while a guest is on, during a dedication or a game. It needs radio mode and AI-written scripts; without them the programming stays automatic, with no change of course.
+- While a turn is under way (from the whim said on air to its last track), the hosts don't slip in picks of their own: they would land in the middle of it. Their picks come back right after.
 - The AI is told what has played in your shows of the last three weeks, so it does not keep coming back to the same big hits.
 - **Without an AI key**, or if the AI stops answering twice in a row, the built-in catalog takes over in the style of the format.
 - An automatic radio can be saved in **My vibes** (format and freedom included), scheduled, and reused from History. Changing the format during a show goes through **Update vibe**; the freedom slider applies at once.
@@ -146,6 +148,7 @@ Sound › **True crossfade** (on by default): the two tracks overlap like a DJ m
 - **Close** on that window: usual fade for that track.
 - Needs a fade of 3 s or more. No overlap before an interlude, at the end of a selection or timer, or during an ad. When a host talks over the transition, the end fades faster to make room.
 - If a track can't be embedded outside YouTube Music, the player isn't in sync in time, or Chrome blocks sound until you've clicked the page, Mood DJ uses the usual fade (the log says "crossfade not possible").
+- After three failures in a row, the second player isn't opened again for half an hour (usual fade). When Chrome refuses the sound, the technical log says what the page knows: whether it was clicked, whether it lets the embedded player play with sound, and whether YouTube reported the block.
 - The second player doesn't go through Mood DJ's equalizer or car boost: for those last seconds the sound may differ slightly.
 
 ### Equalizer
@@ -188,7 +191,7 @@ With a Claude or Gemini key, each host has a **Personality**: tastes, a quirk, a
 
 ### Teams, relationship and voice direction
 
-- **Team on air** (top of the Hosts tab): a drop-down menu chooses who is on air. **Mood DJ** is the house team, with no customisation: two hosts whose short profile is drawn at random. **Jeff & Laeti** is a ready-made team: a former camera operator and a former sound engineer, two friends from a film crew, with their relationship, their world, their voice direction and two characters who drop by on air. Below come **My teams**, the ones you saved. Choosing a team shows all its settings in the tab; each team keeps its hosts, relationship, world, voices and memories, and you get them back by choosing it again. **Save as a new team** keeps the current state under a name of yours; **Reset** restores a ready-made team to its original state; **Delete this team** removes one of yours. **Undo** in the message restores the previous team. Outside this menu, nothing in the extension names the hosts or characters of a ready-made team.
+- **Team on air** (top of the Hosts tab): a drop-down menu chooses who is on air. **Mood DJ** is the house team, with no customisation: two hosts whose short profile is drawn at random. **Jeff & Laeti** is a ready-made team: a former camera operator and a former sound engineer, two friends from a film crew, with their relationship, their world and their voice direction. Below come **My teams**, the ones you saved. Choosing a team shows all its settings in the tab; each team keeps its hosts, relationship, world, characters, voices and memories, and you get them back by choosing it again. **Save as a new team** keeps the current state under a name of yours; **Reset** restores a ready-made team to its original state; **Delete this team** removes one of yours. **Undo** in the message restores the previous team. Outside this menu, nothing in the extension names the hosts of a ready-made team.
 - **Duo relationship** (co-host card): the duo's "bible", sent to the AI with every dialogue: how they talk, who teases whom, who leads when, their running gags, what they must never do. Optional, for any duo.
 - **Voice direction (Gemini)**, for each host: a short note added to the voice style (e.g. "measured pace, a beat before the punchline").
 - **The hosts' towns**: when you give your city (for the weather), Mood DJ asks the AI once for two real towns within about 50 km, one for each host. They mention it in passing ("back home in…"). The towns stay the same as long as you stay in the same country.
@@ -334,7 +337,7 @@ From time to time, a specialist of the style playing drops by (rock specialist, 
 - Each speciality keeps its guest from one show to the next (same name, voice, style and quirk), and the host remembers them.
 - **Guest specialist** (Show tab › Who drops by the studio): a slider from Never to about every 20 minutes (default: about every hour). It is a time between two visits, not a percentage: a guest stays for several segments. **Past guests** lets you forget one: someone new will come for that speciality.
 - Needs an AI key for the texts and the Gemini voices. Guests use the same sources as the hosts and never claim to have met an artist.
-- **Team characters** (Hosts tab, only when the team on air has some; on by default): the characters of a ready-made team share the guest slot. With the ready-made team that has two, the first takes about one guest slot in two and stays for one or two segments; the second takes about one in ten, never twice within twenty hours, and hardly stays; his first visit is with one particular host, then he alternates like any guest. Each comes once per show at most; the other slots stay with the specialists. They are not music experts: they chat in their own way, no fact sheet is looked up for them, and the AI is told not to invent anything about their lives beyond their character sheet. **Test** plays a character coming on air. In **Past guests**, forgetting one of them only resets their visit count.
+- **Team characters** (Hosts tab, 2.50): regulars of the station who sometimes come on air in the guest slot, in place of a host. Each team has its own, kept with the team (and with **Save as a new team**); ready-made teams come with none. **Add a character**, then fill in their card, as for the hosts: a name and whether they are a woman or a man; who they are in a few words ("the barmaid from the bar across the street"); a profile (personality, how they talk, what they keep to themselves); how often they drop by (**Often**: about one guest slot in two; **Sometimes**: never twice within six hours; **Rarely**: never twice within twenty hours); how long they stay (**A while**: one or two segments; **Briefly**: they come in and leave); and, with Gemini voices, their voice (**Test** plays them coming on air) and its direction. One card is open at a time; **Remove this character** can be undone for a few seconds. Up to six per team. When the team has characters, they take about six guest slots in ten, each once per show at most; the other slots stay with the specialists. The hosts also know them between visits. They are not music experts: they chat in their own way, no fact sheet is looked up for them, and the AI is told not to invent anything about their lives beyond their profile; a character with no description is introduced as a regular of the station. **They come on air** switches them all off. In **Past guests**, forgetting one of them only resets their visit count.
 
 ### True or false
 
@@ -352,7 +355,7 @@ Show tab › **End-of-show recap** (on by default): when a selection reaches its
 
 ### Test buttons
 
-The Show tab has **Test** buttons next to Interludes, Trivia, Off-topic chit-chat, Guest specialist and Host emotions; the Hosts tab has one for the team's characters. The trivia and guest tests use the current track, or a classic if nothing is playing.
+The Show tab has **Test** buttons next to Interludes, Trivia, Off-topic chit-chat, Guest specialist and Host emotions; in the Hosts tab, each character's card has one. The trivia and guest tests use the current track, or a classic if nothing is playing.
 
 ---
 

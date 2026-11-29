@@ -1,6 +1,8 @@
 'use strict';
 // 2.41 : Camille et Arthur, deux personnages de l'univers du duo Jeff & Laeti, passent au micro sur le créneau
 // des invités. Fiches tirées du Codex de l'auteur (rien de l'intrigue), Camille souvent, Arthur rare.
+// 2.50 : ils ne sont plus livrés avec l'équipe (les personnages ont leur menu, voir tests/personnages-menu.test.js).
+// Ceux qui les avaient les gardent, recopiés dans leurs réglages : CAST_JEFF_LAETI (tests/helpers.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadPanel, loadBackground } = require('./helpers');
@@ -10,14 +12,14 @@ const DUO = "Object.assign(settings, PRESET_JEFF_LAETI, { radio: true, claudeAnn
 test('personnages : ils viennent avec leur équipe, et seulement si l’auditeur ne les a pas coupés', () => {
   const p = loadPanel();
   p.run(DUO);
-  assert.equal(p.run('settings.teamCast'), 'jefflaeti');
+  assert.deepEqual(JSON.parse(JSON.stringify(p.run('settings.cast.map((c) => c.name)'))), ['Camille', 'Arthur']);
   assert.equal(p.run('castOn()'), true);
   assert.equal(p.run('teamCast().length'), 2);
   // Les deux animateurs inversés, ou renommés : c'est toujours l'équipe choisie (plus de devinette sur les prénoms).
   p.run("Object.assign(settings, { hostName: 'Laeti', cohostName: 'Jeff', hostPersona: PRESET_JEFF_LAETI.cohostPersona, cohostPersona: PRESET_JEFF_LAETI.hostPersona });");
   assert.equal(p.run('castOn()'), true);
-  // L'équipe de la maison n'a pas de personnages, même si ses animateurs portent ces prénoms.
-  p.run("settings.teamCast = ''; settings.team = 'mooddj';");
+  // Une équipe sans personnages (celle de la maison), même si ses animateurs portent ces prénoms.
+  p.run("settings.cast = []; settings.team = 'mooddj';");
   assert.equal(p.run('castOn()'), false);
   assert.equal(p.run('teamCast().length'), 0);
   assert.equal(p.run('castPick({})'), null);
@@ -43,9 +45,13 @@ test('personnages : fiches sans rien de l’intrigue du roman, voix choisies par
   // (Le seul clin d'œil : les vieux pulps que Jeff et Arthur aiment tous les deux.)
   assert.doesNotMatch(all.replace('pulps d’extraterrestres', ''), /extraterrestre|alien|vaisseau|Bataille|Paris|On'morn|Aryel|Nelya|Sterenn|Fanch|Lina|Alinay|Gwaen|Empire|immortel|432|Très Secret|couverture|ancien amour|amoureu/i);
   assert.doesNotMatch(all, /zinc/i, 'le comptoir du Ty Loup est en bois');
-  // L'univers du duo les mentionne, pour que les animateurs puissent parler d'eux hors de leurs visites.
-  assert.match(p.run('PRESET_JEFF_LAETI.stationLore'), /Camille, la serveuse du Ty Loup, le bar de Locronan/);
-  assert.match(p.run('PRESET_JEFF_LAETI.stationLore'), /Arthur, un habitué du Ty Loup, plus rare/);
+  // 2.50 : l'univers livré ne les nomme plus. Ceux qui les ont les retrouvent dans l'univers envoyé à l'IA, ajoutés
+  // d'après leurs personnages : les animateurs peuvent parler d'eux hors de leurs visites.
+  assert.doesNotMatch(p.run('PRESET_JEFF_LAETI.stationLore'), /Camille|Arthur|Ty Loup|Locronan/);
+  p.run("Object.assign(settings, PRESET_JEFF_LAETI, { castGuests: true });");
+  assert.match(p.run('loreWithCast()'), /Personnages qui passent parfois au micro : Camille \(la serveuse du Ty Loup, le bar de Locronan\) ; Arthur \(un habitué du Ty Loup, qui vend des pièces de travaux publics à Douarnenez\)\.$/);
+  p.run('settings.castGuests = false;');
+  assert.doesNotMatch(p.run('loreWithCast()'), /Personnages qui passent/, 'coupés : les animateurs ne les attendent plus');
 });
 
 test('personnages : Camille vient souvent, Arthur rarement, une seule visite par émission, et Arthur jamais deux jours de suite', () => {
@@ -91,9 +97,11 @@ test('personnages : le passage complet, de l’annonce au départ, et Arthur qui
   for (let i = 0; i < 40; i++) pass.add(p.run('castGuest(CAST_JEFF_LAETI[1], "annonce").passages'));
   assert.deepEqual([...pass].sort(), [0, 1]);
   assert.equal(p.run('castGuest(CAST_JEFF_LAETI[1], "annonce").voice'), 'Schedar');
-  // La voix choisie par l'auditeur pour ce prénom passe avant, et jamais la même voix que l'animateur qui reste.
+  // 2.50 : la voix choisie dans son menu passe avant ; une voix retenue pour son prénom ne sert que si la sienne est
+  // automatique. Jamais la même voix que l'animateur qui reste.
   p.run("settings.guestVoices = { Camille: 'Kore' };");
-  assert.equal(p.run('castGuest(CAST_JEFF_LAETI[0], "annonce").voice'), 'Kore');
+  assert.equal(p.run('castGuest(CAST_JEFF_LAETI[0], "annonce").voice'), 'Laomedeia');
+  assert.equal(p.run('castGuest(Object.assign({}, CAST_JEFF_LAETI[0], { voice: "" }), "annonce").voice'), 'Kore');
   p.run("settings.guestVoices = {}; settings.geminiVoice = 'Schedar';");
   assert.notEqual(p.run('castGuest(CAST_JEFF_LAETI[1], "annonce").voice'), 'Schedar');
 });
@@ -187,14 +195,14 @@ test('mise à jour des textes d’une équipe livrée : remplacés s’ils n’o
   assert.equal(p.run('settings.hostPersona'), p.run('PRESET_JEFF_LAETI.hostPersona'));
   assert.equal(p.run('settings.stationLore'), p.run('PRESET_JEFF_LAETI.stationLore'));
   assert.equal(p.run('settings.geminiVoice'), 'Puck');
-  assert.equal(p.run('settings.presetRev'), 3);
+  assert.equal(p.run('settings.presetRev'), p.run('PRESET_REV'));
   const said = [...p.run('__toasts')];
   assert.ok(said.some((t) => /^L’équipe « Jeff & Laeti » a été mise à jour\. Tes voix et leurs souvenirs sont gardés\.$/.test(t)), said.join(' | '));
   // Univers retouché par l'auditeur : laissé tel quel, la mise à jour est seulement proposée.
   p.run("__toasts = []; Object.assign(settings, PRESET_JEFF_LAETI, { stationLore: __oldLore + ' Et un chat, Larsen.', presetRev: 2 }); migrateTeams();");
   assert.match(p.run('settings.stationLore'), /Et un chat, Larsen\.$/);
   // (l'ancien univers retouché ne porte pas les marques d'avant la 2.35 : rien n'est proposé, rien n'est changé)
-  assert.equal(p.run('settings.presetRev'), 3);
+  assert.equal(p.run('settings.presetRev'), p.run('PRESET_REV'));
   // Une équipe rangée (pas à l'antenne) reçoit aussi les nouveaux textes.
   p.run("__toasts = []; teamStore = { u1: { name: 'Ma copie', state: { hostPersona: __oldHost, stationLore: 'x' }, mem: {} } }; Object.assign(settings, { presetRev: 2 }); migrateTeams();");
   assert.equal(p.run('teamStore.u1.state.hostPersona'), p.run('PRESET_JEFF_LAETI.hostPersona'));

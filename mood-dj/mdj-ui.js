@@ -134,7 +134,7 @@ function styleTextUi(s) {
 function plainLabelUi(s) {
   if (!uiIsEnglish()) return plainLabel(s);
   if (!isAuto(s) && s.prompt && s.prompt.trim()) return s.prompt.trim();
-  return (isAuto(s) ? tr(autoLabel(s)) : styleTextUi(s)) + ' · ' + momentName(s.moment).toLowerCase();
+  return (isAuto(s) ? autoLabelEn(s) : styleTextUi(s)) + ' · ' + momentName(s.moment).toLowerCase();
 }
 function selLabelUi(s) {
   if (!uiIsEnglish()) return selLabel(s);

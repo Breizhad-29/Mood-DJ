@@ -244,7 +244,8 @@ const AUTO_TOOL = {
             energie: { type: 'integer', minimum: 1, maximum: 5, description: '1 très calme, 5 à fond' },
             annee: { type: 'integer' },
             style: { type: 'string', description: 'Famille du morceau : ' + AUTO_STYLES.join(', ') },
-            pourquoi: { type: 'string', description: "Une phrase courte : pourquoi ce titre à cet endroit (l'enchaînement, l'époque, l'humeur). Se comprend seule ; aucun fait incertain sur l'artiste." }
+            pourquoi: { type: 'string', description: "Une phrase courte : pourquoi ce titre à cet endroit (l'enchaînement, l'époque, l'humeur). Se comprend seule ; aucun fait incertain sur l'artiste." },
+            virage: { type: 'boolean', description: "Seulement quand un virage est demandé : true pour les titres du virage (le pont d'entrée compris), false pour le titre qui ramène au format et ceux qui suivent." }
           },
           required: ['artiste', 'titre', 'energie', 'pourquoi']
         }
@@ -271,6 +272,9 @@ function buildAutoPrompt(p) {
   const lib = Math.max(0, Math.min(100, Number(p.liberty) || 0));
   const lines = [];
   lines.push('FORMAT DE LA RADIO : « ' + q(p.format, 60) + ' ». ' + q(p.brief, 500));
+  // 2.49 : le sous-format précise le format (une époque, une langue, une couleur) : il passe avant sa description.
+  const sub = p.sub && typeof p.sub === 'object' ? p.sub : null;
+  if (sub && q(sub.name, 60) && q(sub.brief, 400)) lines.push('SOUS-FORMAT : « ' + q(sub.name, 60) + ' » : ' + q(sub.brief, 400) + '. Le sous-format passe avant la description du format.');
   lines.push(lib <= 0 ? 'Reste strictement dans ce format.'
     : lib <= 25 ? 'Reste dans ce format ; un écart voisin de temps en temps, pas plus.'
       : lib <= 50 ? "Le format est le fil de l'émission ; tu peux t'autoriser quelques écarts qui se tiennent."
@@ -290,7 +294,8 @@ function buildAutoPrompt(p) {
     lines.push("VIRAGE LANCÉ À L'ANTENNE" + (q(w.by, 40) ? ' par ' + q(w.by, 40) : '') + ' : « ' + q(w.cap, 120) + ' ».' + (q(w.idea, 200) ? ' Ce que les animateurs se disaient : ' + q(w.idea, 200) + '.' : '') +
       ' Ce bloc prend ce cap : le premier titre fait le pont depuis le dernier titre prévu (un morceau qui tient des deux mondes), ' +
       (stay >= count ? 'et tout le bloc reste dans ce cap.' : 'puis ' + stay + ' titre' + (stay > 1 ? 's' : '') + ' en tout dans ce cap, dont le pont ; ensuite un titre-pont ramène vers le format, et le bloc se termine dans le format.') +
-      ' Dans « pourquoi », le premier titre dit qu\'il ouvre ce virage' + (stay >= count ? '.' : ', et celui du retour dit qu\'on revient au format.'));
+      ' Dans « pourquoi », le premier titre dit qu\'il ouvre ce virage' + (stay >= count ? '.' : ', et celui du retour dit qu\'on revient au format.') +
+      (stay >= count ? ' Marque « virage » à true pour chaque titre.' : ' Marque « virage » à true pour ' + (stay > 1 ? 'ces ' + stay + ' titres' : 'ce titre') + ', et à false pour les suivants.'));
   }
   lines.push('Nombre de morceaux demandés : ' + count);
   const ex = (Array.isArray(p.exclude) ? p.exclude : []).map((x) => q(x, 120)).filter(Boolean).slice(-220);
@@ -321,7 +326,9 @@ async function programBlock(p) {
       energy: Math.max(1, Math.min(5, Math.round(Number(t.energie) || 3))),
       year: Number(t.annee) || 0,
       style: AUTO_STYLES.includes(String(t.style || '').toLowerCase().trim()) ? String(t.style).toLowerCase().trim() : '',
-      why: line(t.pourquoi, 220)
+      why: line(t.pourquoi, 220),
+      // 2.48.1 : les titres du virage, quand l'IA les marque (sinon, le panneau prend les premiers du bloc).
+      ...(typeof t.virage === 'boolean' ? { virage: t.virage } : {})
     }))
   };
 }
@@ -979,9 +986,10 @@ async function writeAnnouncement(p) {
   const g = p.guest;
   if (g && g.name) {
     const gn = String(g.name).slice(0, 30);
-    const gr = String(g.role || 'spécialiste').slice(0, 100);
-    const away = String(g.away || 'Sam').slice(0, 30);
     const fem = g.gender === 'femme';
+    // Un personnage sans rôle (2.50, créé par l'auditeur) : un habitué de la station, pas un « spécialiste ».
+    const gr = String(g.role || (g.cast ? (fem ? 'une habituée de la station' : 'un habitué de la station') : 'spécialiste')).slice(0, 120);
+    const away = String(g.away || 'Sam').slice(0, 30);
     const again = Number(g.visits) > 0 ? ' Ce n\'est pas sa première visite (' + (Number(g.visits) + 1) + 'e passage dans l\'émission) : un clin d\'œil à ses venues précédentes est bienvenu.' : '';
     const quirk = g.quirk ? ' Sa petite manie, à glisser une fois de temps en temps : ' + String(g.quirk).slice(0, 120) + '.' : '';
     const sure = ' ' + gn + " parle en vrai spécialiste mais ne dit que ce que la fiche ou une connaissance certaine permet : jamais de faux souvenir avec un vrai artiste (" +

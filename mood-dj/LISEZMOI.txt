@@ -1,5 +1,199 @@
-MOOD DJ POUR YOUTUBE MUSIC — version 2.48.0
+MOOD DJ POUR YOUTUBE MUSIC — version 2.50.0
 ============================================
+
+2.50.0 : LES PERSONNAGES DE L'ÉQUIPE ONT LEUR MENU
+Le constat
+- Les deux personnages qui passaient au micro avec Jeff & Laeti étaient
+  livrés avec l'équipe : quiconque la choisissait les voyait dans
+  l'onglet Animateurs, sans pouvoir les changer. Trop personnel pour
+  une extension distribuée.
+
+Le menu
+- Onglet Animateurs, carte « Personnages de l'équipe » : « Ajouter un
+  personnage », puis sa fiche, comme pour les animateurs :
+  · son prénom, et si c'est une femme ou un homme ;
+  · qui c'est, en quelques mots (« la serveuse du bar d'en face ») ;
+  · sa fiche : son caractère, sa façon de parler, ce qu'il garde pour
+    lui ;
+  · sa fréquence : Souvent (à peu près un passage d'invité sur deux),
+    Parfois (jamais deux fois en six heures), Rarement (jamais deux
+    fois en vingt heures) ;
+  · son temps au micro : Un moment (une ou deux interventions entre
+    son arrivée et son départ), ou Peu de temps (il arrive et repart) ;
+  · avec les voix Gemini, sa voix (« Tester » le fait arriver au micro)
+    et la direction de sa voix.
+- Une fiche dépliée à la fois. « Retirer ce personnage » s'annule d'un
+  clic pendant quelques secondes. Six personnages au plus par équipe.
+- Chaque équipe a les siens : ils sont gardés avec elle, et suivent
+  « Enregistrer comme nouvelle équipe ». « Remettre à neuf » une équipe
+  livrée retire les personnages qu'on lui a ajoutés (on peut annuler).
+- À l'antenne, rien ne change : ils passent sur le créneau du
+  spécialiste invité (environ six passages sur dix quand l'équipe en
+  a), une fois par émission au plus, sans fiche du titre, et rien ne
+  s'invente sur leur vie. Les animateurs les connaissent aussi hors de
+  leurs visites : leurs prénoms et leurs rôles sont ajoutés à l'univers
+  de la station quand il est envoyé à l'IA.
+- Un personnage sans rôle est présenté comme un habitué de la station.
+  L'IA l'aurait sinon pris pour un « spécialiste ».
+
+L'équipe Jeff & Laeti
+- Elle n'a plus de personnages, et son univers ne les nomme plus. Un
+  univers que tu n'as pas retouché est mis à jour, et un message le dit.
+- Ceux qui les avaient les gardent : ils sont recopiés une fois dans
+  l'équipe qui les avait (à l'antenne ou rangée), avec leurs fiches,
+  leurs voix, leur fréquence et le compte de leurs visites. Un message
+  le dit. Ils se modifient maintenant comme les autres.
+
+Le journal technique
+- Après « Télécharger » ou « Copier », le message dit d'envoyer le
+  journal par mail en racontant ce qui s'est passé, comme la rubrique
+  des Réglages.
+
+Vérifications
+- 5 nouveaux tests (205 en tout) : le menu, la recopie, l'univers
+  livré, le passage à l'antenne d'un personnage créé dans le menu,
+  l'écran. Sans le changement, les cinq échouent. Les tests d'avant sur
+  les personnages tournent avec ceux d'une installation qui les a
+  gardés.
+- Écran vérifié dans un navigateur de test, en pleine page, thème clair
+  et sombre, français et anglais : la recopie au démarrage, la carte
+  remplie, une fiche dépliée, et la carte vide d'une équipe neuve.
+- Non vérifié : dans Chrome, sur YouTube Music.
+
+2.49.0 : LES SOUS-FORMATS DE LA RADIO AUTOMATIQUE
+Le constat
+- Journal du 29 novembre : une heure et demie de radio « Généraliste »
+  à l'heure du déjeuner. Sur 26 titres, 14 dataient des années 60 et
+  17 d'avant 1972 ; aucun des années 90 ni des années 2020. La consigne
+  du format disait « toutes époques, des années 60 à aujourd'hui », avec
+  « des titres que tout le monde connaît » : l'IA en a fait une radio
+  nostalgie. Les deux envies de virage (bossa nova, yéyé) sont aussi
+  parties vers les années 60.
+
+Les sous-formats
+- Onglet Ambiance, sous le format : une rangée « Sous-format », comme
+  les sous-styles d'un style. Chaque format en a quatre, le premier
+  étant celui d'office :
+  · Généraliste : D'aujourd'hui, Depuis 2000, Depuis 1980, Toutes
+    époques.
+  · Tubes de toujours : Toutes décennies, Tubes français, Tubes
+    internationaux, Depuis 2000.
+  · Rock : Tout le rock, Classic rock, Rock d'aujourd'hui, Rock
+    français.
+  · Classiques 60-80 : Les trois décennies, 1960-1969, 1970-1979,
+    1980-1989.
+  · Génération 80-2000 : Les trois décennies, 1980-1989, 1990-1999,
+    2000-2009.
+  · Rap et R&B : Tout le rap et R&B, Rap français, Rap US, Plutôt R&B.
+  · Électro et dance : Toute l'électro, House et french touch, Dance,
+    Techno et synthwave.
+  · Jazz et soul : Jazz et soul, Jazz, Soul et funk, Néo-soul.
+  · Classique : Toutes époques, Baroque, Classique et romantique,
+    Piano.
+  · Chill : Tout le chill, Lo-fi et downtempo, Folk douce, Planant.
+  · Chanson française : Toutes époques, Les grands classiques, Variété,
+    Nouvelle scène.
+  · Indé et découvertes : Tout l'indé, Rock indé, Pop et folk indé,
+    Électro indé.
+- Généraliste change : d'office, « D'aujourd'hui » passe des titres des
+  dernières années (la plupart sortis depuis 2018, jusqu'aux plus
+  récents que l'IA connaît, et quelques succès des années 2010), rien
+  d'avant 2010. « Toutes époques » garde le mélange d'avant.
+- Le sous-format est envoyé à l'IA avec le format, et il passe avant la
+  description du format. Les animateurs le reçoivent aussi
+  (« Généraliste · D'aujourd'hui ») : leurs envies de virage savent de
+  quelle époque part la radio.
+- Le nom de la radio le montre quand ce n'est pas celui d'office :
+  « Radio généraliste · Toutes époques », « Radio rock · Rock
+  français ». « Radio généraliste » seul, c'est « D'aujourd'hui ».
+- Il s'enregistre avec l'ambiance, se reprend depuis l'historique et se
+  programme dans la grille. Pendant une émission, en changer passe par
+  « Mettre à jour l'ambiance », comme changer de format.
+- Sans clé, ou si l'IA ne répond plus, le catalogue intégré suit aussi
+  le sous-format quand il le peut : ses époques (« D'aujourd'hui » :
+  rien d'avant 2010), ses sous-styles (« Rap français »), son style
+  (« Jazz », « Rock indé »).
+
+Après la mise à jour
+- Une radio généraliste enregistrée avant la 2.49 (Mes ambiances,
+  grille, historique) prend « D'aujourd'hui ». Pour retrouver le mélange
+  d'avant, choisis « Toutes époques ». Les autres formats partent de
+  leur premier sous-format, qui ne restreint rien : rien ne change pour
+  eux.
+
+Vérifications
+- 5 nouveaux tests (200 en tout) : les sous-formats des douze formats
+  (noms, descriptions, consignes, traductions, catalogue de secours),
+  l'ambiance et l'historique, les consignes de l'IA et des animateurs,
+  le nom de la radio en français et en anglais, l'écran.
+- Écran vérifié dans un navigateur de test, en panneau latéral et en
+  pleine page (le sous-format a sa colonne entre le format et le
+  moment), thème clair et sombre, français et anglais.
+- Non vérifié : dans Chrome, sur YouTube Music. En particulier, je n'ai
+  pas écouté ce que l'IA programme avec « D'aujourd'hui » (sa
+  connaissance s'arrête à la date de son entraînement).
+
+2.48.1 : TROIS CORRECTIONS D'APRÈS LE JOURNAL DU 29 NOVEMBRE
+Le journal : une heure de radio automatique (13 h 28 à 14 h 27, format
+Généraliste, liberté « Quelques envies », 17 titres).
+
+Le fondu enchaîné réel
+- Il a échoué aux 14 transitions de l'heure (47 essais sur 47 dans tout
+  le journal, depuis le 26 novembre), toujours de la même façon : le
+  second lecteur joue en muet, le son s'ouvre, puis il s'arrête. Le
+  fondu habituel a pris le relais à chaque fois.
+- La pause d'une demi-heure après trois échecs de suite (2.43.1)
+  n'arrivait jamais. Juste après l'ouverture du son, le second lecteur
+  dit encore « lecture » : ce premier instant remettait le compteur
+  d'échecs à zéro, et le journal notait « échec 1 » à chaque titre.
+  Maintenant, le compteur ne repart à zéro que quand le son a tenu deux
+  secondes. Au troisième échec, plus de second lecteur pendant
+  30 minutes : la petite fenêtre en bas à gauche ne revient plus à
+  chaque titre.
+- Mood DJ s'abonne maintenant aux évènements du lecteur intégré :
+  changements d'état, erreurs, et blocage de la lecture par le
+  navigateur (YouTube le signale). Avant, il ne les recevait pas : le
+  détail du journal n'en montrait aucun, et un titre non intégrable
+  passait inaperçu. Quand le lecteur signale le blocage, l'essai
+  s'arrête tout de suite, sans relance inutile.
+- Le journal dit ce que la page sait du refus, au lieu de supposer
+  « aucun clic sur la page » : la page a-t-elle reçu un clic, donne-t-elle
+  au lecteur intégré le droit de jouer avec le son, le blocage a-t-il
+  été signalé, l'onglet était-il caché. Le 29, l'émission avait été
+  lancée d'un clic dans le panneau : la supposition était fausse. La
+  vraie cause reste à trouver ; le prochain journal la dira.
+- Un second lecteur resté muet n'est plus pris pour bon : le son lui est
+  redemandé à chaque relance.
+
+Les choix des animateurs pendant un virage
+- À 13 h 59, juste quand la bossa nova promise par Jeff commençait, il a
+  choisi « Nightcall » de Kavinsky. Glissé après les titres verrouillés,
+  le titre est tombé entre les deux « Mas Que Nada » et « Aquele
+  Abraço ».
+- Maintenant, pendant un virage (de l'envie dite à l'antenne jusqu'au
+  dernier titre du virage), aucun animateur ne choisit de titre ; leurs
+  choix reviennent juste après. Un choix encore en recherche au moment
+  où l'envie est dite est écarté, et le journal le note.
+- Pour savoir où le virage finit, ses titres sont marqués : l'IA dit
+  lesquels en font partie (pont d'entrée compris). Si elle ne le dit
+  pas, ce sont les premiers du bloc, autant que le cran de liberté en
+  demande.
+
+Le journal technique
+- Chaque titre programmé y figure avec sa raison, et ceux du virage
+  sont marqués [virage] : on voit où l'IA place le retour au format.
+  Le 29, elle avait programmé cinq titres brésiliens pour un virage
+  qui en demandait trois.
+- Un titre de l'IA introuvable sur YouTube Music est noté (« titre
+  introuvable sur YouTube Music, écarté »). Avant, il disparaissait sans
+  trace. Le 29, les 19 titres cherchés ont tous été trouvés.
+
+Vérifications
+- 9 nouveaux tests (195 en tout), dont le scénario exact du journal :
+  sans les corrections, les neuf échouent.
+- Non vérifié : dans Chrome, sur YouTube Music. En particulier, je ne
+  sais pas encore pourquoi le navigateur refuse le son du second
+  lecteur ; le prochain journal devrait le dire.
 
 2.48.0 : LA RADIO AUTOMATIQUE
 Le principe
@@ -212,8 +406,8 @@ Vérifié
 - Le contrôle rejoué sur les 55 vrais textes du 28/11 : il y relève les
   débuts de rubrique identiques, pas les textes simplement voisins.
 - 140 tests, et la simulation de 500 émissions.
-- Pas essayé avec Claude pour les textes (pas de clé ici), ni dans
-  Chrome sur YouTube Music.
+- Pas essayé avec Claude pour les textes, ni dans Chrome sur YouTube
+  Music.
 
 2.45.1 : LES NOMS À L'ANTENNE
 - Les animateurs ne récitent plus les crédits. L'artiste du titre lancé
@@ -235,8 +429,8 @@ Vérifié
   consignes d'avant puis d'après (12 textes à chaque fois, écrits par
   Gemini) : 13 noms en trop avant, 3 après. Les trois qui restent sont
   le nom d'une musicienne dont l'histoire est le sujet, dit une fois.
-- Pas essayé avec Claude pour les textes (pas de clé ici), ni dans
-  Chrome sur YouTube Music.
+- Pas essayé avec Claude pour les textes, ni dans Chrome sur YouTube
+  Music.
 
 2.45.0 : L'ÉMISSION SE RÈGLE EN POURCENTAGES
 De quoi ils parlent
@@ -2031,7 +2225,7 @@ NOUVEAU DANS LA 1.9
   Mood DJ (titres, enchaînements, annonces, voix, fondus, réactions de
   YouTube Music, erreurs). Quand un souci arrive, clique sur « Signaler un
   souci » (Réglages, onglet En cours ou télécommande), puis « Télécharger »
-  et joins le fichier dans la conversation avec Claude. Il garde les 4 000
+  et envoie le fichier en racontant ce qui s'est passé. Il garde les 4 000
   derniers évènements dans ce navigateur, sans aucune clé API.
 - Voix, jingles et fond sonore suivent maintenant le volume de YouTube
   Music (et sa coupure du son). Avant, ils sortaient toujours à pleine

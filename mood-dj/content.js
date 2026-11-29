@@ -10,6 +10,8 @@ async function init() {
   mountUi();
   // 2.44 : les réglages sont rattachés à une équipe ; les textes d'une équipe livrée sont mis à jour (une seule fois).
   try { migrateTeams(); } catch (e) { dlog('session', 'équipes : ' + e.message); }
+  // 2.50 : les personnages d'une équipe livrée sont recopiés dans l'équipe qui les avait (une seule fois).
+  try { migrateCast(); } catch (e) { dlog('session', 'personnages : ' + e.message); }
   // 2.47 : les réglages de l'émission sont rattachés à une formule (celle qui leur correspond, sinon « Ma formule »).
   // Qui avait déjà ses réglages apprend une fois où ils sont passés.
   try {
