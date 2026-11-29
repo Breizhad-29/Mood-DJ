@@ -1,0 +1,2278 @@
+MOOD DJ POUR YOUTUBE MUSIC — version 2.48.0
+============================================
+
+2.48.0 : LA RADIO AUTOMATIQUE
+Le principe
+- Onglet Ambiance, tout en haut : l'interrupteur « Radio automatique ».
+  Tu choisis un format, tu lances : les animateurs font toute la
+  programmation.
+- Avec une clé Claude ou Gemini, l'IA choisit les titres DANS L'ORDRE
+  de passage, par blocs d'une dizaine, comme une vraie radio, sans
+  passer par le catalogue intégré. Chaque titre est quand même cherché
+  sur YouTube Music avant de passer : un titre introuvable est écarté.
+- Douze formats : Généraliste, Tubes de toujours, Rock, Classiques
+  60-80, Génération 80-2000, Rap et R&B, Électro et dance, Jazz et
+  soul, Classique, Chill, Chanson française, Indé et découvertes.
+- Le format remplace le style, le sous-style, l'humeur, l'époque et la
+  description. Le moment, l'énergie, la courbe d'énergie et la durée
+  restent ceux de l'onglet.
+
+Les animateurs programment
+- Chaque titre arrive avec la raison de sa place. Les animateurs la
+  reçoivent et parlent du titre comme de leur choix (« j'avais envie de
+  vous embarquer en virée nocturne avec… »). Elle s'affiche au survol
+  du titre dans « À suivre ».
+- L'IA sait ce qui est passé dans tes émissions des trois dernières
+  semaines : elle ne revient pas toujours vers les mêmes grands tubes.
+
+Les envies de virage
+- Curseur « Liberté des animateurs », cinq crans : Format strict,
+  Sages, Quelques envies, Joueurs, Carte blanche.
+- De temps en temps, une conversation donne à un animateur l'envie de
+  changer de cap (« allez, après ça on part en Jamaïque »). Il le dit à
+  l'antenne ; la musique suit deux ou trois titres plus tard, parce que
+  les titres déjà annoncés restent.
+- Le virage commence par un titre qui tient des deux mondes, reste
+  quelques titres dans le nouveau cap (2, 3 ou 5 selon le cran ; à
+  « Carte blanche », jusqu'à la prochaine envie), puis un titre-pont
+  ramène au format.
+- À l'arrivée du virage, les animateurs le rappellent comme une
+  promesse tenue. « En cours » affiche le virage prévu et qui l'a
+  voulu ; « Changer maintenant » l'avance.
+- Une envie ne naît que d'une conversation (discussion sur la musique
+  ou bavardage) : jamais pendant un invité, une dédicace ou un jeu, ni
+  quand un autre virage est en route. Pas plus d'une envie tous les 6 à
+  13 titres, selon le cran. À « Format strict », jamais.
+- Il faut le mode radio et les textes écrits par l'IA. Sans eux, la
+  programmation reste automatique, sans envie de virage.
+
+Le reste
+- Sans clé, ou si l'IA ne répond plus deux fois de suite, le catalogue
+  intégré prend le relais, dans le style du format, et un message le
+  dit.
+- Une radio automatique s'enregistre dans « Mes ambiances » (format et
+  liberté compris), se programme dans la grille et se reprend depuis
+  l'historique.
+- Changer de format pendant l'émission passe par « Mettre à jour
+  l'ambiance » ; le curseur de liberté s'applique tout de suite.
+- « Regénérer la suite » demande un nouveau bloc.
+- Les blocs comptent dans le plafond d'appels par heure (un appel par
+  bloc, soit deux ou trois par heure).
+
+Limites connues
+- Pas de format « tubes du moment » : la connaissance de l'IA s'arrête
+  à la date de son entraînement.
+- Un virage n'est pas immédiat : il arrive après les titres déjà
+  annoncés. Quand un animateur lance une envie, le bloc préparé
+  d'avance est abandonné (un appel perdu).
+- Musique classique : les œuvres sont plus difficiles à retrouver sur
+  YouTube Music que les chansons (titres écrits de plusieurs façons).
+
+Vérifications
+- 160 tests automatiques (11 nouveaux : formats, liberté, ambiance,
+  blocs, file d'attente et repli, envies, virage, consignes de l'IA,
+  ligne cachée, fil complet, écran).
+- Essais réels avec Gemini, par le vrai chemin de l'extension : un bloc
+  arrive en 7 à 10 secondes. 44 titres demandés (généraliste, virage
+  rock vers reggae, classique, chanson française) : 41 retrouvés dans
+  la base MusicBrainz, les 3 manquants étant de vraies œuvres
+  classiques que ma recherche stricte n'a pas reconnues.
+- Essai réel d'une émission : la raison du titre reprise avec leurs
+  mots, une envie lancée par une animatrice avec sa ligne cachée, le
+  bloc suivant qui prend le virage (pont, cinq titres, retour), et
+  l'annonce du virage à son arrivée.
+- Écran vérifié dans un navigateur de test, en panneau latéral et en
+  pleine page, thème clair et sombre, français et anglais.
+- Non vérifié : dans Chrome, sur YouTube Music. En particulier, je n'ai
+  pas pu mesurer combien de titres proposés par l'IA y sont introuvables.
+
+2.47.0 : LES FORMULES D'ÉMISSION, ET UN ONGLET « ÉMISSION »
+Les formules
+- Une formule, c'est une façon de mener l'émission, gardée sous un nom.
+  Quatre sont livrées :
+  · Équilibrée (celle d'une installation neuve) : un titre sur trois, un
+    peu de tout.
+  · Culture musicale : à chaque titre, avec le programme et la
+    chronique, beaucoup d'anecdotes, un spécialiste toutes les
+    45 minutes environ.
+  · Bande de copains : à chaque titre, sans programme ; ils discutent,
+    se chambrent, jouent, et choisissent plus souvent leurs titres.
+  · Sobre : un titre sur trois, sans pause, sans invité, sans bruitage ;
+    ils présentent et laissent la musique.
+- Une formule garde : la fréquence des interventions, le rythme naturel,
+  le programme, les interludes, la répartition « De quoi ils parlent »,
+  le spécialiste invité, le choix des animateurs, les émotions, les
+  bruitages, le chant, les jingles, le fond sonore et l'habillage.
+- Elle ne garde pas : ton prénom, ta ville, la grille des émissions (les
+  mêmes pour toutes), ni l'équipe à l'antenne (un choix à part, onglet
+  Animateurs).
+- Tout ce que tu changes est gardé avec la formule à l'antenne. Tu en
+  choisis une autre, tu reviens : tu la retrouves comme tu l'avais
+  laissée. Chaque changement s'annule d'un clic pendant quelques
+  secondes.
+- « Enregistrer comme nouvelle formule » garde les réglages du moment
+  sous un nom à toi (40 au plus). « Remettre à neuf » apparaît quand une
+  formule livrée a été retouchée. « Supprimer cette formule » retire une
+  des tiennes.
+- Les quatre « répartitions toutes prêtes » de la 2.45 portaient déjà
+  ces noms : elles sont devenues les formules, et ne sont plus au-dessus
+  des curseurs.
+
+Une ambiance retient sa formule
+- Enregistrer une ambiance retient aussi la formule du moment (pas
+  l'équipe). La recharger ramène cette formule ; le message propose
+  « Garder ma formule » si tu préfères rester sur la tienne.
+- Pareil pour « Reprendre cette ambiance » dans l'historique, et pour
+  une émission de la grille qui utilise une de tes ambiances.
+- Une ambiance enregistrée avant la 2.47 n'a pas de formule : la formule
+  du moment est gardée. Si la formule d'une ambiance a été supprimée,
+  le message le dit et rien ne change.
+
+Les onglets
+- Cinq onglets : Ambiance, En cours, Animateurs, Émission, Réglages.
+- « Émission » sort des Réglages : la formule en tête, puis ses réglages
+  (quand ils parlent, de quoi, qui passe au studio, l'habillage, le
+  choix des animateurs) et la grille des émissions.
+- « Historique » se range dans « En cours » : un bouton « En direct /
+  Historique » en haut de l'onglet. Chaque émission y note sa formule.
+  Lancer une émission montre le direct.
+- Les Réglages n'ont plus que quatre rubriques : Son, Clés API, Lecture
+  et bibliothèque, Général.
+- Onglet Ambiance, bloc « L'émission » : le mode radio, l'équipe à
+  l'antenne et la formule, avec un résumé en une ligne (« Ils parlent à
+  chaque titre · anecdotes 40 %, discussions 30 % · un invité toutes les
+  30 min environ »). Les trois choix avant de lancer, au même endroit.
+
+Après la mise à jour
+- Aucun réglage ne change. Tes réglages de l'émission sont rattachés à
+  la formule livrée qui leur correspond ; sinon ils sont gardés sous une
+  formule « Ma formule ». Un message le dit une fois.
+- Les formules partent dans la sauvegarde.
+
+Vérifications
+- 149 tests automatiques (9 nouveaux : menu des formules, changement et
+  retour, remise à neuf, formules de l'auditeur, mise à jour, ambiance
+  et formule, historique, écran, résumé en une ligne).
+- Simulation de 300 émissions (12 000 titres) : aucune anomalie.
+- Écran vérifié dans un navigateur de test, en panneau latéral et en
+  pleine page, thème clair et sombre, français et anglais.
+- Non vérifié : dans Chrome, sur YouTube Music.
+
+2.46.0 : LE JOURNAL D'ANTENNE, POUR NE PLUS SE RÉPÉTER
+Le journal
+- Chaque intervention écrite par l'IA laisse une ligne : de quoi les
+  animateurs ont parlé, et l'idée ou la chute. C'est l'IA qui l'écrit
+  avec son texte (une ligne cachée, jamais lue à l'antenne), sans appel
+  de plus. À défaut, la première phrase du texte est retenue.
+- Ces lignes sont gardées 30 jours, d'une émission à l'autre. Avant, les
+  textes n'étaient retenus que le temps de l'émission : au début de la
+  suivante, les animateurs ne savaient plus ce qu'ils avaient dit la
+  veille.
+- Avant chaque texte, l'IA reçoit tout ce qui a été dit dans l'émission
+  en cours, et, des émissions passées, seulement ce qui touche le même
+  artiste, le même titre, le même style, le même type de conversation ou
+  la même rubrique.
+- Un seul journal : ce que tu as entendu, quelle que soit l'équipe à
+  l'antenne (elle est notée sur chaque ligne).
+- Onglet Historique : ouvre une émission pour lire « Ce qui a été dit ».
+  « Oublier ce qui a été dit » efface les lignes d'une émission,
+  « Effacer le journal d'antenne » efface tout ; les deux s'annulent.
+  Le journal part dans la sauvegarde.
+
+Trois règles tenues par Mood DJ
+- Éphéméride : un fait déjà proposé ne l'est plus jamais (trois faits au
+  plus sont montrés à l'IA, et notés quand l'intervention passe). Dans
+  le journal technique du 28/11, le même fait était passé deux fois le
+  même jour.
+- Même artiste : pas une anecdote de plus sur lui avant 45 minutes (15
+  quand l'émission tourne autour de lui). Un autre contenu prend la
+  place, selon ta répartition.
+- Rubriques : leur nom n'ouvre plus l'intervention qu'une fois sur
+  trois. Dans le même journal, 7 interventions sur 55 commençaient par
+  « Vrai ou faux » et 6 par « La minute culture ».
+
+Le contrôle après écriture
+- Chaque texte est comparé aux précédents, sur l'ordinateur, sans appel
+  d'IA : mêmes trois premiers mots, formule reprise mot pour mot, ou
+  même contenu. Les titres, les artistes et les prénoms ne comptent pas.
+- S'il est trop proche et qu'il reste au moins vingt secondes avant
+  l'antenne, une seule réécriture est demandée, en citant ce qui se
+  répétait. Sinon, ou si elle échoue, la première version passe.
+- Le journal technique note chaque réécriture et sa raison.
+
+Corrigé au passage
+- Trouvé par la simulation : quand une anecdote devait laisser sa place
+  sur un titre dédicacé, une conversation libre remplaçait la dédicace.
+  L'intervention garde maintenant sa structure.
+
+Vérifié
+- Essai réel, deux émissions de suite écrites par Gemini : 8 lignes de
+  carnet sur 8 écrites par l'IA ; la seconde fois, une autre histoire
+  sur le même artiste ; la règle des 45 minutes a joué.
+- Le contrôle rejoué sur les 55 vrais textes du 28/11 : il y relève les
+  débuts de rubrique identiques, pas les textes simplement voisins.
+- 140 tests, et la simulation de 500 émissions.
+- Pas essayé avec Claude pour les textes (pas de clé ici), ni dans
+  Chrome sur YouTube Music.
+
+2.45.1 : LES NOMS À L'ANTENNE
+- Les animateurs ne récitent plus les crédits. L'artiste du titre lancé
+  est nommé une fois tel qu'il est écrit, puis par son nom d'usage ; un
+  artiste très connu n'a plus son prénom à chaque phrase, et jamais son
+  nom d'état civil.
+- L'entourage est désigné par son rôle, sans son nom : « son
+  producteur », « son manager », « le patron de son label », « un
+  musicien de studio ». Un membre du groupe n'est nommé que s'il est le
+  sujet de l'histoire, et une seule fois. La maison de disques peut être
+  nommée.
+- De temps en temps, un nom de plus est permis (un producteur, un patron
+  de label) quand cette personne est au cœur de l'histoire : environ une
+  intervention sur cinq, jamais deux fois de suite. C'est Mood DJ qui le
+  décide, et le journal le note (« nom_de_plus »).
+- Un vrai ou faux peut toujours porter sur un crédit : la personne est
+  alors le sujet de la question.
+- Essai sur de vrais textes, mêmes fiches pleines de crédits, avec les
+  consignes d'avant puis d'après (12 textes à chaque fois, écrits par
+  Gemini) : 13 noms en trop avant, 3 après. Les trois qui restent sont
+  le nom d'une musicienne dont l'histoire est le sujet, dit une fois.
+- Pas essayé avec Claude pour les textes (pas de clé ici), ni dans
+  Chrome sur YouTube Music.
+
+2.45.0 : L'ÉMISSION SE RÈGLE EN POURCENTAGES
+De quoi ils parlent
+- Quatre réglages pilotaient le même tirage et se recouvraient :
+  « Anecdotes », « Bavardage et discussions », le curseur « Musique ou
+  bavardage » et « Jeux entre les animateurs ». Une seule répartition
+  les remplace : cinq parts qui font toujours 100 %.
+  · Présentation des titres : ils annoncent ce qui arrive (le programme
+    à son ouverture, une annonce simple ailleurs).
+  · Anecdotes : une histoire vraie, tirée des fiches.
+  · Discussions sur la musique : chambrage, désaccord, devinette, défi,
+    note sur dix.
+  · Jeux : le vrai ou faux.
+  · Bavardage hors musique : la vie du studio, un débat absurde, un « tu
+    préfères », un mini-jeu.
+- Bouge un curseur : les autres s'ajustent en gardant leurs proportions,
+  et le total reste à 100 %. Une ligne dit ce que ça donne « sur 20
+  interventions ». Quatre répartitions toutes prêtes : Équilibrée,
+  Culture musicale, Bande de copains, Sobre.
+- Une part à 0 % ne passe jamais à l'antenne. L'accueil, les invités,
+  les dédicaces, les réponses de jeu, les choix d'animateur et les
+  changements d'ambiance gardent leur forme.
+- Tes anciens réglages sont convertis une fois, en la répartition qu'ils
+  donnaient vraiment à l'antenne. Un message le dit au premier lancement.
+
+Ce que la conversion corrige
+- Recherche de conflits entre les réglages de l'émission : 500 émissions
+  de 60 titres simulées avec le vrai code, sur des réglages tirés au
+  hasard. Tout tenait, sauf un point : avec « Bavardage et discussions »
+  sur « Jamais », une anecdote sans fiche devenait quand même une
+  conversation (7 interventions sur 100 dans la simulation).
+- Maintenant, sans fiche fiable, la part de l'anecdote ou du jeu revient
+  aux contenus qui n'en demandent pas (titres, discussions, bavardage),
+  dans leurs proportions ; si la répartition n'en veut aucun, c'est une
+  simple présentation du titre.
+- Deux recouvrements disparaissent avec les anciens réglages :
+  « Anecdotes » ne changeait rien avec le programme tant que le bavardage
+  était sur « Jamais » ; et sans programme, « Jamais » n'empêchait ni les
+  débats ni les jeux.
+- Même simulation refaite après le changement : aucune anomalie sur 500
+  émissions (30 000 titres).
+
+Des curseurs chiffrés à la place des crans
+- Interludes : la part des titres précédés d'une vraie pause, de 0 à
+  50 % (avant : Jamais, Parfois, Souvent). Avec le cycle du programme en
+  « À chaque titre », « Parfois » et « Souvent » revenaient au même : un
+  seul interrupteur les remplace, « La chronique en vraie pause ».
+- Le choix des animateurs : la part des titres, de 0 à 30 %.
+- L'univers de la station (onglet Animateurs) : la part des pauses et des
+  conversations qui y font allusion, de 0 à 60 % ; à partir de 50 %,
+  aussi par-dessus les intros.
+- Spécialiste invité : de « Jamais » à « toutes les 20 minutes ». Ce
+  n'est pas un pourcentage : un invité reste plusieurs interventions, et
+  son retour dépend de l'heure, pas du nombre de titres.
+- Les anciens crans restent compris (sauvegarde, équipe enregistrée) :
+  rien n'est perdu à l'import.
+- Restent des choix, pas des dosages : la fréquence des interventions,
+  le moment de l'annonce, les émotions, l'habillage sonore.
+
+L'écran
+- Réglages › L'émission est rangé en quatre blocs : Quand ils parlent,
+  De quoi ils parlent, Qui passe au studio, Habillage et écoute.
+- « Rythme naturel » devient un interrupteur.
+- Dans le journal, chaque intervention note sa catégorie, et le
+  lancement d'une émission note la répartition et les dosages.
+
+À savoir
+- Vérifié par 130 tests automatiques, la simulation, et un vrai
+  navigateur (thème clair et sombre, français et anglais). Pas essayé
+  dans Chrome sur YouTube Music, et rien n'a été écouté.
+- Un invité reste « deux ou trois interventions » : en « Un titre sur
+  trois » ou « Seulement quand l'ambiance change », cela fait beaucoup
+  de titres (jusqu'à 23 dans la simulation). Ce n'est pas nouveau, et ce
+  n'est pas changé.
+
+2.44.0 : UN ONGLET ANIMATEURS, DES ÉQUIPES, UN THÈME CLAIR
+Le rangement
+- Cinq onglets : Ambiance, En cours, Animateurs, Historique, Réglages.
+  « Animateurs » sort des Réglages et devient un onglet. « Son » fait le
+  chemin inverse : c'est maintenant une rubrique des Réglages.
+- Réglages : cinq rubriques au lieu de sept. L'émission (avec la grille
+  des émissions et le choix des animateurs), Son, Clés API, Lecture et
+  bibliothèque, Général (thème, langue de l'interface, journal,
+  sauvegarde, à propos).
+- Dans le panneau latéral, les Réglages étaient une seule colonne de 25
+  cartes. Ils ont maintenant le même menu de rubriques qu'en pleine page,
+  en haut, sous forme de pastilles.
+- Un message explique une fois le nouveau rangement à ceux qui
+  utilisaient déjà l'extension.
+
+Les équipes d'animateurs
+- En tête de l'onglet Animateurs, un menu déroulant « Équipe à
+  l'antenne » : Mood DJ (l'équipe de la maison, sans personnalisation),
+  Jeff & Laeti (avec leur relation, leur univers, leurs voix et leurs
+  deux personnages), puis « Mes équipes », celles que tu as enregistrées.
+- Choisir une équipe affiche tous ses réglages dans l'onglet. Chaque
+  équipe garde ses animateurs, leur relation, son univers, ses voix et
+  ses souvenirs : quand on la quitte, elle est rangée telle quelle, et on
+  la retrouve comme on l'avait laissée. « Annuler » remet l'équipe
+  d'avant.
+- « Enregistrer comme nouvelle équipe » garde l'état du moment sous un
+  nom à toi (40 équipes au plus). « Remettre à neuf » rend à une équipe
+  livrée ses fiches d'origine. « Supprimer cette équipe » retire une des
+  tiennes.
+- Les personnages d'une équipe ont leur carte dans l'onglet Animateurs
+  (interrupteur et bouton Tester). Une équipe enregistrée à partir d'une
+  équipe livrée garde ses personnages.
+- En dehors de ce menu, plus rien dans l'extension ne nomme les
+  animateurs ni les personnages d'une équipe livrée : ni les réglages, ni
+  les messages, ni les traductions. Ils ne sont écrits que dans un
+  fichier (mdj-equipes.js), et un test le vérifie.
+- Au premier lancement, tes réglages sont rattachés à une équipe : celle
+  de la maison si rien n'avait été renommé, l'équipe livrée si c'étaient
+  ses animateurs (même inversés), sinon une équipe à toi, créée au nom de
+  tes animateurs avec leurs fiches et leurs souvenirs.
+- Les animateurs et univers enregistrés un par un avant cette version
+  restent là (« Animateurs enregistrés », « Univers enregistrés ») pour
+  être repris ; on enregistre désormais par équipe. Les équipes sont dans
+  la sauvegarde.
+
+Le thème
+- Thème clair et thème sombre, aux couleurs de YouTube : fonds blanc ou
+  presque noir, commandes grises, texte presque noir ou presque blanc, et
+  le rouge pour les repères (logo, bouton principal, onglet choisi,
+  interrupteurs, curseurs). Ce qui est choisi dans une liste passe en
+  clair sur sombre ou en sombre sur clair, comme les filtres de YouTube.
+- Réglages › Général › Apparence : Automatique (suit l'ordinateur),
+  Clair ou Sombre. La page des clés, les mentions légales et la
+  télécommande suivent le même choix.
+- Toutes les couleurs passent par des variables (118 couleurs écrites en
+  dur avant, aucune maintenant hors des deux palettes) : l'ancien aspect
+  « verre brillant » laisse la place à des aplats.
+
+Vérifié
+- Dans un vrai navigateur (Chromium), en français et en anglais, en
+  pleine page et en panneau latéral, dans les deux thèmes : tous les
+  écrans s'affichent sans erreur ; le menu des équipes a été manipulé
+  comme le ferait un auditeur (choisir, personnaliser, enregistrer,
+  revenir, supprimer, annuler). Rien n'a été essayé dans Chrome sur
+  YouTube Music.
+- 8 nouveaux tests (120 en tout).
+
+2.43.1 : TROIS CORRECTIONS D'APRÈS LE JOURNAL DU 28 NOVEMBRE
+- Interlude coupé à l'arrivée d'un invité. À 15 h 52, l'heure d'Arthur
+  est arrivée à 9 secondes de la fin d'un titre. La vérification de
+  l'annonce déjà prête prévoyait l'invité au passage, et la déclarait
+  donc périmée : texte et voix jetés, annonce refaite trop tard,
+  20 secondes d'attente puis la musique sans rien. Le journal contient
+  trois invités prévus, et trois annonces jetées de cette façon.
+  Maintenant, vérifier ne prévoit plus personne : l'annonce prête passe,
+  et l'invité est prévu à la préparation suivante.
+- Humeur du jour. Elle était envoyée à l'IA à chaque intervention et
+  ressortait dans presque toutes : « rêveuse, un peu dans la lune » dans
+  10 interventions sur 11 (« je flotte un peu », « dans les nuages »,
+  « redescendre de la lune »). Elle est maintenant donnée à l'intro,
+  puis moins de trois fois sur dix, jamais deux interventions de suite.
+- Fondu enchaîné. Dans les deux journaux reçus, il échoue à chaque titre
+  (64 essais, 64 échecs, dont 45 « lecture avec le son refusée par le
+  navigateur »). La cause n'est pas encore connue. Deux changements :
+  le journal note ce que le second lecteur a vraiment fait (ses états, à
+  quel moment, muet ou non), pour la trouver ; et après trois échecs de
+  suite, le second lecteur n'est plus ouvert pendant une demi-heure
+  (fondu habituel), au lieu de recharger le titre pour rien à chaque fin
+  de morceau.
+- Rien n'a été écouté dans Chrome sur YouTube Music.
+- 4 nouveaux tests (112 en tout).
+
+2.43.0 : TICKETMASTER RETIRÉ, LES CONCERTS PAR LA RECHERCHE GOOGLE DE GEMINI
+- Ticketmaster est retiré de l'extension : il n'était plus possible
+  d'obtenir une clé sur son portail développeur. Sa clé n'est plus
+  demandée nulle part, la permission d'accès à son site est retirée, et
+  une clé déjà enregistrée est effacée du navigateur (un message le dit
+  une fois).
+- À la place : les prochaines dates d'un artiste viennent d'une recherche
+  Google faite par Gemini, avec la clé Gemini déjà enregistrée. Aucune
+  autre clé à créer.
+- Réglages › Clés API › Concerts › « Prochains concerts » : éteint
+  d'office, parce que Google peut facturer ces recherches. Le bouton
+  « Tester » lance une vraie recherche et dit si ta clé y a droit.
+- Mesuré sur 30 artistes, deux passages chacun : 5 secondes en moyenne ;
+  11 artistes avec des dates ; 24 réponses sur 30 identiques d'un passage
+  à l'autre. Sans l'outil de recherche, le modèle répond « aucune » aux 7
+  artistes essayés : il n'invente pas de mémoire. Deux dates recoupées sur
+  Wikipédia (Indochine, la série d'Orelsan à Paris en décembre).
+- Les limites vues pendant la mesure, et ce qui est fait pour chacune :
+  le jour exact a bougé d'un cran sur une longue série dans la même salle
+  (trois soirs ou plus dans la même ville le même mois se disent au mois :
+  « plusieurs soirs en décembre à Paris ») ; des concerts déjà passés
+  sont revenus une fois (toute date hors des neuf prochains mois est
+  écartée) ; une date n'est apparue qu'à un passage sur deux (les
+  animateurs disent « il est annoncé à… », jamais plus).
+- Le flash concert est maintenant demandé clairement aux animateurs quand
+  des dates existent : une phrase, deux dates au plus, « près de chez
+  vous » d'abord. Laissé à leur choix, il n'avait été dit dans aucun des
+  quatre essais.
+- Pour limiter le coût : douze artistes cherchés par jour au plus ; chaque
+  réponse gardée cinq jours ; un même artiste proposé une fois tous les
+  trois jours ; aucune recherche pour les fiches préparées d'avance ni
+  pour les jeux ; après une panne, pas de nouvel essai avant une
+  demi-heure. Le compte du jour s'affiche dans « Consommation du jour ».
+- La clé gratuite est essayée d'abord, la payante ensuite. Une clé qui ne
+  peut pas chercher est mise de côté pour ces recherches seulement : les
+  voix et les textes continuent de s'en servir.
+- Onglet En cours : après un flash concert, une carte dit d'où viennent
+  les dates et montre les « suggestions de recherche » de Google, que
+  Google demande d'afficher à côté d'un résultat de sa recherche.
+- Mentions légales et page des clés mises à jour (en français et en
+  anglais).
+- Non vérifié : le prix réellement facturé (la documentation de Google
+  annonce 5 000 recherches gratuites par mois puis 14 $ les 1 000 sur ses
+  modèles récents) et le comportement d'une clé gratuite. Rien n'a été
+  écouté dans Chrome sur YouTube Music.
+- 14 nouveaux tests (108 en tout).
+
+2.42.0 : L'INVITÉ EST REÇU PAR L'UN, PUIS PAR L'AUTRE
+- Avant : un invité prenait toujours la place du second animateur. Avec
+  Laeti en premier et Jeff en second, c'était Jeff qui sortait à chaque
+  fois, et Arthur ne le croisait jamais.
+- D'une visite à l'autre, un invité (spécialiste ou personnage) est
+  maintenant reçu par l'animateur qui ne l'avait pas reçu la fois d'avant.
+  Un nouveau venu est reçu par celui qui n'a pas reçu l'invité précédent.
+- Arthur commence par Jeff, où que Jeff soit placé. Ensuite il alterne
+  comme les autres.
+- Un invité déjà venu avant cette version (donc avec le premier
+  animateur) est reçu par le second à sa prochaine visite.
+- L'animateur qui reçoit garde tout ce qui est à lui : son prénom, sa
+  fiche, ses souvenirs, son humeur du jour, ses expressions, ses choix de
+  titres, sa voix et sa direction de voix. Ce qu'il retient de l'échange
+  va dans ses souvenirs à lui.
+- C'est retenu par prénom : inverser les deux animateurs dans les
+  réglages ne casse pas l'alternance.
+- Émission à un seul animateur : rien ne change.
+- La voix de l'invité n'est plus jamais celle d'un des deux animateurs
+  (avant, seule celle du premier était écartée).
+- Jeux : plus de vrai ou faux avec pari pendant qu'un invité parle. Le
+  pari et le score sont ceux des deux animateurs ; jusque-là le pari
+  était attribué à l'invité et le point compté pour le second animateur.
+  Aucune question en suspens n'est lancée quand un invité est annoncé, et
+  si une réponse tombe quand même pendant sa visite, elle est donnée sans
+  pari ni score.
+- Réglages › L'émission : l'explication de « Spécialiste invité » dit que
+  chacun reçoit l'invité à son tour. Sa fin n'était pas traduite en
+  anglais : elle l'est.
+- Un test tiré au sort (la fréquence du jeu) échouait sans raison une fois
+  sur soixante-quinze : ses seuils sont refaits d'après 120 séries
+  mesurées (aucun échec sur 150 passages).
+- Essayé sur de vrais textes et de vraies voix, avec Laeti en premier :
+  Arthur reçu par Jeff, Camille reçue par Laeti. La deuxième visite de
+  Camille (reçue par Jeff) a été essayée en texte seulement. Rien n'a été
+  écouté dans Chrome sur YouTube Music.
+- 9 nouveaux tests (94 en tout).
+
+2.41.0 : CAMILLE ET ARTHUR PASSENT AU MICRO
+- Avec le duo Jeff & Laeti, deux personnages de leur univers passent à
+  l'antenne sur le créneau du spécialiste invité : Camille, la serveuse du
+  Ty Loup, le bar de Locronan (voix vive, Laomedeia), et Arthur, un
+  habitué du Ty Loup (voix posée, Schedar).
+- Camille vient souvent : environ un passage d'invité sur deux. Elle reste
+  une ou deux interventions après son arrivée, puis lance un titre et file.
+- Arthur est rare : environ un passage d'invité sur dix, jamais deux fois
+  en vingt heures. Il arrive, reste parfois une intervention, et repart.
+- Chacun ne vient qu'une fois par émission. Les autres passages restent
+  aux spécialistes (quatre sur dix).
+- Ce ne sont pas des spécialistes de musique : ils font la conversation, à
+  leur façon. Aucune fiche du titre n'est cherchée pour eux, et l'IA a pour
+  consigne de ne rien leur faire affirmer sur un artiste ou un morceau.
+- Leurs fiches viennent du Codex de l'auteur et ne disent rien de
+  l'intrigue du roman : le bar, Locronan, le métier, le caractère. L'IA a
+  pour consigne de ne rien inventer sur leur vie au-delà.
+- Comme tout invité, ils prennent la place du second animateur, qui
+  « quitte le micro quelques minutes » et revient après leur départ.
+- Réglages › L'émission › « Camille et Arthur au micro » : un interrupteur
+  (allumé d'office) et un bouton « Tester » pour entendre Camille arriver.
+  La ligne n'apparaît qu'avec les fiches du duo Jeff & Laeti, et ils ne
+  passent que si « Spécialiste invité » est sur Rarement ou Souvent.
+- Dans « Invités déjà venus », oublier Camille ou Arthur remet seulement
+  leurs passages à zéro.
+- Fiches du duo, graphies du Codex : « cheffe » (le titre que Jeff réserve
+  à Marielle) et « Annaëlle ». L'univers de la station mentionne Camille
+  et Arthur, pour que les animateurs puissent parler d'eux hors de leurs
+  visites. Les fiches que tu n'as pas retouchées sont mises à jour toutes
+  seules ; une fiche retouchée est laissée telle quelle.
+- Consignes de l'invité : l'animateur absent « a quitté le micro », une
+  tournure qui ne suppose plus que ce soit un homme.
+- Essayé sur de vrais textes et de vraies voix : l'arrivée de Camille et
+  celle d'Arthur, avec Laeti (30 s chacune, cinq répliques). L'annonce,
+  les passages et le départ ont été essayés en texte seulement. Rien n'a
+  été écouté dans Chrome sur YouTube Music.
+- 7 nouveaux tests (85 en tout).
+
+2.40.0 : DES DIALOGUES MOINS HACHÉS
+- Le constat. Dans les dialogues écrits par l'IA, un tiers des phrases
+  faisaient un à trois mots (« Stop. », « Carrément. », « Pas mal. »), et
+  une réplique sur sept n'était qu'un mot de réaction. Dite par la voix,
+  chaque phrase isolée est une respiration et chaque réplique d'un mot un
+  changement de voix : un dialogue haché. La cause était dans les
+  consignes : elles demandaient des « phrases courtes » et des réactions
+  « sur leur propre ligne », et les exemples donnés à l'IA étaient
+  eux-mêmes en ping-pong (« Mmh. », « Non. », « Bon. Raconte. »).
+- Les petites réactions restent, mais elles ouvrent la réplique de celui
+  qui réagit (« Non ! Attends, tu veux dire que… ») au lieu d'en tenir
+  lieu. Une seule peut tenir seule sur sa ligne, au plus.
+- Des phrases qui s'enchaînent : la plupart font huit à vingt mots, reliées
+  par les petits mots de la conversation. Les cinq exemples de ton et les
+  deux exemples de coupure ont été réécrits dans cet esprit.
+- Deux répliques de suite du même animateur n'en font plus qu'une pour la
+  voix : elles étaient dites comme deux prises séparées, avec un blanc.
+- Coupure de parole : la phrase coupée finissait par des points de
+  suspension et celle qui coupe commençait par d'autres. La voix lisait
+  deux silences, à l'endroit même où ça devait fuser. La phrase coupée
+  s'arrête maintenant sur un tiret, et l'autre enchaîne.
+- Mesuré sur de vrais textes (une émission de huit interventions avant,
+  une après) : répliques d'un à trois mots, de 15 % à 2 % ; 15 mots par
+  réplique au lieu de 12 ; phrases très courtes, d'un tiers à un quart.
+- Mesuré sur de vraies voix, même sujet et même longueur de texte : 4
+  prises de voix au lieu de 7 ; blancs de plus d'un tiers de seconde, 14
+  (8,1 s) avant, 7 (3,1 s) après ; 32,7 s avant, 25 s après.
+- Un exemple donné à l'IA décrivait « la basse » d'un morceau : remplacé
+  (l'IA n'entend pas la musique).
+- 2 nouveaux tests (78 en tout).
+
+2.39.0 : DES ANECDOTES QUI S'APPUIENT SUR LES BONNES FICHES
+Mesuré sur 32 titres, avec de vraies recherches sur Wikipédia et
+MusicBrainz, avant et après :
+- Noms d'artistes. Tout nom était coupé à la première virgule ou au premier
+  « & » : « Earth, Wind & Fire » devenait « Earth », « Simon & Garfunkel »
+  devenait « Simon ». 79 artistes du catalogue, 158 titres. Sur 11 groupes
+  essayés, 2 recevaient l'article d'un autre sujet (un autre groupe, Earth,
+  pour Earth, Wind & Fire ; le prénom Brooks pour Brooks & Dunn),
+  5 n'en recevaient aucun, et MusicBrainz confondait Bigflo & Oli avec un
+  groupe coréen. Le nom entier est maintenant cherché d'abord ; seule une
+  vraie collaboration (« Lady Gaga & Bradley Cooper ») se rabat sur son
+  artiste principal. Les 11 groupes ont leur propre fiche. La même règle
+  sert pour Deezer, Last.fm, Discogs, Setlist.fm et la page YouTube Music.
+- Fiche du morceau. Pour « Born to Run » ou « Master of Puppets », c'était
+  l'article de l'album qui était raconté comme l'histoire de la chanson ;
+  pour « Sexy Boy » d'Air, une autre chanson du même nom. L'article de la
+  chanson est maintenant préféré, l'artiste doit y être nommé en toutes
+  lettres (plus seulement « contenir ses lettres » : « Yes » se trouvait
+  dans « yesterday »), et s'il n'existe que l'article de l'album, il est
+  donné comme tel aux animateurs.
+- Date de première sortie. MusicBrainz a des centaines d'enregistrements
+  pour un titre connu (concerts, pirates, compilations) et n'en rend que
+  100 : un concert passait pour l'original. « Thriller » sortait en 1987,
+  « Purple Rain » en 1992, « Africa » en 1988 : 7 dates justes sur 24.
+  Maintenant : sorties officielles seulement, vérification qu'il n'existe
+  pas plus ancien, et détails (producteur, studio, auteurs) lus sur
+  l'enregistrement le plus réédité. 32 dates justes sur 32.
+- Ordre des fiches. Les consignes en gardent 8 500 signes, et la fiche du
+  morceau venait en dernier : c'est elle qui était coupée. Elle passe juste
+  après les faits courts ; l'article de l'artiste ferme la marche.
+- Sans fiche, pas d'anecdote. L'IA recevait « raconte un fait de culture
+  générale » : elle inventait, ou décrivait le son d'un morceau qu'elle
+  n'entend pas (« cette ligne de basse toute ronde »). Une conversation qui
+  n'a pas besoin de fiche prend la place, et une règle le dit à chaque
+  annonce : ne jamais décrire un son, un instrument ou un passage que les
+  fiches ne mentionnent pas.
+- « Déjà racontée » : une anecdote l'était dès sa préparation. Préparée
+  puis jamais dite (titre zappé), elle était perdue pour 90 jours. Elle
+  n'est notée qu'au moment où elle passe à l'antenne.
+- Les fiches gardées en mémoire avant cette version sont refaites une fois
+  (elles pouvaient venir du mauvais article).
+- « Ne plus passer … » (En cours) affiche et bannit le même nom : le groupe
+  entier, ou l'artiste principal d'une collaboration.
+- Wikipédia : un nouvel essai quand le service demande de ralentir.
+- 9 nouveaux tests (76 en tout).
+
+2.38.0 : DES CONVERSATIONS DANS TOUT LE PROGRAMME, UN CURSEUR MUSIQUE OU BAVARDAGE
+- Pourquoi. Avec le programme, les interventions suivaient un menu court :
+  le programme (toujours la même formule), la chronique et la culture
+  courte (toujours une anecdote), et le jeu. Les quinze types de
+  conversation et leurs 500 sujets formaient une liste à part, presque
+  jamais utilisée : en « À chaque titre », une intervention sur neuf.
+- Bavardage et discussions dit maintenant quelle part des interventions
+  est une conversation entre les animateurs, quel que soit le créneau
+  (programme, chronique, culture courte) : Jamais, Parfois (une sur deux),
+  Souvent (presque toutes), Tout le temps (toutes). Les autres gardent
+  leur forme habituelle.
+- Une conversation se joue toujours à deux quand l'émission a un duo,
+  même sur le fondu, en trois à cinq répliques. À l'ouverture d'un
+  programme, elle sert d'accroche, puis l'un des deux rappelle tous les
+  titres à venir avec leur artiste. La façon de revenir à la musique est
+  tirée à chaque fois parmi douze.
+- Nouveau curseur « Musique ou bavardage » (juste en dessous) : parmi ces
+  conversations, la part qui parle d'autre chose que de musique, de 0 à
+  100 %, au milieu par défaut. À gauche : chambrage, désaccord, devinette,
+  défi, aveu, note sur dix, anecdote. À droite : la vie du studio, un
+  débat absurde, un « tu préfères », un mini-jeu. Il remplace les anciens
+  dosages par niveau et l'écart minimal entre deux bavardages.
+- Le jeu n'a plus sa propre règle. Le vrai ou faux est un type de
+  conversation parmi les autres, tiré au rang d'un aveu ou d'une
+  question : quelques pour cent des interventions, au lieu de 44 % dans
+  le journal du 28/11. Jeux entre les animateurs : Jamais, Parfois, ou
+  Souvent (deux fois et demie plus). À l'ouverture d'un programme en
+  « À chaque titre », la question porte sur le deuxième titre et la
+  réponse tombe juste avant lui ; ailleurs, question, pari et réponse
+  d'un seul tenant. Sans fiche fiable sur le titre, pas de jeu : une
+  autre conversation prend sa place. Sur « Jamais » du bavardage, il n'y
+  a plus de jeu.
+- Anecdotes : ce réglage dit maintenant quelle part des conversations
+  autour de la musique raconte une histoire.
+- « Tout le temps » suit le curseur : il était à sept sur dix hors
+  musique en 2.37, il est au milieu par défaut. Pousse le curseur à droite
+  pour retrouver le réglage d'avant.
+- Vérifié sur de vrais textes : une émission sur « Souvent », et les
+  quatre formes du jeu (question, réponse, express, repli sans fiche).
+- 2 nouveaux tests, 8 réécrits (67 en tout).
+
+2.37.0 : LE BAVARDAGE À LA PLACE DES ANNONCES, ET MOINS DE RÉPÉTITIONS
+- Bavardage et discussions : un quatrième niveau, « Tout le temps »
+  (Réglages › L'émission). À chaque intervention, les animateurs déconnent
+  entre eux au lieu de faire une annonce : la vie du studio, un débat
+  absurde, un « tu préfères », un mini-jeu, une fausse rubrique, une
+  vanne. Environ sept fois sur dix, ça n'a rien à voir avec la musique ;
+  le reste du temps, c'est une conversation autour d'un titre (chambrage,
+  défi, aveu, note sur dix…) ou une anecdote, selon le réglage
+  « Anecdotes ».
+- Puis le rappel des titres. La conversation se termine par le titre
+  suivant. Quand un programme s'ouvre, l'un des deux rappelle en une ou
+  deux phrases tous les titres à venir, chacun avec son artiste, puis
+  lance le premier.
+- Dans ce mode : toujours à deux quand l'émission a un duo, même sur le
+  fondu (où un seul parlait six fois sur dix), et un peu plus long qu'une
+  annonce (15 à 30 secondes). Plus de programme détaillé, de chronique,
+  de rubrique ni de jeu. L'intro, les invités, les dédicaces, les choix
+  des animateurs et les changements d'ambiance gardent leur forme.
+  L'heure et le nom de la station se disent au moment de lancer le titre,
+  jamais au milieu de la conversation.
+- Retour à la musique : douze façons, tirées à tour de rôle (l'un coupe
+  court, le titre sert de chute, celui qui perd la discussion change de
+  sujet, la question est laissée aux auditeurs…). Au premier essai, les
+  animateurs revenaient au titre par « Bref, … » une fois sur deux.
+- Avec un seul animateur, le mode marche aussi : ce sont des confidences
+  aux auditeurs. Les autres niveaux (Jamais, Parfois, Souvent) n'ont pas
+  changé.
+- Bouton « Tester » à côté de « Bavardage et discussions » : un moment de
+  bavardage à écouter tout de suite, quel que soit le niveau choisi.
+- Jeux entre les animateurs (Réglages › L'émission, en « À chaque
+  titre » avec le programme) : Jamais, Parfois, Souvent. Dans le journal
+  du 28/11, 27 interventions sur 61 portaient un jeu : on entendait
+  « vrai ou faux » à presque chaque cycle de trois titres. Sur « Parfois »
+  (par défaut), jamais deux programmes de suite, soit environ un
+  programme sur trois au lieu de deux sur trois. « Souvent » : comme
+  avant.
+- Annonce préparée puis jetée (journal du 28/11). Avec le rythme naturel,
+  la longueur du programme suivant est tirée à l'ouverture de chaque
+  programme : l'annonce déjà préparée (texte et voix payés) ne
+  correspondait plus, elle était refaite au démarrage du titre et
+  arrivait trop tard (« titre lancé sans elle »). Elle est maintenant
+  reprise. Cela touchait surtout le réglage « Sur l'intro du suivant »
+  et les voix lentes à arriver.
+- Annonce jamais dite, mais retenue (journal du 28/11). Une annonce
+  entrait dans « les dernières interventions » montrées à l'IA dès sa
+  préparation. Une question « vrai ou faux » préparée mais jamais passée
+  à l'antenne a ainsi reçu son verdict à l'intervention suivante. Une
+  annonce n'est maintenant retenue que lorsqu'elle est dite.
+- Vérifié sur de vrais textes (trois émissions de dix à douze
+  interventions, plus une avec un seul animateur).
+- 9 nouveaux tests (65 en tout).
+
+2.36.0 : MOINS DE DÉPENSES, UNE VOIX MIEUX PLACÉE, DES ANIMATEURS QUI SE SOUVIENNENT
+- Consignes gardées une heure. La partie fixe des consignes (fiches,
+  univers, règles) est mise de côté chez Claude et relue à prix réduit.
+  Elle n'était gardée que 5 minutes : avec « Un titre sur trois », le
+  délai était presque toujours dépassé, et tout était repayé plein tarif.
+  Elle est maintenant gardée une heure. L'estimation du jour (Réglages ›
+  Clés API) compte ce nouveau tarif.
+- Les mêmes consignes pour le duo et pour un animateur seul. Avant, trois
+  versions se partageaient le cache (dialogue, animateur seul, coanimateur
+  seul) et se le faisaient perdre. Il n'y en a plus qu'une : les deux
+  fiches partent toujours, et chaque demande dit qui parle.
+- La voix n'est plus fabriquée d'avance. L'annonce du titre suivant était
+  écrite et mise en voix dès la 8e seconde : chaque titre zappé jetait une
+  voix payée (la voix est ce qui coûte le plus). Le texte est maintenant
+  écrit après 20 secondes d'écoute, et la voix seulement dans la dernière
+  minute et quart du titre. Zappé au début, un titre ne coûte rien ; zappé
+  plus tard, seulement le texte. Si la voix échoue, seul un nouvel essai
+  de voix est fait, le texte est gardé.
+- Après « Suivant » en plein titre, la voix n'est donc pas encore prête :
+  le titre démarre à plein volume, et la musique ne baisse qu'au moment
+  où l'animateur parle (quelques secondes plus tard). Si elle n'est pas
+  prête en 15 secondes, le titre continue sans annonce, comme avant.
+- Une voix placée selon sa durée. Sur le fondu, la voix partait toujours
+  8,5 secondes avant la fin du titre : une annonce de 30 secondes
+  débordait de plus de 20 secondes sur le titre suivant, chant compris.
+  Elle part maintenant d'autant plus tôt qu'elle est longue (60 % sur la
+  fin du titre, le reste sur l'intro du suivant), sans jamais couvrir plus
+  des 22 dernières secondes.
+- Longues répliques : au-delà de 700 caractères, une réplique est envoyée
+  à Gemini en plusieurs morceaux coupés aux fins de phrase, dans le même
+  fichier son. Les très longues tirades étaient parfois tronquées.
+- « Arrêter » fait taire l'animateur tout de suite. Avant, la voix
+  finissait sa phrase, le fond sonore pouvait continuer, et le titre
+  suivant pouvait encore démarrer après l'arrêt. Même chose quand
+  l'émission est mise en attente.
+- Minuterie : plus de bilan de fin après la minuterie. La musique venait
+  de s'éteindre en douceur, et les animateurs reprenaient la parole à
+  plein volume. Le bilan reste dit quand la sélection arrive à sa durée.
+- Fond sonore : « Suivant » pendant le jingle d'un interlude laissait
+  parfois le fond sonore tourner sous les titres suivants. Il est coupé
+  dans tous les cas.
+- Titre impossible à lancer : l'émission pouvait rester figée en silence.
+  Mood DJ attend la fin de l'enchaînement en cours puis passe au suivant.
+- Voix Gemini d'office. Quand tu enregistres ta première clé Gemini, les
+  animateurs passent aux voix Gemini (un bouton permet de garder la voix
+  de l'ordinateur). Si tu avais déjà une clé et la voix de l'ordinateur,
+  rien n'est changé : la bascule t'est proposée une seule fois.
+- Clés Gemini gratuite et payante : elles se complètent (la gratuite se
+  recharge chaque jour, la payante prend le relais). Tant qu'une des deux
+  répond, rien n'est dit. Quand aucune ne répond, le message dit laquelle
+  est dans quel état et quand la gratuite revient.
+- Mémoire des animateurs : 100 souvenirs par animateur au lieu de 30. À
+  chaque annonce, l'IA reçoit les 10 plus récents et 4 anciens qui
+  tournent : un vieux détail ressort de temps en temps au lieu de
+  disparaître. Deux souvenirs presque identiques n'en font plus qu'un (le
+  plus complet est gardé). Le « détail du jour » est pris une fois sur
+  deux dans la fiche, une fois sur deux dans les souvenirs.
+- Réglages › Animateurs : « Voir ses souvenirs » affiche la liste, du plus
+  récent au plus ancien, avec un bouton × pour en oublier un seul.
+- Le numéro de version affiché dans les Réglages et dans le journal
+  technique était resté à 2.34.0 : corrigé, et vérifié par un test.
+- 12 nouveaux tests (56 en tout).
+
+2.35.0 : DES ANIMATEURS QUI PARLENT AUX AUDITEURS, ET QUI SE RÉPÈTENT MOINS
+- Les animateurs s'adressent à tous les auditeurs : « vous », jamais « tu »,
+  jamais par ton prénom. Le prénom des Réglages ne sert plus qu'à signer tes
+  dédicaces. Les phrases toutes faites suivent (« Vous écoutez Mood DJ »).
+- Plus aucune allusion à tes goûts : ni « Mes J'aime », ni titre
+  « similaire », ni recommandation. À l'antenne, c'est la programmation de
+  la station. Un changement d'ambiance est annoncé comme un choix de la
+  station, et un choix d'animateur zappé est simplement « écourté ».
+- Textes écrits pour l'oreille : l'IA écrit comme on parle (phrases courtes,
+  élisions, petits mots de l'oral), et la ponctuation règle le débit de la
+  voix. À l'écoute, c'est ce qui rend la voix moins « lue ».
+- Dosage des fiches. Chaque annonce est écrite sans que l'IA sache ce qui a
+  déjà été dit dans l'heure : elle plaçait donc tics et manies à chaque
+  fois. C'est maintenant Mood DJ qui tient le compte : à chaque
+  intervention, une expression fétiche au plus (et pas deux interventions
+  de suite), celles déjà entendues « au repos » 25 minutes (une heure pour
+  les rares), un seul détail personnel au plus, un seul running gag par
+  émission (différent de celui de l'émission d'avant). Le journal
+  technique note « dosage des fiches ».
+- Humeur du jour : chaque animateur a une humeur tirée au début de
+  l'émission, qui colore le ton sans jamais être dite.
+- Dynamique des dialogues : en plus de l'angle (de quoi ils parlent), Mood
+  DJ tire comment ils le jouent (complices, taquins, mauvaise foi, l'un
+  pressé, sincères, posés…). Avant, chaque dialogue recevait « ils se
+  chambrent ».
+- Coupures de parole : de temps en temps, l'un coupe l'autre. La phrase
+  coupée s'arrête net, et la voix Gemini reçoit l'indication d'enchaîner
+  sans pause. Les deux voix ne se superposent pas encore (version à venir).
+- Bavardage et discussions (Réglages › L'émission) : Jamais, Parfois,
+  Souvent. Avec le programme, les angles de conversation ne sortaient
+  presque jamais : chaque intervention était un programme ou une anecdote.
+  Une intervention sur trois (Parfois) ou sur deux (Souvent) devient une
+  vraie conversation. Sur « Jamais », tout reste comme avant.
+- Discussions autour de la musique : 15 types au lieu de 8. Aux anciens
+  (chambrage, désaccord, devinette, lien, vanne, réaction à chaud, mot aux
+  auditeurs, rappel) s'ajoutent le mode d'emploi du titre, le défi, l'aveu
+  musical, les coulisses du studio, le teaser, le verdict (une note sur
+  dix) et la question personnelle. 249 sujets imposés au lieu de 51, qui
+  tiennent au ressenti et à l'usage d'un titre plus qu'à sa technique :
+  l'IA n'entend pas le morceau.
+- Bavardage hors musique : 6 formats et 260 sujets. Le papotage (145
+  sujets : le quotidien, le studio, eux-mêmes, débats et jeux, culture,
+  entre eux), le « tu préfères » (40 dilemmes), le mini-jeu express (15),
+  la fausse rubrique (20), les nouvelles de la station, qui s'appuient sur
+  son univers (20), et le mot aux auditeurs (20). Jamais deux fois le même
+  format de suite, aucun sujet repris avant une centaine d'autres. Sur
+  « Parfois », un bavardage toutes les deux heures environ ; sur
+  « Souvent », un par heure environ, jamais à moins de 20 minutes.
+- En duo, une annonce dite par un seul animateur alterne entre les deux ;
+  avant, c'était toujours l'animateur principal. Le coanimateur lance
+  maintenant lui-même ses propres choix.
+- Exemples de dialogue en rotation dans les consignes (un seul exemple
+  servait de moule), et petites réactions variées.
+- La liste des mots trop entendus compte aussi les mots de 4 lettres à
+  partir de trois fois (« chef », « film », « bref »), et n'écarte plus les
+  prénoms des animateurs ni leurs expressions.
+- Jusqu'à 12 répliques envoyées à la voix (8 avant : les dernières
+  pouvaient sauter).
+- Jeff & Laeti : « chef » est réservé à Marielle, leur ancienne patronne ;
+  Jeff ne le dit plus aux auditeurs. Annaelle, dite Anna, est
+  l'éclairagiste. Les mots d'image de Jeff et l'oreille de preneuse de son
+  de Laeti deviennent des exceptions. Si tu avais chargé le duo, ses fiches
+  sont mises à jour toutes seules (voix et souvenirs gardés) ; si tu les
+  avais retouchées, elles ne sont pas changées et la mise à jour t'est
+  proposée.
+- Radio dans une autre langue : une fiche écrite en anglais (guillemets
+  anglais ou droits, rubrique « Catchphrases ») est comprise ; une
+  expression proposée est comptée comme dite, même traduite à l'antenne ;
+  les petits mots de 4 lettres ne sont comptés qu'en français. Une fiche
+  que Mood DJ ne sait pas découper (autre alphabet) n'est pas dosée : elle
+  est suivie comme avant.
+- Sujets imposés : pas de reprise d'une émission à l'autre non plus. Pour
+  chaque type de discussion, les derniers sujets tirés sont écartés à la
+  prochaine émission (une liste de 10 sujets retombait sinon une fois sur
+  dix sur le même).
+- Cases à remplir et variantes. 26 sujets ont une case tirée à chaque fois
+  (« une disparition dans le studio : … », « plutôt pour … ou pour … »),
+  et un « tu préfères » sur deux assemble deux moitiés au hasard parmi 62.
+  Une fois sur deux, le sujet reçoit en plus une variante (« raconté par
+  celui des deux qui n'y était pas », « c'est devenu une affaire d'État
+  dans le studio », « l'un des deux triche un peu »…), choisie dans la
+  famille qui lui va : un sujet qui revient n'est plus tout à fait le même.
+- 18 nouveaux tests (44 en tout).
+
+2.34.0 : UNE COMMUNICATION AVEC L'IA PLUS FIABLE
+- Réponses structurées : quand l'IA doit choisir (sélection décrite en
+  toutes lettres, nouveau style, choix des animateurs, villes), sa
+  réponse suit maintenant un schéma JSON garanti par l'API (Claude et
+  Gemini). Avant, Sonnet et Opus 5.5 remplissaient le formulaire « presque
+  toujours ».
+- Choix des animateurs mieux informés : l'IA connaît l'énergie que la
+  courbe vise au moment où le titre passera, et ses choix précédents
+  (écoutés jusqu'au bout ou zappés). Un choix zappé, l'animateur
+  l'encaisse à l'antenne (mauvaise foi, fair-play ou autodérision).
+- Claude surchargé : un nouvel essai 2,5 s plus tard, avant de passer à
+  Gemini ou aux phrases toutes faites.
+- Réglages › Clés API › Puissance de l'IA : « Consommation du jour
+  (estimation) » : coût estimé de Claude depuis minuit, d'après ses
+  tarifs publics (cache compris), et nombre d'appels Gemini avec la clé
+  gratuite et la clé payante.
+- Sécurité : une « fin de titre » arrivée moins de 15 s après le début
+  d'un titre normal, ou plus de 4 fins en une minute, est ignorée (une
+  page qui imiterait le lecteur ne peut plus enchaîner les annonces).
+- Création d'un style : le bouton montre depuis combien de secondes l'IA
+  cherche, avec une explication.
+- 7 nouveaux tests (26 en tout).
+
+2.33.1 : l'application Windows n'existe plus ; le code qui lui servait
+est retiré (saisie des clés dans le panneau, clés chiffrées par Windows,
+textes propres à l'application). Rien ne change dans Chrome : les clés se
+saisissent toujours dans la page sécurisée de l'extension. La sauvegarde
+sert maintenant à garder ses données ou à les reprendre sur un autre
+ordinateur.
+
+2.33.0 : LE CODE DU PANNEAU RANGÉ EN PLUSIEURS FICHIERS
+Rien ne change à l'usage : le code est identique, ligne pour ligne, mais
+l'ancien content.js (7 200 lignes) est réparti en fichiers thématiques,
+chargés dans l'ordre par le manifest :
+- mdj-etat.js : état, réglages, journal technique, sauvegarde ;
+- mdj-services.js : pont avec YouTube Music, appels à l'IA, son,
+  recherche, J'aime, artistes similaires ;
+- mdj-animateurs.js : personnalités, mémoire, Jeff & Laeti, profils,
+  choix des animateurs, univers de la station, puissance de l'IA ;
+- mdj-sources.js : anecdotes, Wikipédia, catalogue personnel, réserve ;
+- mdj-moteur.js : file d'attente, choix des titres, liste noire ;
+- mdj-radio.js : rythme, programme, jeux, phrases toutes faites, grille,
+  dédicaces ;
+- mdj-annonces.js : invité, préparation et diffusion des annonces, voix ;
+- mdj-lecture.js : déroulement de l'émission, changement d'ambiance,
+  historique ;
+- mdj-ui.js, mdj-ui-onglets.js, mdj-ui-reglages.js : l'interface ;
+- content.js : le démarrage.
+Un test vérifie à chaque envoi que les fichiers se chargent dans le bon
+ordre. Après la mise à jour, recharge bien l'extension dans
+chrome://extensions : Chrome doit relire le manifest.
+
+2.32.0 : MOINS CHER, PLUS LÉGER, ET DES TESTS
+- Cache des consignes (Claude) : la partie fixe de ce qu'on envoie à l'IA
+  (identité, langue, fiches des animateurs, relation du duo, règles) est
+  maintenant identique d'une annonce à l'autre et mise en cache par
+  l'API. Relue dans les 5 minutes, elle coûte environ dix fois moins
+  cher. Ce qui change à chaque fois (émotions, souvenirs, titres) vient
+  après. Le journal technique note « cache des consignes » avec le nombre
+  de mots-jetons relus depuis le cache. Avec une fiche courte, la partie
+  fixe peut être trop petite pour être mise en cache : rien ne change
+  alors.
+- Journal technique : il était réécrit en entier (jusqu'à 1 Mo) toutes
+  les 4 secondes ; c'est maintenant toutes les 30 secondes, et dès que
+  l'onglet est caché ou fermé. L'export reste complet.
+- Le cache des noms d'artistes est limité à 3 000 entrées.
+- Choix des animateurs : le titre est retrouvé sur YouTube Music avec le
+  même rapprochement que le catalogue (version studio préférée).
+- Tests automatiques (dossier tests du dépôt, sur GitHub à chaque envoi) :
+  consignes et cache, lignes cachées jamais lues, réglages par modèle,
+  garde-fou de dépenses, choix des animateurs, rapprochement YouTube
+  Music, liste noire, phrases en anglais.
+
+2.31.1 : CORRECTIFS APRÈS L'ANALYSE DU CODE
+- Le choix des animateurs a toujours son annonce : celui qui l'a choisi le
+  lance vraiment, et s'il n'y a pas d'intervention juste après, l'autre en
+  reparle à la suivante.
+- Les souvenirs, les événements de l'univers et le sujet laissé en suspens
+  ne sont retenus que si l'annonce passe vraiment à l'antenne (plus de
+  faux souvenirs après un titre passé ou une annonce refaite), et jamais
+  par les exemples des Réglages.
+- La fiche de Laeti n'est plus coupée : les fiches acceptent 2 500 signes.
+- L'univers tiré au sort écrit {A} et {B} à la place des prénoms : il suit
+  les animateurs quand on les renomme, les inverse ou les recharge.
+- « Annuler » ne défait plus que le changement qu'il annonce, pas un autre
+  réglage modifié entre-temps.
+- Villes des animateurs : après un échec, pas de nouvel essai payant avant
+  6 heures ; une réponse arrivée après un changement de ville est ignorée.
+- Un souvenir abîmé (sauvegarde, profil) ne désactive plus les annonces.
+- Bilan de fin : si une nouvelle émission démarre pendant sa préparation,
+  il est abandonné et ne dérègle plus la nouvelle émission.
+- Annonce en début de titre : la musique baissée n'attend plus que 15
+  secondes au plus ; au-delà, le titre est lancé sans annonce.
+- Garde-fou de dépenses : des appels simultanés ne peuvent plus dépasser le
+  plafond ; nouveau plafond sur 24 heures (huit fois le plafond horaire) ;
+  un plafond importé est borné à 500 par heure.
+- Seuls les modèles Claude connus sont envoyés à l'API, et une sauvegarde
+  importée ne peut plus changer le type d'un réglage.
+- Mentions légales : le journal technique contient tes réglages (prénom,
+  ville, fiches des animateurs), à relire avant de l'envoyer.
+
+2.31.0 : LE CHOIX DES ANIMATEURS
+- Réglages › Animateurs, voix, langues › « Le choix des animateurs » :
+  Jamais, Rare (par défaut, environ un titre sur six) ou Souvent (un sur
+  quatre). De temps en temps, un animateur choisit lui-même un titre :
+  son coup de cœur, d'après sa personnalité, ou un titre amené par
+  l'univers de la station (l'intrigue en cours, un personnage, une
+  légende). En duo, ils choisissent chacun leur tour.
+- Le titre reste dans ton ambiance (style, énergie), est vérifié sur
+  YouTube Music, respecte ta liste noire et n'est jamais un titre déjà
+  passé. Il se glisse après les titres verrouillés et apparaît dans
+  « À suivre » avec la mention « choix de … » : tu peux le retirer.
+- Les animateurs en profitent : ils le font attendre avant (« tout à
+  l'heure, je vous ai gardé quelque chose… »), celui qui l'a choisi le
+  lance avec son histoire, et après, l'autre rend son verdict.
+- Un appel d'IA de plus par titre choisi. Pas en mode Économe, ni sans
+  clé d'IA.
+
+2.30.1 : correctif. Un long dialogue en duo (plus d'une minute de voix
+Gemini, fréquent en Pleine puissance) était cru perdu au bout de
+60 secondes : la voix de l'ordinateur relisait alors le texte par-dessus
+la voix Gemini, qui continuait. Le délai suit maintenant la durée réelle
+de la voix, et si une voix ne répond vraiment plus, elle est coupée avant
+que celle de l'ordinateur prenne le relais.
+
+2.30.0 : INVERSER, ENREGISTRER ET RECHARGER LES ANIMATEURS ET LES UNIVERS
+- « Inverser les animateurs » (en haut de la carte Animateurs, en duo) :
+  le coanimateur devient l'animateur principal, et inversement, avec
+  prénoms, genres, styles, fiches, histoires, voix et souvenirs.
+  « Annuler » dans le message remet tout comme avant.
+- « Son histoire », pour chaque animateur : son lore personnel (passé,
+  parcours, secrets). L'IA y fait allusion rarement et ne trahit jamais
+  un secret. Dans le duo Jeff & Laeti, leurs parcours et ce qu'ils
+  cachent y sont maintenant rangés.
+- « Mes animateurs », pour chaque animateur : « Enregistrer cet
+  animateur » garde son prénom, son genre, son style, sa personnalité,
+  son histoire, la direction et la voix Gemini, et ses souvenirs. Plus
+  tard, on le choisit dans la liste et « Charger » le met à cette place
+  (principal ou coanimateur). Jeff et Laeti y sont toujours, en
+  préréglages.
+- « Mes univers » (carte de l'univers de la station) : « Enregistrer cet
+  univers » garde l'univers, la relation du duo, le dosage et les
+  événements retenus, sous le nom de ton choix. « Charger » le remet,
+  « Supprimer » efface un des tiens (les préréglages restent).
+- Tout cela est dans la sauvegarde.
+
+2.29.0 : LE DUO JEFF & LAETI
+- Bouton « Charger le duo Jeff & Laeti » en haut de la carte Animateurs
+  (avec une clé Claude ou Gemini), d'après la bible des animateurs : Jeff,
+  ancien cadreur, regarde la musique ; Laeti, ancienne ingénieure du son,
+  l'écoute. Un clic remplit les prénoms, les styles, les deux
+  personnalités (tics, manies, réactions, secrets), leur relation,
+  l'univers de la station (la régie mobile, la playlist du retour, la
+  cheffe, Anna) et la direction de leurs voix. « Annuler » dans le message
+  remet tes réglages d'avant. Tout reste modifiable.
+- Nouveau champ « Relation du duo » (carte du coanimateur) : la bible du
+  duo, envoyée à l'IA à chaque dialogue (comment ils se parlent, qui
+  taquine qui, qui mène quand, running gags, garde-fous). Facultatif, pour
+  n'importe quel duo.
+- « Direction de la voix (Gemini) » pour chaque animateur : une courte
+  indication ajoutée au style de la voix.
+- Villes des animateurs : quand tu donnes ta ville (pour la météo), l'IA
+  tire une fois deux villes réelles à moins de 50 km environ, une pour
+  chacun. Ils la citent en passant (« chez moi, à… »). Elles restent les
+  mêmes tant que tu restes dans le même pays.
+- L'IA sait si tu écoutes en mode Découverte ou Mes J'aime : c'est utile
+  pour savoir qui mène.
+- Les fiches acceptent maintenant des textes plus longs (1 600 signes).
+
+2.28.0 : L'UNIVERS DE LA STATION
+- Réglages › Animateurs, voix, langues › « L'univers de la station »
+  (avec une clé Claude ou Gemini) : le petit monde des animateurs. D'où
+  émet la station (un dernier étage sans ascenseur, une péniche…), un
+  objet du studio (la machine à café qu'il faut taper), des personnages
+  qu'on n'entend jamais (Gégé le technicien, la directrice qui envoie des
+  textos, le chat du studio), une légende de la station, l'histoire
+  commune des deux animateurs et une intrigue en cours.
+- Tiré au sort la première fois ; tu peux tout réécrire, ou cliquer sur
+  « Nouvel univers ».
+- Dosage : Jamais, Discret (par défaut, environ une intervention sur
+  sept), Régulier (une sur trois) ou Très présent (souvent, même par-dessus
+  les intros). Jamais deux fois de suite, et la musique reste le sujet.
+- Ce que les animateurs inventent à l'antenne (un incident au studio,
+  l'intrigue qui avance) est retenu et reste cohérent d'une émission à
+  l'autre. « Oublier les événements » efface tout. C'est dans la
+  sauvegarde.
+- Pas utilisé en mode Économe. Mentions légales : l'univers de la station
+  fait partie de ce qui est envoyé à l'IA qui écrit les textes.
+
+2.27.0 : DES ANIMATEURS PLUS VIVANTS, ET LA PUISSANCE DE L'IA AU CHOIX
+- Personnalité des animateurs (Réglages › Animateurs, voix, langues,
+  avec une clé Claude ou Gemini) : chacun a une fiche avec ses goûts, une
+  manie, un bout de sa vie et, en duo, un rôle (la tête bien faite et
+  l'improvisateur, la mémoire de la station et la recrue…). Elle est tirée
+  au sort la première fois ; tu peux la réécrire à ta façon, ou cliquer
+  sur « Nouvelle personnalité ». L'IA s'en sert par petites touches.
+- Mémoire : quand un animateur raconte quelque chose de nouveau sur lui à
+  l'antenne (« je les ai vus en concert en 1998, sous la pluie »), Mood DJ
+  le retient, et il y revient dans les émissions suivantes, comme une
+  vieille blague. « Oublier ses souvenirs » efface tout. En duo, un sujet
+  laissé en suspens à un interlude peut revenir au suivant. Les souvenirs
+  sont dans la sauvegarde.
+- Duo plus naturel : de vraies répliques qui se répondent, des réactions
+  très courtes (« Non ! », « Attends… », « Mmh. »), des phrases coupées,
+  et plus de formules creuses (« Absolument ! », « Tout à fait ! »).
+- Réglages › Clés API › « Puissance de l'IA » :
+  · Économe : textes courts, modèle le plus léger (Claude Haiku 5.5 ou
+    Gemini 3.8 Flash), duo à trois répliques au plus, sans mémoire.
+  · Normale (par défaut) : le modèle choisi, avec personnalité et mémoire.
+  · Pleine puissance : le modèle le plus puissant (Claude Opus 5.5 ou
+    Gemini 4 Argon), des dialogues plus longs et plus travaillés (sauf
+    par-dessus les intros). Plus cher : avec Claude, environ deux fois le
+    prix de Sonnet. Un peu plus lent, mais l'annonce est préparée à
+    l'avance.
+- « Plafond d'appels par heure » : Automatique (40 textes et 60 voix en
+  Économe, 150 et 150 en Normale, 300 et 300 en Pleine puissance), ou
+  20, 40, 80, 150 ou 300 par heure. Au-delà, les animateurs passent aux
+  phrases toutes faites jusqu'à l'heure suivante.
+- Claude Opus 5.5 peut aussi être choisi comme modèle Claude. En cas de
+  refus de sécurité, Anthropic repasse la demande à un autre modèle.
+- Mentions légales : la personnalité et les souvenirs des animateurs font
+  partie de ce qui est envoyé à l'IA qui écrit les textes.
+
+2.26.0 : TRADUCTION ANGLAISE COMPLÈTE
+- Phrases toutes faites en anglais : sans IA pour les textes, les
+  animateurs parlent anglais dès que la langue de la radio n'est pas le
+  français (annonces, interludes, intros, programme des 3 titres,
+  changement d'ambiance, dédicaces, réponse au vrai ou faux). L'heure se
+  dit à l'anglaise (« 2:05 PM »), la météo aussi (« 12 degrees in
+  Brest, rain »), et l'ambiance est traduite. Les phrases de test des
+  voix Gemini suivent la même règle.
+- Mentions légales en anglais (legal.en.html) : elles s'ouvrent toutes
+  seules quand l'interface est en anglais, avec un lien vers la version
+  française, qui fait foi.
+- Guide en anglais (GUIDE-EN.md) : toutes les fonctions, rangées par
+  thème. Ce LISEZMOI reste le journal complet, en français.
+- Sur GitHub : README en anglais (README.en.md), et un contrôle
+  automatique à chaque envoi (onglet Actions, « Traduction anglaise ») qui
+  signale un texte de l'interface sans traduction, des mentions légales
+  françaises et anglaises qui ne correspondent plus, ou un guide anglais
+  en retard d'une version. À la main : node tools/check-i18n.js
+- Dictionnaire : « Musiques du monde » devient « World music ».
+
+2.25.3 : En cours en pleine page, la courbe d'énergie, la durée du cycle et
+la minuterie forment une rangée qui s'étend sous « En ce moment » et
+« À suivre », du bord gauche jusqu'à la colonne des dédicaces. « À suivre »
+montre 10 titres pour que tout tienne à l'écran.
+
+2.25.2 : En cours en pleine page, la durée du cycle passe à droite de la
+courbe d'énergie, avec la minuterie juste en dessous : tout tient à
+l'écran. (Sur un écran moyen, ils reviennent l'un sous l'autre.)
+
+2.25.1 : le dégradé rose du thème gloss devient un rouge façon YouTube
+(#ff3d3d → #cc0000), dans le panneau, la télécommande et la page des clés.
+
+2.25.0 : NOUVEAU LOOK ET INTERFACE ALLÉGÉE
+- Nouveau thème « gloss » : panneau en verre dépoli, dégradé rouge
+  façon YouTube sur tout ce qui est actif (onglet, puces, interrupteurs, curseurs,
+  barres d'énergie), boutons et pastilles brillants avec un reflet,
+  halos discrets, bouton rond Mood DJ façon perle. Même style pour la
+  télécommande et la page des clés.
+- En cours : la partie « À l'antenne » (le fil de l'animateur, utile au
+  développement) est retirée ; la colonne s'appelle « Dédicaces ». Le
+  bouton « Signaler un souci » quitte En cours et la télécommande.
+- « Signaler un souci » reste dans Réglages › Journal et sauvegarde, avec
+  un bouton « Écrire un mail » : en cas de bug, télécharger le journal
+  et l'envoyer à biduletrash@yahoo.com en racontant ce qui s'est passé.
+NOUVEAU DANS LA 2.24.0 : INTERFACE EN ANGLAIS, RADIO DANS TA LANGUE
+- Réglages › Animateurs, voix, langues › « Langues » :
+  · Langue de l'interface : Automatique (langue de Chrome), Français ou
+    English. En automatique, l'interface est en anglais dès que Chrome
+    n'est pas en français. Le panneau, les messages, la télécommande et
+    la page des clés passent en anglais (environ 1 350 textes).
+  · Langue de la radio : français, anglais, allemand, espagnol,
+    italien, portugais, néerlandais, polonais, suédois, danois,
+    norvégien, finnois, tchèque, turc, japonais, coréen, arabe, hindi.
+    Les animateurs parlent cette langue : l'IA (Claude ou Gemini) écrit
+    directement dans la langue choisie, et les voix Gemini, multilingues,
+    la parlent. On peut donc avoir l'interface en anglais et la radio en
+    allemand.
+- Limites : sans IA pour les textes, les phrases toutes faites restent en
+  français ; avec la voix de l'ordinateur, il faut une voix de la langue
+  installée sur l'ordinateur. Le LISEZMOI et les mentions légales
+  restent en français pour le moment. Rares cas : un titre de chanson
+  d'un seul mot identique à un libellé de l'interface (« Pause »…) peut
+  être traduit à l'affichage.
+NOUVEAU DANS LA 2.23.0 : ÉMOTIONS AUTO ET REGISTRE INTIME
+- Réglages › L'émission › « Émotions des animateurs » : Auto (par
+  défaut pour une nouvelle installation), Sobre, Intime, Expressif,
+  Déchaîné. Si tu avais déjà choisi un niveau, il est gardé : choisis
+  « Auto » pour l'essayer.
+- Intime : voix tout près du micro, douce et tendre, phrases courtes,
+  silences et respirations, aucun éclat ni bruitage (fredonner tout
+  doucement reste possible avec « Chanter »).
+- Auto : le niveau est choisi à chaque intervention.
+  · Intime : coucher, méditation, la nuit sur un titre doux, humeur
+    romantique, dédicace émue sur un titre calme.
+  · Sobre : travail, matinée, humeurs mélancolique, nostalgique,
+    sombre, planante ou réconfortante.
+  · Déchaîné : fête, sport, titre à 5, grosse montée d'énergie.
+  · Un cran de plus pour un vrai ou faux gagné, l'arrivée d'un invité
+    ou un changement d'ambiance.
+  · Le style de l'animateur compte : Zen et Voix de nuit ne
+    s'emballent jamais ; Matinale, Sport, Rock et Télé ne descendent
+    jamais en sobre.
+  · Une annonce sur le fondu reste mesurée si le titre n'est pas
+    énergique.
+- Le niveau choisi apparaît dans le journal de l'émission (« émotions
+  expressif (auto) ») et sous le réglage (« Dernière intervention »).
+2.22.1 : EXTENSION PLUS NEUTRE
+- Le style d'animateur « Animateur breton » est retiré (avec sa voix et
+  ses mots bretons). S'il était choisi, l'animateur devient
+  « Chaleureux », le coanimateur « Décalé ».
+- Les clins d'œil locaux ne cherchent plus des noms de villes et de
+  festivals bretons : seulement la ville que tu as indiquée pour la
+  météo.
+- Prénoms des invités plus variés (les invités déjà venus gardent le
+  leur). Exemples des champs neutres (« ex. Lyon »).
+NOUVEAU DANS LA 2.22.0 : STYLES À LA CARTE ET HABILLAGE SONORE PAR AMBIANCE
+Styles
+- « Variété française » et « Celtique » sont retirés de l'extension,
+  avec leurs 639 titres du catalogue (5 158 titres restent).
+- Onglet Ambiance › Style › « Gérer les styles » :
+  · Styles de base : chacun peut être retiré (il disparaît des choix,
+    et ses titres ne passent plus, même avec « Tous les styles ») ou
+    remis.
+  · « + Ajouter un style » : tu donnes un nom (et des précisions si tu
+    veux), l'IA (Claude ou Gemini, selon « Qui écrit les textes ? »)
+    propose 3 à 6 sous-styles, l'habillage sonore le plus proche et 60 à
+    120 vrais titres classés (sous-style, énergie, année, humeurs). Tu
+    vois un aperçu, puis « Ajouter ce style », « Recommencer » ou
+    « Annuler ». Au plus 4 titres par artiste.
+  · Un style ajouté se choisit comme les autres (avec ses sous-styles),
+    se complète (« + 60 titres », sans doublon) ou se supprime. Il reste
+    dans ce navigateur et passe dans la sauvegarde.
+  · Les titres que l'IA aurait inventés ne sont simplement pas trouvés
+    sur YouTube Music : ils sont sautés.
+- L'IA qui classe tes J'aime connaît aussi les styles ajoutés.
+
+Habillage sonore
+- Réglages › L'émission › « Habillage sonore » : « Selon l'ambiance »
+  (par défaut) ou « Classique Mood DJ » (comme avant).
+- Douze familles, chacune avec son jingle (la même signature de 4 notes,
+  arrangée dans le style) et son fond d'interlude :
+  pop, rock (guitares saturées, batterie), électro (kick, nappe pompée),
+  hip-hop (scratch, boom-bap), chill / nuit (piano électrique, vinyle),
+  jazz (contrebasse qui marche, ride, accords enrichis), funk / disco
+  (clavinet, basse syncopée), reggae (one drop, skank), latino /
+  tropical (clave, congas, marimba), celtique (bourdon, bodhrán,
+  flûte), orchestre (cordes, cuivres, timbales), acoustique (guitare en
+  arpèges).
+- La famille suit le style et le sous-style en cours. La nuit, au
+  coucher et en méditation, tout passe en version feutrée. Les humeurs
+  sombres, mélancoliques ou épiques passent en mineur. L'énergie
+  accélère le tempo et ajoute des percussions.
+- Bouton « Écouter l'habillage » : le jingle puis 9 s de fond.
+2.21.0 : « DÉCHAÎNÉ » VRAIMENT DÉCHAÎNÉ, ET TEST DU CHANT
+- « Déchaîné » sonnait plus sage qu'« Expressif ». Raison probable :
+  une indication de jeu sur chaque réplique, toujours dans le même
+  registre, était lissée par le style de base de la voix, alors qu'en
+  Expressif les rares indications ressortent. Désormais, en Déchaîné :
+  · la voix elle-même est poussée (énergie très haute, grands écarts de
+    ton, de rythme et de volume, rires faciles et sonores) ;
+  · chaque indication est demandée « jouée en grand, bien plus fort
+    qu'un animateur normal » ;
+  · l'IA doit écrire au moins un vrai fou rire, des exclamations
+    criées, des interruptions, des indications extrêmes et toutes
+    différentes ({laughing uncontrollably}, {screaming with
+    excitement}…), avec des contrastes (un pic, une retombée chuchotée,
+    puis ça repart). Six à huit balises de rire ou de souffle.
+- Réglages › L'émission › « Chanter, à l'essai » : nouveau bouton
+  « Tester le chant ». Il fait un interlude où un animateur chante à
+  coup sûr (réplique chantée, faux exprès, jingle fredonné), même si
+  l'option est coupée. Il faut une IA pour les textes, les voix Gemini
+  et les émotions Expressif ou Déchaîné. Jamais les paroles d'une vraie
+  chanson.
+NOUVEAU DANS LA 2.20.0 : « METTRE À JOUR L'AMBIANCE » ET « ANNULER »
+- Pendant une émission, toucher l'onglet Ambiance ne change plus rien
+  tout de suite. Un bandeau apparaît en bas de l'onglet :
+  « Ambiance modifiée : « avant » → « après » », avec trois boutons :
+  · « Mettre à jour l'ambiance » : après les titres déjà annoncés ;
+  · « Dès le titre suivant » : sans attendre ;
+  · « Annuler les modifications » : l'onglet revient à l'ambiance de
+    l'émission, rien n'a bougé.
+  L'onglet En cours signale aussi les changements en attente.
+- Une fois appliquée, la nouvelle ambiance peut encore être annulée
+  (bouton « Annuler » du message, et dans En cours) tant qu'elle n'a
+  pas commencé : la file d'avant revient à l'identique, titres retirés
+  compris. Une courbe d'énergie seule s'annule pendant 10 minutes.
+- Les titres demandés ou dédicacés restent dans tous les cas.
+- Nouvelle description, nouvelle source ou sélection fixe : le bandeau
+  propose « Relancer la sélection ».
+- Au lancement d'une émission (grille, « Mix de ce titre »…), l'onglet
+  Ambiance affiche l'ambiance de l'émission.
+NOUVEAU DANS LA 2.19.0 : RYTHME NATUREL ET VERROUILLAGE AUTOMATIQUE
+- Réglages › L'émission › « Rythme des interventions » : Naturel (par
+  défaut) ou Régulier (comme avant).
+- Naturel : les interventions ne tombent plus pile tous les N titres.
+  La prochaine est tirée au sort autour du réglage, avec la même
+  moyenne :
+  · annonce « un titre sur trois » : tous les 2 à 4 titres ;
+  · interludes « Parfois » : tous les 3 à 5 titres ; « Souvent » : tous
+    les 2 ou 3 ;
+  · programme : il présente 2 à 4 titres (en « À chaque titre », 3 ou
+    parfois 4, avec un deuxième moment de culture).
+- Jamais deux interventions collées : avec le programme, l'interlude
+  attend le programme suivant et le présente lui-même (avant, une
+  annonce et un interlude tombaient souvent sur deux titres de suite).
+  Jamais plus de 4 titres sans intervention.
+- Verrouillage automatique : au lieu de toujours 3 titres, sont
+  verrouillés les titres annoncés au programme, plus celui qui ouvre le
+  programme suivant (son annonce est en préparation). Le tirage est fait
+  d'avance : En cours affiche toujours quand tombe la prochaine
+  intervention et quels titres sont verrouillés. Courbe d'énergie,
+  « Regénérer la suite » et changement d'ambiance reprennent juste après
+  les titres réellement verrouillés.
+- Restent garantis : l'intro, les dédicaces lues, les changements
+  d'ambiance annoncés, les invités à leur rythme.
+NOUVEAU DANS LA 2.18.0 : GEMINI PEUT ÉCRIRE LES TEXTES
+- Réglages › Clés API › « Qui écrit les textes ? » : Claude ou Gemini.
+  Les textes, ce sont les annonces, interludes, invités, bilans, les
+  sélections décrites en toutes lettres et le classement de tes titres.
+- Gemini utilise tes clés Gemini : la gratuite d'abord, puis la payante
+  en relais, comme pour les voix. Modèle au choix : Gemini 3.8 Flash
+  (conseillé) ou Gemini 4 Argon. Si Google renomme un modèle, Mood DJ
+  prend tout seul le Flash le plus récent disponible pour ta clé.
+- Relais automatique : si le moteur choisi n'a pas de clé, ou s'il tombe
+  (panne, limite atteinte, crédit épuisé), l'autre prend le relais quand
+  sa clé est enregistrée.
+- Avec seulement une clé Gemini, tout marche maintenant : voix ET textes.
+- Garde-fou de dépenses : 150 appels par heure pour les textes (Claude
+  ou Gemini), 150 pour les voix Gemini.
+2.17.1 : LE LECTEUR DU FONDU ENCHAÎNÉ DEVIENT VISIBLE
+- Le second lecteur du fondu enchaîné n'est plus caché : une petite
+  fenêtre (344 × 200 px, avec les commandes et le logo YouTube) apparaît
+  en bas à gauche pendant les 30 dernières secondes du titre, puis
+  disparaît quand sa fin s'est éteinte. C'est ce que demandent les règles
+  de YouTube pour les lecteurs intégrés (au moins 200 × 200 px, visible,
+  non recouvert).
+- « Fermer » sur cette fenêtre : fondu habituel pour ce titre-là.
+NOUVEAU DANS LA 2.17.0 : SÉCURITÉ ET MENTIONS LÉGALES
+- Les clés API se saisissent maintenant dans une page de l'extension
+  (Réglages › Clés API › « Saisir la clé… », ou la télécommande ›
+  « Clés API »), et plus dans la page YouTube Music : ses scripts ne
+  peuvent plus lire ni capter ce que tu tapes ou colles.
+- Le panneau Mood DJ est fermé aux scripts de la page YouTube Music
+  (« shadow root » fermé).
+- Le service de l'extension ne répond qu'à la page YouTube Music et à
+  ses propres pages. Les commandes de la télécommande sont vérifiées.
+- Garde-fou de dépenses : au plus 150 appels par heure à Claude et 150 à
+  Gemini. Au-delà, les appels sont refusés avec un message qui dit dans
+  combien de minutes réessayer.
+- Pages de l'extension protégées par une politique de sécurité stricte
+  (aucun script extérieur).
+- Nouveau : Réglages › À propos, avec les mentions légales, la politique
+  de confidentialité (ce qui part vers quel service), la transparence sur
+  les contenus créés par IA, et les sources et crédits (Wikipédia,
+  Open-Meteo, Last.fm, Discogs…). Éditeur : Breizhad. Usage privé, tous
+  droits réservés.
+
+NOUVEAU DANS LA 2.16.0 : VRAI FONDU ENCHAÎNÉ
+- Réglages › Son › « Fondu enchaîné réel » (activé par défaut) : les
+  deux titres se chevauchent, comme un DJ. La fin du titre qui s'en va
+  descend pendant que le suivant monte.
+- Comment ça marche : YouTube Music ne lit qu'un titre à la fois. 30 s
+  avant la fin, Mood DJ ouvre un lecteur YouTube caché sur le même
+  titre, muet, calé à la même seconde. Au début du fondu, le son passe
+  au lecteur caché, le titre suivant démarre dans YouTube Music et monte,
+  et la fin du titre caché s'efface.
+- Il faut un fondu de 3 s ou plus (Réglages › Son). Pas de chevauchement
+  avant un interlude, en fin de sélection ou de minuterie, ni pendant une
+  pub. Quand une voix parle sur le passage, la fin du titre s'efface plus
+  vite pour lui laisser la place.
+- Si un titre ne s'y prête pas (titre non intégrable hors de YouTube
+  Music, lecteur caché pas calé à temps, lecture avec le son refusée par
+  Chrome tant qu'on n'a pas cliqué sur la page), Mood DJ fait le fondu
+  habituel. Le journal dit pourquoi (« fondu enchaîné impossible »).
+- Le lecteur caché ne passe pas par l'égaliseur ni le renfort de basses
+  de Mood DJ : pendant les quelques secondes de la fin, le son peut être
+  un peu différent.
+
+CATALOGUE
+- 56 titres de plus pour les sous-styles qui en avaient peu : chants de
+  marins, zouk, manouche, reggae français, breton, épique, flamenco.
+2.15.2 : CHANGER D'AMBIANCE EN COURS DE LECTURE
+- Pour changer d'ambiance sans relancer, modifie l'onglet Ambiance (style,
+  moment, énergie, humeur, époque, cycle, ou une de Mes ambiances) sans
+  appuyer sur « Lancer ». Par défaut, le changement arrive après les 3
+  titres déjà prévus. Nouveau : le message et l'onglet En cours proposent
+  « Changer maintenant », et la nouvelle ambiance commence dès le titre
+  suivant (l'animateur annonce le virage). Les titres demandés ou
+  dédicacés sont gardés.
+- La courbe d'énergie modifiée pendant une émission s'applique aux titres
+  à venir, sans relancer (en continu comme en sélection fixe).
+- Changer « Décris ton ambiance » en cours de lecture affiche maintenant
+  un message avec « Lancer » (avant, rien ne se passait).
+
+CORRECTIF 2.15.1 : LE DÉBUT D'ÉMISSION
+- Lancer une sélection pendant qu'un titre joue ne coupe plus la musique
+  pendant la préparation de l'intro (souvent 15 à 25 s avec les voix
+  Gemini en duo) : elle continue tout doucement, puis s'efface quand
+  l'intro est prête, juste avant le jingle.
+- « Lecture » pendant la préparation de l'intro (lecteur Mood DJ, bouton
+  d'En cours, télécommande) ne se fait plus remettre en pause : l'intro
+  est sautée et le premier titre démarre tout de suite.
+
+NOUVEAU DANS LA 2.15.0 : GRILLE D'ÉMISSIONS, RÉVEIL ET BILAN
+- Réglages › Grille des émissions : crée des émissions à heure fixe
+  (nom, jours, heure de début, durée ou « en continu », ambiance : une de
+  Mes ambiances ou les réglages actuels). À l'heure dite, Mood DJ lance
+  l'émission tout seul et les animateurs l'annoncent par son nom, comme
+  un générique (« Rock du jeudi soir »). Chaque émission peut être mise en
+  pause, modifiée, supprimée ou lancée tout de suite.
+- Réveil en douceur (option d'une émission) : si aucun onglet YouTube
+  Music n'est ouvert, Mood DJ en ouvre un ; le volume part bas et remonte
+  sur trois minutes ; les animateurs prennent un ton du matin et donnent
+  l'heure. Sans ambiance choisie, c'est le moment « Réveil ».
+- Bilan de fin d'émission (Réglages › L'émission, activé par défaut) :
+  quand une sélection se termine (durée atteinte ou minuterie), les
+  animateurs font le bilan sur un fond sonore : un ou deux souvenirs, les
+  invités, le score des jeux, et la prochaine émission de la grille.
+À savoir : Chrome doit être ouvert et l'ordinateur allumé (pas en veille)
+à l'heure prévue. Selon les réglages de Chrome, un onglet ouvert tout
+seul peut attendre un clic avant de jouer le son. Après la mise à jour,
+recharge l'extension (nouvelle autorisation : les alarmes de Chrome).
+
+CORRECTIF 2.14.1 : la barre d'espace tapée dans un champ du panneau
+(dédicace, ambiance, liste noire…) mettait la musique en pause, car
+YouTube Music la prenait pour son raccourci Lecture/Pause. Les touches
+tapées dans le panneau ne vont plus du tout à YouTube Music (ni Maj+N /
+Maj+P, qui pouvaient passer au titre suivant en tapant un N majuscule).
+
+NOUVEAU DANS LA 2.14.0 : DÉDICACES ET DEMANDES EN DIRECT
+Dans l'onglet En cours, pendant une sélection, la carte « Dédicace ou
+demande » : pour qui, un message, un titre demandé (facultatif) et de la
+part de qui. « Envoyer à l'antenne » :
+- Sans titre demandé : les animateurs lisent la dédicace juste avant le
+  prochain titre (ou celui d'après si l'annonce du prochain est déjà en
+  route), même si aucune annonce n'était prévue.
+- Avec un titre demandé (« Tri Martolod d'Alan Stivell ») : Mood DJ le
+  cherche sur YouTube Music et le fait passer juste après le titre en
+  cours, présenté comme « une demande de… ».
+Pour un anniversaire ou une fête, les animateurs le souhaitent (avec des
+applaudissements si les bruitages sont activés). Le message est lu tel
+quel, jamais comme une consigne ; un mot blessant n'est pas lu. Dans À
+suivre, les titres concernés portent « · dédicace » ou « · demande », et
+l'Historique compte les dédicaces de chaque émission. Sans Claude, la
+dédicace est lue en une phrase simple.
+
+NOUVEAU DANS LA 2.13.0 : HISTORIQUE DES ÉMISSIONS ET LISTE NOIRE
+- Nouvel onglet « Historique » : chaque émission y est notée au fil de
+  l'eau (rien n'est perdu si l'onglet se ferme) avec sa date, sa durée,
+  son ambiance, ses titres (et ceux que tu as passés), ses invités et le
+  score des jeux. Pour chacune : voir les titres (et en réécouter un),
+  « Reprendre cette ambiance », « Enregistrer en playlist », « Supprimer ».
+  Les 60 dernières émissions sont gardées, et comprises dans la
+  sauvegarde.
+- Liste noire d'artistes : un artiste de la liste ne passe plus jamais,
+  quelle que soit la source (catalogue, J'aime, similaires, nouveautés,
+  Claude), même en featuring. On l'ajoute depuis En cours (« Ne plus
+  passer… » sous les boutons), depuis l'Historique (le petit sens
+  interdit à côté d'un titre), ou à la main dans Réglages › Lecture et
+  bibliothèque › Liste noire. Un artiste ajouté pendant qu'il passe est
+  sauté tout de suite.
+- La même carte liste aussi tes titres « Je n'aime pas », que tu peux
+  retirer un par un.
+
+2.12.1 : quand Google refuse une clé Gemini, le message dit laquelle
+(gratuite ou payante) et pourquoi (expirée, inconnue, bloquée…), avec
+l'explication exacte de Google. Si la clé gratuite est refusée et qu'une
+clé payante est enregistrée, la payante prend le relais, et la gratuite
+n'est plus réessayée tant que tu n'en as pas collé une nouvelle.
+
+NOUVEAU DANS LA 2.12.0 : DES ANIMATEURS PLUS EXPRESSIFS
+Réglages › L'émission › Habillage et écoute (avec les voix Gemini) :
+- « Émotions des animateurs » : Sobre (comme avant), Expressif (par
+  défaut : vrais rires, surprise, émotion) ou Déchaîné (grands éclats de
+  rire, fous rires à deux, exclamations). Chaque réplique peut avoir son
+  propre ton : excité, chuchoté, faussement outré, ému… La voix de
+  synthèse l'interprète, le rendu peut varier d'une fois à l'autre.
+- « Bruitages de plateau » : applaudissements, acclamations, ba-dum-tss
+  après une blague, roulement de tambour avant la réponse d'un vrai ou
+  faux, buzzer pour un pari perdu, petite victoire pour un pari gagné.
+  Ils sont fabriqués par l'extension (aucun fichier) et joués au bon
+  moment dans l'intervention. Bouton « Écouter les bruitages ».
+- « Chanter, à l'essai » (désactivé au départ) : un animateur peut
+  fredonner, chanter le nom de la station sur un air de jingle ou
+  entonner faux pour rire. Jamais les paroles d'une vraie chanson.
+- Bouton « Tester » à côté de « Émotions des animateurs ».
+
+2.11.1 : boutons « Tester » dans Réglages › L'émission, à côté de
+« Interludes », « Anecdotes » et « Spécialiste invité ». Ils font entendre
+un exemple : un interlude (avec jingle et fond sonore), une vraie anecdote
+tirée des fiches, ou l'arrivée d'un invité. L'anecdote et l'invité portent
+sur le titre en cours s'il y en a un, sinon sur un classique (Born to Run).
+Il faut la clé Claude pour l'anecdote, et les voix Gemini pour l'invité.
+
+NOUVEAU DANS LA 2.11.0 : LE SPÉCIALISTE INVITÉ
+De temps en temps, un invité passe dans l'émission : un spécialiste du
+style qui joue (spécialiste rock, critique de jazz, sonneur de bagad, DJ,
+musicologue, critique de cinéma pour les musiques de films…).
+- L'animateur l'annonce (« dans quelques minutes, on reçoit Gwen… »),
+  puis l'accueille avec un petit jingle. L'invité prend la place du
+  coanimateur, qui « s'est éclipsé quelques minutes ».
+- Pendant deux ou trois interventions, il parle en connaisseur : un
+  détail que seul un spécialiste remarque, une anecdote tirée des fiches,
+  un avis tranché. Puis il repart en lançant lui-même un titre.
+- Il a son prénom, sa voix, son style et une petite manie. Chaque
+  spécialité garde son invité d'une émission à l'autre : si Gwen revient,
+  c'est la même Gwen, et l'animateur s'en souvient.
+- Réglages › L'émission › « Spécialiste invité » : Jamais, Rarement
+  (environ une fois par heure, réglage par défaut) ou Souvent (environ
+  toutes les 30 minutes). La liste « Invités déjà venus » permet d'en
+  oublier un : quelqu'un d'autre viendra pour cette spécialité.
+- L'onglet En cours indique quand un invité est annoncé, en studio ou sur
+  le départ.
+Il faut les voix Gemini et la clé Claude (l'invité a besoin des deux
+voix). Il n'invente rien : il s'appuie sur les mêmes fiches que les
+animateurs, et ne prétend jamais avoir rencontré un artiste.
+
+NOUVEAU DANS LA 2.10.0 : LES CONCERTS (SOURCES, ÉTAPE 3)
+Deux sources de plus, facultatives, dans Réglages › Clés API › Concerts :
+- Setlist.fm : le dernier concert de l'artiste qui passe, et la place du
+  morceau sur scène : joué à presque tous ses concerts, souvent en
+  ouverture ou en rappel… ou jamais joué. De belles anecdotes de scène.
+  Clé : compte sur setlist.fm, puis setlist.fm/settings/api.
+- Ticketmaster : quand l'artiste a des dates prévues dans les 9 prochains
+  mois, les animateurs glissent un court flash concert (date, ville,
+  salle ou festival), au plus une fois tous les 3 jours par artiste.
+  Si la date est dans ta ville de la météo, ils disent « près de chez
+  toi ». Le menu « Concerts annoncés » choisit le pays (France par
+  défaut, Belgique, Suisse, Canada, Luxembourg ou partout).
+  Clé : compte sur developer.ticketmaster.com, « My Apps », copie la
+  « Consumer Key ».
+Jamais de prix ni de lien de billetterie à l'antenne. Après la mise à
+jour, recharge l'extension : Chrome peut demander d'autoriser les deux
+nouveaux sites.
+
+NOUVEAU DANS LA 2.9.0 : LAST.FM ET DISCOGS (SOURCES, ÉTAPE 2)
+Deux sources d'anecdotes en plus, facultatives, chacune avec une clé
+gratuite à coller dans Réglages › Clés API › Sources d'anecdotes (bouton
+« Tester » pour vérifier) :
+- Last.fm : l'audience d'un titre et de l'artiste, les tags donnés par
+  les auditeurs, l'album, la bio de l'artiste. Avec « Mix de ce titre »,
+  les artistes proches selon les auditeurs Last.fm s'ajoutent à ceux de
+  YouTube Music. Clé : connecte-toi sur last.fm, puis
+  last.fm/api/account/create ; colle la « API key » (pas le secret).
+- Discogs : l'édition d'origine (label, pays, format), les styles précis
+  et les crédits détaillés du morceau (producteur, musiciens, ingénieurs).
+  Jeton : sur discogs.com, Paramètres › Développeurs › « Générer un
+  nouveau jeton ».
+Sans clé, rien ne change : MusicBrainz, Wikidata, Deezer et Wikipédia
+restent utilisés. Après la mise à jour, recharge l'extension : Chrome
+peut demander d'autoriser les deux nouveaux sites.
+
+2.8.1 : catalogue complété, 5 741 titres (267 de plus). 74 sous-styles
+sur 81 ont maintenant 60 titres ou plus. Les 7 autres ont entre 31 et 57
+titres : chants de marins (31), zouk (33), manouche (36), reggae français
+(39), breton (47), musique épique (56), flamenco (57).
+
+NOUVEAU DANS LA 2.8.0
+- Bouton « Mix de ce titre » (les ondes, à gauche du pouce dans le
+  lecteur de Mood DJ) : tu aimes le titre qui passe ? Mood DJ lance une
+  nouvelle sélection en continu à partir de cet artiste et de ses
+  artistes proches, avec le même style, le même sous-style et la même
+  énergie. Ton moment est gardé. Si le titre n'est pas encore classé,
+  Claude trouve d'abord son style. Le message propose « Enregistrer »
+  pour le garder dans Mes ambiances (« Dans l'esprit de… »). Dans
+  l'onglet Ambiance, la ligne « Dans l'esprit de… » rappelle le titre de
+  départ ; la croix revient aux artistes de départ habituels.
+- Catalogue intégré presque doublé : 5 474 titres (2 462 de plus). La
+  plupart des sous-styles ont maintenant 60 titres ou plus, de quoi
+  enchaîner plusieurs heures sans répétition. Restent plus courts, faute
+  de titres assez sûrs : chants de marins, zouk, manouche, reggae
+  français, breton, flamenco, lo-fi. Pour eux, Mood DJ complète avec tes
+  J'aime, les artistes similaires et Claude.
+
+NOUVEAU DANS LA 2.7.0 : PLUS DE CHOIX POUR COMPOSER
+- Sous-styles : Rock › Punk, Grunge / alternatif, Prog / psyché ;
+  Électro › Drum & bass, Trance, Ambient ; Pop › Synth-pop, Indie pop ;
+  Jazz › Manouche ; Celtique › Chants de marins ; Musiques du monde ›
+  Zouk / Antilles ; Variété française › Yé-yé 60-70.
+- Moments : Ménage (entraînant et régulier), Apéro (convivial, monte
+  doucement), Balade / marche (rythme de pas tranquille), Méditation
+  (très calme, sans paroles).
+- Humeurs : Ensoleillé / estival, Réconfortant, Sombre / mystérieux,
+  Décalé.
+- Époques : Avant 1950 et Années 50.
+- Le catalogue intégré gagne 84 titres pour ces nouveautés, et 38 titres
+  déjà présents passent dans le sous-style plus précis (Nirvana en
+  Grunge, Depeche Mode en Synth-pop…). Il compte maintenant 3 012 titres.
+- Claude connaît les nouveaux sous-styles pour classer tes J'aime. Ceux
+  qui sont déjà classés gardent leur ancien classement.
+
+NOUVEAU DANS LA 2.6.6
+- Repères de temps sous la courbe d'énergie : petit trait au quart
+  d'heure, moyen à la demi-heure, grand à l'heure, avec les durées écrites
+  dessous. Ils suivent la durée du cycle ou de la sélection.
+- Durée du cycle par quarts d'heure : de 15 min à 4 h.
+- La durée est une cible, pas un compte à la seconde : une sélection fixe
+  finit quelques minutes avant ou après la durée choisie, toujours à la
+  fin d'un titre. Avec « Jusqu'à une heure », le titre en cours à cette
+  heure-là est joué jusqu'au bout. (Seul un titre qui dépasserait de plus
+  de 6 min est terminé en fondu.) La durée du cycle aussi est indicative :
+  elle suit les titres choisis.
+
+NOUVEAU DANS LA 2.6.5 : LA COURBE SE DESSINE LIBREMENT
+Plus de points imposés : dans l'onglet Ambiance, attrape la courbe
+d'énergie où tu veux et tire-la vers le haut ou le bas. Les alentours
+suivent en douceur. En glissant de côté sans lâcher, tu la redessines.
+Le « Pinceau » (Fin, Moyen, Large) règle la largeur de la zone qui bouge :
+Fin pour un détail, Large pour une grande vague. « Courbe du moment »
+rétablit la courbe d'origine.
+
+NOUVEAU DANS LA 2.6.3
+- Courbe d'énergie personnalisée (voir 2.6.5 pour la version actuelle,
+  sans points imposés). La barre Énergie décale
+  toute la courbe. « Courbe du moment » rétablit la courbe d'origine ;
+  choisir un autre moment la rétablit aussi. La courbe est gardée dans
+  Mes ambiances.
+- La barre « Durée du cycle » est juste sous la courbe d'énergie.
+- Plus de lecture automatique au chargement : quand la page YouTube Music
+  se recharge, elle relance d'habitude le dernier titre toute seule. Mood
+  DJ le met en pause tant que tu n'as rien lancé (sélection, Lecture, clic
+  dans YouTube Music), pendant les 45 premières secondes. Pour revenir à
+  l'ancien comportement : Réglages › Lecture et bibliothèque › « Pas de
+  lecture automatique au chargement ».
+
+Mes ambiances : elles se choisissent dans un menu déroulant, classé par
+nom (avec le style et le moment). Choisir une ambiance la charge aussitôt ;
+la croix à côté supprime celle qui est chargée.
+
+NOUVEAU DANS LA 2.6.2 : SÉLECTEUR EN COLONNES (PLEINE PAGE)
+En pleine page, l'onglet Ambiance place au centre cinq colonnes côte à
+côte, qu'on remplit de gauche à droite : Style → Sous-style → Moment →
+Humeur → Époque. Les sous-styles des styles choisis apparaissent dans la
+deuxième colonne. À gauche : ta description, Mes ambiances et la source ;
+à droite : l'énergie, la courbe et la durée. Sur un écran plus étroit, le
+sélecteur passe en haut sur toute la largeur.
+
+NOUVEAU DANS LA 2.6.1 : DURÉE DU CYCLE À LA CARTE
+La durée du cycle (mode En continu, onglets Ambiance et En cours) se règle
+avec une barre, de 10 min à 4 h : par pas de 5 min jusqu'à 1 h, puis de
+10 à 30 min. Le bouton « Auto » reprend la durée prévue pour le moment
+choisi (la barre passe alors en gris).
+
+NOUVEAU DANS LA 2.6.0
+- Plusieurs styles et sous-styles à la fois : dans Ambiance › Style, touche
+  plusieurs styles (par exemple Rock et Pop) pour les mélanger ; touche-le
+  de nouveau pour le retirer. Chaque style choisi a sa ligne de
+  sous-styles, où l'on peut aussi en allumer plusieurs. Un style sans
+  sous-style choisi est pris en entier. Exemple : « Rock (soft, hard) et
+  pop ». L'égaliseur automatique fait la moyenne des styles choisis, et
+  avec l'époque « Actuel », Mood DJ cherche les nouveautés de chaque style.
+- Mes ambiances : en haut de l'onglet Ambiance, donne un nom à tes
+  réglages (styles, moment, énergie, humeur, époques, source, description,
+  mode et durée) et enregistre-les. Un clic sur son nom recharge
+  l'ambiance (le message propose « Lancer »), la petite croix la supprime
+  (avec « Annuler »). Enregistrer sous un nom déjà pris met l'ambiance à
+  jour. Jusqu'à 40 ambiances, comprises dans la sauvegarde.
+
+NOUVEAU DANS LA 2.5.5
+- Plusieurs époques à la fois : dans Ambiance › Époque, touche plusieurs
+  décennies (par exemple Années 80 et Années 90) pour les mélanger. Touche-
+  la de nouveau pour la retirer. « Toutes » efface le choix ; « Actuel »
+  reste seul, car il va chercher les nouveautés de YouTube Music.
+- Nouveau moment « Travail » : une énergie moyenne, régulière et
+  entraînante, sans à-coups ni titre qui explose, et pas trop mélancolique.
+  À la différence de « Concentration », les titres chantés sont bienvenus.
+- Bouton « Je n'aime pas » (pouce vers le bas) dans le lecteur de Mood DJ,
+  à côté du cœur : le titre est noté « Je n'aime pas » dans YouTube Music,
+  passé tout de suite, et il ne reviendra plus dans les sélections Mood DJ.
+  Un second clic annule. Réglages › Catalogue › « Oublier mes Je n'aime
+  pas » les efface tous.
+
+NOUVEAU DANS LA 2.5.4 : PLEINE PAGE SANS LA BARRE DE YOUTUBE MUSIC
+- En pleine page, la barre de lecture de YouTube Music est masquée et Mood
+  DJ descend jusqu'en bas de la fenêtre. Son mini-lecteur prend la forme
+  d'une barre : titre et J'aime, boutons et volume, position dans le titre.
+- La barre de YouTube Music revient dès qu'on repasse en panneau latéral ou
+  qu'on ferme Mood DJ.
+- Pour la garder : Réglages › Lecture et bibliothèque › « Masquer le
+  lecteur de YouTube Music en pleine page ».
+
+NOUVEAU DANS LA 2.5.3 : LES ONGLETS RANGÉS POUR LA PLEINE PAGE
+En pleine page, chaque onglet profite de la largeur (le panneau latéral,
+lui, ne change pas) :
+- Ambiance : trois colonnes, dans l'ordre où l'on compose. Point de départ
+  (décrire l'ambiance, source des titres), Compose ton ambiance (style,
+  sous-style, moment, humeur, époque), Énergie et durée (énergie, courbe,
+  mode de lecture, durée, mode radio). Le résumé et le bouton de lancement
+  tiennent sur une ligne en bas.
+- En cours : En ce moment (pochette en grand, boutons, courbe, minuterie),
+  À suivre (16 titres au lieu de 8), À l'antenne (journal de l'animateur,
+  plus long).
+- Son : Enchaînements (fondu, silences, tempo) à gauche, égaliseur à droite.
+- Réglages : un menu de rubriques à gauche, et seulement la rubrique
+  choisie à droite : L'émission, Animateurs et voix (l'animateur et son
+  coanimateur côte à côte), Clés API, Lecture et bibliothèque, Journal et
+  sauvegarde.
+Si la fenêtre est étroite, les colonnes se replient en deux, puis en une.
+
+NOUVEAU DANS LA 2.5.2 : MODE PLEINE PAGE
+- Le bouton à quatre coins, en haut du panneau à côté de la croix, étale
+  Mood DJ sur toute la zone de contenu de YouTube Music. Le bandeau du
+  haut, le menu de gauche et le lecteur du bas restent visibles.
+- Le panneau suit le menu de gauche : si tu le réduis ou l'agrandis (bouton
+  ☰ de YouTube Music), Mood DJ se recale tout seul.
+- Les rubriques se rangent en colonnes selon la largeur de la fenêtre.
+- Le même bouton ramène au panneau latéral. Le choix est retenu.
+
+CORRECTIF 2.5.1 : L'INTRO NE SAUTE PLUS
+- L'intro est d'abord préparée en entier (texte et voix), musique en
+  pause, avec le message « Les animateurs préparent l'émission… ». Puis le
+  jingle, le fond sonore et la voix s'enchaînent sans blanc. Mood DJ attend
+  jusqu'à 60 s (au lieu de 20 s) avant de lancer la musique sans intro.
+  « Suivant » pendant la préparation lance tout de suite le premier titre.
+- Les fiches des 3 premiers titres sont cherchées dès qu'ils sont trouvés,
+  et les nouvelles sources (MusicBrainz, Wikidata, Deezer) attendent moins
+  longtemps : une réponse arrivée en retard est gardée pour la fois suivante.
+
+NOUVEAU DANS LA 2.5.0 : DE NOUVELLES SOURCES POUR LES ANECDOTES
+En plus de Wikipédia et de la page YouTube Music de l'artiste, Mood DJ
+donne aux animateurs des faits courts et sûrs, sans aucune clé à créer :
+- MusicBrainz : année et lieu de formation du groupe, membres principaux
+  et leurs instruments, groupes d'un artiste solo, première sortie du
+  morceau, auteurs, producteur, studio, samples, et combien de fois le
+  morceau a été repris.
+- Wikidata : récompenses (avec l'année), genres, labels, influences,
+  pays d'origine, et pour le morceau sa date de sortie et ses disques d'or.
+- Wikipédia dans d'autres langues : quand l'article n'est pas trouvé en
+  français ni en anglais, Mood DJ le retrouve par Wikidata (le bon article
+  à coup sûr), au besoin en breton, irlandais, coréen, japonais, espagnol,
+  allemand… selon le style. Les animateurs le traduisent.
+- Deezer : la popularité du titre, et sa date de sortie quand MusicBrainz
+  ne l'a pas. Le tempo (BPM) est gardé pour plus tard, mais pas dit à
+  l'antenne : Deezer le donne parfois doublé ou divisé par deux.
+Ces faits servent surtout aux détails précis et au vrai ou faux. Ils sont
+gardés 60 jours. Le journal technique indique les sources utilisées
+(mb-artiste, mb-morceau, wikidata, deezer, article-br…).
+Toujours rien sur la vie privée, la santé, les décès ni les affaires
+judiciaires.
+
+NOUVEAU DANS LA 2.4.5 : L'OUVERTURE EN FONDU ENCHAÎNÉ
+- Au lancement, l'intro des animateurs passe d'abord (jingle, fond sonore,
+  voix), musique en pause. Avec les voix Gemini, le premier titre démarre
+  doucement sous les 4 dernières secondes de la voix, puis monte à plein
+  volume quand l'animateur a fini. Avant, le titre jouait déjà en fond
+  pendant toute l'intro.
+- Avec la voix de l'ordinateur (durée inconnue), le titre monte juste après
+  la voix, pendant que le fond sonore s'efface.
+- « Suivant » pendant l'intro la coupe et lance tout de suite le premier
+  titre.
+
+NOUVEAU DANS LA 2.4.4 : DIX NOUVEAUX STYLES D'ANIMATEUR
+- Réglages › Animateurs › Style, pour l'animateur comme pour le
+  coanimateur : Radio généraliste (passe d'un style de musique à l'autre),
+  Animateur breton (un mot breton courant de temps en temps), Commentateur
+  sportif, Présentateur télé, Rock'n'roll, Mélomane érudit, Matinale
+  survoltée, Conteur nostalgique, Pince-sans-rire et Zen.
+- Chaque style change la façon d'écrire de Claude et, avec Gemini, le ton
+  de la voix et la voix proposée d'office (si tu n'en as pas choisi une).
+  Avec la voix de l'ordinateur, seul le texte change.
+
+NOUVEAU DANS LA 2.4.3 : DEUX CLÉS GEMINI
+- Réglages › Clés API : une clé Gemini gratuite, utilisée en premier, et une
+  clé payante facultative qui prend le relais quand la gratuite atteint sa
+  limite (par minute ou du jour). Le journal indique la clé utilisée.
+
+NOUVEAU DANS LA 2.4.2 : LA SAUVEGARDE
+- Réglages › Sauvegarde › Exporter : un fichier avec tes réglages, tes
+  J'aime classés, tes découvertes et la mémoire des animateurs (anecdotes
+  déjà racontées, pages artistes, fiches). Ni les clés API, ni le journal.
+- Importer : remet ce fichier dans Mood DJ, ici ou dans l'application
+  Mood DJ (c'est comme ça qu'on passe de l'extension à l'application).
+
+CORRECTIF 2.4.1 (d'après le journal du 24 novembre)
+- Vrai ou faux : une réplique comme « Réponse : c'était faux ! » est bien
+  lue à l'antenne. Seules les lignes cachées en majuscules (QUESTION :,
+  RÉPONSE :) sont retirées.
+- Fin de titre : quand YouTube Music gonfle la durée du titre en fin de
+  morceau (229 s devenues 246 s, 179 s devenues 233 s), Mood DJ se fie
+  aussi à la durée trouvée lors de la recherche du titre. Le fondu, la
+  voix sur le fondu et l'interlude ne sont plus sautés. Le journal note
+  chaque changement de durée.
+- Après une longue pause, le titre suivant ne joue plus volume coupé
+  pendant une demi-minute : Mood DJ suit aussi le lecteur lui-même, que
+  Chrome ne ralentit pas quand l'onglet est caché.
+- Interventions plus courtes : culture courte sur le fondu (40 mots, 45 en
+  duo), anecdotes (50 et 90 mots), chronique (110 mots, 135 en duo), et le
+  vrai ou faux ajoute moins de mots.
+- Les animateurs n'ajoutent plus de détail absent de la fiche (nationalité,
+  origine, date, chiffre), même pour une blague.
+- Journal technique : l'état est noté quand il change, sinon toutes les
+  30 s (10 min en pause), pour garder plus d'historique utile.
+
+NOUVEAU DANS LA 2.4 : DES ANECDOTES PLUS VIVANTES
+Le jeu du vrai ou faux (avec le programme, en « À chaque titre ») :
+- Le pari en deux temps : souvent, le programme se termine par un vrai ou
+  faux sur le 2e titre annoncé. Le coanimateur parie, toi aussi dans ta
+  tête, et la réponse tombe juste avant ce titre, au début de la chronique.
+  Parfois, c'est une question en suspens (« tu sais pourquoi ce morceau a
+  failli ne jamais sortir ? ») dont l'histoire est racontée au même moment.
+- Le vrai ou faux express, de temps en temps en culture courte : la
+  question, le pari et la réponse dans la même annonce.
+- C'est Mood DJ qui tire au sort si l'affirmation est vraie ou fausse, et
+  si le coanimateur a raison. Le score de la soirée est tenu (« Dav mène 3
+  à 2 »), et le perdant a parfois un petit gage.
+- Le faux ne porte que sur un détail sans conséquence (une année, un lieu,
+  un instrument, un chiffre, une personne), jamais sur un décès, une
+  maladie, un accident, une affaire judiciaire ou la vie privée, et aucune
+  fausse citation. La vraie version est toujours rétablie, et c'est elle
+  qui est retenue dans la mémoire des anecdotes. Si tu passes le titre
+  concerné, la réponse est donnée à l'intervention suivante.
+Les rubriques, chacune avec son petit jingle :
+- « L'histoire derrière le tube » (chronique), « La minute culture » et
+  « Retour en 1978 » (culture courte), « Ça s'est passé un 25 novembre »
+  (l'éphéméride, au plus 2 fois par émission), « Le feuilleton de la
+  soirée » (la culture du style racontée en épisodes, épisode après
+  épisode), et « Vrai ou faux ».
+Nouvelles sortes d'anecdotes : les samples et les reprises célèbres, les
+coulisses du studio, les instruments de légende, l'origine du nom ou de la
+pochette, les échecs devenus succès, l'année de sortie (ce qui se passait
+cette année-là), les vrais liens entre deux artistes qui s'enchaînent.
+Nouvelles sources :
+- L'article Wikipédia de l'artiste (formation, membres, nom, concerts,
+  instruments, coulisses ; jamais la vie privée, la santé ni les affaires
+  judiciaires), en plus de sa page YouTube Music et de l'article du morceau.
+- La page Wikipédia du jour, pour l'éphéméride (événements musicaux et
+  naissances de musiciens).
+Les clins d'œil :
+- Local : quand une fiche parle de ta ville ou de la Bretagne
+  (Transmusicales, Vieilles Charrues, Festival interceltique…), les
+  animateurs peuvent le glisser. Il faut avoir indiqué ta ville pour la météo.
+- Tes écoutes : « ce titre, c'est la quatrième fois ce mois-ci », au plus
+  une fois toutes les 30 minutes.
+
+FIN DES INTERLUDES EN FONDU ENCHAÎNÉ
+- Avec les voix Gemini, le titre suivant démarre doucement sous les trois
+  dernières secondes de la voix, le fond sonore s'efface en même temps,
+  puis la musique monte à plein volume quand l'animateur a fini. Plus de
+  coupure sèche ni de blanc avant le morceau.
+- Avec la voix de l'ordinateur (durée inconnue), le fond sonore s'efface
+  pendant que le titre monte, plus doucement qu'avant.
+
+CORRECTIF 2.3.1
+- Artistes similaires (source Similaires, et mélange J'aime + similaires) :
+  un artiste découvert par les similaires ne passe pas plus de 2 fois par
+  heure. Quand il reste moins de 6 artistes différents en réserve, Mood DJ
+  explore de nouveaux artistes pendant l'écoute (au lieu de tourner en
+  boucle sur les 5 ou 6 trouvés au départ).
+- Vannes et débats : chaque vanne, chambrage, débat ou réaction reçoit un
+  sujet précis tiré au sort (un plaisir coupable, ce qu'il boit, le solo,
+  la pochette, les tenues de scène…), qui ne revient pas dans l'émission.
+  Fini la même vanne sur la façon d'annoncer trois fois dans la soirée.
+- Les mots et images déjà entendus (oreilles, tympans, ampli…) sont
+  repérés sur toute l'émission, plus seulement sur les 6 dernières annonces.
+- Anecdotes : les animateurs doivent garder exactement qui a fait quoi,
+  quand et où, comme dans la fiche (plus d'idée d'Eddie Van Halen prêtée à
+  David Lee Roth).
+
+NOUVEAU DANS LA 2.3 : LE PROGRAMME DES 3 TITRES
+Réglages › Animation radio › « Programme des 3 titres » (activé d'office).
+- En « À chaque titre » : un cycle de 3 titres.
+  1. Le programme, sur le fondu : les animateurs présentent le titre qui
+     démarre et les 2 suivants.
+  2. La chronique, en interlude : une vraie pause avec jingle et fond
+     sonore, et une anecdote développée (l'histoire du morceau, du groupe,
+     un film ou une série, la culture du style…). L'heure et la météo y
+     passent de temps en temps. Sur Interludes « Jamais », la chronique est
+     dite sur le fondu, sans pause.
+  3. La culture courte, sur le fondu : un fait de culture musicale rapide.
+  Puis un nouveau programme. Les 2 annonces d'anecdote rappellent juste le
+  titre en quelques mots, sans refaire le programme.
+- En « Un titre sur trois » : l'annonce devient le programme des 3 titres
+  qui arrivent, les 2 suivants passent sans voix.
+- Les 3 prochains titres sont maintenant verrouillés (au lieu de 2) : ils
+  ne changent plus, même si tu modifies l'ambiance. Une nouvelle ambiance
+  prend donc effet après le titre en cours et ces 3 titres.
+- Si tu passes un titre du programme, les animateurs le sautent aussi et
+  continuent avec la suite. Un titre qui n'était pas au programme (titre de
+  remplacement, nouvelle ambiance) ouvre un nouveau programme.
+- L'onglet En cours dit quelle intervention arrive : programme, chronique
+  ou culture.
+
+AUSSI DANS LA 2.3
+- Les animateurs se souviennent des anecdotes déjà racontées, par artiste,
+  par titre et par style, pendant 3 mois : ils en choisissent une autre la
+  fois suivante. Pour la culture du style, Mood DJ leur donne à chaque fois
+  deux parties différentes de l'article Wikipédia (histoire, pionniers,
+  lieux, cinéma…), au lieu de toujours la même.
+- Les artistes sont plus espacés : un même artiste ne revient pas dans les
+  3 titres suivants, et rarement avant 6 titres.
+- ElevenLabs est retiré de Mood DJ. Sa clé est effacée de ce navigateur
+  à la mise à jour, et si ElevenLabs était choisi, la voix passe sur Gemini.
+  Réglages › Clés API ne garde que Claude et Gemini. Si Gemini ne répond pas
+  ou si tes crédits du mois sont épuisés, la voix de l'ordinateur prend le
+  relais : la radio ne devient jamais muette.
+- Une annonce préparée pendant le titre précédent n'est plus refaite au
+  démarrage du titre quand elle n'a pas été dite sur le fondu (une voix et
+  un texte de moins à payer).
+
+CORRECTIF 2.2.2
+- Les animateurs ne disent plus qu'ils n'ont pas d'anecdote ni d'infos sur
+  un titre ou un groupe. Quand rien n'est trouvé, ils racontent à la place
+  une anecdote de culture musicale : sur le style joué (ses origines, un
+  pionnier, un lieu mythique, un film ou une série), ou sur le thème du
+  morceau en cours ou du suivant.
+- Plus de « nouveau pour toi », « une découverte », « proche de… » ou
+  « un cousin de… » dans les annonces du mélange J'aime + similaires.
+  Le repère « découverte » reste visible dans « À suivre », pour toi seul.
+- Les titres sont dits sans leurs mentions techniques : « (Remastered) »,
+  « (album ver.) », « - Live », « [Official Video] »…
+- Fin de titre : quand la musique est déjà fondue au silence, Mood DJ
+  retient la fin un peu plus tôt (1,7 s au lieu de 0,7 s). YouTube Music
+  enchaînait parfois son propre titre 1 à 1,5 s avant la fin ; c'est
+  désormais rattrapé avant.
+
+CORRECTIF 2.2.1
+- Tes J'aime classés « rap » avant la séparation Rap / Hip-hop sont revus
+  automatiquement, une seule fois : Claude les reclasse en arrière-plan
+  quelques secondes après l'ouverture de YouTube Music (sans clé Claude :
+  avant 2004, ils passent en hip-hop). Les découvertes « rap » d'avant 2004
+  passent en hip-hop. Rien à refaire pour les nouvelles humeurs et le
+  moment Fête : ils se calculent avec ce qui est déjà classé.
+
+NOUVEAU DANS LA 2.2
+- Styles : « Rap » et « Hip-hop » sont séparés, chacun avec Français et US.
+  Hip-hop : old school, boom bap, âge d'or des années 80-90 et début 2000,
+  rap conscient ou jazzy (44 titres classiques ajoutés). Rap : le rap
+  moderne, du milieu des années 2000 à aujourd'hui.
+- Moment « Fête » : démarre vite, reste haute, favorise les titres dansants
+  et joyeux, fondus courts et basses un peu plus présentes.
+- Six nouvelles humeurs : Dansant, Motivant, Rageur, Planant, Sensuel et
+  Épique (en plus de Joyeux, Romantique, Mélancolique, Nostalgique).
+- Source « Mes J'aime » : mélange possible avec des titres d'artistes
+  proches de ceux que tu aimes (« Vous aimerez peut-être aussi »), au choix
+  1 pour 1, 1 pour 2 ou 1 pour 3. Repère « découverte » dans À suivre, et
+  l'animateur sait quand un titre est une découverte.
+- Changement d'ambiance pendant l'écoute (mode En continu) : le titre en
+  cours et les 2 titres verrouillés gardent l'ancienne ambiance, puis la
+  nouvelle commence. Le premier titre de la nouvelle ambiance porte le
+  repère « nouvelle ambiance » dans À suivre, et l'animateur annonce le
+  virage (même si les annonces sont réglées sur « un titre sur trois »).
+  En Sélection fixe, un message rappelle qu'il faut relancer.
+- Nouvelles anecdotes : le passage d'un morceau dans un film, une série, un
+  animé, un jeu vidéo ou lors d'un événement marquant (d'après la fiche
+  Wikipédia du morceau), et des moments de culture musicale sur le style
+  joué (d'après l'article Wikipédia du style).
+
+NOUVEAU DANS LA 2.1.1
+- Source « Similaires » : les artistes de départ viennent d'abord de tes
+  J'aime qui collent à l'ambiance (style, sous-style, époque, énergie), en
+  favorisant ceux que tu as aimés plusieurs fois. Le catalogue intégré ne
+  sert qu'à compléter. Mood DJ explore ensuite leurs « Vous aimerez
+  peut-être aussi » : tu découvres des groupes proches de ceux que tu aimes.
+- Tes J'aime sont lus au lancement si besoin. Ceux qui ne sont pas encore
+  classés par style le sont par Claude en arrière-plan, pour les prochaines
+  sélections (ou tout de suite avec Réglages › Mes J'aime › Tout classer).
+- Le journal technique indique combien d'artistes de départ viennent de
+  tes J'aime.
+
+NOUVEAU DANS LA 2.1 : DES ANECDOTES VRAIES SUR LES GROUPES ET LES MORCEAUX
+- Les animateurs racontent l'histoire des morceaux : pourquoi ou pour qui
+  ils ont été écrits, à quelle occasion, ce qu'ils racontent vraiment, ou
+  une anecdote sur le groupe. Sur le titre qui arrive, ou sur celui qu'on
+  vient d'écouter.
+- Pour qu'ils n'inventent rien, Mood DJ leur donne deux fiches : la page de
+  l'artiste sur YouTube Music et l'article Wikipédia du morceau (en
+  français, sinon en anglais), dont il garde l'introduction et les parties
+  qui racontent son histoire (genèse, écriture, contexte, anecdotes…). Les
+  fiches sont gardées 60 jours. Sans fiche, ils ne racontent qu'un fait très
+  connu, ou changent de sujet.
+- Une anecdote a le droit de prendre plus de place : annonces jusqu'à
+  60 mots, interludes jusqu'à 110 mots, ou 4 à 6 répliques en duo.
+- Réglages › Animation radio › Anecdotes : Rarement, Souvent (environ une
+  intervention sur trois) ou Très souvent (environ une sur deux).
+- Le journal technique indique les fiches utilisées (artiste, morceau).
+- Mood DJ peut maintenant interroger fr.wikipedia.org et en.wikipedia.org,
+  et garder plus de données (fiches, découvertes) dans le navigateur.
+
+CORRECTIFS 2.0.5
+- Fin de titre : la durée annoncée par YouTube Music peut dépasser le vrai
+  fichier d'une seconde ou plus, et YouTube Music lançait alors son propre
+  titre en plein fondu. Le fondu se termine maintenant 1,5 s avant la fin
+  annoncée : si YouTube Music enchaîne en avance, c'est dans le silence, et
+  Mood DJ reprend la main comme d'habitude. Le journal le dit clairement.
+- Quand tu avances dans un titre avec le curseur, l'annonce préparée n'est
+  refaite que si elle donne l'heure ou la météo (elle aurait été fausse).
+
+NOUVEAU DANS LA 2.0.4 : RÉGLAGES RÉORGANISÉS
+L'onglet Réglages suit maintenant cet ordre :
+- Clés API : les trois clés au même endroit (Claude, Gemini, ElevenLabs),
+  chacune avec son état, à quoi elle sert et où la créer.
+- Voix : qui fait parler les animateurs (Ordinateur, Gemini, ElevenLabs),
+  et les options du moteur choisi.
+- Animateurs : pour chacun, Prénom, « X est une femme / un homme », Style
+  et Voix (avec Tester). L'ancien choix « Automatique / Homme / Femme » de la
+  carte Voix et l'ancien « Genre : Auto / Coanimateur / Coanimatrice » sont
+  remplacés par cette question claire, posée pour chaque animateur.
+- Animation radio : annonces, interludes, jingles, ton prénom, météo.
+- Lecture, Mes J'aime, Catalogue, puis le Journal technique en bas.
+Correctif : les champs de texte (prénoms, ville) n'étaient plus écrasés.
+
+NOUVEAU DANS LA 2.0.3 : DES ANNONCES QUI NE SE RÉPÈTENT PLUS
+- Chaque prise de parole reçoit un « angle » tiré au sort, sans reprendre
+  les trois derniers. En duo : chambrage, petit désaccord sur le titre,
+  devinette sur le titre suivant, anecdote, lien entre deux morceaux, vanne
+  sur le style, réaction à chaud, clin d'œil à l'auditeur, running gag. En
+  solo : annonce sobre, réaction, teaser, lien, anecdote, trait d'humour.
+- Le duo est un vrai duo : ils se répondent, se chambrent, ne sont pas
+  toujours d'accord. Nombre de répliques variable (2 à 5), et parfois c'est
+  le coanimateur qui ouvre. Les annonces par-dessus l'intro d'un titre
+  passent aussi en duo de temps en temps (2 répliques courtes).
+- L'heure revient au plus tous les quarts d'heure, la météo toutes les
+  35 minutes environ, le nom de la station tous les 12 minutes, le moment
+  (repas…) et l'année des titres seulement de temps en temps.
+- Les mots déjà entendus dans les dernières annonces (« fourchette »…) et
+  leurs débuts de phrase sont signalés à Claude pour qu'il les évite.
+- Anecdotes vraies : pour certains angles, Mood DJ lit la présentation de
+  l'artiste sur sa page YouTube Music et la donne à Claude (gardée 30 jours).
+- Le journal technique note l'angle choisi et ce qui a été dit ou évité.
+- Correctif : pendant un long interlude, la fin du titre précédent reste
+  retenue ; YouTube Music ne relance plus son propre titre au bout de 8 s.
+
+CORRECTIFS 2.0.2
+- Si deux Mood DJ tournent en même temps dans Chrome (une ancienne version
+  restée active à côté de la nouvelle), un message le signale : les deux
+  copies se disputeraient la lecture et les annonces.
+- L'heure est dite sur 24 heures (« dix-neuf heures cinquante-quatre »,
+  plus « sept heures » le soir).
+
+CORRECTIFS 2.0.1 (après une longue écoute)
+- Pauses expliquées : le journal technique dit maintenant qui a mis la
+  musique en pause — Mood DJ, toi sur la page, la fenêtre « Toujours là ? »
+  de YouTube Music, ou l'extérieur de la page (touche multimédia, casque
+  Bluetooth, système) — et combien de temps elle est restée en pause.
+- « Toujours là ? » : Mood DJ reconnaît aussi les autres formes de cette
+  fenêtre (« Vidéo mise en pause. Continuer à écouter ? ») et clique bien
+  sur le bouton Oui lui-même, pas seulement autour.
+- Fin de titre : la durée vue en début de morceau sert de garde-fou, même
+  quand YouTube Music bascule déjà sur son titre préchargé.
+- Après une longue pause, l'annonce préparée d'avance est refaite, pour ne
+  pas donner une heure fausse.
+
+NOUVEAU DANS LA 2.0
+- Source « Similaires » (onglet Ambiance › Source des titres) : Mood DJ part
+  de quelques artistes du catalogue qui collent à ton style, ouvre leur page
+  YouTube Music, explore leurs « Vous aimerez peut-être aussi » et pioche
+  dans leurs titres les plus écoutés (sans les versions live ni les
+  remixes). La réserve s'agrandit toute seule pendant l'écoute.
+  Exploration « Artistes proches » (similaires directs) ou « Plus loin »
+  (similaires des similaires, pour vraiment découvrir).
+  Avec une clé Claude, Haiku classe chaque titre découvert (style, énergie,
+  époque, humeur) pour respecter la courbe d'énergie.
+- Catalogue personnel : chaque titre découvert et classé rejoint « Mes
+  découvertes » (jusqu'à 20 000 titres), utilisées aussi par les sélections
+  du catalogue. Réglages › Catalogue pour les désactiver ou les effacer.
+  Les pages artistes sont gardées 30 jours pour aller plus vite.
+- Catalogue intégré agrandi : 2 884 titres (contre 914) et 1 505 artistes,
+  dont 345 titres country (121 en country moderne), beaucoup plus de
+  titres récents (264 depuis 2020), et tous les styles renforcés (variété
+  française, rap, electro, musique bretonne et irlandaise, K-pop…).
+
+CORRECTIFS 1.9.1 (trouvés grâce au journal technique)
+- Annonces vides ou coupées (« Toute en », 1 seconde de voix) : Claude
+  Sonnet 5.5 réfléchit avant de répondre, et cette réflexion comptait dans
+  la petite limite de longueur des annonces. Mood DJ lui demande maintenant
+  de répondre directement, et refuse un texte coupé (phrase de secours à la
+  place). Même réglage pour Haiku 5.5.
+- Sélections décrites librement : Sonnet 5.5 refuse qu'on l'oblige à
+  répondre par un outil ; Mood DJ le lui demande désormais sans l'imposer.
+- Fin de titre : vers la fin d'un morceau, YouTube Music précharge son
+  propre titre suivant et annonce une durée plus longue d'une quinzaine de
+  secondes. Mood DJ utilise maintenant la durée officielle du titre : le
+  fondu, l'annonce sur le fondu et la fin retenue tombent au bon moment, et
+  YouTube Music n'enchaîne plus son titre d'un coup.
+- Les 2 prochains titres sont verrouillés (repère « verrouillé » dans À
+  suivre) : changer l'ambiance ou regénérer la suite ne touche qu'aux
+  titres d'après, et leurs annonces déjà prêtes restent valables.
+- La phrase de secours de l'intro ne dit plus « ce soir » en pleine journée.
+
+NOUVEAU DANS LA 1.9
+- Journal technique (Réglages › Journal technique) : note tout ce que fait
+  Mood DJ (titres, enchaînements, annonces, voix, fondus, réactions de
+  YouTube Music, erreurs). Quand un souci arrive, clique sur « Signaler un
+  souci » (Réglages, onglet En cours ou télécommande), puis « Télécharger »
+  et joins le fichier dans la conversation avec Claude. Il garde les 4 000
+  derniers évènements dans ce navigateur, sans aucune clé API.
+- Voix, jingles et fond sonore suivent maintenant le volume de YouTube
+  Music (et sa coupure du son). Avant, ils sortaient toujours à pleine
+  puissance : avec YouTube Music réglé bas, le jingle claquait bien plus
+  fort que la musique.
+- Fin de titre retenue : Mood DJ met en pause une fraction de seconde
+  avant la fin, pour que YouTube Music n'enchaîne pas son propre titre (un
+  bout de musique à plein volume puis une coupure sèche).
+- Si un titre démarre quand même hors de Mood DJ, son son est coupé tout
+  de suite, le temps que Mood DJ reprenne la main.
+- Plus de saut de volume instantané (le « clac ») : même les coupures
+  rapides passent par une rampe de quelques millisecondes.
+
+NOUVEAU DANS LA 1.8
+- L'annonce du titre suivant est préparée dès le début du titre en cours
+  (texte et voix), avec l'heure du moment où elle sera dite. Si la
+  préparation rate sur un incident passager, un nouvel essai a lieu dans la
+  dernière minute.
+- Annonce sur le fondu (Réglages › Animateur radio › Moment de l'annonce,
+  par défaut) : l'animateur commence à parler sur la fin du titre, la
+  musique baisse, et sa voix fait le pont avec le titre suivant, qui monte
+  quand il a fini. Option « Sur l'intro du suivant » : comportement d'avant.
+- Correctif important : l'annonce préparée à l'avance est maintenant
+  vérifiée contre le titre qui passe vraiment. Avant, si la file changeait
+  (réglage modifié, retour en arrière, file régénérée), l'animateur pouvait
+  annoncer le mauvais morceau.
+
+NOUVEAU DANS LA 1.7 : MOOD DJ PRIORITAIRE (Réglages › Lecture, activé par défaut)
+- Fini le message « Tu as lancé un autre titre : Mood DJ est en pause » quand
+  YouTube Music change de titre de lui-même : Mood DJ reprend la main et
+  lance son titre suivant.
+- Les boutons Suivant / Précédent de YouTube Music ne sont plus traités en
+  double : avant, YouTube Music lançait aussi son propre titre, ce qui
+  provoquait la mise en pause de Mood DJ. Maj+N, Maj+P et les touches
+  multimédia pilotent aussi Mood DJ.
+- Si tu choisis toi-même un morceau dans YouTube Music (clic sur un titre),
+  il passe dans le mix, puis la sélection reprend juste après, avec les
+  annonces et interludes.
+- La fenêtre « Vous êtes toujours là ? » de YouTube Music est confirmée
+  automatiquement pendant une sélection.
+- Interrupteur désactivé : comportement d'avant (pause et bouton Reprendre).
+
+CORRECTIFS 1.6.2
+- Passer un titre au moment où un interlude (ou une annonce) était prévu ne
+  le supprime plus : il est reporté au prochain enchaînement normal.
+- « Suivant » pendant un interlude coupe l'animateur et lance tout de suite
+  le titre annoncé (avant, le bouton ne faisait rien).
+- « Suivant » pendant une annonce fait taire la voix (avant, elle continuait
+  à parler par-dessus le titre suivant).
+- Curseur amené tout au bout d'un titre : l'annonce suivante se prépare
+  quand même à l'avance.
+
+CORRECTIFS 1.6.1
+- Interludes : la musique est coupée et reste en pause pendant tout
+  l'interlude, même si YouTube Music essaie de lancer son propre titre
+  suivant (avant, sa musique pouvait repartir sous la voix).
+- Après un interlude, si le nouveau titre reste en pause, Mood DJ relance
+  la lecture tout seul.
+- Un interlude n'attend jamais plus de 20 s sa voix : passé ce délai, la
+  musique reprend (avant, le blanc pouvait durer près d'une minute).
+- Après une mise en pause de Mood DJ (« Tu as lancé un autre titre »), le
+  bouton « Reprendre » relance le cycle avec les annonces et interludes, et
+  le journal de l'animateur note la pause et la reprise.
+
+NOUVEAU DANS LA 1.6
+- Coanimateur (Réglages › Animateur radio, interrupteur « Duo
+  d'animateurs ») : prénom, style (chaleureux, décalé, voix de nuit,
+  pro FM) et genre (auto, coanimateur, coanimatrice). Claude lui donne sa
+  propre personnalité dans les dialogues, et la voix Gemini prend son ton.
+- Réglages › Voix › Gemini : un bouton « Tester » à côté de chaque voix
+  (animateur et coanimateur), et « Tester le duo » pour entendre les deux
+  ensemble. La voix automatique du coanimateur suit son style et son genre.
+- Le journal de l'animateur se met à jour sans redessiner le panneau.
+
+CORRECTIFS 1.5.2
+- Journal de l'animateur (onglet En cours) : prochaine intervention prévue,
+  et pour chaque titre ce qui s'est passé : annonce faite (qui a écrit le
+  texte, quelle voix, en combien de temps) ou raison du silence (titre
+  passé, réglage « un titre sur trois », mode radio coupé, jingle muet…).
+- Jingles et fond sonore : ils ne dépendent plus de l'égaliseur. Avant, si
+  aucun titre n'avait encore joué sur la page au lancement, ils restaient
+  muets pendant toute la session.
+- Les annonces sont préparées une minute avant la fin du titre, et la voix
+  Gemini a plus de temps pour les dialogues en duo.
+
+CORRECTIFS 1.5.1
+- Bouton « Tester la voix » à côté de la clé Gemini : lit une phrase courte
+  et affiche la vraie raison si ça ne marche pas.
+- Erreurs Gemini expliquées en clair. Code 402 : le projet Google de ta clé
+  est en facturation prépayée sans crédit. Solution gratuite : sur
+  aistudio.google.com, « Create API key » dans un NOUVEAU projet sans
+  facturation, puis colle cette nouvelle clé. Solution payante : ajouter des
+  crédits sur aistudio.google.com/billing (5 $ minimum).
+- La voix Gemini ou ElevenLabs marche maintenant même si aucun titre n'a
+  encore été lancé sur la page (avant, la voix de l'ordinateur prenait le
+  relais sans prévenir). Chaque repli sur la voix de l'ordinateur est signalé.
+
+NOUVEAU DANS LA 1.5
+- Voix Gemini (Réglages › Voix › Gemini) : 30 voix Google, classées homme ou
+  femme. Le ton suit le style de l'animateur, et Claude peut glisser de
+  petits rires, des souffles ou des pauses dans les annonces.
+- Duo d'animateurs (avec Gemini) : l'intro et les interludes deviennent un
+  petit dialogue à deux voix, comme une matinale. Choisis le prénom et la
+  voix du coanimateur. Les annonces par-dessus les intros restent à une voix.
+- Clé Gemini : gratuite sur aistudio.google.com (bouton « Get API key »).
+  Ton abonnement Google AI Pro ne fournit pas de clé, mais la clé gratuite
+  suffit. Dans l'offre gratuite, Google peut utiliser le texte envoyé pour
+  améliorer ses produits ; les quotas gratuits sont limités, et la voix de
+  l'ordinateur prend le relais si Gemini ne répond pas.
+
+NOUVEAU DANS LA 1.4
+- Animateur radio (onglet Réglages) : prénom, style (chaleureux, décalé,
+  voix de nuit, pro FM), ton prénom et ta ville pour la météo (facultatifs).
+  Avec ta clé Claude, il écrit chaque annonce : retour sur le titre écouté,
+  heure, énergie qui monte ou redescend, anecdote seulement si elle est sûre.
+- Annonces par-dessus l'intro du titre suivant, comme à la radio.
+- Interludes (Jamais / Parfois / Souvent) : jingle, fond sonore, quelques
+  phrases (heure, météo, le titre précédent), puis le titre suivant.
+- Voix ElevenLabs en option : colle ta clé ElevenLabs dans Réglages › Voix,
+  « Charger mes voix », choisis-en une. Sans clé, la voix de l'ordinateur
+  reste utilisée.
+- Les contenus « conçus pour les enfants » ne coupent plus la musique :
+  YouTube interdit le lecteur réduit pour ces titres, Mood DJ laisse donc la
+  grande page du lecteur ouverte pendant ces morceaux.
+- Amener le curseur au bout d'un titre enchaîne normalement sur le suivant
+  (avant, Mood DJ se mettait en pause).
+
+NOUVEAU DANS LA 1.3
+- Durée du cycle (mode continu) : Auto, 15 min, 30 min, 1 h, 2 h ou 3 h.
+  Cycle court : l'énergie varie vite. Cycle long : changements progressifs.
+  Réglable avant de lancer (onglet Ambiance) ou en cours de route (onglet
+  En cours), sans que la courbe fasse un saut.
+
+NOUVEAU DANS LA 1.2
+- Mood DJ suit la barre de temps de YouTube Music : si tu reviens en arrière
+  pendant un fondu, le son revient ; les silences ne sont plus sautés juste
+  après un déplacement.
+- Le bouton « précédent » de YouTube Music (et la touche multimédia) revient
+  au titre précédent de la sélection, ou au début du titre après 4 secondes.
+- Mini-lecteur en bas du panneau : titre, barre de temps, précédent,
+  lecture/pause, suivant, volume et J'aime.
+- Télécommande : un clic sur l'icône Mood DJ dans la barre de Chrome ouvre
+  les mêmes commandes, depuis n'importe quel onglet. « Afficher le panneau »
+  ramène à YouTube Music avec le panneau ouvert.
+
+NOUVEAU DANS LA 1.1
+- Source des titres : Toutes, Mes J'aime (tes titres likés, rangés selon
+  l'ambiance) ou Découverte (aucun de tes J'aime ni de ton historique ;
+  avec Claude, des artistes et morceaux moins évidents).
+- Époques : années 2010 et 2020, et « Actuel » qui puise dans les playlists
+  de nouveautés de YouTube Music.
+- Nouveaux styles : Pop rock, Pop asiatique (K-pop, J-pop, anime, city pop),
+  Musiques du monde (afro, raï/oriental, Brésil, Inde) et « Tous les styles ».
+- Des sous-styles pour tous les styles (914 titres au catalogue).
+- Voix homme ou femme pour le mode radio (onglet Réglages).
+- Pour mettre à jour : remplace le contenu du dossier « mood-dj », puis
+  clique sur la flèche de rechargement de Mood DJ dans chrome://extensions.
+
+METTRE À JOUR SANS RIEN PERDRE (clés, réglages, découvertes)
+1. Dans chrome://extensions, ouvre « Détails » de Mood DJ et repère la ligne
+   « Source » : c'est le dossier que Chrome utilise.
+2. Décompresse le nouveau zip ailleurs, puis copie le CONTENU du nouveau
+   dossier « mood-dj » (manifest.json, content.js…) dans ce dossier-là, en
+   remplaçant les fichiers. Attention à ne pas créer un dossier
+   « mood-dj » dans « mood-dj » : Chrome garderait l'ancienne version.
+3. Clique sur la flèche de rechargement de Mood DJ dans chrome://extensions,
+   puis recharge l'onglet YouTube Music (F5).
+4. Vérifie : la carte Mood DJ affiche le nouveau numéro de version, et
+   l'en-tête du journal technique aussi.
+Ne charge pas le nouveau dossier en plus de l'ancien : tu aurais deux Mood DJ
+qui se battent. Et si tu supprimes l'extension pour la recharger depuis un
+autre dossier, il faudra recoller tes clés API.
+
+INSTALLATION (Chrome)
+1. Décompresse le fichier zip. Tu obtiens un dossier « mood-dj ».
+   Range-le à un endroit où il restera : Chrome l'utilise directement.
+2. Dans Chrome, ouvre la page chrome://extensions
+3. Active « Mode développeur » (interrupteur en haut à droite).
+4. Clique sur « Charger l'extension non empaquetée » et choisis le dossier « mood-dj ».
+5. Épingle l'extension (icône puzzle, puis punaise) pour avoir le vinyle rouge à portée de main.
+6. Ouvre ou actualise music.youtube.com.
+
+UTILISATION
+- Un bouton rond rouge (vinyle) apparaît en bas à droite de YouTube Music :
+  il ouvre le panneau. L'icône de l'extension ouvre la télécommande.
+- Onglet Ambiance : choisis un style, un sous-style, un moment, l'énergie,
+  et si tu veux une humeur et une époque. Ou décris l'ambiance en toutes
+  lettres (il faut alors une clé API Claude).
+- Mode de lecture :
+  * En continu : Mood DJ garde quelques titres d'avance et suit tes
+    changements d'ambiance en direct.
+  * Sélection fixe : choisis une durée (ou une heure d'arrivée) ; la
+    courbe d'énergie s'étale sur toute la durée. « Enregistrer en
+    playlist » crée une playlist privée dans ta bibliothèque.
+- Onglet En cours : le titre en cours, la suite, la courbe d'énergie,
+  la minuterie (le volume baisse sur la dernière minute) et les boutons
+  Passer, Pause, Arrêter. Tu peux retirer un titre de la suite avec la croix.
+- Onglet Son : fondu entre les titres, égaliseur, boost voiture, réglage
+  automatique selon l'ambiance, tempo, saut des silences.
+- Onglet Réglages : clé API, modèle Claude, tes J'aime (actualiser, tout
+  classer avec Claude), mode radio (voix homme ou femme, fréquence).
+
+CLÉ API CLAUDE (facultatif)
+1. Sur claude.ai (dans un navigateur) : Settings > Billing, section
+   « API credits », puis « Link organization » pour activer les crédits
+   API inclus dans l'abonnement Max.
+2. Sur platform.claude.com : crée une clé API réservée à Mood DJ.
+   Tu peux y fixer un plafond de dépenses.
+3. Dans Mood DJ, onglet Réglages : colle la clé, « Enregistrer », puis « Tester ».
+La clé reste dans ce navigateur et n'est envoyée qu'à api.anthropic.com.
+
+BON À SAVOIR
+- L'égaliseur, le boost et les fondus doux s'activent au lancement d'une
+  sélection (Chrome exige un clic avant de traiter le son).
+- Le bouton « suivant » de YouTube Music (et la touche multimédia) passe
+  au titre suivant de Mood DJ, et Mood DJ en tient compte : un artiste
+  souvent passé reviendra moins.
+- Si tu lances toi-même un autre morceau, Mood DJ se met en pause.
+  Le bouton « Reprendre » relance la sélection.
+- Avec un compte YouTube Music gratuit, les publicités passent normalement :
+  Mood DJ attend qu'elles se terminent.
+- Mes J'aime et Découverte demandent d'être connecté à YouTube Music. Avec la
+  clé API, Claude classe tes J'aime par style et énergie (une seule fois,
+  le résultat est gardé dans le navigateur).
+- La voix de Claude n'est pas disponible pour les extensions : le mode radio
+  utilise les voix installées sur ton ordinateur. Pour en ajouter : Windows,
+  Paramètres > Heure et langue > Voix ; Mac, Réglages > Accessibilité >
+  Contenu énoncé > Voix du système.
+- Le catalogue intégré (914 titres) est dans le fichier catalog.js :
+  une ligne par titre, facile à compléter.
+
+LIMITES DE CETTE PREMIÈRE VERSION
+- Pas de vrai crossfade avec deux morceaux superposés : la transition est
+  un fondu de sortie puis un fondu d'entrée.
+- Le niveau d'énergie des titres est une estimation, pas une mesure du son.
+- « Actuel » dépend des playlists de nouveautés que YouTube Music propose
+  pour le style : pour certains styles rares, Mood DJ élargit aux années 2020.
+- Mood DJ utilise le fonctionnement interne de YouTube Music. Si YouTube
+  modifie son site, certaines fonctions peuvent cesser de marcher jusqu'à
+  une mise à jour de l'extension.
+
+EN CAS DE SOUCI
+- Actualise la page YouTube Music après avoir installé ou mis à jour l'extension.
+- Sur chrome://extensions, le bouton « Erreurs » de Mood DJ indique ce qui a coincé.
