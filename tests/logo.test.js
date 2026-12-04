@@ -52,9 +52,9 @@ test('le panneau dessine le casque : 16 × 16 pixels nets, dans la couleur du te
   for (const r of p.run('LOGO_D').match(/M[^z]+z/g)) assert.match(r, /^M\d+ \d+h\d+v1h-\d+z$/);
 });
 
-test('la télécommande, la page des clés et le dossier logo dessinent le même casque', () => {
+test('la télécommande, la page des clés, les mentions légales et le dossier logo dessinent le même casque', () => {
   const d = panelPath();
-  for (const rel of ['popup.html', 'options.html']) {
+  for (const rel of ['popup.html', 'options.html', 'legal.html', 'legal.en.html']) {
     assert.equal(pathIn(fs.readFileSync(path.join(DIR, rel), 'utf8')), d, rel);
   }
   for (const rel of ['mood-dj-logo.svg', 'mood-dj-logo-trait.svg']) {

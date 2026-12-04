@@ -1,5 +1,41 @@
-MOOD DJ POUR YOUTUBE MUSIC — version 2.64.1
-============================================
+MOOD DJ — version 2.65.0
+========================
+Un DJ et une radio animée pour YouTube Music.
+
+2.65.0 : « MOOD DJ » TOUT COURT, ET LA PAGE DE CONFIDENTIALITÉ REVUE
+Préparation du Chrome Web Store (Luc, 4 décembre, 23 h 48).
+
+- Le nom de l'extension devient « Mood DJ » (avant : « Mood DJ pour
+  YouTube Music »). La marque YouTube n'est plus dans le nom : « pour
+  YouTube Music » reste dans la description, ce qui indique seulement avec
+  quoi l'extension marche. Le Chrome Web Store peut refuser un nom qui
+  contient la marque d'un autre.
+- Nouvelle description (vue dans chrome://extensions et sur le store) :
+  « Un DJ et une radio animée pour YouTube Music : ambiances, courbe
+  d'énergie, fondus, et des animateurs écrits par l'IA. »
+- Mentions légales et confidentialité revues, en français et en anglais
+  (Réglages › Général › À propos, et le lien en bas de la page des clés) :
+  * retiré : le second lecteur du fondu enchaîné (supprimé en 2.60.0) et
+    « l'extension n'est pas publiée » ;
+  * ajouté : une partie « Ce que Mood DJ change dans YouTube Music »
+    (boutons gardés pendant l'émission, drapeau, menus, panneau, pause de
+    la lecture automatique au chargement, compte YouTube Music) : le store
+    demande que tout ce que fait une extension soit dit clairement ;
+  * ajouté : les paroles (option éteinte au départ, jamais enregistrées,
+    jamais lues à l'antenne), les clips, les styles et sous-styles créés,
+    le classement de tes « J'aime » par l'IA, les dédicaces envoyées à
+    Claude ou à Gemini ;
+  * ajouté : aucune donnée vendue, ni utilisée pour la publicité ou pour
+    évaluer une solvabilité (ce que le store demande de certifier) ; la
+    liste exacte des sites contactés, avec pour chacun la raison ;
+  * le nouveau logo (le casque) en haut de ces pages aussi.
+- Version publique pour le store : CONFIDENTIALITE.md et PRIVACY.md, à la
+  racine du dépôt (GitHub les affiche comme des pages). Le store demande
+  l'adresse publique de la politique de confidentialité. Ils sont tirés des
+  pages de l'extension par tools/make-legal-md.js ; un test vérifie qu'ils
+  restent à jour. L'adresse n'existera qu'une fois le dépôt mis à jour sur
+  GitHub.
+- Tests : tests/confidentialite.test.js.
 
 2.64.1 : LA MISE EN GARDE DES PAROLES DANS L'INFOBULLE
 - « Paroles des chansons » : plus de message orange sous l'interrupteur

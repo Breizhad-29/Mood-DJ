@@ -1,10 +1,12 @@
-# Mood DJ for YouTube Music — User guide
+# Mood DJ — User guide
+
+A DJ and a hosted radio for YouTube Music.
 
 A Chrome extension that turns YouTube Music into your own radio station: moods, an energy curve, crossfades, an equalizer, and hosts who talk between the tracks.
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.64.1.
+Up to date with version 2.65.0.
 
 ---
 

@@ -1,7 +1,7 @@
 {
   "name": "mood-dj",
   "private": true,
-  "description": "Mood DJ pour YouTube Music : outils de contrôle (l'extension elle-même n'a besoin de rien).",
+  "description": "Mood DJ (un DJ pour YouTube Music) : outils de contrôle (l'extension elle-même n'a besoin de rien).",
   "scripts": {
     "test": "node --test tests/*.test.js",
     "noms": "node tools/check-names.js",
