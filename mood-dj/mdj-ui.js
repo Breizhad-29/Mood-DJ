@@ -150,11 +150,16 @@ function sv(tag, attrs) {
   return el;
 }
 
+// Le logo (2.60.1) : le sourire au casque, dessiné en pixels sur une grille de 16 × 16. Les icônes de la barre de
+// Chrome (icons/) et les pages (popup.html, options.html) reprennent exactement ce tracé.
+const LOGO_D = 'M5 1h6v1h-6zM3 2h2v1h-2zM11 2h2v1h-2zM2 3h1v1h-1zM13 3h1v1h-1zM1 4h1v1h-1zM5 4h6v1h-6zM14 4h1v1h-1zM1 5h1v1h-1zM4 5h1v1h-1zM11 5h1v1h-1zM14 5h1v1h-1zM1 6h1v1h-1zM3 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM0 7h4v1h-4zM12 7h4v1h-4zM0 8h4v1h-4zM6 8h1v1h-1zM9 8h1v1h-1zM12 8h4v1h-4zM0 9h4v1h-4zM6 9h1v1h-1zM9 9h1v1h-1zM12 9h4v1h-4zM0 10h4v1h-4zM12 10h4v1h-4zM0 11h4v1h-4zM5 11h1v1h-1zM10 11h1v1h-1zM12 11h4v1h-4zM1 12h2v1h-2zM4 12h1v1h-1zM6 12h4v1h-4zM11 12h1v1h-1zM13 12h2v1h-2zM4 13h1v1h-1zM11 13h1v1h-1zM5 14h6v1h-6z';
+
 function icon(name, size) {
   const z = String(size || 20);
   const base = { width: z, height: z, viewBox: '0 0 24 24', 'aria-hidden': 'true' };
   const stroke = Object.assign({ fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, base);
   switch (name) {
+    case 'casque': return sv('svg', Object.assign({}, base, { viewBox: '0 0 16 16', 'shape-rendering': 'crispEdges' }), sv('path', { fill: 'currentColor', d: LOGO_D }));
     case 'vinyl': return sv('svg', stroke, sv('circle', { cx: '12', cy: '12', r: '8.5' }), sv('circle', { cx: '12', cy: '12', r: '2.5' }), sv('path', { d: 'M12 5.5a6.5 6.5 0 0 1 6.5 6.5' }));
     case 'close': return sv('svg', stroke, sv('path', { d: 'M6 6l12 12M18 6L6 18' }));
     case 'help': return sv('svg', stroke, sv('circle', { cx: '12', cy: '12', r: '9' }), sv('path', { d: 'M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.7' }), sv('path', { d: 'M12 17.3h.01' }));
@@ -209,7 +214,7 @@ function mountUi() {
   const wrap = h('div', { class: 'root' });
   wrap.dataset.theme = themeSetting();
   rootEl.appendChild(wrap);
-  launchEl = h('button', { class: 'launch', type: 'button', title: 'Mood DJ', 'aria-label': 'Ouvrir Mood DJ', onclick: togglePanel }, icon('vinyl', 26));
+  launchEl = h('button', { class: 'launch', type: 'button', title: 'Mood DJ', 'aria-label': 'Ouvrir Mood DJ', onclick: togglePanel }, icon('casque', 32));
   panelEl = h('aside', { class: 'panel', 'aria-label': 'Mood DJ' });
   panelEl.hidden = !settings.panelOpen;
   toastEl = h('div', { class: 'toast', role: 'status' });
@@ -526,7 +531,7 @@ function statusText() {
 
 function header() {
   return h('div', { class: 'head' },
-    h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('vinyl', 18)), 'Mood DJ'),
+    h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('casque', 32)), 'Mood DJ'),
     h('div', { class: 'row' },
       h('span', { class: 'status' }, statusText()),
       // 2.59.0 : le guide illustré.

@@ -1,5 +1,35 @@
-MOOD DJ POUR YOUTUBE MUSIC — version 2.60.0
+MOOD DJ POUR YOUTUBE MUSIC — version 2.60.1
 ============================================
+
+2.60.1 : UN LOGO À MOOD DJ, LE SOURIRE AU CASQUE
+Luc a choisi le logo B parmi quatre propositions en pixel art noir et blanc.
+
+- L'icône de la barre de Chrome n'est plus le disque rouge, trop proche de
+  celui de YouTube Music : c'est un visage souriant avec un casque de DJ,
+  noir sur une petite pastille blanche. La pastille le garde lisible sur une
+  barre claire comme sur une barre sombre.
+- Le dessin est fait pixel par pixel sur une grille de 16 × 16 : à la taille
+  de la barre de Chrome, il reste net. Quatre tailles : 16 et 32 pour la
+  barre (écran normal et haute définition), 48 pour chrome://extensions,
+  128 pour l'installation et le Chrome Web Store (pastille de 96 avec la
+  marge transparente que Google demande).
+- Le bouton rond en bas à droite de YouTube Music devient blanc, avec le
+  casque. Pendant une émission, le petit bonhomme hoche la tête au lieu de
+  tourner. Si l'ordinateur demande moins d'animations, il reste immobile.
+- Le même casque remplace le disque dans l'en-tête du panneau, de la
+  télécommande et de la page des clés API, en blanc sur fond sombre et en
+  noir sur fond clair. Le rouge ne sert plus qu'aux repères (bouton
+  principal, onglet choisi, interrupteurs, curseurs).
+- Le guide montre le nouveau bouton.
+- Nouveau dossier « logo » à côté du dossier « mood-dj » (il n'est pas dans
+  l'extension) : le logo en SVG (avec et sans pastille), le nom « MOOD DJ »
+  en pixels, le logo en 1024 × 1024, et quelques règles d'usage.
+- Test : tests/logo.test.js (les quatre icônes existent à la bonne taille, et
+  le panneau, la télécommande et la page des clés dessinent le même casque).
+
+Pour mettre à jour : comme d'habitude (voir « METTRE À JOUR SANS RIEN
+PERDRE » plus bas). Si l'ancienne icône reste dans la barre, clique sur la
+flèche de rechargement de Mood DJ dans chrome://extensions.
 
 2.60.0 : LA VOIX SANS TROUS, L'ENCHAÎNEMENT SERRÉ, SEPT JEUX
 D'après le journal du 4 décembre (2.58.1, 16 h 54 à 17 h 42) et une
@@ -3323,11 +3353,11 @@ INSTALLATION (Chrome)
 2. Dans Chrome, ouvre la page chrome://extensions
 3. Active « Mode développeur » (interrupteur en haut à droite).
 4. Clique sur « Charger l'extension non empaquetée » et choisis le dossier « mood-dj ».
-5. Épingle l'extension (icône puzzle, puis punaise) pour avoir le vinyle rouge à portée de main.
+5. Épingle l'extension (icône puzzle, puis punaise) pour avoir le casque de Mood DJ à portée de main.
 6. Ouvre ou actualise music.youtube.com.
 
 UTILISATION
-- Un bouton rond rouge (vinyle) apparaît en bas à droite de YouTube Music :
+- Un bouton rond blanc (le casque) apparaît en bas à droite de YouTube Music :
   il ouvre le panneau. L'icône de l'extension ouvre la télécommande.
 - Onglet Ambiance : choisis un style, un sous-style, un moment, l'énergie,
   et si tu veux une humeur et une époque. Ou décris l'ambiance en toutes

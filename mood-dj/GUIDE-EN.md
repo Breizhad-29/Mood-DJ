@@ -4,7 +4,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.60.0.
+Up to date with version 2.60.1.
 
 ---
 
@@ -15,7 +15,7 @@ Up to date with version 2.60.0.
 1. Unzip the download. You get a `mood-dj` folder. Keep it somewhere permanent: Chrome uses it directly.
 2. In Chrome, open `chrome://extensions` and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and select the `mood-dj` folder.
-4. Pin the extension (puzzle icon, then the pin) so the red vinyl icon is always at hand.
+4. Pin the extension (puzzle icon, then the pin) so the Mood DJ headphones icon is always at hand.
 5. Open or reload [music.youtube.com](https://music.youtube.com).
 
 ### Update without losing anything (keys, settings, discoveries)
@@ -37,7 +37,7 @@ Good to know:
 
 ### The panel and the remote
 
-- A round red Mood DJ button appears at the bottom right of YouTube Music: it opens the panel.
+- A round white Mood DJ button (the smiling face with headphones) appears at the bottom right of YouTube Music: it opens the panel. During a show, the little face nods along.
 - The extension icon in Chrome's toolbar opens the **remote**: the same playback controls from any tab, plus **Show panel** and **API keys**.
 - The four-corner button at the top of the panel (next to the cross) switches to **Full page**: Mood DJ fills YouTube Music's content area, and its tabs spread out in columns. The same button takes you **Back to side panel**. Your choice is remembered.
 - In full page, YouTube Music's own player bar is hidden and Mood DJ's mini-player becomes a bar. To keep YouTube Music's bar: Settings › Playback and library › **Hide the YouTube Music player on full pages**.
@@ -49,7 +49,7 @@ Good to know:
 
 The panel has five tabs: **Vibe**, **Now playing**, **Hosts**, **Show** and **Settings**. **Hosts** holds the team on air, its hosts, their world, voices and the radio language. Since 2.47, **Show** is a tab of its own (the show formula and everything it keeps: when the hosts speak, what they talk about, guests, sound branding, plus the show schedule), and **History** is a view of **Now playing** (a **Live / History** switch at the top). Settings has four sections: **Sound**, **API keys**, **Playback and library** and **General** (theme, interface language, log, backup, about) — the same menu in full page (on the left) and in the side panel (a row of pills at the top).
 
-**Light or dark theme** (Settings › General › Appearance): **Automatic** follows your computer's theme; **Light** and **Dark** force one. Both use YouTube's colours (white or near-black backgrounds, grey controls, red for the logo, the main button, switches and sliders). The API keys page, the legal pages and the toolbar remote follow the same choice.
+**Light or dark theme** (Settings › General › Appearance): **Automatic** follows your computer's theme; **Light** and **Dark** force one. Both use YouTube's colours (white or near-black backgrounds, grey controls, red for the main button, switches and sliders; the logo follows the text colour). The API keys page, the legal pages and the toolbar remote follow the same choice.
 
 ### Choosing a mood (Vibe tab)
 

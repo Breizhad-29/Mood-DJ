@@ -1,0 +1,29 @@
+LE LOGO DE MOOD DJ (depuis la 2.60.1)
+=====================================
+
+Le sourire au casque : un visage souriant avec un casque de DJ, dessiné en
+pixels, en noir et blanc, sur une grille de 16 × 16. C'est la taille exacte
+de l'icône dans la barre de Chrome : le dessin y reste net, pixel pour pixel.
+
+Fichiers
+- mood-dj-logo.svg : le logo complet, noir sur une pastille blanche aux coins
+  arrondis. C'est la version de la barre de Chrome et du Chrome Web Store.
+- mood-dj-logo-trait.svg : le dessin seul, sans pastille, dans la couleur du
+  texte (currentColor) : noir sur fond clair, blanc sur fond sombre.
+- mood-dj-nom.svg : le nom « MOOD DJ » écrit dans le même style de pixels.
+- mood-dj-logo-1024.png : le logo complet en 1024 × 1024, pour un document,
+  une page web ou un réseau social.
+
+Dans l'extension (dossier mood-dj/icons)
+- icon16.png, icon32.png : la barre de Chrome (écran normal, puis écran haute
+  définition). Le dessin occupe toute la pastille.
+- icon48.png : la page chrome://extensions, avec une marge autour du dessin.
+- icon128.png : l'installation et le Chrome Web Store. La pastille mesure
+  96 × 96 avec 16 pixels transparents autour, comme le demande Google.
+
+Règles simples
+- Toujours agrandir le dessin d'un nombre entier de fois (× 2, × 3, × 5…),
+  sans lissage : sinon les pixels deviennent flous ou inégaux.
+- Sur fond sombre : la pastille blanche, ou le dessin seul en blanc.
+- Pas de rouge dans le logo : il resterait trop proche de celui de
+  YouTube Music.

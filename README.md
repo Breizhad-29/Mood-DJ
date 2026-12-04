@@ -1,3 +1,5 @@
+<img src="logo/mood-dj-logo.svg" width="96" height="96" alt="Logo de Mood DJ : un visage souriant avec un casque, en pixels">
+
 # Mood DJ pour YouTube Music
 
 🇫🇷 Français · [🇬🇧 English](README.en.md)

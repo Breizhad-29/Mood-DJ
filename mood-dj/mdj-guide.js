@@ -40,7 +40,7 @@ const gTrack = (title, artist, extra) => h('div', { class: 'row gtrack' },
 function gHeadMock() {
   const ib = (name) => h('span', { class: 'iconbtn' }, icon(name, 20));
   return h('div', { class: 'head ghead' },
-    h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('vinyl', 18)), 'Mood DJ'),
+    h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('casque', 32)), 'Mood DJ'),
     h('div', { class: 'row' }, h('span', { class: 'status' }, 'Prêt'), gMark(2, ib('help')), gMark(3, ib('expand')), ib('close')));
 }
 function gTabsMock() {
@@ -71,12 +71,12 @@ const GUIDE = [
       go: { tab: 'ambiance' } },
     { t: ['Le panneau', 'The panel'],
       intro: ['Tout Mood DJ tient dans ce panneau, posé sur YouTube Music.', 'All of Mood DJ lives in this panel, on top of YouTube Music.'],
-      vis: () => gFrame(gHeadMock(), gMark(1, gTabsMock()), h('div', { class: 'row glaunchrow' }, h('span', { class: 'muted' }, G('YouTube Music', 'YouTube Music')), gMark(4, h('span', { class: 'glaunch' }, icon('vinyl', 22))))),
+      vis: () => gFrame(gHeadMock(), gMark(1, gTabsMock()), h('div', { class: 'row glaunchrow' }, h('span', { class: 'muted' }, G('YouTube Music', 'YouTube Music')), gMark(4, h('span', { class: 'glaunch' }, icon('casque', 32))))),
       items: [
         ['Cinq onglets : Ambiance (quoi écouter), En cours (le direct et l’historique), Animateurs (qui parle), Émission (de quoi et quand), Réglages (son, clés, sauvegarde).', 'Five tabs: Vibe (what to play), Now playing (live and history), Hosts (who talks), Show (what about and when), Settings (sound, keys, backup).'],
         ['« ? » ouvre ce guide. Les petits « i » à côté des réglages les expliquent dans une bulle, avec un lien vers la bonne page du guide.', '“?” opens this guide. The small “i” next to settings explain them in a bubble, with a link to the right page of the guide.'],
         ['Pleine page : Mood DJ prend tout l’écran et les réglages se rangent en colonnes.', 'Full page: Mood DJ takes the whole screen and settings are laid out in columns.'],
-        ['Le bouton rond, en bas à droite de YouTube Music, ouvre et ferme le panneau ; il tourne pendant une émission.', 'The round button, bottom right of YouTube Music, opens and closes the panel; it spins during a show.']],
+        ['Le bouton rond au casque, en bas à droite de YouTube Music, ouvre et ferme le panneau ; le petit bonhomme hoche la tête pendant une émission.', 'The round headphones button, bottom right of YouTube Music, opens and closes the panel; the little face nods along during a show.']],
       go: { tab: 'ambiance' } },
     { t: ['Avec ou sans IA', 'With or without AI'],
       intro: ['Mood DJ marche sans rien configurer. Une clé d’IA le rend bien plus vivant.', 'Mood DJ works with no setup at all. An AI key makes it far more alive.'],
