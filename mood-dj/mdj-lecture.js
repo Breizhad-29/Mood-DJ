@@ -13,12 +13,12 @@ function onTick() {
   if (s && s.status === 'playing') engineTick(s);
   const now = Date.now();
   if (s && s.status !== 'ended') {
-    // État noté quand il change (titre, pause, annonce, interlude…), sinon toutes les 30 s en
+    // État noté quand il change (titre, pause, annonce, interlude…), sinon toutes les 60 s en
     // lecture et toutes les 10 min en pause : le journal du 24/11 en était à 37 % de lignes
-    // d'état, dont 5 h identiques pendant une pause.
+    // d'état, dont 5 h identiques pendant une pause. 2.60.0 : 60 s au lieu de 30 (encore 18 % des lignes le 4/12).
     const snap = snapshot();
     const key = [snap.vid, snap.pause, snap.etat, snap.pub, snap.held, snap.audio, snap.muet, snap.session, snap.titre, snap.annonce, snap.interlude, snap.enchainement, Math.round(snap.dur || 0)].join('|');
-    const every = snap.pause ? 600000 : 30000;
+    const every = snap.pause ? 600000 : 60000;
     if ((key !== lastSnapKey && now - lastSnap > 2000) || now - lastSnap > every) {
       lastSnap = now;
       lastSnapKey = key;

@@ -152,7 +152,10 @@ function dlog(cat, msg, data) {
 setInterval(() => { if (dbgDirty) { dbgDirty = false; store({ debugLog: dbgBuf.slice(-DEBUG_MAX) }); } }, 30000);
 window.addEventListener('pagehide', () => { if (dbgDirty) store({ debugLog: dbgBuf.slice(-DEBUG_MAX) }); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && dbgDirty) { dbgDirty = false; store({ debugLog: dbgBuf.slice(-DEBUG_MAX) }); } });
-window.addEventListener('error', (e) => dlog('erreur', (e.message || 'erreur') + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')));
+// 2.60.0 : « ResizeObserver loop… » est un avertissement sans gravité du navigateur (une mise en page qui se reprend),
+// pas une erreur de Mood DJ : il n'encombre plus le journal.
+const HARMLESS_ERRORS = /ResizeObserver loop/i;
+window.addEventListener('error', (e) => { if (!HARMLESS_ERRORS.test(String(e.message || ''))) dlog('erreur', (e.message || 'erreur') + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); });
 window.addEventListener('unhandledrejection', (e) => dlog('erreur', 'promesse rejetée : ' + ((e.reason && e.reason.message) || String(e.reason))));
 function snapshot() {
   const s = session;

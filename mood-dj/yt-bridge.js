@@ -83,7 +83,7 @@
     const v = videoEl();
     if (!A.ctx || !v || v === A.video) return !!A.video;
     try {
-      if (A.src) { try { A.src.disconnect(); } catch (e) { /* ignore */ } }
+      if (A.src) { try { A.src.disconnect(); } catch (e) { /* déjà débranché */ } }
       A.src = A.ctx.createMediaElementSource(v);
       A.src.connect(A.low);
       A.src.connect(A.analyser);
@@ -1627,11 +1627,11 @@
       try {
         a.dispatchEvent(new CustomEvent('yt-navigate', { bubbles: true, composed: true, detail: { endpoint: ep } }));
         method = 'navigate';
-      } catch (e) { /* ignore */ }
+      } catch (e) { blog('lecture : la navigation de YouTube Music a refusé le titre, autre méthode', { id: videoId, erreur: errText(e) }); }
       ok = await waitFor(() => currentId() === videoId, 5000);
     }
     if (!ok && p && typeof p.loadVideoById === 'function') {
-      try { p.loadVideoById(videoId); method = 'load'; } catch (e) { /* ignore */ }
+      try { p.loadVideoById(videoId); method = 'load'; } catch (e) { blog('lecture : le lecteur a refusé le titre', { id: videoId, erreur: errText(e) }); }
       ok = await waitFor(() => currentId() === videoId, 5000);
     }
     let kids = false;

@@ -129,7 +129,7 @@ function settingsParts() {
       removed: () => { hasLastfm = false; toast('Clé Last.fm supprimée.'); },
       extra: testSource('lastfm', hasLastfm, 'Last.fm'),
       // 2.55 : la clé refusée sans abonnement Pro reste visible, avec ce qu'en fait Mood DJ.
-      after: hasLastfm && !lastfmOn() ? h('div', { class: 'muted warn' }, 'Last.fm refuse cette clé sans abonnement Pro : Mood DJ ne la sollicite plus pendant 24 heures. Les animateurs ont leurs autres sources.') : null
+      after: hasLastfm && !lastfmOn() ? h('div', { class: 'muted warn' }, (lastfmPause.pro ? 'Last.fm refuse cette clé sans abonnement Pro : Mood DJ ne la sollicite plus, jusqu’à ce que tu en mettes une autre (ou que « Tester » la trouve bonne). Les animateurs ont leurs autres sources.' : 'Last.fm refuse cette clé sans abonnement Pro : Mood DJ ne la sollicite plus pendant 24 heures. Les animateurs ont leurs autres sources.')) : null
     }),
     keyBlock({
       id: 'mdj-discogs', title: 'Discogs · jeton gratuit', storeKey: 'discogsToken', has: hasDiscogs, placeholder: 'Colle ton jeton Discogs ici',
