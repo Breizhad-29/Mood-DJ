@@ -1,6 +1,26 @@
-MOOD DJ — version 2.65.0
+MOOD DJ — version 2.65.1
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.65.1 : UN NOUVEL UTILISATEUR DÉMARRE EN « ÉCONOME »
+Demandé par Luc : ce qui consomme le plus de crédit d'IA est éteint au
+départ, pour qu'une clé gratuite ne soit pas épuisée avant d'avoir pu
+essayer l'extension.
+
+- Nouvelle installation : la puissance de l'IA démarre en « Économe »
+  (avant : « Normale »). Le modèle le plus léger écrit des textes courts
+  (Claude Haiku 5.5 ou Gemini 3.8 Flash), duo à trois répliques au plus ;
+  pas de souvenirs des animateurs, pas d'univers de la station, pas de
+  titres choisis par les animateurs ; 40 textes et 60 voix par heure au
+  plus.
+- Déjà éteints au départ : « Paroles des chansons », « Prochains
+  concerts », « Pleine puissance », les annonces « Au choix de l'IA » et la
+  radio automatique (des choix à faire soi-même).
+- Une installation existante garde ses réglages : rien ne change chez toi.
+- Tout se rallume dans Réglages › Clés API › Puissance de l'IA, et le choix
+  est gardé.
+- Le guide (page « Les clés d'IA ») montre la puissance choisie.
+- Test : tests/nouvel-utilisateur.test.js.
 
 2.65.0 : « MOOD DJ » TOUT COURT, ET LA PAGE DE CONFIDENTIALITÉ REVUE
 Préparation du Chrome Web Store (Luc, 4 décembre, 23 h 48).

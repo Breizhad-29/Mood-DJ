@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.65.0';
+const VERSION = '2.65.1';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -37,6 +37,8 @@ function withTimeout(promise, ms) {
 }
 
 // ============================================================ état
+// 2.65.1 : ce qui change pour une installation neuve (voir loadAll) : ce qui coûte le plus d'IA est éteint au départ.
+const NEW_USER_SETTINGS = { aiPower: 'eco' };
 const DEFAULT_SETTINGS = {
   fade: 6, eq: { bass: 0, mid: 0, treble: 0 }, boost: false, autoSound: true, tempo: 100, skipSilence: true,
   welcomeSeen: false, gameList: null, radio: true, radioFreq: 'third', announceAt: 'fondu', voiceURI: '', voiceGender: 'auto', claudeAnnounce: true, model: 'claude-sonnet-5-5', panelOpen: false, panelFull: false, hideYtBar: false, oneBar: true, lyrics: false, blockAutoplay: true, curveBrush: 'moyen', concerts: false, concertCountry: 'FR', teamCast: '', theme: 'auto', guestFreq: 60, sfx: true, sing: false, voiceSound: 'radio', micDistance: 'auto', micFar: 2, schedule: [], showRecap: true, tight: true, soundKit: 'auto', emotion: 'auto', radioLang: 'fr', uiLang: 'auto', textEngine: 'claude', geminiTextModel: 'gemini-3.8-flash', rhythm: 'naturel',
@@ -298,6 +300,17 @@ async function loadAll() {
   const hadSettings = !!(d.settings && typeof d.settings === 'object' && Object.keys(d.settings).length);
   const oldMix = hadSettings ? { bavardage: settings.chat, curseur: settings.chatMix, anecdotes: settings.anecdotes, jeux: settings.games } : null;
   settingsExisted = hadSettings;
+  // 2.65.1 : un nouvel utilisateur (aucun réglage enregistré) démarre économe (Luc : avec une clé gratuite, il serait
+  // « siphonné en moins de deux » et ne pourrait pas tester l'extension). Ce qui coûte le plus d'IA est éteint au
+  // départ : puissance « Économe » (le modèle le plus léger, textes courts, ni souvenirs, ni univers, ni choix de titres
+  // par les animateurs, 40 textes et 60 voix par heure au plus) ; les paroles, les prochains concerts, la pleine
+  // puissance, « Au choix de l'IA » et la radio automatique l'étaient déjà. Les réglages d'un utilisateur existant ne
+  // changent pas, et tout se rallume dans les réglages ; une fois choisi, le réglage est gardé.
+  if (!hadSettings) {
+    Object.assign(settings, NEW_USER_SETTINGS);
+    store({ settings });
+    dlog('session', 'nouvel utilisateur : réglages économes', NEW_USER_SETTINGS);
+  }
   // 2.61.1 : un seul lecteur partout, celui de YouTube Music (choix de Luc) : sa barre n'est plus masquée en pleine
   // page par défaut. Une installation qui la masquait (l'ancien défaut) la retrouve, une fois (oneBar). Le réglage reste
   // (Réglages › Lecture et bibliothèque) pour qui préfère le mini-lecteur de Mood DJ en pleine page.

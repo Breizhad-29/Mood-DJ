@@ -286,12 +286,12 @@ const GUIDE = [
       vis: () => gFrame(
         gMark(1, h('div', { class: 'card' }, gKey('Claude (Anthropic)', 'Saisir la clé…'), h('span', { class: 'label' }, 'Modèle Claude'), gSelect(C.MODELS, settings.model))),
         gMark(2, h('div', { class: 'card' }, gKey('Gemini (Google) · clé gratuite', 'Saisir la clé…'), gKey('Gemini (Google) · clé payante, en relais', 'Saisir la clé…'))),
-        gMark(3, h('div', { class: 'section' }, h('span', { class: 'label white' }, 'Puissance de l’IA'), seg([['eco', 'Économe'], ['normal', 'Normale'], ['max', 'Pleine puissance']], 'normal', gNoop))),
-        gMark(4, h('div', { class: 'section' }, h('span', { class: 'label' }, 'Plafond d’appels par heure'), gSelect([['auto', 'Automatique : 150 textes et 150 voix par heure']], 'auto')))),
+        gMark(3, h('div', { class: 'section' }, h('span', { class: 'label white' }, 'Puissance de l’IA'), seg([['eco', 'Économe'], ['normal', 'Normale'], ['max', 'Pleine puissance']], aiPower(), gNoop))),
+        gMark(4, h('div', { class: 'section' }, h('span', { class: 'label' }, 'Plafond d’appels par heure'), gSelect([['auto', aiPower() === 'eco' ? 'Automatique : 40 textes et 60 voix par heure' : aiPower() === 'max' ? 'Automatique : 300 textes et 300 voix par heure' : 'Automatique : 150 textes et 150 voix par heure']], 'auto')))),
       items: [
         ['Claude écrit les annonces et choisit les titres : Sonnet est conseillé, Opus est le plus vivant, Haiku le plus économique.', 'Claude writes the announcements and picks tracks: Sonnet is recommended, Opus is the liveliest, Haiku the cheapest.'],
         ['Gemini donne les voix, et peut écrire aussi. Une clé gratuite suffit pour commencer ; une clé payante prend le relais quand la gratuite est épuisée.', 'Gemini provides the voices, and can write too. A free key is enough to start; a paid key takes over when the free one runs out.'],
-        ['Puissance de l’IA : économe, normale ou pleine puissance (des textes plus riches, plus chers).', 'AI power: economy, normal or full power (richer texts, more expensive).'],
+        ['Puissance de l’IA : économe (au départ, pour ne pas épuiser une clé gratuite), normale ou pleine puissance (des textes plus riches, plus chers).', 'AI power: economy (at first, so a free key doesn’t run out), normal or full power (richer texts, more expensive).'],
         ['Plafond d’appels et consommation du jour : un garde-fou contre les mauvaises surprises.', 'Call cap and today’s usage: a safeguard against bad surprises.']],
       go: { tab: 'reglages', reg: 'cles' } },
     { t: ['Lecture et bibliothèque', 'Playback and library'],
