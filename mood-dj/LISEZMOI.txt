@@ -1,5 +1,17 @@
-MOOD DJ POUR YOUTUBE MUSIC — version 2.61.1
+MOOD DJ POUR YOUTUBE MUSIC — version 2.61.2
 ============================================
+
+2.61.2 : LE MENU « … » DE YOUTUBE MUSIC PASSE DEVANT MOOD DJ
+Luc : en pleine page, le menu « … » de la barre de YouTube Music s'ouvrait
+derrière le panneau.
+- Les menus et fenêtres de YouTube Music (« … », « Ajouter à une
+  playlist », ses petits messages) passent maintenant au-dessus de Mood DJ,
+  en pleine page comme sur le côté (sur le côté aussi, un menu qui
+  débordait sur le panneau passait dessous). Le fond gris d'une fenêtre de
+  YouTube Music grise aussi le panneau, le temps de la fenêtre.
+- Essai dans Chrome : un menu de YouTube Music de poche, posé sur le
+  panneau, doit être visible devant lui, en pleine page et sur le côté
+  (sans le correctif, l'essai le voit bien derrière).
 
 2.61.1 : UN SEUL LECTEUR EN PLEINE PAGE AUSSI
 Luc voyait encore le lecteur de Mood DJ en pleine page.

@@ -204,6 +204,25 @@ async function main() {
     check(!errs.length, 'son : erreurs dans la console : ' + errs.slice(0, 3).join(' | '));
     await page.close();
 
+    // 2.61.2 : un menu « … » de YouTube Music (même balise, même ordre d'empilement d'une centaine) ouvert par-dessus le
+    // panneau, en pleine page et sur le côté : c'est lui qu'on doit voir, pas le panneau.
+    for (const full of [true, false]) {
+      const mp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await mp.goto(base + '/panneau.html?welcome=1' + (full ? '&full=1' : ''));
+      await mp.waitForFunction(() => typeof panelEl !== 'undefined' && panelEl && panelEl.childElementCount > 0, null, { timeout: 15000 });
+      const top = await mp.evaluate(() => {
+        if (typeof closeWelcome === 'function') closeWelcome();
+        render();
+        const dd = document.createElement('tp-yt-iron-dropdown');
+        dd.style.cssText = 'position:fixed;z-index:103;left:950px;top:300px;width:200px;height:200px;display:block;background:#333';
+        document.body.appendChild(dd);
+        const el = document.elementFromPoint(1050, 400);
+        return el === dd ? 'menu' : (el && el.id) || (el && el.tagName) || '?';
+      });
+      check(top === 'menu', (full ? 'pleine page' : 'côté') + ' : le menu « … » de YouTube Music passe derrière Mood DJ (' + top + ')');
+      await mp.close();
+    }
+
     // 3. La barre de YouTube Music pendant une émission (2.61.0).
     const bp = await browser.newPage();
     const berrs = [];

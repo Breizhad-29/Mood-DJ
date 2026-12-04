@@ -491,6 +491,18 @@ function setYtBarHidden(on) {
   }
   document.documentElement.classList.toggle('mooddj-hidebar', on);
 }
+// 2.61.2 : les menus et fenêtres de YouTube Music (« … », Ajouter à une playlist, ses messages) passent au-dessus de
+// Mood DJ, en pleine page comme sur le côté. Avec la barre de YouTube Music de nouveau affichée en pleine page (2.61.1),
+// son menu « … » s'ouvrait derrière le panneau : ces fenêtres ont un ordre d'empilement d'une centaine, le panneau 2100
+// (et le maximum sur le côté). Le fond gris d'une fenêtre passe juste dessous.
+function popupsAbove() {
+  if (typeof document.getElementById !== 'function' || document.getElementById('mooddj-popups-style')) return;
+  const st = document.createElement('style');
+  st.id = 'mooddj-popups-style';
+  st.textContent = 'tp-yt-iron-overlay-backdrop { z-index: 2147483100 !important; } ' +
+    'tp-yt-iron-dropdown, tp-yt-paper-dialog, tp-yt-paper-toast { z-index: 2147483101 !important; }';
+  (document.head || document.documentElement).appendChild(st);
+}
 let fullTimer = null;
 let lastBox = '';
 function placePanel() {
@@ -499,7 +511,8 @@ function placePanel() {
   setYtBarHidden(hideBar());
   panelEl.classList.toggle('full', full);
   toastEl.classList.toggle('full', full);
-  // Les menus de YouTube Music (trois points, ajout à une playlist…) doivent rester au-dessus.
+  // Les menus de YouTube Music (trois points, ajout à une playlist…) doivent rester au-dessus (popupsAbove).
+  popupsAbove();
   host.style.zIndex = full ? '2100' : '2147483000';
   if (!full) {
     if (lastBox) { panelEl.style.left = panelEl.style.top = panelEl.style.bottom = ''; lastBox = ''; }
