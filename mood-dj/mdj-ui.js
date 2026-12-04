@@ -133,13 +133,14 @@ function styleTextUi(s) {
 // restent en français : ils servent aux animateurs, au journal et à ce qui est enregistré.
 function plainLabelUi(s) {
   if (!uiIsEnglish()) return plainLabel(s);
-  if (!isAuto(s) && s.prompt && s.prompt.trim()) return s.prompt.trim();
-  return (isAuto(s) ? autoLabelEn(s) : styleTextUi(s)) + ' · ' + momentName(s.moment).toLowerCase();
+  if (promptUsed(s)) return s.prompt.trim();
+  if (isAuto(s)) { const c = autoConsigne(s); return autoLabelEn(s) + ' · ' + momentName(s.moment).toLowerCase() + (c ? ' · “' + c + '”' : ''); }
+  return styleTextUi(s) + ' · ' + momentName(s.moment).toLowerCase();
 }
 function selLabelUi(s) {
   if (!uiIsEnglish()) return selLabel(s);
   if (s.seed && s.seed.artist && s.source === 'similar') return 'In the spirit of ' + s.seed.artist + (s.seed.title ? ' – ' + s.seed.title : '');
-  return s.prompt && s.prompt.trim() ? '“' + s.prompt.trim() + '”' : plainLabelUi(s);
+  return promptUsed(s) ? '“' + s.prompt.trim() + '”' : plainLabelUi(s);
 }
 const SVGNS = 'http://www.w3.org/2000/svg';
 function sv(tag, attrs) {
@@ -156,6 +157,7 @@ function icon(name, size) {
   switch (name) {
     case 'vinyl': return sv('svg', stroke, sv('circle', { cx: '12', cy: '12', r: '8.5' }), sv('circle', { cx: '12', cy: '12', r: '2.5' }), sv('path', { d: 'M12 5.5a6.5 6.5 0 0 1 6.5 6.5' }));
     case 'close': return sv('svg', stroke, sv('path', { d: 'M6 6l12 12M18 6L6 18' }));
+    case 'help': return sv('svg', stroke, sv('circle', { cx: '12', cy: '12', r: '9' }), sv('path', { d: 'M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.7' }), sv('path', { d: 'M12 17.3h.01' }));
     case 'expand': return sv('svg', stroke, sv('path', { d: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5' }));
     case 'shrink': return sv('svg', stroke, sv('path', { d: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' }));
     case 'sparkle': return sv('svg', Object.assign({ fill: 'currentColor' }, base), sv('path', { d: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z' }));
@@ -240,9 +242,115 @@ function mountUi() {
   rootEl.addEventListener('focusout', () => {
     setTimeout(() => { if (pendingRender && !editingField()) { pendingRender = false; render(); } }, 50);
   });
+  wireTips(rootEl);
   document.body.appendChild(host);
   setInterval(() => { if (!host.isConnected && document.body) document.body.appendChild(host); }, 2000);
   render();
+}
+
+// ------------------------------------------------------------------ infobulles (2.55)
+// Les explications d'un réglage (classe « tiphint ») ne s'affichent plus sous lui : une petite icône « i » à côté de son
+// titre les montre dans une bulle, au survol, au clavier (Tab) ou au clic (le clic la garde ouverte). Une seule bulle
+// pour tout le panneau, placée pour ne pas sortir du panneau. Les informations du direct, les avertissements et les
+// listes restent affichés. Une explication sans titre au-dessus d'elle reste affichée aussi.
+const TIP_ANCHORS = 'h2, .label, label, .swtitle, .coltitle';
+let tipEl = null;
+let tipFor = null;
+let tipPinned = false;
+const isTipAnchor = (x) => !!(x && x.matches && x.matches(TIP_ANCHORS));
+// Le titre d'une explication : en remontant ses voisins d'avant (un titre, une ligne « titre + valeur », la ligne
+// d'un interrupteur), puis ceux de ses parents, sur trois niveaux au plus.
+function tipAnchor(el, stop) {
+  let node = el;
+  for (let depth = 0; node && node !== stop && depth < 3; depth++) {
+    for (let p = node.previousElementSibling; p; p = p.previousElementSibling) {
+      if (p.classList && p.classList.contains('tiphint')) continue;
+      if (isTipAnchor(p)) return p;
+      // Un petit bloc « titre + champ » (section) juste au-dessus : son titre.
+      if (p.classList && p.classList.contains('section') && isTipAnchor(p.firstElementChild)) return p.firstElementChild;
+      if (p.classList && (p.classList.contains('row') || p.classList.contains('subhead'))) {
+        const sw = p.querySelector('.swtitle');
+        if (sw) return sw;
+        if (isTipAnchor(p.firstElementChild)) return p.firstElementChild;
+        if (p.classList.contains('subhead') && p.firstElementChild) return p.firstElementChild;
+      }
+    }
+    node = node.parentElement;
+  }
+  return null;
+}
+function hintsToTips(root) {
+  if (!root || !root.querySelectorAll) return 0;
+  let n = 0;
+  for (const el of Array.from(root.querySelectorAll('.tiphint'))) {
+    const a = tipAnchor(el, root);
+    if (!a) continue;
+    let btn = Array.from(a.children || []).find((x) => x.classList && x.classList.contains('tipbtn'));
+    if (!btn) {
+      btn = h('button', { type: 'button', class: 'tipbtn', 'aria-label': 'Explication', 'aria-expanded': 'false' }, 'i');
+      btn._hints = [];
+      a.appendChild(btn);
+    }
+    btn._hints.push(el);
+    el.remove();
+    n++;
+  }
+  return n;
+}
+// Le texte est relu à chaque ouverture : une explication qui suit un curseur reste à jour.
+const tipText = (btn) => ((btn && btn._hints) || []).map((e) => String(e.textContent || '').trim()).filter(Boolean).join('\n\n');
+function showTip(btn, pin) {
+  const text = tipText(btn);
+  if (!text || !rootEl) return;
+  if (!tipEl) {
+    tipEl = h('div', { class: 'tipbubble', role: 'tooltip', id: 'mdj-tip' });
+    tipEl.hidden = true;
+    (rootEl.querySelector('.root') || rootEl).appendChild(tipEl);
+  }
+  if (tipFor && tipFor !== btn) { tipFor.removeAttribute('aria-describedby'); tipFor.setAttribute('aria-expanded', 'false'); }
+  tipEl.textContent = text;
+  // 2.59.0 : la page du guide qui parle de cet écran (la bulle se garde ouverte au clic, le lien se clique alors).
+  const spot = guideSpotFor(btn.parentElement ? btn.parentElement.textContent : '');
+  tipEl.appendChild(h('button', { type: 'button', class: 'tiplink', onclick: (e) => { e.stopPropagation(); openGuide(spot[0], spot[1]); } }, 'Voir dans le guide'));
+  tipEl.hidden = false;
+  tipFor = btn;
+  tipPinned = !!pin;
+  btn.setAttribute('aria-describedby', 'mdj-tip');
+  btn.setAttribute('aria-expanded', 'true');
+  placeTip(btn);
+}
+function placeTip(btn) {
+  const r = btn.getBoundingClientRect();
+  const pr = panelEl && !panelEl.hidden ? panelEl.getBoundingClientRect() : { left: 0, right: window.innerWidth, width: window.innerWidth };
+  tipEl.style.maxWidth = Math.max(180, Math.min(300, pr.width - 24)) + 'px';
+  const bw = tipEl.offsetWidth;
+  const bh = tipEl.offsetHeight;
+  const left = Math.max(pr.left + 8, Math.min(r.left + r.width / 2 - bw / 2, pr.right - bw - 8));
+  let top = r.bottom + 8;
+  if (top + bh > window.innerHeight - 8) top = Math.max(8, r.top - bh - 8);
+  tipEl.style.left = Math.round(left) + 'px';
+  tipEl.style.top = Math.round(top) + 'px';
+}
+function hideTip() {
+  if (tipFor) { tipFor.removeAttribute('aria-describedby'); tipFor.setAttribute('aria-expanded', 'false'); }
+  tipFor = null;
+  tipPinned = false;
+  if (tipEl) tipEl.hidden = true;
+}
+function wireTips(target) {
+  const btnOf = (e) => (e.composedPath ? e.composedPath() : [e.target]).find((x) => x && x.classList && x.classList.contains('tipbtn')) || null;
+  target.addEventListener('mouseover', (e) => { const b = btnOf(e); if (b && !tipPinned) showTip(b, false); });
+  target.addEventListener('mouseout', (e) => { const b = btnOf(e); if (b && !tipPinned && tipFor === b) hideTip(); });
+  target.addEventListener('focusin', (e) => { const b = btnOf(e); if (b && tipFor !== b) showTip(b, false); });
+  target.addEventListener('focusout', (e) => { const b = btnOf(e); if (b && !tipPinned && tipFor === b) hideTip(); });
+  // Le clic garde la bulle ouverte (et ne déclenche pas le réglage dont le titre porte l'icône) ; un clic ailleurs la ferme.
+  target.addEventListener('click', (e) => {
+    const b = btnOf(e);
+    if (b) { e.preventDefault(); e.stopPropagation(); if (tipFor === b && tipPinned) hideTip(); else showTip(b, true); return; }
+    if (tipFor) hideTip();
+  }, true);
+  target.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tipFor) hideTip(); });
+  target.addEventListener('scroll', () => { if (tipFor) hideTip(); }, true);
 }
 
 let miniDragging = false;
@@ -342,6 +450,7 @@ addEventListener('resize', () => placePanel());
 
 function setTab(t) {
   tab = t;
+  guide = null;
   render();
 }
 
@@ -392,13 +501,18 @@ function render() {
   let content;
   // L'historique est une vue de « En cours » (2.47) : un ancien lien vers son onglet y mène.
   if (tab === 'historique') { tab = 'encours'; liveView = 'historique'; }
-  if (tab === 'encours') content = liveView === 'historique' ? tabHistorique() : tabEnCours();
+  // 2.59.0 : le guide prend la place des onglets ; l'accueil du premier lancement se pose par-dessus le panneau.
+  if (!settings.welcomeSeen && welcomeStep < 0) welcomeStep = 0;
+  if (guide) content = guideView();
+  else if (tab === 'encours') content = liveView === 'historique' ? tabHistorique() : tabEnCours();
   else if (tab === 'animateurs') content = tabAnimateurs();
   else if (tab === 'emission') content = tabEmission();
   else if (tab === 'reglages') content = tabReglages();
   else content = tabAmbiance();
-  panelEl.replaceChildren(header(), tabsBar(), ...content, miniPlayer());
-  panelEl.dataset.tab = tab;
+  hideTip();
+  panelEl.replaceChildren(...[header(), guide ? null : tabsBar(), ...content, miniPlayer(), welcomeStep >= 0 ? welcomeView() : null].filter(Boolean));
+  hintsToTips(panelEl);
+  panelEl.dataset.tab = guide ? 'guide-' + (guide.toc ? 'toc' : guide.ch + '-' + guide.pg) : tab;
   const nb = panelEl.querySelector('.body');
   if (nb && keepScroll) nb.scrollTop = keepScroll;
   updateLive();
@@ -415,6 +529,11 @@ function header() {
     h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('vinyl', 18)), 'Mood DJ'),
     h('div', { class: 'row' },
       h('span', { class: 'status' }, statusText()),
+      // 2.59.0 : le guide illustré.
+      h('button', {
+        class: 'iconbtn' + (guide ? ' on' : ''), type: 'button', onclick: toggleGuide, title: guide ? 'Fermer le guide' : 'Guide de Mood DJ',
+        'aria-label': guide ? 'Fermer le guide' : 'Ouvrir le guide de Mood DJ', 'aria-pressed': String(!!guide)
+      }, icon('help', 20)),
       h('button', {
         class: 'iconbtn', type: 'button', onclick: toggleFull,
         title: settings.panelFull ? 'Revenir au panneau latéral' : 'Pleine page',
@@ -490,7 +609,8 @@ function switchBtn(label, value, onChange) {
 
 function switchRow(title, desc, value, onChange) {
   const sw = switchBtn(title, value, onChange);
-  const descEl = desc ? h('span', { class: 'muted' }, desc) : null;
+  // 2.55 : la description passe dans l'infobulle du titre (row._desc reste modifiable : la bulle lit son texte).
+  const descEl = desc ? h('span', { class: 'muted tiphint' }, desc) : null;
   const row = h('div', { class: 'row' }, h('div', { class: 'swtext' }, h('span', { class: 'swtitle' }, title), descEl), sw);
   row._switch = sw;
   row._desc = descEl;
@@ -549,6 +669,8 @@ function curveCard(selx, sess) {
   const editor = sess ? null : curveEditor(svgEl);
   return h('div', { class: 'card' },
     h('div', { class: 'row' }, h('h2', { class: 'label white', style: { fontSize: '13px' } }, "Courbe d'énergie"), R.curveLabel),
+    // 2.55 : le mode d'emploi de la courbe, dans l'infobulle de son titre.
+    sess ? null : h('div', { class: 'muted tiphint' }, 'Attrape la courbe où tu veux et tire-la vers le haut ou le bas ; glisse de côté pour la redessiner.'),
     editor ? editor.wrap : svgEl,
     tickLabels.childNodes.length ? tickLabels : null,
     h('div', { class: 'scale' }, h('span', null, sess ? 'Joué' : 'Début'), R.curveEnd),
@@ -556,8 +678,8 @@ function curveCard(selx, sess) {
       h('span', { class: 'label' }, 'Pinceau'),
       seg(CURVE_BRUSHES.map((b) => [b[0], b[1]]), curveBrush()[0], (v) => { settings.curveBrush = v; saveSettings(); render(); },
         'Largeur de la zone de courbe déplacée')),
-    sess ? null : h('div', { class: 'row' },
-      h('span', { class: 'muted' }, C.hasCustomCurve(selx) ? 'Courbe personnalisée.' : 'Attrape la courbe où tu veux et tire-la vers le haut ou le bas ; glisse de côté pour la redessiner.'),
+    sess || !C.hasCustomCurve(selx) ? null : h('div', { class: 'row' },
+      h('span', { class: 'muted' }, 'Courbe personnalisée.'),
       C.hasCustomCurve(selx) ? h('button', {
         class: 'btn small', type: 'button',
         onclick: () => { sel.curve = null; selChanged(); toast('Courbe du moment « ' + momentName(sel.moment) + ' » rétablie.', null, 3000); }
@@ -709,7 +831,8 @@ function updateCurve() {
 
 function summaryText() {
   let source = sel.prompt.trim() ? (hasKey ? 'proposés par l’IA' : 'catalogue intégré (clé API manquante)') : 'catalogue intégré';
-  if (sel.source === 'auto') source = hasKey ? 'programmés par les animateurs' : 'catalogue intégré (clé API manquante)';
+  if (sel.source === 'auto') source = !hasKey ? 'catalogue intégré (clé API manquante)' : autoConsigne(sel) ? 'programmés par les animateurs, selon ta consigne' : 'programmés par les animateurs';
+  else if (promptUsed(sel)) { /* 2.55 : la description passe devant la source */ }
   else if (sel.source === 'likes') source = "tirés de tes J'aime" + (Number(sel.likesMix) ? ' + ' + sel.likesMix + inLang(' similaire' + (sel.likesMix === '1' ? '' : 's') + ' pour 1', ' similar for 1') : '');
   else if (sel.source === 'similar') source = 'artistes similaires (YouTube Music)';
   else if (sel.era === 'actuel') source = 'nouveautés YouTube Music';
@@ -801,7 +924,7 @@ function ambianceSection() {
       h('button', { class: 'btn small', type: 'button', onclick: () => saveAmbiance(nameIn.value) }, 'Enregistrer')),
     savedAmb.length ? h('div', { class: 'muted' }, rawText((current ? inLang('Réglages actuels : « ' + current.name + ' ». ', 'Current settings: “' + current.name + '”. ') : '') +
       tr('Enregistrer sous un nom déjà pris met cette ambiance à jour.'))) : null,
-    h('div', { class: 'muted' }, 'Une ambiance retient aussi la formule d’émission du moment : elle revient avec elle.'));
+    h('div', { class: 'muted tiphint' }, 'Une ambiance retient aussi la formule d’émission du moment : elle revient avec elle.'));
 }
 
 function startFromUi(saveOnly) {

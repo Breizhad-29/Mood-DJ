@@ -195,6 +195,27 @@ const GUEST_ANGLES = {
 
 // opts.voice === 'later' : le texte est écrit tout de suite, la voix seulement quand on la demande (ann.voice()).
 // Préparée dès le début du titre, la voix était payée puis jetée chaque fois qu'un titre était zappé (2.36).
+// 2.52.1 : la façon d'amener un virage de la radio automatique, tirée à chaque fois ; pas deux fois la même dans
+// l'émission tant qu'il en reste (le journal du 1er décembre : « promesse tenue » à chacun des trois virages).
+const VIRAGE_WAYS = {
+  duo: ["celui qui l'avait voulu savoure, l'autre réagit (ravi, taquin ou sceptique)",
+    "l'autre fait mine d'avoir oublié, et celui qui l'avait voulu le lui rappelle, faussement vexé",
+    "ils y glissent sans tambour : une demi-phrase pour dire qu'on y est, et le titre fait le reste",
+    "celui qui l'avait voulu doute d'un coup, et l'autre le pousse à assumer son choix",
+    "l'autre, sceptique tout à l'heure, se laisse prendre et l'avoue à demi-mot",
+    "ils parient en une ligne chacun sur ce que les auditeurs vont en penser"],
+  solo: ['rappelle-le avec gourmandise', "glisse-y sans tambour, une demi-phrase suffit", 'avoue un petit doute, puis assume ton choix',
+    'dis en une phrase ce qui va changer dans les oreilles des auditeurs']
+};
+function virageWay(s, duo) {
+  const list = VIRAGE_WAYS[duo ? 'duo' : 'solo'];
+  const v = s.variety || (s.variety = {});
+  const used = v.virageWays || [];
+  const free = list.filter((x) => !used.includes(x));
+  const w = pick(free.length ? free : list);
+  v.virageWays = (free.length ? used : []).concat([w]);
+  return w;
+}
 async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const now = atMs || Date.now();
   const tp = timeParts(new Date(now));
@@ -224,7 +245,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     if (plan.angle && plan.angle.id === 'programme') plan.angle = Object.assign({}, plan.angle, { txt: plan.angle.txt + ' ' + CAST_ANGLES[gPhase] });
     else {
       const talk = gPhase === 'passage' ? otherAngle(s, kind, true, prev) : null;
-      plan.angle = { id: 'perso_' + gPhase, txt: CAST_ANGLES[gPhase] + (talk ? ' ' + talk.txt : ''), topic: talk ? talk.topic || '' : '' };
+      plan.angle = { id: 'perso_' + gPhase, txt: CAST_ANGLES[gPhase] + (talk ? ' ' + talk.txt : ''), topic: talk ? talk.topic || '' : '',
+        fams: talk ? talk.fams || [] : [], cb: talk ? talk.cb || '' : '', open: talk ? talk.open || null : null };
       plan.long = false;
       plan.free = true;
       if (!plan.pivot) plan.pivot = drawPivot(s, false);
@@ -256,10 +278,11 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   let inProg = programmeOn() && (role === 'chronique' || role === 'culture') && !plan.free && plan.cat === 'anecdotes';
   const ch = changeFor(s, next);
   if (ch) {
-    // Radio automatique : le virage a été lancé à l'antenne par un animateur, c'est une promesse tenue.
+    // Radio automatique : le virage a été lancé à l'antenne par un animateur. 2.52.1 : la façon de l'amener est tirée
+    // (« promesse tenue » revenait à chaque virage).
     plan.angle = { id: 'changement', txt: ch.auto
-      ? (duo ? "Le virage promis tout à l'heure arrive avec ce titre : celui qui l'avait voulu savoure, l'autre réagit (ravi, taquin ou sceptique), puis ils lancent le titre."
-        : "Le virage que tu avais promis tout à l'heure arrive avec ce titre : rappelle-le avec gourmandise, puis lance le titre.")
+      ? (duo ? "Le virage promis tout à l'heure arrive avec ce titre : " + virageWay(s, true) + ', puis ils lancent le titre.'
+        : "Le virage que tu avais promis tout à l'heure arrive avec ce titre : " + virageWay(s, false) + ', puis lance le titre.')
       : ch.teased
         ? (duo ? "Le changement d'ambiance annoncé tout à l'heure arrive avec ce titre : ils le rappellent en quelques mots, comme une promesse tenue, l'un réagit, puis ils lancent le titre."
           : "Le changement d'ambiance annoncé tout à l'heure arrive avec ce titre : rappelle-le en quelques mots, comme une promesse tenue, puis lance le titre.")
@@ -440,6 +463,10 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const emo = s.demo === 'chant' && emotionFor(s, kind, prev, next, {}) === 'sobre' ? 'expressif'
     : emotionFor(s, kind, prev, next, { dedic, guestPhase: gPhase, won: !!((hookAnswer && hookAnswer.won) || (express && express.won)), change: !!ch });
   if (s && !s.demo) s.lastEmotion = emo;
+  // 2.55.2 : la distance au micro est décidée avant l'écriture (une arrivée, une remarque lancée de loin, un départ,
+  // l'arrivée ou le départ d'un invité), pour que le texte, la voix et le son racontent le même déplacement.
+  const micPlan = live ? micPlanFor(s, kind, emo, { duo, gTalks, gPhase, opener: plan.opener }) : null;
+  if (micPlan) dlog('annonce', 'distance au micro prévue', { qui: micPlan.who, quoi: MIC_NAMES[micPlan.cue] || micPlan.cue, invite: !!micPlan.guest });
   if (emotionSetting() === 'auto') dlog('annonce', 'émotions auto : ' + emo, { kind, energie: next && next.energy, moment: (s.sel || sel).moment, humeur: (s.sel || sel).mood || '' });
   let text = '';
   let hidden = {};
@@ -453,6 +480,12 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const t0 = Date.now();
   // Seul à l'antenne, un animateur ne parle que de ses propres choix (il ne dirait pas « mon choix » pour celui de l'autre).
   const picks = live && !s.demo ? pickPayload(s, prev, next, duo, gTalks, soloB, stayB) : null;
+  // 2.52 : familles de thèmes du sujet imposé. Notées tout de suite : l'intervention suivante, préparée avant que
+  // celle-ci passe, ne retombera pas dessus. Les familles au repos (dans l'heure, ou dans l'émission) sont dites à l'IA.
+  const famImposed = (plan.angle && plan.angle.fams) || [];
+  if (live && !s.demo) themePlanNote(s, famImposed, now);
+  // 2.52.1 : les motifs épuisés de l'émission (objets, personnages, surnoms, gags déjà utilisés).
+  const mots = live && !s.demo ? motifsUsed(s, now) : [];
   // Dosage des fiches, dynamique du dialogue et humeur du jour : tirés par Mood DJ (voir ficheFocus).
   const focus = live && !s.demo ? ficheFocus(s, kind, speakers, now) : null;
   // Pour l'IA, celui qui reçoit l'invité est « A » : son expression, son détail et son humeur changent d'étiquette.
@@ -460,31 +493,65 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const focusView = stayB && focus ? Object.assign({}, focus, { tic: asA(focus.tic), facet: asA(focus.facet), mood: { A: focus.mood.B, B: '' } }) : focus;
   const me = stayB ? { name: c.cohost, style: settings.cohostStyle, gender: hostGenders().cohost } : { name: c.host, style: settings.hostStyle, gender: hostGenders().host };
   const dyn = live && duo && !gTalks && !s.demo ? pickDynamic(s, plan.angle, emo) : null;
+  // 2.57 : une façon de revenir à la musique à inventer (seulement pour une conversation, qui en a besoin).
+  const pivotCb = plan.pivot === PIVOT_CARTE && !!plan.free && live && !s.demo;
   // Émission à deux sans invité au micro : les deux fiches partent toujours, que l'annonce soit un dialogue ou dite
   // par un seul. La partie fixe des consignes est alors la même pour toutes les annonces, et son cache sert à chacune.
   const team = duoShow && !gTalks;
   let memory = null;
+  // 2.52 : ce que l'IA rapporte d'une carte blanche ou d'une case laissée libre (gardé quand l'intervention passe).
+  let create = null;
+  let famAired = famImposed.slice();
+  let famRest = [];
+  let motAired = [];
+  let lore = null;
   if (live) {
-    // Journal d'antenne (2.46) : ce qui a déjà été dit, dans cette émission et dans les précédentes sur le même sujet.
+    // Univers de la station : un seul élément, tiré par Mood DJ (2.52), et seulement de temps en temps.
+    lore = s.demo ? null : lorePayload(s, kind, plan.angle && plan.angle.id === 'bavardage' ? (plan.angle.lore === 'focus' ? 'focus' : true) : false);
+    // Ce que Mood DJ permet cette fois : le sujet imposé, l'élément de l'univers, le détail des fiches, le running gag.
+    const famAllowed = famImposed.concat((lore && lore.fams) || [], (focus && focus.facet && focus.facet.f) || [], (focus && focus.gagFams) || []);
+    // L'élément de l'univers et le running gag sont à placer cette fois : leurs familles passent au repos avec le sujet.
+    // Le détail des fiches, lui, n'est que permis : il ne compte que si l'IA dit en avoir parlé.
+    for (const f of ((lore && lore.fams) || []).concat((focus && focus.gagFams) || [])) if (!famAired.includes(f)) famAired.push(f);
+    const restSet = s.demo ? new Set() : themeResting(s, now);
+    famRest = [...restSet].filter((f) => !famAllowed.includes(f));
+    // Journal d'antenne (2.46) : ce qui a déjà été dit, dans cette émission et dans les précédentes sur le même sujet
+    // (2.52 : ou la même famille de thèmes).
     const lookKeys = [prev, next].filter(Boolean).flatMap((t) => ['a:' + C.artistKey(t.artist), 's:' + C.keyOf(t.artist, t.title)]).concat(subjects);
-    const journal = s.demo ? null : airLinesFor(s, { subjects: lookKeys, angle: plan.angle ? plan.angle.id : '', cat: plan.cat, rub: rub ? rub.name : '', now });
+    const journal = s.demo ? null : airLinesFor(s, { subjects: lookKeys, angle: plan.angle ? plan.angle.id : '', cat: plan.cat, rub: rub ? rub.name : '', now, fams: famAllowed });
+    if (!s.demo && (famImposed.length || famRest.length || mots.length || (lore && lore.pick))) {
+      dlog('themes', 'familles de cette intervention', { sujet: famImposed.map(famName).join(', ') || (plan.angle && plan.angle.cb ? 'carte blanche' : ''),
+        univers: lore ? (lore.fams || []).map(famName).join(', ') : '', au_repos: famRest.map(famName).join(', '), motifs_epuises: mots.map((m) => m.name).join(', ') });
+    }
     if (journal) { payloadSeen.show = journal.show.length; payloadSeen.before = journal.before.length; }
     // Le nom de la rubrique n'ouvre l'intervention qu'une fois sur trois.
     rubFirst = !rub || Math.random() < 0.34;
     // Radio automatique : la raison du titre, et, de temps en temps, une envie de virage née de la conversation.
     const whimDue = autoWhimDue(s, plan, kind, { live: true, guest: !!guest, dedic: !!dedic, hook: !!(hook || hookAnswer || express),
       pick: !!((next && next.pick) || (picks && (picks.view.hostPick || picks.view.hostPickAfter))) });
+    const iaPlan = !s.demo && iaMode() && iaFree() ? iaStep(s, next) : null;
+    const iaIdea = iaPlan && iaPlan.talk && iaPlan.idea && plan.mixed ? iaPlan.idea : '';
+    // 2.57 : la façon de jouer laissée à l'IA cette fois, avec les exemples à ne pas recopier.
+    const twistCb = !s.demo && plan.angle && plan.angle.twistCb ? plan.angle.twistCb : null;
+    const inventView = s.demo || !(dyn && dyn.carte) && !pivotCb && !twistCb ? null : {
+      dyn: dyn && dyn.carte ? madeExamples('d') : null,
+      pivot: pivotCb ? madeExamples('p', '', !duo) : null,
+      twist: !!twistCb
+    };
     const payload = {
         kind, host: me.name, style: me.style, solo: duo ? '' : soloB ? 'B' : 'A', sparse: settings.radioFreq === 'change', time: tp.time, partOfDay: tp.part, lang: radioLang(),
-        ambiance: oldAmb || (plan.momentOk || (s.sel && s.sel.prompt && s.sel.prompt.trim()) ? c.ambiance : isAuto(s.sel) ? autoLabel(s.sel) : styleText(s.sel)),
+        ambiance: oldAmb || (plan.momentOk || promptUsed(s.sel) ? c.ambiance : isAuto(s.sel) ? autoLabel(s.sel) : styleText(s.sel)),
+        // 2.53 : ce que l'IA a compris de la description (pas pendant un changement d'ambiance encore en route).
+        cadre: !oldAmb && s.focus && s.focus.sum ? s.focus.sum : '',
         change: ch ? Object.assign({ from: ch.from, to: ch.to, auto: !!ch.auto, by: ch.by || '' }, ch.teased ? { teased: true } : {}) : null, auto: s.demo ? null : autoPayload(s, next, whimDue),
         changeSoon: soon ? { from: soon.ch.from, to: soon.ch.to, left: soon.left } : null,
         previous: prev ? desc(prev) : '', next: desc(next), trend: c.trend,
         weather: c.weather, recent: (s.lastLines || []).slice(aiPower() === 'max' ? -8 : aiPower() === 'eco' ? -3 : -5),
         angle: plan.angle ? plan.angle.txt : '', sayTime: plan.sayTime, sayStation: plan.sayStation,
         momentOk: plan.momentOk, yearOk: plan.yearOk, avoid: plan.avoid, openers: plan.openers,
-        turns: duo && aiPower() === 'max' && kind !== 'talkover' ? Math.min(8, (plan.turns || 4) + 2) : plan.turns, opener: plan.opener, facts, long: plan.long, show: s.id || '',
-        role: formOf(plan), programme: progShown ? progShown.map(desc) : null, upcoming: upcoming ? upcoming.map(desc) : null, chatMode: !!plan.free, chatShow: !!(plan.free && chatAlways()), pivot: plan.pivot || '', programmeCycle: settings.radioFreq === 'every', told,
+        // 2.59.0 : l'intro reste courte, même à pleine puissance (journal du 2 décembre : 49 s d'ouverture).
+        turns: duo && aiPower() === 'max' && kind !== 'talkover' && kind !== 'intro' ? Math.min(8, (plan.turns || 4) + 2) : kind === 'intro' && duo ? Math.min(4, plan.turns || 4) : plan.turns, opener: plan.opener, facts, long: plan.long, show: s.id || '',
+        role: formOf(plan), programme: progShown ? progShown.map(desc) : null, upcoming: upcoming ? upcoming.map(desc) : null, chatMode: !!plan.free, chatShow: !!(plan.free && chatAlways()), pivot: plan.pivot === PIVOT_CARTE ? '' : plan.pivot || '', programmeCycle: settings.radioFreq === 'every', told,
         nameOk, journal, rubFirst,
         rubrique: rub ? rub.name : '', hook: pub(hook), hookFacts, hookAnswer: pub(hookAnswer), express, ephemeride: eph, episode, stats, local,
         duo, cohost: gTalks ? guest.name : c.cohost, cohostStyle: gTalks ? guest.style : settings.cohostStyle,
@@ -493,8 +560,16 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         dedic: dedic ? { to: dedic.to, msg: dedic.msg, from: dedic.from || c.listener, request: dedic.request } : null,
         guest: guest ? { phase: gPhase, name: guest.name, gender: guest.gender, role: guest.role, quirk: guest.quirk, visits: guest.visits, away: stayB ? c.host : c.cohost, cast: !!cast, fiche: cast ? cast.fiche : '' } : null,
         tags: settings.voiceEngine === 'gemini' && hasGemini, emotion: emo, sfx: settings.sfx !== false, sing: !!settings.sing || s.demo === 'chant', singNow: s.demo === 'chant',
-        power: aiPower(), persona: personaPayload(duo, gTalks, s, team, stayB), lore: s.demo ? null : lorePayload(s, kind, plan.angle && plan.angle.id === 'bavardage' ? (plan.angle.lore === 'focus' ? 'focus' : true) : false),
+        mic: settings.voiceEngine === 'gemini' && hasGemini && settings.micDistance !== 'off',
+        micPlan: micPlan ? { cue: micPlan.cue, who: micPlan.who, guest: !!micPlan.guest } : null,
+        power: aiPower(), persona: personaPayload(duo, gTalks, s, team, stayB), lore,
+        // 2.52 : les familles de thèmes (pour la ligne CARNET), et celles qui sont au repos.
+        themes: themeNamesForPrompt(), themeRest: famRest.map(famName).filter(Boolean), motifs: mots.map((m) => m.name),
         focus: focusView, dynamic: dyn ? dyn.txt : '', cuts: duo && !gTalks ? plan.cuts : undefined,
+        // 2.57 : ce que l'IA invente cette fois (une dynamique, une variante, une façon de revenir à la musique).
+        invent: inventView,
+        // 2.58 : au choix de l'IA, en carte blanche : l'intention de son conducteur pour ce moment.
+        conducteur: iaIdea,
         ...(picks ? picks.view : {})
       };
     // Lignes cachées (jeu, mémoire, carnet) : jamais lues à l'antenne.
@@ -512,19 +587,51 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       if (out.text && !s.demo && kind !== 'intro') {
         const said = (t) => stripTags(takeMarks(parseTurns(t, duo)).turns.map((x) => x.text).join(' '));
         const first = said(out.text);
-        let dup = tooClose(first, s.lastLines || [], airSkipWords(s, prev, next, rub ? [rub.name] : []));
+        const skipWords = airSkipWords(s, prev, next, rub ? [rub.name] : []);
+        let dup = tooClose(first, s.lastLines || [], skipWords);
         // La rubrique avait le droit d'ouvrir l'intervention cette fois : son nom en premiers mots n'est pas une redite.
         if (dup && dup.why === 'debut' && rub && rubFirst && simWords(first).slice(0, 2).join(' ') === simWords(rub.name).slice(0, 2).join(' ')) dup = null;
-        if (dup && (!atMs || atMs - Date.now() > 20000)) {
-          dlog('annonce', 'trop proche d’une intervention récente : réécriture demandée', { raison: dup.why, extrait: dup.quote });
+        // 2.52.1 : un motif épuisé de l'émission revenu dans le texte (le mot lui-même, vérifié sur l'ordinateur ; les
+        // mots du titre, de l'artiste et des prénoms ne comptent pas).
+        const motHit = dup ? [] : motifHits(first, mots, new Set([...skipWords].map(themeNorm)));
+        // 2.52 : l'IA dit (ligne CARNET) de quelles familles de thèmes elle a parlé. Une famille au repos qu'elle a
+        // rejointe d'elle-même, par un détour (un souvenir, un objet, une allusion), demande aussi une réécriture.
+        const drift = dup || motHit.length ? [] : themeHits(themeIdsFromNames(out.hidden.themes), new Set(famRest));
+        // Une seule réécriture, s'il reste le temps : d'abord pour une redite, puis pour un motif, puis pour un thème.
+        const redo = dup ? { why: dup.why, quote: dup.quote, cat: 'annonce', msg: 'trop proche d’une intervention récente', data: { raison: dup.why, extrait: dup.quote } }
+          : motHit.length ? { why: 'motif', quote: motHit.map((m) => m.name).join(', '), cat: 'themes', msg: 'motif épuisé revenu', data: { motifs: motHit.map((m) => m.name).join(', ') } }
+            : drift.length ? { why: 'theme', quote: drift.map(famName).join(', '), cat: 'themes', msg: 'thème au repos abordé', data: { themes: drift.map(famName).join(', ') } } : null;
+        if (redo && (!atMs || atMs - Date.now() > 20000)) {
+          dlog(redo.cat, redo.msg + ' : réécriture demandée', redo.data);
           try {
-            const again = readOut(await withTimeout(claude('announce', Object.assign({}, payload, { retry: { why: dup.why, quote: dup.quote, first } })), aiTimeout(12000)));
-            if (again.text) { out = again; rewritten = dup.why; }
+            const again = readOut(await withTimeout(claude('announce', Object.assign({}, payload, { retry: { why: redo.why, quote: redo.quote, first } })), aiTimeout(12000)));
+            if (again.text) { out = again; rewritten = redo.why; }
           } catch (e) { dlog('annonce', 'réécriture impossible, la première version passe : ' + e.message); }
-        } else if (dup) dlog('annonce', 'trop proche d’une intervention récente, mais plus le temps de réécrire', { raison: dup.why });
+        } else if (redo) dlog(redo.cat, redo.msg + ', mais plus le temps de réécrire', redo.data);
       }
       text = out.text;
       hidden = out.hidden;
+      // 2.52.1 : les motifs utilisés, épuisés jusqu'à la fin de l'émission (comptés tout de suite pour l'intervention
+      // suivante, préparée avant que celle-ci passe).
+      motAired = s.demo ? [] : motifClean(hidden.motifs, s).map((m) => m.name);
+      if (motAired.length) motifPlanNote(s, motAired, now);
+      // 2.52 : les familles dont l'intervention a parlé, et ce que l'IA a inventé (sujet, famille, case).
+      const famSaid = themeIdsFromNames(hidden.themes);
+      for (const f of famSaid) if (!famAired.includes(f)) famAired.push(f);
+      if (!s.demo && plan.angle && (plan.angle.cb || plan.angle.open)) {
+        create = { list: plan.angle.cb || (plan.angle.open && plan.angle.open.list) || '', duo: !!duo, sujet: plan.angle.cb ? String(hidden.sujet || '') : '',
+          famNew: plan.angle.cb && hidden.famNew ? hidden.famNew : null, cases: hidden.cases || {}, fams: famSaid };
+        if (plan.angle.cb && !hidden.sujet) dlog('themes', 'carte blanche : aucun sujet rendu par l’IA');
+      }
+      // 2.57 : la dynamique, la variante ou le retour à la musique inventés (gardés quand l'intervention passe).
+      if (inventView) {
+        create = create || { list: '', duo: !!duo, sujet: '', famNew: null, cases: {}, fams: famSaid };
+        if (inventView.dyn) create.dyn = String(hidden.dyn || '');
+        if (twistCb) create.twist = { text: String(hidden.twist || ''), list: twistCb.list, duo: !!twistCb.duo };
+        if (pivotCb) create.pivot = { text: String(hidden.pivot || ''), duo: !!duo, solo: !duo };
+        const miss = [inventView.dyn && !hidden.dyn ? 'dynamique' : '', twistCb && !hidden.twist ? 'variante' : '', pivotCb && !hidden.pivot ? 'retour à la musique' : ''].filter(Boolean);
+        if (miss.length) dlog('themes', 'à inventer, mais rien rendu par l’IA : ' + miss.join(', '));
+      }
       if (whimDue && hidden.cap) autoCap = { cap: String(hidden.cap).slice(0, 100), idea: String(hidden.carnet || '').slice(0, 200), by: duo ? (hidden.capWho === 'B' ? c.cohost : hidden.capWho === 'A' ? c.host : '') : (soloB ? c.cohost : c.host) };
       else if (whimDue) dlog('auto', 'envie de virage proposée, mais aucun cap rendu par l’IA');
       textInfo = 'Claude (' + secs(Date.now() - t0) + (rewritten ? ', réécrit' : '') + ')';
@@ -536,7 +643,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
           // Seul à l'antenne, B écrit ses souvenirs sous « SOUVENIR A » (« toi ») : ils lui reviennent.
           souvenirs: (Array.isArray(hidden.souvenirs) ? hidden.souvenirs : []).filter((m) => m && (m.who === 'A' || (m.who === 'B' && !gTalks)))
             // Même chose pour le second animateur quand c'est lui qui reçoit l'invité (il était « A » dans le texte).
-            .map((m) => (soloB || stayB ? { who: 'B', text: m.text } : m)),
+            .map((m) => (soloB || stayB ? { who: 'B', text: m.text, themes: m.themes } : m)),
           lore: Array.isArray(hidden.lore) ? hidden.lore : [],
           thread: duo ? String(hidden.suivi || '').slice(0, 200) : null
         };
@@ -567,6 +674,10 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   if (hook) { hook.question = hidden.question || ''; hook.answer = hidden.answer || ''; }
   const marks = takeMarks(parseTurns(text, duo));
   const turns = marks.turns;
+  // 2.55.2 : une seule réplique à distance par intervention : celle qui était prévue (posée par Mood DJ si l'IA l'a
+  // oubliée) ; une autre, venue de l'IA, n'est gardée qu'en dehors de la pause de 20 minutes.
+  const micStage = fromClaude && useGemini() && settings.micDistance !== 'off'
+    ? applyMicPlan(turns, micPlan, emo !== 'sobre' && !micResting(s)) : { staged: -1, cue: '' };
   const plain = stripTags(turns.map((t) => t.text).join(' '));
   const sfx = fromClaude && settings.sfx !== false && emo !== 'sobre' && emo !== 'intime' ? marks.sfx : [];
   if (marks.sfx.length || turns.some((t) => t.emotion)) dlog('annonce', 'émotions', { tons: turns.filter((t) => t.emotion).map((t) => t.speaker + ' ' + t.emotion), bruitages: sfx.map((x) => x.name + ' @' + Math.round(x.at * 100) + '%') });
@@ -576,7 +687,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   // Expressions fétiches entendues dans ce texte : elles passent « au repos » pour les prochaines interventions.
   const said = s.demo ? [] : noteSayings(s, plain, now);
   if (focus || said.length) dlog('annonce', 'dosage des fiches', { qui: speakers.join('+'), tic_permis: focus && focus.tic ? focus.tic.text : '', detail: focus && focus.facet ? focus.facet.text.slice(0, 80) : '', gag: (focus && focus.gag) || '',
-    au_repos: focus ? focus.rest.length : 0, entendus: said.join(' | '), dynamique: dyn ? dyn.id : '', bavardage: (plan.angle && plan.angle.format) || '', retour: plan.pivot || '', sujet: (plan.angle && plan.angle.topic) || '', variante: (plan.angle && plan.angle.twist) || '', coupure: turns.filter((t) => t.cut).length, libre: !!plan.free });
+    au_repos: focus ? focus.rest.length : 0, entendus: said.join(' | '), dynamique: dyn ? (dyn.carte ? 'carte blanche' : dyn.id) : '', bavardage: (plan.angle && plan.angle.format) || '', retour: plan.pivot === PIVOT_CARTE ? 'carte blanche' : plan.pivot || '', sujet: (plan.angle && plan.angle.topic) || '', variante: (plan.angle && (plan.angle.twistCb ? 'carte blanche' : plan.angle.twist)) || '', coupure: turns.filter((t) => t.cut).length, libre: !!plan.free });
   if (plan.episodeRef) plan.episodeRef.last = plain.slice(0, 300);
   // Mémoire des anecdotes : pour un vrai ou faux, c'est le vrai fait qui est retenu, jamais la version modifiée.
   // Elle est notée « déjà racontée » quand l'annonce passe à l'antenne (sayIt), plus dès sa préparation (2.39) :
@@ -589,6 +700,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   // La voix : fabriquée une seule fois, tout de suite ou plus tard selon l'appelant.
   const synth = async () => {
   let audio = null;
+  let mic = 'normal';
+  let segs = null;
   let engine = '';
   let voiceInfo = "voix de l'ordinateur";
   const t1 = Date.now();
@@ -611,22 +724,51 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       const line = (e) => (!e ? '' : lvl === 'intime' ? '. Delivery for this line, softly and intimately: ' + e : lvl === 'dechaine' ? '. Delivery for this line, played BIG and exaggerated, far more intense than a normal radio host: ' + e : '. Delivery for this line: ' + e);
       const cutIn = '. This line interrupts the other speaker: jump in immediately, no pause before it';
       const cutOff = '. This line gets cut off by the other speaker: stop abruptly on the last word, no falling intonation, no trailing pause';
-      const styled = turns.map((t, i) => Object.assign({}, t, { text: voiceCutText(turns, i), style: base(t.speaker === 'B' ? styleB : asB ? gv.styleB : gv.styleA) + line(t.emotion) + (t.cut ? cutIn : '') + (turns[i + 1] && turns[i + 1].cut ? cutOff : '') }));
-      const r = await withTimeout(claude('gemini-tts', { turns: styled, voiceA: asB ? gv.b : gv.a, voiceB: gVoice ? guest.voice : gv.b, style: asB ? gv.styleB : gv.styleA }), duo || kind === 'interlude' ? 40000 : 25000);
-      audio = b64ToBuffer(r.b64);
-      voiceInfo = 'Gemini' + (duo ? ' en duo' : '') + ' (' + secs(Date.now() - t1) + (r.cle && hasGemini2 ? ', clé ' + r.cle : '') + ')';
+      // 2.54 : une réplique jouée près du micro, de loin, ou en arrivant : la position est dite en clair à la voix.
+      const styled = turns.map((t, i) => Object.assign({}, t, { text: voiceCutText(turns, i), style: base(t.speaker === 'B' ? styleB : asB ? gv.styleB : gv.styleA) + line(t.emotion) + micLine(t.emotion) + (t.cut ? cutIn : '') + (turns[i + 1] && turns[i + 1].cut ? cutOff : '') }));
+      const vA = asB ? gv.b : gv.a;
+      const vB = gVoice ? guest.voice : gv.b;
+      // 2.55.2 : une réplique à distance dans un dialogue : la voix est demandée en morceaux (la réplique, et ce qui
+      // l'entoure), en même temps, puis assemblée ; la page règle la distance de chaque morceau.
+      const runs = styled.length > 1 && settings.micDistance !== 'off' ? micRuns(styled, micBase(s, emo)) : null;
+      if (runs && runs.length > 1) {
+        try {
+          const parts = await Promise.all(runs.map((run) => withTimeout(claude('gemini-tts', ttsRun(run.turns, vA, vB)), 30000)));
+          const gaps = runs.slice(1).map((run) => (run.turns[0].cut ? 0.08 : 0.28));
+          const joined = joinWavs(parts.map((x) => b64ToBuffer(x.b64)), gaps);
+          if (!joined) throw new Error('morceaux de voix illisibles');
+          audio = joined.buf;
+          segs = joined.segs.map((sg, i) => Object.assign(sg, { mic: runs[i].mic }));
+          mic = 'normal';
+          const cle = parts.map((x) => x.cle).filter(Boolean)[0];
+          voiceInfo = 'Gemini' + (duo ? ' en duo' : '') + ', ' + runs.length + ' morceaux (' + secs(Date.now() - t1) + (cle && hasGemini2 ? ', clé ' + cle : '') + ')';
+        } catch (e) {
+          dlog('annonce', 'voix en morceaux impossible : voix d’un seul tenant', { raison: e.message });
+          audio = null;
+          segs = null;
+        }
+      }
+      if (!audio) {
+        mic = micPlace(s, kind, turns, emo);
+        const r = await withTimeout(claude('gemini-tts', { turns: styled, voiceA: vA, voiceB: vB, style: asB ? gv.styleB : gv.styleA }), duo || kind === 'interlude' ? 40000 : 25000);
+        audio = b64ToBuffer(r.b64);
+        voiceInfo = 'Gemini' + (duo ? ' en duo' : '') + ' (' + secs(Date.now() - t1) + (r.cle && hasGemini2 ? ', clé ' + r.cle : '') + ')';
+      }
     } catch (e) {
       voiceInfo = "voix de l'ordinateur (Gemini : " + e.message + ')';
       voiceWarn(s, 'Voix Gemini : ' + e.message);
     }
   }
-  return { audio, engine, voiceInfo };
+  return { audio, engine, voiceInfo, mic, segs };
   };
   // Journal d'antenne (2.46) : la ligne de cette intervention, notée quand elle passe (sayIt). L'idée vient de l'IA
   // (« CARNET : … ») ; à défaut, la première phrase du texte. Les phrases toutes faites n'y entrent pas.
   const idea = String(hidden.carnet || '').trim() || plain.split(/(?<=[.!?…])\s+/)[0].slice(0, 120);
   const air = fromClaude && !s.demo && kind !== 'outro' ? {
     sid: s.id || '', team: teamId(), kind, cat: plan.cat || '', angle: plan.angle ? plan.angle.id : '', rub: rub ? rub.name : '', who: next ? desc(next) : '', idea,
+    // 2.53 : six familles au plus (quatre avant : celles du sujet et de ses cases passaient d'abord, et une famille
+    // que l'IA disait avoir abordée pouvait être coupée, donc jamais mise au repos).
+    fam: famAired.slice(0, 6), top: plan.angle ? String(plan.angle.topic || (plan.angle.cb ? hidden.sujet || '' : '')).slice(0, 160) : '', lo: lore ? lore.key : '', mot: motAired,
     open: plain.split(/\s+/).slice(0, 4).join(' '),
     subj: [next].filter(Boolean).flatMap((t) => ['a:' + C.artistKey(t.artist), 's:' + C.keyOf(t.artist, t.title)]).concat(subjects, ephKeys).filter((x, i, a) => a.indexOf(x) === i)
   } : null;
@@ -636,10 +778,17 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     hook, hookAnswered: hookAnswer ? hookAnswer.id : null, scoreAfter: (hookAnswer && hookAnswer.score) || (express && express.score) || null,
     express, rubrique: fromClaude && rub ? rub.name : '', sting: fromClaude && gTalks && gPhase === 'arrivee' ? 'invite' : fromClaude && rub ? rub.sting : '',
     guestPhase: fromClaude ? gPhase : '', guestName: guest ? guest.name : '', sfx, dedic,
-    memory: fromClaude ? memory : null, told: toldNote, pickRefs: fromClaude && picks ? picks.refs : null, solo: duo ? '' : soloB ? 'B' : 'A', air,
-    autoCap: fromClaude ? autoCap : null, nextKey: next ? next.key : '', changeSoon: fromClaude && soon ? soon.ch : null };
+    memory: fromClaude ? memory : null, told: toldNote, pickRefs: fromClaude && picks ? picks.refs : null, solo: duo ? '' : soloB ? 'B' : 'A', air, create: fromClaude ? create : null,
+    autoCap: fromClaude ? autoCap : null, nextKey: next ? next.key : '', changeSoon: fromClaude && soon ? soon.ch : null,
+    micStaged: micStage.staged >= 0 };
   // ann.voice() : fabrique la voix (une seule fois, même demandée de plusieurs endroits) et rend l'annonce complète.
-  ann.voice = () => ann.voiceP || (ann.voiceP = synth().then((v) => { ann.audio = v.audio; ann.engine = v.engine; ann.info = infoOf(v.voiceInfo); ann.voiced = true; return ann; }));
+  ann.voice = () => ann.voiceP || (ann.voiceP = synth().then((v) => {
+    ann.audio = v.audio; ann.engine = v.engine; ann.mic = v.mic || 'normal'; ann.segs = v.audio ? v.segs || null : null;
+    ann.info = infoOf(v.voiceInfo) + (!v.audio ? '' : ann.segs ? ' · micro ' + ann.segs.map((x) => MIC_NAMES[x.mic] || x.mic).join(' puis ')
+      : ann.mic !== 'normal' ? ' · micro ' + (MIC_NAMES[ann.mic] || ann.mic) : '');
+    ann.voiced = true;
+    return ann;
+  }));
   if (!opts || opts.voice !== 'later') await ann.voice();
   return ann;
 }
@@ -681,6 +830,9 @@ async function sayIt(ann, opts) {
     dlog('annonce', (ann.dedic.request ? 'demande' : 'dédicace') + ' lue', { pour: ann.dedic.to });
   }
   if (s && !s.demo && ann.told) rememberTold(ann.told.subjects, ann.told.text);
+  // 2.52 : ce que l'IA a inventé en carte blanche (un sujet, une famille, une case) est gardé maintenant qu'il passe à
+  // l'antenne ; une famille créée rejoint les familles de l'intervention dans le journal.
+  if (s && !s.demo && ann.create && ann.air) for (const f of themeApplyCreation(s, ann.create)) if (!ann.air.fam.includes(f)) ann.air.fam = [f].concat(ann.air.fam).slice(0, 6);
   // Journal d'antenne (2.46) : ce qui vient d'être dit est retenu pour les interventions et les émissions suivantes.
   if (s && !s.demo && ann.air) airNote(Object.assign({ t: Date.now() }, ann.air));
   // Radio automatique : l'envie de virage vient d'être dite ; la programmation la suit après les titres annoncés.
@@ -692,7 +844,7 @@ async function sayIt(ann, opts) {
   }
   // Mémoire et choix des animateurs : retenus maintenant que l'annonce passe vraiment.
   if (s && !s.demo && ann.memory) {
-    for (const m of ann.memory.souvenirs) rememberSelf(m.who, m.text);
+    for (const m of ann.memory.souvenirs) rememberSelf(m.who, m.text, themeIdsFromNames(m.themes));
     for (const t of ann.memory.lore) rememberSelf('L', t);
     if (ann.memory.thread !== null && s.variety) s.variety.thread = ann.memory.thread;
   }
@@ -713,7 +865,9 @@ async function sayIt(ann, opts) {
     const dur = wavSeconds(ann.audio);
     if (o.onVoiceStart) o.onVoiceStart(dur);
     scheduleSfx(ann.sfx, dur);
-    const r = await call('playVoice', ann.audio).catch(() => null);
+    // 2.55.2 : une réplique à distance passée à l'antenne : la pause de 20 minutes commence.
+    if (ann.micStaged && ann.s && !ann.s.demo) ann.s.micLast = Date.now();
+    const r = await call('playVoice', ann.audio, Object.assign(voiceOpts(ann.mic), ann.segs ? { segs: ann.segs } : {})).catch(() => null);
     if (r && r.ok) return;
     clearSfx();
     // Pas de réponse : la voix joue peut-être encore. On la coupe avant de passer à celle de l'ordinateur,
@@ -812,6 +966,53 @@ function wavSeconds(buf) {
   } catch (e) { /* ignore */ }
   return 0;
 }
+// 2.55.2 : le son d'un WAV (ou du PCM 16 bits brut, 24 kHz mono, quand il n'a pas d'en-tête).
+function wavParts(buf) {
+  try {
+    if (!buf || !buf.byteLength) return null;
+    const dv = new DataView(buf);
+    const tag = (o) => String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3));
+    if (buf.byteLength < 12 || tag(0) !== 'RIFF') return { ch: 1, rate: 24000, bits: 16, data: new Uint8Array(buf) };
+    let off = 12;
+    let fmt = null;
+    while (off + 8 <= buf.byteLength) {
+      const id = tag(off);
+      const size = dv.getUint32(off + 4, true);
+      if (id === 'fmt ') fmt = { ch: dv.getUint16(off + 10, true), rate: dv.getUint32(off + 12, true), bits: dv.getUint16(off + 22, true) };
+      else if (id === 'data') return fmt ? Object.assign(fmt, { data: new Uint8Array(buf, off + 8, Math.min(size, buf.byteLength - off - 8)) }) : null;
+      off += 8 + size + (size % 2);
+    }
+  } catch (e) { /* illisible */ }
+  return null;
+}
+// Assemble des morceaux de voix en un seul WAV, avec un court silence entre deux (gaps, en secondes). Rend aussi où
+// commence chaque morceau et combien il dure (secondes), pour que la page règle la distance de chacun.
+function joinWavs(bufs, gaps) {
+  const parts = (bufs || []).map(wavParts);
+  if (!parts.length || parts.some((x) => !x || x.ch !== parts[0].ch || x.rate !== parts[0].rate || x.bits !== parts[0].bits)) return null;
+  const { ch, rate, bits } = parts[0];
+  const align = ch * bits / 8;
+  const bps = rate * align;
+  const gapBytes = (sec) => Math.round(Math.max(0, Number(sec) || 0) * rate) * align;
+  const segs = [];
+  let total = 0;
+  parts.forEach((x, i) => {
+    if (i) total += gapBytes(gaps && gaps[i - 1]);
+    segs.push({ at: Math.round((total / bps) * 1000) / 1000, dur: Math.round((x.data.length / bps) * 1000) / 1000 });
+    total += x.data.length;
+  });
+  const out = new ArrayBuffer(44 + total);
+  const dv = new DataView(out);
+  const u8 = new Uint8Array(out);
+  const w = (o, t) => { for (let k = 0; k < 4; k++) dv.setUint8(o + k, t.charCodeAt(k)); };
+  w(0, 'RIFF'); dv.setUint32(4, 36 + total, true); w(8, 'WAVE');
+  w(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, ch, true); dv.setUint32(24, rate, true);
+  dv.setUint32(28, bps, true); dv.setUint16(32, align, true); dv.setUint16(34, bits, true);
+  w(36, 'data'); dv.setUint32(40, total, true);
+  let off = 44;
+  parts.forEach((x, i) => { if (i) off += gapBytes(gaps && gaps[i - 1]); u8.set(x.data, off); off += x.data.length; });
+  return { buf: out, segs };
+}
 // Le titre suivant démarre doucement sous les derniers mots, et le fond sonore s'efface en même temps.
 const RAMP_LEAD = 3;
 async function startRamp(s, next) {
@@ -844,6 +1045,14 @@ async function runIntro(s, first) {
     await callSafe('fadeTo', 0, 0.4);
     await callSafe('pause');
   }
+  // 2.59.0 : rien ne jouait (journal du 2 décembre, 20 h 23 : 28 s sans un son, 17 s d'écriture et 11 s de voix).
+  // Le fond sonore de la station tourne doucement pendant que l'intro s'écrit, puis s'efface avant le jingle.
+  s.introBed = false;
+  if (!waitMusic && settings.radio) {
+    const rb = await callSafe('bedStart', 0.3, kitOpts());
+    s.introBed = !!(rb && rb.ok);
+    if (s.introBed) dlog('intro', 'fond sonore d’attente pendant la préparation');
+  }
   const tI = Date.now();
   dlog('intro', 'début', { titre: first.title, musique_d_attente: waitMusic, etat: snapshot() });
   s.inIntro = true;
@@ -866,6 +1075,12 @@ async function runIntro(s, first) {
     const annP = getAnnouncement(s, 'intro', null, first);
     const ann = await Promise.race([annP, sleep(INTRO_WAIT).then(() => null), abortP]);
     dlog('intro', 'annonce ' + (ann ? 'prête' : 'absente') + ' après ' + (Date.now() - tI) + ' ms', ann ? { voix: ann.audio ? 'oui' : 'ordinateur' } : undefined);
+    // Le fond sonore d'attente s'efface avant le jingle (ou avant la musique, si l'intro n'est pas venue).
+    if (s.introBed) {
+      s.introBed = false;
+      callSafe('bedStop', 0.8);
+      if (!s.skipInterlude && session === s) await sleep(800);
+    }
     // La musique d'attente s'efface avant le jingle.
     if (s.introWaiting) {
       s.introWaiting = false;
@@ -898,6 +1113,7 @@ async function runIntro(s, first) {
   } finally {
     if (rampTimer) clearTimeout(rampTimer);
     clearInterval(guard);
+    if (s.introBed) { s.introBed = false; callSafe('bedStop', 1); }
     dlog('intro', 'fin après ' + (Date.now() - tI) + ' ms', { fondu_enchaine: s.ramping === first, coupe: !!s.skipInterlude });
     s.inIntro = false;
     s.introWaiting = false;
@@ -970,6 +1186,172 @@ async function runInterlude(s, prev, next) {
   }
 }
 
+// ------------------------------------------------ son de la voix et distance au micro (2.54)
+// Le son (réglage « Son de la voix ») et la distance au micro sont appliqués par la page (yt-bridge.js, playVoice).
+const VOICE_SOUND_IDS = ['naturel', 'radio', 'fm', 'transistor'];
+const MIC_NAMES = { pres: 'près', loin: 'de loin', entree: 'en arrivant', sortie: 'en partant', normal: 'à sa place' };
+// 2.55.2 : la phrase de jeu (en anglais, pour la voix) de chaque position.
+const MIC_CUE_TEXT = { entree: 'coming up to the mic', loin: 'away from the mic', sortie: 'walking away from the mic' };
+const MIC_STAGES = ['entree', 'loin', 'sortie'];
+const MIC_GAP = 20 * 60000;
+const micResting = (s) => !!(s && s.micLast && Date.now() - s.micLast < MIC_GAP);
+// La distance de cette intervention, décidée avant l'écriture : { cue, who, guest }, ou rien. Jamais en ton Sobre ;
+// un invité arrive ou repart en parlant une fois sur deux ; sinon, une réplique à distance de temps en temps (une
+// intervention sur quatre en duo, une sur huit en solo), jamais dans les 20 minutes qui suivent la précédente.
+function micPlanFor(s, kind, emo, o, rnd) {
+  const r = rnd || Math.random;
+  const x = o || {};
+  if (settings.micDistance === 'off' || !useGemini() || emo === 'sobre' || kind === 'outro') return null;
+  if (x.gTalks && x.duo) {
+    if (x.gPhase === 'arrivee' && r() < 0.5) return { cue: 'entree', who: 'B', guest: true };
+    if (x.gPhase === 'depart' && r() < 0.5) return { cue: 'sortie', who: 'B', guest: true };
+    return null;
+  }
+  if (micResting(s)) return null;
+  if (kind === 'intro') return r() < 0.25 ? { cue: 'entree', who: x.duo && x.opener === 'B' ? 'B' : 'A' } : null;
+  if (kind !== 'interlude' && kind !== 'talkover') return null;
+  if (r() >= (x.duo ? 0.25 : 0.12)) return null;
+  const y = r();
+  const cue = !x.duo ? (y < 0.5 ? 'entree' : 'sortie') : y < 0.35 ? 'entree' : y < 0.7 ? 'loin' : 'sortie';
+  return { cue, who: x.duo ? (r() < 0.5 ? 'A' : 'B') : 'A' };
+}
+// Retire d'une indication de jeu la position au micro (« away from the mic, laughing » → « laughing »).
+function stripMicCue(e) {
+  let t = String(e || '');
+  // Le départ d'abord : « walking away from the mic » contient « away from the mic ».
+  for (const k of ['sortie', 'entree', 'loin']) t = t.replace(MIC_CUES[k], '');
+  return t.replace(/\s{2,}/g, ' ').replace(/^[\s,;:.-]+|[\s,;:.-]+$/g, '');
+}
+// Après l'écriture : une seule réplique à distance. Celle qui était prévue, posée par Mood DJ si l'IA ne l'a pas
+// marquée (une arrivée sur la première réplique de l'animateur, un départ sur la dernière de l'intervention, une
+// remarque de loin sur sa première réplique) ; sans plan, celle de l'IA seulement si freeOk.
+function applyMicPlan(turns, plan, freeOk) {
+  const list = Array.isArray(turns) ? turns : [];
+  const cueOf = (t) => micCue(t && t.emotion);
+  let keep = -1;
+  if (plan && MIC_STAGES.includes(plan.cue)) {
+    keep = list.findIndex((t) => cueOf(t) === plan.cue && (list.length === 1 || t.speaker === plan.who));
+    if (keep < 0) {
+      const mine = list.map((t, i) => (list.length === 1 || t.speaker === plan.who ? i : -1)).filter((i) => i >= 0);
+      keep = plan.cue === 'sortie' ? (mine.includes(list.length - 1) ? list.length - 1 : -1) : mine.length ? mine[0] : -1;
+      if (keep >= 0) {
+        const t = list[keep];
+        const rest = stripMicCue(t.emotion);
+        t.emotion = MIC_CUE_TEXT[plan.cue] + (rest ? ', ' + rest : '');
+      }
+    }
+  } else if (freeOk) {
+    keep = list.findIndex((t) => MIC_STAGES.includes(cueOf(t)));
+  }
+  list.forEach((t, i) => { if (i !== keep && MIC_STAGES.includes(cueOf(t))) t.emotion = stripMicCue(t.emotion); });
+  return { staged: keep, cue: keep >= 0 ? cueOf(list[keep]) : '' };
+}
+// La place de base d'une intervention (sans mise en scène) : tout près du micro en ton intime, la nuit, au coucher,
+// en détente ou en méditation (six fois sur dix), sinon à sa place.
+function micBase(s, emo) {
+  if (settings.micDistance === 'off') return 'normal';
+  if (emo === 'intime') return 'pres';
+  const h = new Date().getHours();
+  const calm = !!(s && s.sel && ['coucher', 'detente', 'meditation'].includes(s.sel.moment));
+  return (h >= 22 || h < 6 || calm) && Math.random() < 0.6 ? 'pres' : 'normal';
+}
+// Les morceaux de voix d'un dialogue avec une réplique à distance : ce qui la précède, la réplique, ce qui la suit.
+function micRuns(turns, base) {
+  const k = turns.findIndex((t) => MIC_STAGES.includes(micCue(t.emotion)));
+  if (k < 0) return null;
+  const runs = [];
+  if (k > 0) runs.push({ turns: turns.slice(0, k), mic: base });
+  runs.push({ turns: [turns[k]], mic: micCue(turns[k].emotion) });
+  if (k < turns.length - 1) runs.push({ turns: turns.slice(k + 1), mic: base });
+  return runs;
+}
+// La demande de voix d'un morceau. Un morceau où seul B parle : demandé comme une voix seule, avec la voix de B.
+function ttsRun(turns, vA, vB) {
+  const onlyB = turns.every((t) => t.speaker === 'B');
+  const list = onlyB ? turns.map((t) => Object.assign({}, t, { speaker: 'A' })) : turns;
+  return { turns: list, voiceA: onlyB ? vB : vA, voiceB: vB, style: list[0].style };
+}
+const voiceSound = () => (VOICE_SOUND_IDS.includes(settings.voiceSound) ? settings.voiceSound : 'radio');
+const micFar = () => ([1, 2, 3].includes(Number(settings.micFar)) ? Number(settings.micFar) : 2);
+const voiceOpts = (mic) => ({ sound: voiceSound(), mic: settings.micDistance === 'off' ? 'normal' : mic || 'normal', far: micFar() });
+// Indications de jeu de l'IA qui disent une position au micro (en anglais, pour la voix de synthèse).
+const MIC_CUES = {
+  entree: /\b(coming|walking|running|stepping)( back)? (up )?to the mic|\bapproaching the mic/i,
+  sortie: /\b(walking|moving|stepping|drifting|turning) away from the mic|\breceding\b|\bfading off[- ]mic/i,
+  loin: /\b(away|far) from the mic|\bfrom across the (studio|room)|\boff[- ]mic\b|\bfrom a distance\b/i,
+  pres: /\b(close|closer|right up) to the mic|\bleaning (in )?(in)?to the mic|\bclose to the microphone/i
+};
+function micCue(e) {
+  const x = String(e || '');
+  for (const k of ['entree', 'sortie', 'loin', 'pres']) if (MIC_CUES[k].test(x)) return k;
+  return '';
+}
+// La position dite en clair à la voix de synthèse : sans ça, « away from the mic » ne joue que sur le ton.
+// 2.54.2 : le vocabulaire proposé par Luc (prise de son proche, sèche / lointaine, champ diffus, hors axe).
+// De loin, la pièce vient de la voix : la page n'en ajoute presque plus (2.54.1).
+// 2.54.3 : l'éloignement (réglage) dit où se trouve l'animateur : au fond du studio par défaut.
+const MIC_WHERE = {
+  1: 'a couple of metres from the microphone, across the desk',
+  2: 'about five metres away, at the far end of the studio, well off-mic',
+  3: 'out in the corridor, through the open studio door, about ten metres away, barely reaching the microphone'
+};
+const MIC_LINES = {
+  pres: () => 'close-miked, intimate and dry; lips very close to the microphone, warm proximity effect, full low end, breathy',
+  loin: (w) => 'distant, far-field, roomy and wet; ' + w + '; off-axis and muffled; thinner, loses low end, less presence; natural room ambience, some room reverb',
+  entree: (w) => 'starts distant, far-field, roomy and off-axis (' + w + '), then walks up to the microphone while talking and ends close-miked, present and dry',
+  sortie: (w) => 'starts close-miked, intimate and dry, then goes distant, far-field, roomy and wet: fading off-mic, receding into the distance (' + w + '), thinner, losing low end and presence, off-axis and muffled'
+};
+function micLine(e) {
+  const k = settings.micDistance === 'off' ? '' : micCue(e);
+  return k ? '. Microphone placement for this line: ' + MIC_LINES[k](MIC_WHERE[micFar()]) : '';
+}
+// Distance d'une intervention entière (le son de la page) : la voix de nuit ou le ton intime tout près du micro ;
+// de temps en temps, un animateur qui arrive au micro en parlant. La première réplique de l'IA a le dernier mot.
+function micPlace(s, kind, turns, emo) {
+  if (settings.micDistance === 'off') return 'normal';
+  const first = micCue(turns && turns[0] && turns[0].emotion);
+  if (first === 'entree') return 'entree';
+  // Celui qui s'éloigne en finissant la dernière réplique : la fin de l'intervention part vers le loin.
+  if (turns && turns.length && micCue(turns[turns.length - 1].emotion) === 'sortie') return 'sortie';
+  // Une intervention d'un seul tenant dite de loin (un animateur seul).
+  if (first === 'loin' && turns.length === 1) return 'loin';
+  if (first === 'pres' && turns.length === 1) return 'pres';
+  // 2.55.2 : plus d'arrivée tirée au hasard par le son seul : elle est décidée avant l'écriture (micPlanFor).
+  return micBase(s, emo);
+}
+// Réglages › « Écouter les distances » : la même voix près du micro, à sa place, puis de loin (trois voix Gemini).
+let testingMic = false;
+async function testMicPlaces() {
+  if (testingMic || testingVoice) return;
+  if (!useGemini()) { toast('Il faut les voix Gemini pour écouter les distances.', null, 5000); return; }
+  testingMic = true;
+  const gv = geminiVoices();
+  const host = (settings.hostName || 'Alex').trim() || 'Alex';
+  const en = fbEnglish();
+  const lines = [
+    ['pres', en ? 'Here\'s ' + host + ', right up close to the mic, just between us.' : 'Ici ' + host + ', tout près du micro, rien que pour toi.', 'close to the mic'],
+    ['normal', en ? 'And this is ' + host + ' in my usual spot, facing the mic.' : 'Et là, ' + host + ' à ma place habituelle, face au micro.', ''],
+    ['loin', en ? 'And now I\'m talking from the other side of the studio!' : 'Et maintenant, je te parle depuis l\'autre bout du studio !', 'away from the mic'],
+    ['entree', en ? 'Hang on, I\'m coming back to the mic… there, I\'m here.' : 'Attends, je reviens au micro… voilà, j\'y suis.', 'coming up to the mic'],
+    ['sortie', en ? 'Right, I\'ll leave you with this one, I\'m off to the control room…' : 'Bon, je vous laisse avec celui-là, je file en régie…', 'walking away from the mic']
+  ];
+  await callSafe('initAudio');
+  try {
+    for (const [place, text, cue] of lines) {
+      toast(rawText(tr('Micro : ') + tr(MIC_NAMES[place]) + ' · ' + tr(VOICE_SOUND_NAMES[voiceSound()])), null, 6000);
+      const r = await withTimeout(claude('gemini-tts', { turns: [{ speaker: 'A', text, style: gv.styleA + micLine(cue) }], voiceA: gv.a, voiceB: gv.b, style: gv.styleA }), 25000);
+      const p = await call('playVoice', b64ToBuffer(r.b64), { sound: voiceSound(), mic: place, far: micFar() }).catch(() => null);
+      if (!p || !p.ok) { toast('Voix Gemini reçue mais pas lue : ' + (VOICE_REASONS[p && p.reason] || 'lecture impossible') + '.', null, 12000); break; }
+      await sleep(500);
+    }
+  } catch (e) {
+    toast('Voix Gemini : ' + e.message, null, 15000);
+  } finally {
+    testingMic = false;
+  }
+}
+const VOICE_SOUND_NAMES = { naturel: 'Naturel', radio: 'Radio', fm: 'Radio FM', transistor: 'Transistor' };
+
 let testingVoice = false;
 async function testGeminiVoice(which) {
   if (testingVoice) return;
@@ -1010,7 +1392,7 @@ async function testGeminiVoice(which) {
     const r = await withTimeout(claude('gemini-tts', {
       turns, voiceA: which === 'B' ? gv.b : gv.a, voiceB: gv.b, style: turns[0].style
     }), which === 'duo' ? 40000 : 25000);
-    const p = await call('playVoice', b64ToBuffer(r.b64)).catch(() => null);
+    const p = await call('playVoice', b64ToBuffer(r.b64), voiceOpts('normal')).catch(() => null);
     if (p && p.ok) toast(rawText(label + '.'));
     else toast('Voix Gemini reçue mais pas lue : ' + (VOICE_REASONS[p && p.reason] || 'lecture impossible') + '.', null, 12000);
   } catch (e) {
@@ -1214,9 +1596,18 @@ async function advance(reason) {
       s.current = null;
       recordShow(s);
     }
+    // 2.55.3 : « Terminer l'émission » passe devant la minuterie « Fin du titre » : c'est lui qui demande le bilan.
+    if (s.finishing && s.finishAsked) { await endSession('fin', 0); return; }
     if (s.timer.kind === 'end' && cur) { await endSession('timer', 0); return; }
     if (s.finishing) { await endSession('fin', 0); return; }
     let next = s.queue.shift();
+    // « Terminer l'émission » demandé pendant l'annonce de ce titre : il passe, et c'est lui le dernier. Retiré de la
+    // file entre-temps : l'émission se termine tout de suite.
+    if (s.finishAfter) {
+      if (!next || next.key !== s.finishAfter) { if (next) s.queue.unshift(next); await endSession('fin', 0); return; }
+      s.finishAfter = '';
+      s.finishing = true;
+    }
     if (!next) {
       if (s.mode === 'fixe' && !s.filling && !needMore(s)) { await endSession('fin', 0); return; }
       s.note = 'Recherche du titre suivant…';
@@ -1374,7 +1765,7 @@ async function endSession(reason, fadeSecs) {
   s.endedReason = reason;
   recordShow(s);
   const msg = {
-    fin: 'Sélection terminée.',
+    fin: s.finishAsked ? 'Émission terminée.' : 'Sélection terminée.',
     timer: 'Minuterie terminée : la musique est en pause.',
     stop: 'Mood DJ est arrêté, la musique continue normalement.',
     vide: "Plus de titres disponibles pour cette ambiance."
@@ -1382,6 +1773,54 @@ async function endSession(reason, fadeSecs) {
   s.note = msg || '';
   render();
   if (msg) toast(msg);
+}
+
+// 2.55.3 : « Terminer l'émission » (onglet En cours), en continu comme en sélection fixe. Le titre en cours va au
+// bout, puis viennent le bilan de fin d'émission (s'il est possible) et la pause, comme à la fin d'une sélection
+// fixe. « Arrêter » garde la coupure immédiate, et la minuterie son fondu sans bilan.
+// Si l'annonce du titre suivant est déjà à l'antenne (voix sur le fondu, fondu enchaîné en route), ce titre-là passe
+// encore et c'est lui le dernier (finishAfter) : l'annonce n'est pas coupée en pleine phrase.
+// Les titres retirés de la file sont gardés (finishCut) : « Continuer l'émission » les remet, annonce prête comprise.
+function recapPossible() {
+  return !!(settings.radio && settings.showRecap !== false && settings.claudeAnnounce && hasKey);
+}
+function finishShow() {
+  const s = session;
+  if (!s || s.status !== 'playing' || s.finishAsked || s.finishing) return;
+  const cur = s.current;
+  const keepNext = !!(s.queue[0] && cur && (s.fadeVoice || cur.xfPending));
+  s.finishCut = s.queue.splice(keepNext ? 1 : 0);
+  s.finishAsked = true;
+  if (keepNext) s.finishAfter = s.queue[0].key;
+  else s.finishing = true;
+  const recap = recapPossible();
+  dlog('session', "fin de l'émission demandée", {
+    dernier: keepNext ? s.queue[0].title + ' (déjà annoncé)' : cur ? cur.title : 'titre annoncé par l’interlude',
+    retires: s.finishCut.length, bilan: recap ? 'oui' : 'non (' + (!settings.radio ? 'animateur coupé' : settings.showRecap === false ? 'bilan désactivé' : 'pas de clé d’IA') + ')'
+  });
+  radioLog(s, keepNext ? "Fin de l'émission demandée : le titre déjà annoncé sera le dernier." : "Fin de l'émission demandée : ce titre est le dernier.");
+  const msg = keepNext
+    ? (recap ? 'Le titre déjà annoncé sera le dernier : les animateurs feront ensuite le bilan, puis la musique s’arrêtera.' : 'Le titre déjà annoncé sera le dernier : la musique s’arrêtera ensuite.')
+    : (recap ? 'Dernier titre : à la fin du morceau, les animateurs font le bilan, puis la musique s’arrête.' : 'Dernier titre : la musique s’arrêtera à la fin du morceau.');
+  toast(msg, { label: 'Annuler', fn: () => continueShow() }, 9000);
+  render();
+}
+// Revenir sur « Terminer l'émission » : les titres retirés reviennent, et la file se remplit de nouveau.
+function continueShow(quiet) {
+  const s = session;
+  if (!s || !s.finishAsked || (s.status !== 'playing' && s.status !== 'suspended')) return;
+  s.finishAsked = false;
+  s.finishing = false;
+  s.finishAfter = '';
+  s.recapP = null;
+  const back = (s.finishCut || []).filter((t) => !s.queue.some((q) => q.key === t.key) && !(s.current && s.current.key === t.key));
+  s.queue.push(...back);
+  s.finishCut = null;
+  dlog('session', "l'émission continue", { titres_remis: back.length });
+  radioLog(s, "L'émission continue.");
+  ensureQueue();
+  if (!quiet) toast("L'émission continue.");
+  render();
 }
 
 // Titre choisi à la main dans YouTube Music pendant une sélection : il passe dans le mix,
@@ -1439,6 +1878,8 @@ async function resume() {
   s.note = '';
   await callSafe('setInterceptNext', true);
   let next = s.queue.shift();
+  // 2.55.3 : « Terminer l'émission » demandé, et plus aucun titre à reprendre : c'est la fin, avec son bilan.
+  if (!next && s.finishAsked) { await endSession('fin', 0); return; }
   if (!next) { ensureQueue(); await waitQueue(s, 1, 30000); next = s.queue.shift(); }
   if (!next) { await endSession('vide', 0); return; }
   // Le cycle reprend où il en était : on recompte les titres pour les annonces et interludes.

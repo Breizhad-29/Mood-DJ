@@ -128,6 +128,20 @@ input[type=range].cyclebar.auto { accent-color: var(--text-3); }
 .subhead > span:first-child { font-size: 13px; font-weight: 600; color: var(--text); }
 .card h2 + .subhead { border-top: none; padding-top: 0; margin-top: 0; }
 .muted.warn { color: var(--warn); }
+/* 2.55 : infobulles. L'icône « i » à côté d'un titre, et la bulle (une seule pour tout le panneau). */
+.tipbtn { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin: 0 0 0 6px; padding: 0;
+  border-radius: 50%; border: 1px solid var(--line-2); background: transparent; color: var(--text-2); font: italic 600 11px/1 Georgia, 'Times New Roman', serif;
+  cursor: help; vertical-align: middle; flex: none; position: relative; top: -1px; }
+.tipbtn::after { content: ''; position: absolute; inset: -8px; }
+.tipbtn:hover, .tipbtn[aria-expanded="true"] { color: var(--text); border-color: var(--text-2); }
+.tipbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* 2.55.1 : la bulle passe au-dessus du panneau (2147482999), du bouton et des messages : en 2.55.0, elle était dessous. */
+.tipbubble { position: fixed; z-index: 2147483002; max-width: 300px; padding: 10px 12px; border-radius: 10px; background: var(--card); color: var(--text);
+  border: 1px solid var(--line-2); box-shadow: 0 8px 24px var(--shadow); font-size: 12.5px; line-height: 1.5; white-space: pre-line; pointer-events: none; }
+.tipbubble[hidden] { display: none; }
+/* 2.53 : mémo sous « Décris ton ambiance », et ce que l'IA en a compris. */
+.memo { display: flex; flex-direction: column; gap: 3px; padding-left: 8px; border-left: 2px solid var(--line-2); }
+.muted.understood { color: var(--text); }
 .section > .input, .section > .select { flex: none; }
 
 .btn { height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line-2); background: var(--ctl); color: var(--text);
@@ -363,6 +377,8 @@ textarea.input { color: var(--text); }
 .teamcard .select { font-weight: 500; }
 /* Curseurs chiffrés (2.45) : le libellé à gauche, la valeur en clair à droite, la note dessous. */
 .dosebox { gap: 4px; }
+/* 2.56 : la consigne de la radio automatique, entre l'interrupteur et la liberté des animateurs. */
+.card .row + .consigne, .card .consigne + .dosebox { border-top: 1px solid var(--line); padding-top: 10px; }
 .card .dosebox + .dosebox, .card .dosebox + .row, .card .row + .dosebox, .card .seg + .dosebox { border-top: 1px solid var(--line); padding-top: 10px; }
 .dosebox > .row { align-items: baseline; flex-wrap: wrap; row-gap: 4px; }
 .dosebox > .row > .label { flex: none; }
@@ -383,4 +399,51 @@ textarea.input { color: var(--text); }
   .subnav > button.on { background: var(--inv); color: var(--on-inv); box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) { .launch, .btn, .playbtn, .chip, .seg button { transition: none; } .launch.on svg { animation: none; } }
+
+/* 2.59.0 : le guide illustré (bouton « ? ») et l'accueil du premier lancement. */
+.iconbtn.on { background: var(--ctl); }
+.guide { display: flex; flex-direction: column; gap: 14px; }
+.panel.full .guide { max-width: 760px; width: 100%; margin: 0 auto; }
+.gtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.gcrumb { font-size: 12px; color: var(--text-2); }
+.gtitle { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; color: var(--text); }
+.gintro { color: var(--text-2); line-height: 1.5; }
+.gvis { background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px; padding: 20px 16px 16px; display: flex; flex-direction: column; gap: 18px;
+  pointer-events: none; user-select: none; overflow: hidden; }
+.gvis .card { background: var(--card); }
+.gm { position: relative; border-radius: 10px; outline: 2px solid var(--red-25); outline-offset: 5px; padding-left: 16px; }
+.gm .gm { outline-offset: 3px; }
+.gmark { position: absolute; top: -14px; left: -14px; z-index: 1; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--red);
+  color: var(--on-red); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--bg-2); }
+.ghead { padding: 0; }
+.ghead .iconbtn { width: 36px; height: 36px; }
+.gvis .tabs { padding: 0; }
+.gvis .tab { padding: 10px 5px; font-size: 13px; }
+.gvis .gm > .tabs { border-bottom: none; }
+.glaunchrow { justify-content: space-between; padding: 4px 18px 4px 0; }
+.glaunch { width: 52px; height: 52px; border-radius: 26px; background: var(--red); color: var(--on-red); display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 14px var(--shadow); }
+.gtrack { justify-content: space-between; gap: 8px; }
+.gtitleline { font-weight: 500; }
+.glegend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.glegend li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; }
+.gnum { flex: none; min-width: 22px; height: 22px; border-radius: 11px; background: var(--red); color: var(--on-red); font-size: 12px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+.gnav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.gnav .btn.grow { flex: 1 1 120px; }
+.gtoc { display: flex; flex-direction: column; gap: 8px; }
+.gtoc > button { display: flex; gap: 12px; align-items: center; text-align: left; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
+.gtoc > button:hover { background: var(--ctl); }
+.gtoc > button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.gtocText { display: flex; flex-direction: column; gap: 2px; }
+.gsum { font-size: 12px; color: var(--text-2); }
+.welcome { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.6); }
+.wcard { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 14px; padding: 22px 20px; border-radius: 14px; background: var(--card);
+  color: var(--text); box-shadow: 0 10px 32px var(--shadow); }
+.wdots { display: flex; gap: 6px; }
+.wdots span { width: 8px; height: 8px; border-radius: 4px; background: var(--line-2); }
+.wdots span.on { width: 22px; background: var(--red); }
+.tiplink { display: block; margin-top: 8px; padding: 0; border: none; background: none; color: var(--link); font: inherit; font-size: 13px;
+  text-decoration: underline; cursor: pointer; }
 `;

@@ -141,3 +141,34 @@ test('fondu enchaîné : après trois échecs de suite, plus de second lecteur p
   assert.match(d.api.X.states.join(' · '), /son accepté/);
   assert.ok(['sync', 'ready'].includes(d.api.X.phase), d.api.X.phase);
 });
+
+// 2.55 (journal du 2 décembre) : trois titres de ZZ Top d'affilée interdits hors de YouTube Music (erreur 150) avaient
+// coupé le fondu enchaîné pour une demi-heure. Ces titres-là passent en fondu habituel, sans compter comme une panne.
+test('fondu enchaîné : un titre non intégrable (erreur 150 ou 101) ne compte pas comme un échec du second lecteur', () => {
+  const c = loadCrossfade();
+  const blocked = (vid, code) => {
+    c.vid = vid;
+    assert.equal(c.api.xfadePrep(vid, 100).ok, true);
+    c.say('onError', code);
+    c.tick();
+    const log = c.logs.filter((l) => /^fondu enchaîné impossible/.test(l.msg)).pop();
+    c.api.xfadeDrop();
+    return log;
+  };
+  const l1 = blocked('zz1', 150);
+  assert.match(l1.msg, /erreur 150 \(titre non intégrable\)/);
+  assert.equal(l1.data.ce_titre_seulement, true);
+  assert.equal(l1.data.echecs_de_suite, 0);
+  blocked('zz2', 150);
+  blocked('zz3', 101);
+  blocked('zz4', 150);
+  assert.equal(c.api.X.fails, 0);
+  // Le titre suivant a bien son second lecteur : pas de pause d'une demi-heure.
+  c.vid = 'ok5';
+  assert.equal(c.api.xfadePrep('ok5', 50).ok, true);
+  assert.equal(c.logs.filter((l) => /trois échecs de suite/.test(l.msg)).length, 0);
+  // Une vraie panne compte toujours.
+  c.api.xfadeDrop();
+  refusedOnce(c, 'p1');
+  assert.equal(c.api.X.fails, 1);
+});

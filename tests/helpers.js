@@ -77,6 +77,9 @@ function loadPanel() {
   ctx.run("var CAST_SAVED = LEGACY_CASTS.jefflaeti.map(castFromLegacy); var CAST_JEFF_LAETI = CAST_SAVED.map(castView);" +
     "var PRESET_JEFF_LAETI = Object.assign({}, teamPack('jefflaeti').settings, { team: 'jefflaeti', cast: CAST_SAVED });" +
     "var PRESET_REV = teamPack('jefflaeti').rev; var PRESET_OLD_PRINTS = teamPack('jefflaeti').oldPrints;");
+  // 2.57 : la façon de jouer laissée à l'IA est tirée au hasard (une fois sur douze) : coupée par défaut, pour que les
+  // tests écrits avant restent stables. Les tests de tests/creations-ia.test.js la remettent.
+  ctx.run('var __madeCarte = madeCarte; madeCarte = () => false;');
   return ctx;
 }
 

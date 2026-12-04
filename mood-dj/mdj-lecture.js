@@ -197,7 +197,11 @@ function engineTick(s) {
   // d'écoute (8 s avant), et la voix seulement dans la dernière minute et quart (VOICE_LEAD). Un titre zappé dans
   // ses premières secondes ne coûte plus rien, et zappé plus tard, il ne coûte plus que le texte.
   // Si la file change (réglages, retour en arrière…), l'annonce est refaite pour le bon titre.
-  const nx = s.queue[0];
+  // 2.55.3 : dernier titre de l'émission (« Terminer l'émission ») : rien à annoncer, même si un titre est arrivé
+  // dans la file juste après la demande (recherche déjà en route).
+  const nx = s.finishing ? null : s.queue[0];
+  // 2.58 : au choix de l'IA, son conducteur est demandé d'avance (rien ne se passe s'il a assez d'avance).
+  conducteurEnsure(s);
   // Annonce préparée trop tôt après une longue pause : l'heure qu'elle donne serait fausse.
   const late = s.prefetch && s.prefetch.planned && s.prefetch.ready && s.prefetch.ready.saysTime && !ps.paused &&
     Math.abs(now + remaining * 1000 - s.prefetch.planned) > 180000;
@@ -236,6 +240,9 @@ function engineTick(s) {
     }
     s.prefetch = pf;
   }
+
+  // 2.59.0 : dernier titre de l'émission : le bilan de fin s'écrit et se met en voix pendant qu'il joue.
+  if (dur) maybePrepareRecap(s, remaining);
 
   // Annonce sur le fondu : la voix démarre sur la fin du titre et fait le pont avec le suivant.
   const pfr = s.prefetch;
@@ -355,7 +362,7 @@ function changeAmbianceNow() {
 // Pendant une émission, les réglages de l'onglet Ambiance restent en attente : rien ne bouge tant
 // que tu n'as pas cliqué sur « Mettre à jour l'ambiance » (ou « Annuler les modifications »). Une fois
 // appliquée, la nouvelle ambiance peut encore être annulée tant qu'elle n'a pas commencé.
-const AMB_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'prompt', 'format', 'subformat', 'liberty'];
+const AMB_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'prompt', 'format', 'subformat', 'liberty', 'consigne'];
 // Le format d'une radio automatique (et son sous-format, 2.49) compte comme la musique ; la liberté des animateurs
 // s'applique tout de suite.
 const MUSIC_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'source', 'cycle', 'subformat', 'format'];
@@ -363,17 +370,20 @@ const sameJ = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stri
 function pendingAmb(s) {
   if (!s || !(s.status === 'playing' || s.status === 'suspended')) return null;
   const prompt = (sel.prompt || '').trim() !== (s.sel.prompt || '').trim();
+  // 2.56 : la consigne d'une radio automatique qui reste automatique (sinon, le changement de source suffit).
+  const consigne = isAuto(sel) && isAuto(s.sel) && consigneText(sel) !== consigneText(s.sel);
   const others = MUSIC_KEYS.some((k) => !sameJ(sel[k], s.sel[k])) || !sameJ(sel.seed, s.sel.seed);
   const curve = !sameJ(sel.curve, s.sel.curve);
   const mix = (sel.likesMix || 'off') !== (s.sel.likesMix || 'off');
-  if (!prompt && !others && !curve && !mix) return null;
+  if (!prompt && !consigne && !others && !curve && !mix) return null;
   // 2.51 : seule une sélection fixe demande encore de relancer (sa liste est prête d'avance). Une autre source (radio
   // automatique ou ambiance composée, J'aime, similaires et leur point de départ, nouveautés, description, mélange)
   // s'applique à l'émission en cours, sans couper la musique (switchSource).
-  const relaunch = s.mode !== 'continu' && (others || curve || prompt || mix) ? 'fixe' : '';
-  const source = !relaunch && (prompt || mix || sel.source !== s.sel.source || (sel.era === 'actuel') !== (s.sel.era === 'actuel') ||
+  // 2.56 : une nouvelle consigne aussi : la programmation repart de zéro, avec sa nouvelle lecture.
+  const relaunch = s.mode !== 'continu' && (others || curve || prompt || consigne || mix) ? 'fixe' : '';
+  const source = !relaunch && (prompt || consigne || mix || sel.source !== s.sel.source || (sel.era === 'actuel') !== (s.sel.era === 'actuel') ||
     (sel.source === 'similar' && !sameJ(sel.seed, s.sel.seed)));
-  return { prompt, others, curve, mix, relaunch, source, curveOnly: curve && !others && !prompt && !mix };
+  return { prompt, consigne, others, curve, mix, relaunch, source, curveOnly: curve && !others && !prompt && !consigne && !mix };
 }
 // Les réglages de l'onglet Ambiance reprennent ceux de l'émission en cours.
 function revertSelToSession(s) {
@@ -481,7 +491,7 @@ async function switchSource(now) {
     removed.push(t);
   }
   Object.assign(s, { sel: snap, source: sourceOf(snap), discover: snap.source === 'discover', levels: C.catalogLevels(CATALOG, snap),
-    pool: [], poolKeys: new Set(), poolExhausted: false, fetchingPool: false, sim: null, mix: null, auto: undefined });
+    pool: [], poolKeys: new Set(), poolExhausted: false, fetchingPool: false, sim: null, mix: null, auto: undefined, focus: null });
   if (s.source === 'auto') s.auto = autoState(s);
   if (snap.seed && snap.seed.artist) s.usedKeys.add(C.keyOf(snap.seed.artist, snap.seed.title || ''));
   // L'onglet Ambiance montre l'ambiance de l'émission (celle d'une radio automatique est complétée par son format).
@@ -570,7 +580,7 @@ function pendingAmbBar() {
   if (!p) return null;
   const from = plainLabelUi(s.sel);
   const to = plainLabelUi(sel);
-  const what = p.curveOnly ? "Courbe d'énergie modifiée." : p.prompt ? 'Nouvelle description.'
+  const what = p.curveOnly ? "Courbe d'énergie modifiée." : p.prompt ? 'Nouvelle description.' : p.consigne && !p.others ? 'Nouvelle consigne pour la radio.'
     : rawText(inLang('Ambiance modifiée : « ' + from + ' » → « ' + to + ' ».', 'Vibe changed: “' + from + '” → “' + to + '”.'));
   const btns = p.relaunch
     ? [h('button', { class: 'btn primary small', type: 'button', onclick: () => startFromUi(false) }, 'Relancer la sélection')]

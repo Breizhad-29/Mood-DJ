@@ -241,6 +241,9 @@
     } else if (m.event === 'onError') {
       xNote('erreur ' + m.info);
       X.err = 'erreur ' + m.info + (m.info === 101 || m.info === 150 ? ' (titre non intégrable)' : '');
+      // 2.55 : 101 et 150, c'est le titre que sa maison de disques interdit hors de YouTube Music : pas une panne du
+      // second lecteur. Le titre suivant peut se fondre normalement.
+      X.trackOnly = m.info === 101 || m.info === 150;
     } else if (m.event === 'onAutoplayBlocked') {
       // Le navigateur a refusé une lecture demandée par script : il la refusera encore.
       xNote('lecture bloquée par le navigateur');
@@ -288,7 +291,7 @@
       try { (X.box || X.frame).remove(); } catch (e) { /* ignore */ }
     }
     X.box = null;
-    X.frame = null; X.vid = ''; X.info = {}; X.phase = 'idle'; X.err = ''; X.drift = null;
+    X.frame = null; X.vid = ''; X.info = {}; X.phase = 'idle'; X.err = ''; X.drift = null; X.trackOnly = false;
     return true;
   }
 
@@ -299,9 +302,9 @@
     if (X.err) {
       if (X.phase !== 'failed') {
         // Le détail sert à comprendre : chez certains, le fondu enchaîné échoue à chaque titre.
-        blog('fondu enchaîné impossible : ' + X.err, Object.assign({ suite: X.states.join(' · '), etat: X.info.playerState, muet: X.info.muted, volume: X.info.volume, essais: X.plays, a_repondu: X.got, echecs_de_suite: X.fails + 1 }, xDiag()));
+        blog('fondu enchaîné impossible : ' + X.err, Object.assign({ suite: X.states.join(' · '), etat: X.info.playerState, muet: X.info.muted, volume: X.info.volume, essais: X.plays, a_repondu: X.got, echecs_de_suite: X.trackOnly ? X.fails : X.fails + 1 }, X.trackOnly ? { ce_titre_seulement: true } : {}, xDiag()));
         X.phase = 'failed';
-        X.fails++;
+        if (!X.trackOnly) X.fails++;
         // Trois échecs de suite : inutile de recharger le titre dans un second lecteur à chaque fin de morceau.
         if (X.fails >= 3) { X.restUntil = Date.now() + 30 * 60e3; X.restSaid = false; }
       }
@@ -484,20 +487,164 @@
   // -------------------------------------------------- voix, jingles, fond
   const R = { voiceIn: null, bedGain: null, bedTimer: null, bedNodes: [], jingleGain: null };
 
+  // ------------------------------------ son de la voix et distance au micro (2.54)
+  // Son (réglage) : naturel (sans traitement), radio (le traitement d'avant, par défaut), fm (grain d'antenne
+  // marqué : graves de proximité, présence, brillance, compression serrée, légère saturation), transistor (médiums
+  // serrés, saturation, un peu de souffle). Les gains des filtres sont en dB.
+  const VOICE_SOUNDS = {
+    naturel: { hp: 20, mud: 0, warm: 0, warmF: 180, pres: 0, presF: 3200, presQ: 0.9, air: 0, lp: 20000, drive: 0, comp: null, gain: 1, noise: 0 },
+    radio: { hp: 90, mud: 0, warm: 2, warmF: 180, pres: 3, presF: 3200, presQ: 0.9, air: 0, lp: 20000, drive: 0, comp: [-20, 10, 3.5, 0.005, 0.2], gain: 1.1, noise: 0 },
+    fm: { hp: 80, mud: -2.5, warm: 4, warmF: 150, pres: 4.5, presF: 3000, presQ: 1, air: 3, lp: 18000, drive: 0.25, comp: [-30, 6, 6, 0.003, 0.12], gain: 1.6, noise: 0, limit: true },
+    transistor: { hp: 380, mud: 0, warm: 0, warmF: 180, pres: 5, presF: 1800, presQ: 1.2, air: 0, lp: 3400, drive: 0.6, comp: [-24, 6, 5, 0.004, 0.15], gain: 1.5, noise: 0.006, limit: true }
+  };
+  // Distance au micro (par intervention) : près = graves de proximité, voix pleine ; loin = moins de graves et
+  // d'aigus, la pièce entendue, la voix en retrait ; entrée = de loin vers la place habituelle, en parlant.
+  // farLp : coupe-haut de l'air (la voix lointaine perd ses aigus) ; level : niveau APRÈS la compression (2.54.3 :
+  // avant, la compression remontait la voix lointaine et effaçait presque tout l'éloignement).
+  const MIC_PLACES = {
+    pres: { prox: 3, top: 0.5, dry: 1.05, wet: 0, farLp: 20000, level: 1 },
+    normal: { prox: 0, top: 0, dry: 1, wet: 0, farLp: 20000, level: 1 }
+  };
+  // De loin, en trois éloignements (réglage) : 1 = celui de la 2.54.1 ; 2 = le fond du studio (par défaut) ;
+  // 3 = le couloir, porte ouverte. La pièce reste discrète : la voix Gemini fait la sienne (trop d'écho en 2.54.0).
+  const MIC_FAR = {
+    1: { prox: -8, top: -7, dry: 0.62, wet: 0.16, farLp: 20000, level: 0.85 },
+    2: { prox: -12, top: -10, dry: 0.48, wet: 0.2, farLp: 5500, level: 0.62 },
+    3: { prox: -16, top: -14, dry: 0.36, wet: 0.24, farLp: 3200, level: 0.45 }
+  };
+  function voiceSetting(opts) {
+    const o = opts && typeof opts === 'object' ? opts : {};
+    const sound = Object.prototype.hasOwnProperty.call(VOICE_SOUNDS, o.sound) ? o.sound : 'radio';
+    // 2.55.2 : une intervention en morceaux : chaque morceau a sa place (segs), l'ensemble part « à sa place ».
+    const segs = cleanSegs(o.segs);
+    const mic = segs ? 'normal' : ['pres', 'loin', 'entree', 'sortie'].includes(o.mic) ? o.mic : 'normal';
+    const far = o.far === 1 || o.far === 3 ? o.far : 2;
+    const place = (k) => (k === 'loin' ? MIC_FAR[far] : MIC_PLACES[k]);
+    // Entrée : de loin vers sa place, au début. Sortie (2.54.2) : de sa place vers le loin, à la fin.
+    return {
+      sound, mic, far, s: VOICE_SOUNDS[sound],
+      from: place(mic === 'entree' ? 'loin' : mic === 'sortie' ? 'normal' : mic),
+      to: mic === 'entree' ? place('normal') : mic === 'sortie' ? place('loin') : null,
+      late: mic === 'sortie',
+      segs
+    };
+  }
+  function cleanSegs(list) {
+    if (!Array.isArray(list)) return null;
+    const out = list.filter((x) => x && isFinite(x.at) && x.at >= 0 && isFinite(x.dur) && x.dur > 0)
+      .slice(0, 6).map((x) => ({ at: Number(x.at), dur: Number(x.dur), mic: ['pres', 'loin', 'entree', 'sortie'].includes(x.mic) ? x.mic : 'normal' }));
+    return out.length ? out : null;
+  }
+  // 2.55.2 : la place de chaque morceau. Elle change dans le silence qui sépare deux morceaux ; une arrivée glisse
+  // du loin vers sa place pendant son morceau, un départ glisse vers le loin jusqu'à la fin du sien.
+  function voiceSegs(set, t) {
+    const V = R.v;
+    const nyq = A.ctx.sampleRate / 2 - 200;
+    const place = (k) => (k === 'loin' ? MIC_FAR[set.far] : MIC_PLACES[k] || MIC_PLACES.normal);
+    const params = (m) => [[V.prox.gain, m.prox], [V.top.gain, m.top], [V.dry.gain, m.dry], [V.wet.gain, m.wet], [V.farLp.frequency, Math.min(m.farLp, nyq)], [V.level.gain, m.level]];
+    for (const sg of set.segs) {
+      const T = t + sg.at;
+      const from = params(place(sg.mic === 'entree' ? 'loin' : sg.mic === 'sortie' ? 'normal' : sg.mic));
+      for (const [p, v] of from) p.setValueAtTime(v, Math.max(t, T - 0.05));
+      if (sg.mic !== 'entree' && sg.mic !== 'sortie') continue;
+      const to = params(place(sg.mic === 'entree' ? 'normal' : 'loin'));
+      const glide = Math.min(5, Math.max(0.8, sg.dur * 0.8));
+      const t0 = sg.mic === 'sortie' ? T + Math.max(0, sg.dur - glide) : T + Math.min(0.2, sg.dur * 0.1);
+      to.forEach(([p, v], i) => { p.setValueAtTime(from[i][1], t0); p.linearRampToValueAtTime(v, t0 + glide); });
+    }
+  }
+  // Saturation douce : un peu de la voix passe par une tangente hyperbolique (amount 0 à 1).
+  const driveCurves = {};
+  function driveCurve(amount) {
+    if (driveCurves[amount]) return driveCurves[amount];
+    const n = 2048;
+    const out = new Float32Array(n);
+    const t3 = Math.tanh(3);
+    for (let i = 0; i < n; i++) { const x = i * 2 / (n - 1) - 1; out[i] = (1 - amount) * x + amount * Math.tanh(3 * x) / t3; }
+    driveCurves[amount] = out;
+    return out;
+  }
+  // Réponse d'une petite pièce traitée (le studio) : un bruit qui s'éteint en un quart de seconde (2.54.1 : une demi-
+  // seconde avant, ça sonnait comme un écho).
+  function roomImpulse(sec) {
+    const c = A.ctx;
+    const n = Math.max(1, Math.floor(c.sampleRate * sec));
+    const b = c.createBuffer(2, n, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4);
+    }
+    return b;
+  }
+  // Règle la chaîne de la voix pour une intervention de « dur » secondes, à partir de l'instant t.
+  function voiceApply(set, t, dur) {
+    const V = R.v;
+    const s = set.s;
+    const at = (p, v) => { p.cancelScheduledValues(t); p.setValueAtTime(v, t); };
+    at(V.hp.frequency, s.hp); at(V.mud.gain, s.mud);
+    at(V.warm.frequency, s.warmF); at(V.warm.gain, s.warm);
+    at(V.pres.frequency, s.presF); at(V.pres.Q, s.presQ); at(V.pres.gain, s.pres);
+    at(V.air.gain, s.air); at(V.lp.frequency, Math.min(s.lp, A.ctx.sampleRate / 2 - 200));
+    V.shaper.curve = s.drive ? driveCurve(s.drive) : null;
+    const k = s.comp || [0, 0, 1, 0.003, 0.25];
+    at(V.comp.threshold, k[0]); at(V.comp.knee, k[1]); at(V.comp.ratio, k[2]); at(V.comp.attack, k[3]); at(V.comp.release, k[4]);
+    at(V.makeup.gain, s.gain);
+    // Limiteur pour les sons poussés seulement : Naturel et Radio restent exactement ce qu'ils étaient.
+    at(V.limit.threshold, s.limit ? -2 : 0); at(V.limit.ratio, s.limit ? 20 : 1);
+    at(V.noiseGain.gain, 0);
+    if (s.noise && dur > 0) {
+      V.noiseGain.gain.linearRampToValueAtTime(s.noise, t + 0.15);
+      V.noiseGain.gain.setValueAtTime(s.noise, t + Math.max(0.2, dur));
+      V.noiseGain.gain.linearRampToValueAtTime(0, t + dur + 0.4);
+    }
+    const m = set.from;
+    const nyq = A.ctx.sampleRate / 2 - 200;
+    const places = [[V.prox.gain, m.prox, 'prox'], [V.top.gain, m.top, 'top'], [V.dry.gain, m.dry, 'dry'], [V.wet.gain, m.wet, 'wet'],
+      [V.farLp.frequency, Math.min(m.farLp, nyq), 'farLp'], [V.level.gain, m.level, 'level']];
+    for (const [p, v] of places) at(p, v);
+    if (set.to) {
+      // Entrée : il parle en arrivant, la voix rejoint sa place habituelle en deux secondes environ.
+      // Sortie : il s'éloigne en finissant, la voix part vers le loin sur les dernières secondes.
+      const glide = Math.min(2.5, Math.max(0.8, dur * 0.4));
+      const t0 = set.late ? t + Math.max(0.4, dur - glide - 0.3) : t + 0.4;
+      for (const [p, v, key] of places) { p.setValueAtTime(v, t0); p.linearRampToValueAtTime(key === 'farLp' ? Math.min(set.to[key], nyq) : set.to[key], t0 + glide); }
+    }
+  }
+
   function radioChain() {
     if (!A.ctx || R.voiceIn) return !!A.ctx;
     const c = A.ctx;
-    // Traitement « radio » de la voix : coupe-bas, présence, compression.
-    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90;
-    const pres = c.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3200; pres.Q.value = 0.9; pres.gain.value = 3;
-    const warm = c.createBiquadFilter(); warm.type = 'lowshelf'; warm.frequency.value = 180; warm.gain.value = 2;
-    const comp = c.createDynamicsCompressor();
-    comp.threshold.value = -20; comp.knee.value = 10; comp.ratio.value = 3.5; comp.attack.value = 0.005; comp.release.value = 0.2;
-    const out = c.createGain(); out.gain.value = 1.1;
+    const bq = (type, f, q) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q) b.Q.value = q; return b; };
+    // 2.54 : la distance au micro d'abord (la pièce entre dans le micro), puis le traitement d'antenne :
+    // coupe-bas, médiums, chaleur, présence, brillance, coupe-haut, saturation, compression, gain, limiteur.
+    const V = R.v = {};
+    V.prox = bq('lowshelf', 200); V.top = bq('highshelf', 4500); V.farLp = bq('lowpass', 20000, 0.5);
+    V.dry = c.createGain(); V.wet = c.createGain(); V.wet.gain.value = 0;
+    V.room = c.createConvolver(); V.room.buffer = roomImpulse(0.25);
+    V.mix = c.createGain();
+    V.hp = bq('highpass', 90); V.mud = bq('peaking', 350, 1); V.warm = bq('lowshelf', 180);
+    V.pres = bq('peaking', 3200, 0.9); V.air = bq('highshelf', 9500); V.lp = bq('lowpass', 20000, 0.7);
+    V.shaper = c.createWaveShaper(); V.shaper.oversample = '2x';
+    V.comp = c.createDynamicsCompressor();
+    V.makeup = c.createGain();
+    V.limit = c.createDynamicsCompressor();
+    V.limit.knee.value = 0; V.limit.attack.value = 0.002; V.limit.release.value = 0.08;
+    V.level = c.createGain();
+    V.out = c.createGain();
+    // Souffle du transistor : un bruit filtré qui tourne en boucle, muet hors de la voix.
+    V.noise = c.createBufferSource(); V.noise.buffer = noiseBuffer(2); V.noise.loop = true;
+    V.noiseBand = bq('bandpass', 1800, 0.5); V.noiseGain = c.createGain(); V.noiseGain.gain.value = 0;
     // Volume général de l'animateur (voix, jingles, fond) : il suit le volume de YouTube Music.
     R.master = c.createGain(); R.master.gain.value = radioVolume(); R.master.connect(c.destination);
-    hp.connect(warm); warm.connect(pres); pres.connect(comp); comp.connect(out); out.connect(R.master);
-    R.voiceIn = hp;
+    V.prox.connect(V.top); V.top.connect(V.farLp); V.farLp.connect(V.dry); V.farLp.connect(V.room); V.room.connect(V.wet);
+    V.dry.connect(V.mix); V.wet.connect(V.mix);
+    let n = V.mix;
+    for (const x of [V.hp, V.mud, V.warm, V.pres, V.air, V.lp, V.shaper, V.comp, V.makeup, V.limit, V.level, V.out]) { n.connect(x); n = x; }
+    V.out.connect(R.master);
+    V.noise.connect(V.noiseBand); V.noiseBand.connect(V.noiseGain); V.noiseGain.connect(V.out);
+    try { V.noise.start(); } catch (e) { /* ignore */ }
+    R.voiceIn = V.prox;
+    voiceApply(voiceSetting(null), c.currentTime, 0);
     R.jingleGain = c.createGain(); R.jingleGain.gain.value = 0.5; R.jingleGain.connect(R.master);
     R.bedGain = c.createGain(); R.bedGain.gain.value = 0; R.bedGain.connect(R.master);
     return true;
@@ -555,7 +702,7 @@
     });
   }
 
-  async function playVoice(buf) {
+  async function playVoice(buf, opts) {
     if (!buf || !buf.byteLength) return { ok: false, reason: 'empty' };
     if (A.ctx && A.ctx.state !== 'running') { try { await Promise.race([A.ctx.resume(), sleep(800)]); } catch (e) { /* ignore */ } }
     if (!A.ctx || A.ctx.state !== 'running' || !radioChain()) return playVoiceElement(buf);
@@ -570,11 +717,20 @@
     const src = A.ctx.createBufferSource();
     src.buffer = audio;
     src.connect(R.voiceIn);
+    // 2.54 : le son de la voix (réglage) et la distance au micro de cette intervention.
+    const set = voiceSetting(opts);
+    try {
+      voiceApply(set, A.ctx.currentTime, audio.duration);
+      if (set.segs) voiceSegs(set, A.ctx.currentTime);
+    } catch (e) { /* le son par défaut reste */ }
     return new Promise((resolve) => {
       let done = false;
       const stops = R.voiceStops || (R.voiceStops = new Set());
-      const stop = () => { try { src.stop(); } catch (e) { /* ignore */ } fin(); };
-      const fin = () => { if (!done) { done = true; stops.delete(stop); resolve({ ok: true, duration: audio.duration }); } };
+      // Voix coupée avant la fin : le souffle du transistor s'arrête avec elle.
+      const hush = () => { try { const g = R.v.noiseGain.gain; g.cancelScheduledValues(A.ctx.currentTime); g.setTargetAtTime(0, A.ctx.currentTime, 0.05); } catch (e) { /* ignore */ } };
+      const stop = () => { try { src.stop(); } catch (e) { /* ignore */ } hush(); fin(); };
+      const fin = () => { if (!done) { done = true; stops.delete(stop); resolve({ ok: true, duration: audio.duration, son: set.sound,
+        micro: set.segs ? set.segs.map((x) => x.mic).join(' + ') + ' (' + set.far + ')' : set.mic + (set.mic === 'normal' || set.mic === 'pres' ? '' : ' ' + set.far) }); } };
       stops.add(stop);
       src.onended = fin;
       setTimeout(fin, audio.duration * 1000 + 1500);
@@ -1987,7 +2143,7 @@
       return true;
     },
     ytNext: () => { const p = player(); if (p && p.nextVideo) p.nextVideo(); return true; },
-    playVoice: (buf) => playVoice(buf),
+    playVoice: (buf, opts) => playVoice(buf, opts),
     playJingle: (variant, opts) => playJingle(variant, opts),
     playSting: (variant) => playSting(variant),
     playSfx: (name) => playSfx(name),

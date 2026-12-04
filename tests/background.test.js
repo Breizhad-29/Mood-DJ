@@ -8,7 +8,9 @@ test('les lignes cachées (souvenirs, lore, sujet à suivre) ne sont jamais lues
   bg.__raw = "A: Je l'ai vu en 1998.\nB: Non !\nSOUVENIR A : a vu Blur en 1998\nLORE : Gégé a réparé la machine à café\nÀ SUIVRE : le concert de 1998";
   const r = bg.run('splitMemory(__raw)');
   assert.equal(r.spoken, "A: Je l'ai vu en 1998.\nB: Non !");
-  assert.deepEqual(JSON.parse(JSON.stringify(r.mem)), { souvenirs: [{ who: 'A', text: 'a vu Blur en 1998' }], suivi: 'le concert de 1998', lore: ['Gégé a réparé la machine à café'], carnet: '', cap: '', capWho: '' });
+  // 2.52 : les familles de thèmes (themes) et ce qu'une carte blanche rapporte (sujet, famille neuve, cases) ;
+  // 2.52.1 : les motifs. 2.57 : la dynamique, la variante et le retour à la musique inventés.
+  assert.deepEqual(JSON.parse(JSON.stringify(r.mem)), { souvenirs: [{ who: 'A', text: 'a vu Blur en 1998', themes: [] }], suivi: 'le concert de 1998', lore: ['Gégé a réparé la machine à café'], carnet: '', themes: [], motifs: [], cap: '', capWho: '', sujet: '', famNew: null, cases: {}, dyn: '', twist: '', pivot: '' });
   // 2.46 : la ligne du journal d'antenne (« CARNET : … ») est cachée elle aussi.
   bg.__raw = "A: Sting l'a écrite en pleine séparation.\nB: Ah oui, quand même.\n« CARNET : The Police, la chanson d'amour qui parle de surveillance »";
   const c = bg.run('splitMemory(__raw)');

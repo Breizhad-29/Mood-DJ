@@ -63,7 +63,7 @@ function settingsParts() {
       o.has ? 'Changer la clé…' : 'Saisir la clé…'), h('span', { class: 'muted' }, 'dans une page sécurisée de l’extension'));
     return h('div', { class: 'keyblock' },
       h('div', { class: 'row' }, h('span', { class: 'label white' }, o.title), pill(o.has ? 'Clé enregistrée' : 'Aucune clé')),
-      h('div', { class: 'muted' }, o.use),
+      h('div', { class: 'muted tiphint' }, o.use),
       entry,
       o.extra || o.has ? h('div', { class: 'btns' },
         o.extra || null,
@@ -71,12 +71,12 @@ function settingsParts() {
           class: 'btn small', type: 'button',
           onclick: () => { try { chrome.storage.local.remove(o.storeKey); } catch (e) { /* ignore */ } o.removed(); render(); }
         }, 'Supprimer la clé') : null) : null,
-      o.has ? null : h('div', { class: 'muted' }, o.help),
+      o.has ? null : h('div', { class: 'muted tiphint' }, o.help),
       o.after || null);
   };
   const keyParts = [
     h('h2', { class: 'label white' }, 'Clés API'),
-    h('div', { class: 'muted' }, "Toutes facultatives : sans clé, Mood DJ marche avec son catalogue, des phrases toutes faites et la voix de l'ordinateur."),
+    h('div', { class: 'muted tiphint' }, "Toutes facultatives : sans clé, Mood DJ marche avec son catalogue, des phrases toutes faites et la voix de l'ordinateur."),
     keyBlock({
       id: 'mdj-key', title: 'Claude (Anthropic)', storeKey: 'apiKey', has: hasClaude, placeholder: 'Colle ta clé Claude ici',
       use: 'Écrit les annonces, compose les sélections décrites en toutes lettres et classe tes titres.',
@@ -107,15 +107,18 @@ function settingsParts() {
       help: "Une clé créée dans un projet Google Cloud lié à un compte de facturation (marquée « Paid » dans AI Studio). Pense à fixer une alerte de budget dans la console Google Cloud.",
       removed: () => { hasGemini2 = false; hasGemini = hasGemini1; syncTextKey(); toast('Clé Gemini payante supprimée.'); }
     }),
-    h('div', { class: 'muted' }, "Chaque clé reste dans ce navigateur et n'est envoyée qu'à son service (Anthropic, Google, Last.fm, Discogs ou Setlist.fm)." +
+    h('div', { class: 'muted tiphint' }, "Chaque clé reste dans ce navigateur et n'est envoyée qu'à son service (Anthropic, Google, Last.fm, Discogs ou Setlist.fm)." +
       ' Elles n\'apparaissent jamais dans le journal technique, ni dans la sauvegarde.')];
   // Sources d'anecdotes à clé : facultatives, elles complètent MusicBrainz, Wikidata, Deezer et Wikipédia.
   const testSource = (which, has, name) => h('button', {
     class: 'btn small', type: 'button', disabled: !has,
     onclick: () => {
       toast('Test de la connexion à ' + name + '…', null, 3000);
-      claude('testsource', { which }).then((r) => toast(r && r.ok ? 'Connexion à ' + name + ' réussie.' : name + ' ne répond pas comme prévu.'))
-        .catch((e) => toast(name + ' : ' + e.message, null, 9000));
+      claude('testsource', { which }).then((r) => {
+        // 2.55 : Last.fm répond de nouveau : sa pause est levée.
+        if (which === 'lastfm' && r && r.ok && lastfmPause.until) { lastfmPause = { until: 0 }; store({ lastfmPause }); render(); }
+        toast(r && r.ok ? 'Connexion à ' + name + ' réussie.' : name + ' ne répond pas comme prévu.');
+      }).catch((e) => { if (which === 'lastfm') { noteLastfmError(e); render(); } toast(name + ' : ' + e.message, null, 9000); });
     }
   }, 'Tester');
   const srcBlocks = [
@@ -124,7 +127,9 @@ function settingsParts() {
       use: "Pour les animateurs : l'audience et les tags des titres, la bio des artistes. Pour « Mix de ce titre » : les artistes proches selon les auditeurs.",
       help: "Connecte-toi sur last.fm, puis crée une clé sur last.fm/api/account/create (un nom d'application suffit, le reste peut rester vide). Colle la « API key », pas le « Shared secret ».",
       removed: () => { hasLastfm = false; toast('Clé Last.fm supprimée.'); },
-      extra: testSource('lastfm', hasLastfm, 'Last.fm')
+      extra: testSource('lastfm', hasLastfm, 'Last.fm'),
+      // 2.55 : la clé refusée sans abonnement Pro reste visible, avec ce qu'en fait Mood DJ.
+      after: hasLastfm && !lastfmOn() ? h('div', { class: 'muted warn' }, 'Last.fm refuse cette clé sans abonnement Pro : Mood DJ ne la sollicite plus pendant 24 heures. Les animateurs ont leurs autres sources.') : null
     }),
     keyBlock({
       id: 'mdj-discogs', title: 'Discogs · jeton gratuit', storeKey: 'discogsToken', has: hasDiscogs, placeholder: 'Colle ton jeton Discogs ici',
@@ -145,7 +150,7 @@ function settingsParts() {
     h('div', { class: 'section', style: { gap: '8px' } },
       switchRow('Prochains concerts', "Un court flash concert quand l'artiste qui passe a des dates annoncées (au plus une fois tous les 3 jours par artiste), et « près de chez toi » si c'est dans ta ville de la météo.",
         settings.concerts === true, (v) => { settings.concerts = v; saveSettings(); render(); }),
-      h('div', { class: 'muted' }, !hasGemini ? 'Il faut une clé Gemini : les dates viennent d’une recherche Google faite par Gemini.'
+      h('div', { class: hasGemini ? 'muted tiphint' : 'muted warn' }, !hasGemini ? 'Il faut une clé Gemini : les dates viennent d’une recherche Google faite par Gemini.'
         : 'Les dates viennent d’une recherche Google faite par Gemini, avec ta clé Gemini : aucune autre clé à créer. Google peut facturer ces recherches, à ses tarifs ; Mood DJ en lance douze par jour au plus et garde chaque réponse cinq jours. Les animateurs présentent ces dates comme annoncées, et donnent le mois plutôt que le jour pour une longue série dans la même salle.'),
       h('div', { class: 'btns' }, testSource('concerts', hasGemini && settings.concerts === true, 'la recherche de concerts')),
       h('label', { class: 'label', for: 'mdj-concertcountry' }, 'Concerts annoncés'),
@@ -161,15 +166,15 @@ function settingsParts() {
         : (engineNow === 'claude' ? 'Claude écrit les textes' : 'Gemini écrit les textes') + ((engineNow === 'claude' ? hasGemini : hasClaude) ? ', et ' + (engineNow === 'claude' ? 'Gemini' : 'Claude') + ' prend le relais en cas de panne, de limite atteinte ou de crédit épuisé.' : '.');
   const textCard = h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Qui écrit les textes ?'),
-    h('div', { class: 'muted' }, 'Annonces, interludes, invités, sélections décrites en toutes lettres, classement de tes titres.'),
+    h('div', { class: 'muted tiphint' }, 'Annonces, interludes, invités, sélections décrites en toutes lettres, classement de tes titres.'),
     seg([['claude', 'Claude'], ['gemini', 'Gemini']], engineNow, (id) => { settings.textEngine = id; saveSettings(); render(); }, 'Moteur des textes'),
-    h('div', { class: 'muted' }, engineNote),
+    h('div', { class: 'muted tiphint' }, engineNote),
     engineNow === 'gemini' ? h('div', { class: 'section', style: { gap: '6px' } },
       h('label', { class: 'label', for: 'mdj-gtextmodel' }, 'Modèle Gemini pour les textes'),
       h('select', { class: 'select', id: 'mdj-gtextmodel', onchange: (e) => { settings.geminiTextModel = e.target.value; saveSettings(); } },
         [['gemini-3.8-flash', 'Gemini 3.8 Flash · rapide, conseillé'], ['gemini-4-argon', 'Gemini 4 Argon · plus récent, plus cher']]
           .map((o) => h('option', { value: o[0], selected: (settings.geminiTextModel || 'gemini-3.8-flash') === o[0] }, o[1]))),
-      h('div', { class: 'muted' }, 'Utilise tes clés Gemini (la gratuite, puis la payante en relais). Si Google renomme le modèle, Mood DJ prend tout seul le Flash le plus récent.'),
+      h('div', { class: 'muted tiphint' }, 'Utilise tes clés Gemini (la gratuite, puis la payante en relais). Si Google renomme le modèle, Mood DJ prend tout seul le Flash le plus récent.'),
       h('div', { class: 'btns' }, h('button', {
         class: 'btn small', type: 'button', disabled: !hasGemini,
         onclick: () => {
@@ -194,21 +199,21 @@ function settingsParts() {
       h('div', { class: 'muted' }, 'Claude', ' : ≈ ' + (uiIsEnglish() ? usd : usd.replace('.', ',')) + ' $ · ' + (u.claudeCalls || 0) + ' ', (u.claudeCalls || 0) > 1 ? 'appels' : 'appel'),
       h('div', { class: 'muted' }, 'Gemini', ' : ' + (u.geminiFree || 0) + ' ', 'avec la clé gratuite', ' · ' + (u.geminiPaid || 0) + ' ', 'avec la clé payante'),
       settings.concerts === true ? h('div', { class: 'muted' }, 'Recherches de concerts', ' : ' + (u.concerts || 0) + ' / 12') : null,
-      h('div', { class: 'muted' }, 'D’après les tarifs publics de Claude. Les appels Gemini avec la clé payante sont facturés par Google, à ses tarifs.'));
+      h('div', { class: 'muted tiphint' }, 'D’après les tarifs publics de Claude. Les appels Gemini avec la clé payante sont facturés par Google, à ses tarifs.'));
   };
   const CAP_AUTO = { eco: 'Automatique : 40 textes et 60 voix par heure', normal: 'Automatique : 150 textes et 150 voix par heure', max: 'Automatique : 300 textes et 300 voix par heure' };
   const powerCard = h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Puissance de l’IA'),
-    h('div', { class: 'muted' }, 'Pour les textes des animateurs : annonces, interludes, invités, bilans.'),
+    h('div', { class: 'muted tiphint' }, 'Pour les textes des animateurs : annonces, interludes, invités, bilans.'),
     seg([['eco', 'Économe'], ['normal', 'Normale'], ['max', 'Pleine puissance']], aiPower(), (id) => { settings.aiPower = id; saveSettings(); render(); }, 'Puissance de l’IA'),
-    h('div', { class: 'muted' }, POWER_NOTES[aiPower()]),
+    h('div', { class: 'muted tiphint' }, POWER_NOTES[aiPower()]),
     h('label', { class: 'label', for: 'mdj-aicap' }, 'Plafond d’appels par heure'),
     h('select', { class: 'select', id: 'mdj-aicap', onchange: (e) => { settings.aiCap = e.target.value; saveSettings(); render(); } },
       [['auto', CAP_AUTO[aiPower()]], ['20', '20 par heure'], ['40', '40 par heure'], ['80', '80 par heure'], ['150', '150 par heure'], ['300', '300 par heure']]
         .map((o) => h('option', { value: o[0], selected: String(settings.aiCap || 'auto') === o[0] }, o[1]))),
-    h('div', { class: 'muted' }, 'Compté à part pour les textes et pour les voix Gemini. Au-delà, Mood DJ n’appelle plus l’IA jusqu’à l’heure suivante et les animateurs passent aux phrases toutes faites. Ce plafond ne remplace pas une limite de dépenses fixée dans la console du service.'),
+    h('div', { class: 'muted tiphint' }, 'Compté à part pour les textes et pour les voix Gemini. Au-delà, Mood DJ n’appelle plus l’IA jusqu’à l’heure suivante et les animateurs passent aux phrases toutes faites. Ce plafond ne remplace pas une limite de dépenses fixée dans la console du service.'),
     usageLine());
-  const srcIntro = h('div', { class: 'muted' }, "Sources d'anecdotes en plus, facultatives : sans elles, les animateurs puisent déjà dans MusicBrainz, Wikidata, Deezer et Wikipédia.");
+  const srcIntro = h('div', { class: 'muted tiphint' }, "Sources d'anecdotes en plus, facultatives : sans elles, les animateurs puisent déjà dans MusicBrainz, Wikidata, Deezer et Wikipédia.");
   const keysView = isFull()
     ? [keyParts[1], cols(card(keyParts[2]), card(keyParts[3]), card(keyParts[4])), cols(textCard, powerCard),
       h('h3', { class: 'label white' }, "Sources d'anecdotes"), srcIntro, cols(card(srcBlocks[0]), card(srcBlocks[1])),
@@ -221,7 +226,7 @@ function settingsParts() {
     h('select', { class: 'select', id: 'mdj-radiolang', 'aria-label': 'Langue de la radio', onchange: (e) => { settings.radioLang = e.target.value; saveSettings(); render(); } },
       // Le nom d'une langue s'écrit dans cette langue, jamais traduit.
       RADIO_LANG_LIST.map((o) => h('option', { value: o[0], selected: radioLang() === o[0] }, rawText(o[1])))),
-    h('div', { class: 'muted' }, radioLang() === 'fr'
+    h('div', { class: 'muted tiphint' }, radioLang() === 'fr'
       ? 'Les animateurs parlent français.'
       : 'Les animateurs parlent la langue choisie : l’IA écrit directement dans cette langue, et les voix Gemini la parlent. Sans IA pour les textes (clé Claude ou Gemini), les animateurs utilisent des phrases toutes faites, en anglais pour toute autre langue que le français. Avec la voix de l’ordinateur, il faut une voix de cette langue installée sur l’ordinateur.'));
 
@@ -230,7 +235,7 @@ function settingsParts() {
     h('h2', { class: 'label white' }, 'Apparence'),
     h('div', { class: 'label' }, 'Thème'),
     seg([['auto', 'Automatique'], ['clair', 'Clair'], ['sombre', 'Sombre']], themeSetting(), (id) => { settings.theme = id; saveSettings(); applyTheme(); render(); }, 'Thème'),
-    h('div', { class: 'muted' }, themeSetting() === 'auto' ? 'Suit le thème clair ou sombre de ton ordinateur.' : themeSetting() === 'clair' ? 'Fond clair, texte sombre.' : 'Fond sombre, texte clair.'),
+    h('div', { class: 'muted tiphint' }, themeSetting() === 'auto' ? 'Suit le thème clair ou sombre de ton ordinateur.' : themeSetting() === 'clair' ? 'Fond clair, texte sombre.' : 'Fond sombre, texte clair.'),
     h('label', { class: 'label', for: 'mdj-uilang' }, 'Langue de l’interface'),
     h('select', { class: 'select', id: 'mdj-uilang', onchange: (e) => { settings.uiLang = e.target.value; saveSettings(); i18nCache.clear(); render(); } },
       [['auto', 'Automatique (langue de Chrome)'], ['fr', 'Français'], ['en', 'English']].map((o) => h('option', { value: o[0], selected: (settings.uiLang || 'auto') === o[0] }, o[0] === 'auto' ? o[1] : rawText(o[1])))));
@@ -239,9 +244,9 @@ function settingsParts() {
   const missing = engine === 'gemini' && !hasGemini ? 'Gemini' : '';
   const voiceCard = h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Voix'),
-    h('div', { class: 'muted' }, 'Qui fait parler les animateurs ?'),
+    h('div', { class: 'muted tiphint' }, 'Qui fait parler les animateurs ?'),
     seg([['systeme', 'Ordinateur'], ['gemini', 'Gemini']], engine, (id) => { settings.voiceEngine = id; settings.voiceChosen = true; saveSettings(); render(); }, 'Moteur de voix'),
-    h('div', { class: 'muted' }, engine === 'gemini'
+    h('div', { class: 'muted tiphint' }, engine === 'gemini'
       ? 'Voix naturelles de Google, avec le duo à deux voix. Le ton suit le style de chaque animateur, avec de petits rires ou des pauses quand Claude écrit les annonces.'
       : "Les voix installées sur ton ordinateur : gratuites et immédiates, mais plus robotiques. Pas de duo."),
     missing ? h('div', { class: 'muted warn' }, 'Ajoute ta clé ' + missing + ' dans Réglages › Clés API.' + " En attendant, c'est la voix de l'ordinateur qui parle.") : null);
@@ -251,9 +256,9 @@ function settingsParts() {
       h('select', { class: 'select', id: 'mdj-gmodel', onchange: (e) => { settings.geminiModel = e.target.value; saveSettings(); } },
         h('option', { value: 'gemini-3.8-flash-tts', selected: settings.geminiModel !== 'gemini-3.8-flash-lite-tts' }, 'Gemini 3.8 Flash TTS · meilleure qualité'),
         h('option', { value: 'gemini-3.8-flash-lite-tts', selected: settings.geminiModel === 'gemini-3.8-flash-lite-tts' }, 'Gemini 3.8 Flash-Lite TTS · plus économique')),
-      h('div', { class: 'muted' }, "Dans l'offre gratuite, Google peut utiliser le texte des annonces pour améliorer ses produits. Si Gemini ne répond pas, ou si tes crédits du mois sont épuisés, la voix de l'ordinateur prend le relais : la radio ne devient jamais muette.")]);
+      h('div', { class: 'muted tiphint' }, "Dans l'offre gratuite, Google peut utiliser le texte des annonces pour améliorer ses produits. Si Gemini ne répond pas, ou si tes crédits du mois sont épuisés, la voix de l'ordinateur prend le relais : la radio ne devient jamais muette.")]);
   } else {
-    voiceCard.appendChild(h('div', { class: 'muted' }, "La voix de Claude n'est pas disponible pour les extensions. Pour une voix vraiment humaine, choisis Gemini."));
+    voiceCard.appendChild(h('div', { class: 'muted tiphint' }, "La voix de Claude n'est pas disponible pour les extensions. Pour une voix vraiment humaine, choisis Gemini."));
   }
 
   // ---------------------------------------------------------- Animateurs
@@ -296,7 +301,7 @@ function settingsParts() {
         style: { height: 'auto', minHeight: '104px', padding: '8px 10px', resize: 'vertical', fontFamily: 'inherit', lineHeight: '1.4' },
         onchange: (e) => { settings[key] = e.target.value.trim(); saveSettings(); }
       }),
-      h('div', { class: 'muted' }, 'Ses goûts, une manie, un bout de sa vie : l’IA s’en sert par petites touches. Tu peux la réécrire à ta façon.'),
+      h('div', { class: 'muted tiphint' }, 'Ses goûts, une manie, un bout de sa vie : l’IA s’en sert par petites touches. Tu peux la réécrire à ta façon.'),
       h('div', { class: 'btns' },
         h('button', {
           class: 'btn small', type: 'button',
@@ -312,7 +317,7 @@ function settingsParts() {
           onclick: () => { memOpen[who] = !memOpen[who]; render(); }
         }, memOpen[who] ? 'Masquer ses souvenirs' : 'Voir ses souvenirs', ' (' + n + ')') : null),
       n && memOpen[who] ? h('div', { class: 'section', style: { gap: '6px' } },
-        h('div', { class: 'muted' }, 'Ce qu’il ou elle a raconté de sa vie à l’antenne, du plus récent au plus ancien. L’IA s’en souvient d’une émission à l’autre, pour ne pas se contredire.'),
+        h('div', { class: 'muted tiphint' }, 'Ce qu’il ou elle a raconté de sa vie à l’antenne, du plus récent au plus ancien. L’IA s’en souvient d’une émission à l’autre, pour ne pas se contredire.'),
         h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '260px', overflowY: 'auto', paddingRight: '4px' } },
           (hostMemory[who] || []).slice().reverse().map((m) => h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
             // Le souvenir est affiché tel quel, sans passer par la traduction de l'interface.
@@ -328,7 +333,7 @@ function settingsParts() {
         style: { height: 'auto', minHeight: '80px', padding: '8px 10px', resize: 'vertical', fontFamily: 'inherit', lineHeight: '1.4' },
         onchange: (e) => { settings[SLOT[who].story] = e.target.value.trim(); saveSettings(); }
       }),
-      h('div', { class: 'muted' }, 'Facultatif : son lore personnel. L’IA y fait allusion rarement, et ne trahit jamais un secret.'),
+      h('div', { class: 'muted tiphint' }, 'Facultatif : son lore personnel. L’IA y fait allusion rarement, et ne trahit jamais un secret.'),
       engine === 'gemini' ? h('div', { class: 'section', style: { gap: '6px' } },
         h('label', { class: 'label', for: id + '-voice' }, 'Direction de la voix (Gemini)'),
         h('input', {
@@ -348,13 +353,13 @@ function settingsParts() {
     const nL = (hostMemory.L || []).length;
     loreCard = h('div', { class: 'card' },
       h('h2', { class: 'label white' }, 'L’univers de la station'),
-      h('div', { class: 'muted' }, 'Le studio, des personnages qu’on n’entend jamais, une légende, l’histoire des animateurs et une intrigue en cours. Les animateurs y font allusion de temps en temps, comme des habitués.'),
+      h('div', { class: 'muted tiphint' }, 'Le studio, des personnages qu’on n’entend jamais, une légende, l’histoire des animateurs et une intrigue en cours. Les animateurs y font allusion de temps en temps, comme des habitués.'),
       h('textarea', {
         class: 'input', id: 'mdj-lore', rows: '6', maxlength: '1500', spellcheck: 'true', value: settings.stationLore || '', 'aria-label': 'L’univers de la station',
         style: { height: 'auto', minHeight: '150px', padding: '8px 10px', resize: 'vertical', fontFamily: 'inherit', lineHeight: '1.4' },
         onchange: (e) => { settings.stationLore = e.target.value.trim(); saveSettings(); }
       }),
-      h('div', { class: 'muted' }, 'Tu peux tout réécrire : c’est toi l’auteur de cet univers. {A} et {B} sont remplacés par les prénoms des animateurs.'),
+      h('div', { class: 'muted tiphint' }, 'Tu peux tout réécrire : c’est toi l’auteur de cet univers. {A} et {B} sont remplacés par les prénoms des animateurs.'),
       aiPower() === 'eco' ? h('div', { class: 'muted' }, 'En mode Économe, l’univers de la station n’est pas utilisé.')
         : doseRow('mdj-lore-dose', 'Allusions à l’univers', lorePct(), {
           max: LORE_MAX, text: pctText, set: (v) => { settings.loreLevel = v; },
@@ -375,13 +380,13 @@ function settingsParts() {
   }
   const pickCard = hasKey ? h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Le choix des animateurs'),
-    h('div', { class: 'muted' }, 'De temps en temps, un animateur choisit lui-même un titre : son coup de cœur, ou un titre amené par l’univers de la station. Il le fait attendre, le lance avec son histoire, et l’autre donne son verdict.'),
+    h('div', { class: 'muted tiphint' }, 'De temps en temps, un animateur choisit lui-même un titre : son coup de cœur, ou un titre amené par l’univers de la station. Il le fait attendre, le lance avec son histoire, et l’autre donne son verdict.'),
     aiPower() === 'eco' ? h('div', { class: 'muted' }, 'En mode Économe, les animateurs ne choisissent pas de titres.')
       : doseRow('mdj-picks', 'Part des titres', pickPct(), {
         max: PICK_MAX, text: (v) => (v > 0 ? v + ' % des titres' : 'Jamais'), set: (v) => { settings.hostPicks = v; },
         note: (v) => (v > 0 ? 'Environ un titre sur ' + Math.max(3, oneIn(v)) + ', toujours dans ton ambiance.' : 'Seule ta sélection choisit les titres.')
       }),
-    h('div', { class: 'muted' }, 'Le titre est vérifié sur YouTube Music, respecte ta liste noire et apparaît dans « À suivre » avec la mention « choix de … » : tu peux le retirer. Un appel d’IA de plus par titre choisi.')) : null;
+    h('div', { class: 'muted tiphint' }, 'Le titre est vérifié sur YouTube Music, respecte ta liste noire et apparaît dans « À suivre » avec la mention « choix de … » : tu peux le retirer. Un appel d’IA de plus par titre choisi.')) : null;
   const hostCard = h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Animateurs'),
     subhead(hg === 'femme' ? 'Animatrice principale' : 'Animateur principal', 'Parle seul, ou mène le duo.'),
@@ -424,7 +429,7 @@ function settingsParts() {
           style: { height: 'auto', minHeight: '130px', padding: '8px 10px', resize: 'vertical', fontFamily: 'inherit', lineHeight: '1.4' },
           onchange: (e) => { settings.duoRelation = e.target.value.trim(); saveSettings(); }
         }),
-        h('div', { class: 'muted' }, 'Facultatif : la « bible » du duo, envoyée à l’IA à chaque dialogue.')) : null,
+        h('div', { class: 'muted tiphint' }, 'Facultatif : la « bible » du duo, envoyée à l’IA à chaque dialogue.')) : null,
       duoPossible ? h('label', { class: 'label', for: 'mdj-gvoiceb' }, rawText(tr('Voix de ') + coName)) : null,
       duoPossible ? h('div', { class: 'voicepick' },
         geminiSelect('mdj-gvoiceb', settings.geminiVoiceB, gv.b, cg, (v) => { settings.geminiVoiceB = v; saveSettings(); render(); }),
@@ -443,6 +448,9 @@ function settingsParts() {
     h('button', { class: 'btn small', type: 'button', title: tip, 'aria-label': tip, onclick: () => demoAnnouncement(what) }, 'Tester'));
   const live = !!(hasKey && settings.claudeAnnounce);
   const progCan = settings.radioFreq === 'every' || settings.radioFreq === 'third';
+  // 2.58 : annonces au choix de l'IA ; en carte blanche, la répartition et les interludes ne servent plus.
+  const aiFreq = settings.radioFreq === 'ia';
+  const aiFree = aiFreq && live && settings.iaFreedom === 'libre';
   const progOn = progCan && settings.programme !== false;
   const cycle = progOn && settings.radioFreq === 'every';
 
@@ -458,7 +466,15 @@ function settingsParts() {
     h('label', { class: 'label', for: 'mdj-freq' }, 'Fréquence des interventions'),
     h('select', { class: 'select', id: 'mdj-freq', onchange: (e) => { settings.radioFreq = e.target.value; saveSettings(); render(); } },
       C.FREQS.map((f) => h('option', { value: f[0], selected: settings.radioFreq === f[0] }, f[1]))),
-    switchRow('Rythme naturel', naturalRhythm()
+    // 2.58 : au choix de l'IA : elle écrit le conducteur ; sa liberté, selon la formule ou en carte blanche.
+    aiFreq ? h('div', { class: 'muted tiphint' }, 'Tous les six titres environ, l’IA écrit le conducteur des prochains enchaînements : pour chacun, la parole ou la musique seule. Jamais plus de 4 titres d’affilée sans voix. L’intro, les dédicaces, les choix des animateurs, la réponse d’un jeu, un changement d’ambiance et l’arrivée ou le départ d’un invité restent placés par Mood DJ.') : null,
+    aiFreq && !live ? h('div', { class: 'muted warn' }, 'Sans IA pour écrire les textes, les animateurs parlent un titre sur trois.') : null,
+    aiFreq ? h('div', { class: 'label' }, 'Liberté de l’IA') : null,
+    aiFreq ? seg([['formule', 'Selon ma formule'], ['libre', 'Carte blanche']], settings.iaFreedom === 'libre' ? 'libre' : 'formule', (id) => { settings.iaFreedom = id; saveSettings(); render(); }, 'Liberté de l’IA') : null,
+    aiFreq ? h('div', { class: 'muted tiphint' }, settings.iaFreedom === 'libre'
+      ? 'Carte blanche : l’IA choisit le moment, la forme (annonce sur le fondu ou interlude) et le contenu (titres, anecdote, discussion, jeu, bavardage). « De quoi ils parlent » et « Interludes » ne servent plus.'
+      : 'Selon ma formule : l’IA choisit seulement le moment. Ce dont ils parlent suit « De quoi ils parlent », et les pauses suivent « Interludes ».') : null,
+    aiFreq ? null : switchRow('Rythme naturel', naturalRhythm()
       ? 'Les interventions tombent un peu au hasard autour du réglage, avec la même moyenne : on ne devine plus quand l’animateur va parler. Jamais deux interventions collées.'
       : 'Les interventions tombent toujours au même rang (par exemple tous les 3 titres).',
     naturalRhythm(), (v) => { settings.rhythm = v ? 'naturel' : 'regulier'; saveSettings(); render(); }),
@@ -466,12 +482,12 @@ function settingsParts() {
       ? switchRow('Programme des titres à venir', settings.radioFreq === 'every' ? 'Le programme, puis une chronique, puis un moment de culture' : naturalRhythm() ? 'Les animateurs annoncent les 2 à 4 titres qui arrivent' : 'Les animateurs annoncent les 3 titres qui arrivent',
         settings.programme !== false, (v) => { settings.programme = v; saveSettings(); render(); }) : null,
     progOn
-      ? h('div', { class: 'muted', id: 'mdj-prog-note' }, settings.radioFreq === 'every'
+      ? h('div', { class: 'muted tiphint', id: 'mdj-prog-note' }, settings.radioFreq === 'every'
         ? "Un cycle de 3 titres : avant le 1er, l'ouverture du programme, sur le fondu ; avant le 2e, la chronique, une vraie pause ; avant le 3e, un moment court, sur le fondu." + (naturalRhythm() ? " En rythme naturel, le cycle fait parfois 4 titres." : '') + " Ce qu'ils disent à chaque fois suit la répartition « De quoi ils parlent ». Les titres annoncés au programme sont verrouillés ; si tu en passes un, les animateurs le sautent aussi."
         : (naturalRhythm() ? "Tous les 2 à 4 titres (tiré au sort), l'annonce présente les titres qui arrivent jusqu'à la suivante, sur le fondu." : "Tous les 3 titres, l'annonce présente les 3 titres qui arrivent, sur le fondu.") + " Les titres annoncés sont verrouillés, et seulement eux ; si tu en passes un, les animateurs le sautent aussi.") : null,
     h('div', { class: 'label' }, "Moment de l'annonce"),
     seg([['fondu', 'Sur le fondu'], ['intro', "Sur l'intro du suivant"]], settings.announceAt === 'intro' ? 'intro' : 'fondu', (id) => { settings.announceAt = id; saveSettings(); render(); }, "Moment de l'annonce"),
-    h('div', { class: 'muted' }, settings.announceAt === 'intro'
+    h('div', { class: 'muted tiphint' }, settings.announceAt === 'intro'
       ? "L'animateur parle quand le titre suivant a démarré, musique baissée."
       : "L'animateur commence à parler sur la fin du titre, et sa voix fait le pont avec le suivant, comme à la radio. Dans tous les cas, l'annonce est préparée dès le début du titre en cours."),
     // Avec le cycle du programme, la pause est celle de la chronique : un interrupteur suffit (avant la 2.45, « Parfois »
@@ -480,7 +496,8 @@ function settingsParts() {
       ? switchRow('La chronique en vraie pause', ilPct() > 0 ? 'Tous les 3 titres : jingle, fond sonore, et de temps en temps l’heure et la météo' : 'La chronique est dite sur le fondu, sans pause',
         ilPct() > 0, (v) => { settings.interludes = v ? 25 : 0; saveSettings(); render(); })
       : doseRow('mdj-il', 'Interludes', ilPct(), { max: IL_MAX, test: 'interlude', text: (v) => (v > 0 ? v + ' % des titres' : 'Jamais'), note: ilNote, set: (v) => { settings.interludes = v; } }),
-    switchRow("Bilan de fin d'émission", 'Quand une sélection se termine : souvenirs, invités, score des jeux, et la prochaine émission de la grille', settings.showRecap !== false,
+    aiFree ? h('div', { class: 'muted' }, 'Carte blanche : l’IA choisit elle-même quand faire une pause ; ce curseur ne sert pas.') : null,
+    switchRow("Bilan de fin d'émission", 'Quand une sélection fixe arrive au bout, ou avec « Terminer l’émission » : souvenirs, invités, score des jeux, et la prochaine émission de la grille', settings.showRecap !== false,
       (v) => { settings.showRecap = v; saveSettings(); }));
 
   // ---- 2. De quoi ils parlent : cinq parts qui font 100 %
@@ -524,15 +541,16 @@ function settingsParts() {
         h('div', { class: 'row' }, h('label', { class: 'label', for: 'mdj-mix-' + k }, label),
           h('span', { class: 'doseend' }, test ? h('button', { class: 'btn small', type: 'button', title: tip, 'aria-label': tip, onclick: () => demoAnnouncement(test) }, 'Tester') : null, val)),
         input,
-        h('div', { class: 'muted' }, desc));
+        h('div', { class: 'muted tiphint' }, desc));
     });
     // 2.47 : les répartitions toutes prêtes sont devenues les formules d'émission (en haut de l'onglet).
     return card(h('h2', { class: 'label white' }, 'De quoi ils parlent'),
-      h('div', { class: 'muted' }, 'Cinq contenus se partagent les interventions des animateurs. Bouge un curseur : les autres s’ajustent pour que le total reste à 100 %.'),
+      h('div', { class: 'muted tiphint' }, 'Cinq contenus se partagent les interventions des animateurs. Bouge un curseur : les autres s’ajustent pour que le total reste à 100 %.'),
       live ? null : h('div', { class: 'muted warn' }, 'Cette répartition demande une IA pour écrire les textes : sans clé Claude ou Gemini, les animateurs piochent dans des phrases toutes faites.'),
+      aiFree ? h('div', { class: 'muted' }, 'Carte blanche : l’IA choisit elle-même de quoi ils parlent ; cette répartition ne sert pas (Quand ils parlent › Liberté de l’IA).') : null,
       rows,
       sum,
-      h('div', { class: 'muted' }, 'Une part à 0 % ne passe jamais à l’antenne. L’accueil, les invités, les dédicaces, les réponses de jeu et les changements d’ambiance gardent leur forme. Sans fiche fiable sur un titre, pas d’anecdote ni de jeu : leur part revient aux autres contenus.' +
+      h('div', { class: 'muted tiphint' }, 'Une part à 0 % ne passe jamais à l’antenne. L’accueil, les invités, les dédicaces, les réponses de jeu et les changements d’ambiance gardent leur forme. Sans fiche fiable sur un titre, pas d’anecdote ni de jeu : leur part revient aux autres contenus.' +
         (settings.duo && engine === 'gemini' ? '' : ' Avec un seul animateur, les discussions sont des apartés glissés aux auditeurs : le duo (voix Gemini) leur va bien mieux.')));
   })();
 
@@ -550,15 +568,18 @@ function settingsParts() {
         (useGemini() && hasKey ? '' : ' Il faut les voix Gemini.')
     }),
     // Les personnages d'une équipe partagent ce créneau : leur réglage est avec l'équipe (onglet Animateurs).
-    castOn() && guestEvery() ? h('div', { class: 'muted' }, 'Les personnages de ton équipe partagent ce créneau : leur réglage est dans l’onglet Animateurs.') : null,
+    castOn() && guestEvery() ? h('div', { class: 'muted tiphint' }, 'Les personnages de ton équipe partagent ce créneau : leur réglage est dans l’onglet Animateurs.') : null,
     guestListView());
 
   // ---- 4. Habillage et écoute
+  // 2.58.1 : rangé en blocs, avec les séparateurs de l'onglet Animateurs (subhead) : le ton, la voix, les jingles et
+  // le fond sonore, ce qui te concerne, et les essais en bas. Aucun réglage ne change.
   const gemOk = useGemini();
   const radioB = [
+    subhead('Le ton'),
     labelTest('Émotions des animateurs', 'interlude', 'Écouter un interlude avec ces émotions'),
     seg([['auto', 'Auto'], ['sobre', 'Sobre'], ['intime', 'Intime'], ['expressif', 'Expressif'], ['dechaine', 'Déchaîné']], emotionSetting(), (id) => { settings.emotion = id; saveSettings(); render(); }, 'Émotions des animateurs'),
-    h('div', { class: 'muted' }, !gemOk ? "Les émotions demandent les voix Gemini : la voix de l'ordinateur reste neutre."
+    h('div', { class: gemOk ? 'muted tiphint' : 'muted' }, !gemOk ? "Les émotions demandent les voix Gemini : la voix de l'ordinateur reste neutre."
       : emotionSetting() === 'auto' ? 'Le ton suit l’émission : intime au coucher, la nuit ou sur un titre romantique ; sobre au travail ; déchaîné en fête, au sport ou quand l’énergie grimpe ; un cran de plus pour un jeu gagné, l’arrivée d’un invité ou un changement d’ambiance. Le style de l’animateur compte aussi (un Zen ne s’emballe jamais).' + (session && session.lastEmotion ? ' Dernière intervention : ' + EMO_NAMES[session.lastEmotion] + '.' : '')
       : emotionSetting() === 'intime' ? 'Voix proche du micro, douce et tendre, avec des silences et des respirations : le ton des émissions de nuit et des dédicaces émues. Pas de bruitages.'
       : emotionLevel() === 'sobre' ? 'Quelques petits rires et respirations, comme avant.'
@@ -578,11 +599,34 @@ function settingsParts() {
       !!settings.sing, (v) => { settings.sing = v; saveSettings(); }),
     emotionSetting() === 'sobre' || !gemOk ? null : h('div', { class: 'btns' },
       h('button', { class: 'btn small', type: 'button', title: 'Un interlude où un animateur chante à coup sûr', onclick: () => demoAnnouncement('chant') }, 'Tester le chant')),
+    // 2.54 : le son de la voix et la distance au micro (voix Gemini, traitées par la page).
+    subhead('La voix'),
+    h('div', { class: 'label' }, 'Son de la voix'),
+    gemOk ? seg([['naturel', 'Naturel'], ['radio', 'Radio'], ['fm', 'Radio FM'], ['transistor', 'Transistor']], voiceSound(), (id) => { settings.voiceSound = id; saveSettings(); render(); }, 'Son de la voix') : null,
+    h('div', { class: gemOk ? 'muted tiphint' : 'muted' }, !gemOk ? 'Le son de la voix et la distance au micro demandent les voix Gemini.'
+      : voiceSound() === 'naturel' ? 'La voix telle que Gemini la rend, sans aucun traitement.'
+        : voiceSound() === 'fm' ? 'Le grain d’une grande radio : voix collée en avant, graves de proximité, présence, brillance, compression serrée et légère saturation.'
+          : voiceSound() === 'transistor' ? 'Un vieux poste : médiums serrés, saturation et un peu de souffle.'
+            : 'Un traitement léger, comme avant : graves coupés, un peu de chaleur et de présence, compression douce.'),
+    gemOk ? h('div', { class: 'label' }, 'Distance au micro') : null,
+    gemOk ? seg([['auto', 'Variable'], ['off', 'Toujours à sa place']], settings.micDistance === 'off' ? 'off' : 'auto', (id) => { settings.micDistance = id; saveSettings(); render(); }, 'Distance au micro') : null,
+    gemOk ? h('div', { class: 'muted tiphint' }, settings.micDistance === 'off' ? 'Les animateurs restent toujours à leur place, face au micro.'
+      : 'Plus près du micro la nuit, au coucher ou en ton intime ; de temps en temps, un animateur arrive au micro en parlant. L’IA peut aussi faire dire une réplique de près ou de loin (depuis la console, en se retournant).') : null,
+    // 2.54.3 : jusqu'où va « de loin ».
+    gemOk && settings.micDistance !== 'off' ? h('div', { class: 'label' }, 'Éloignement') : null,
+    gemOk && settings.micDistance !== 'off' ? seg([['1', 'Un peu'], ['2', 'Fond du studio'], ['3', 'Couloir']], String(micFar()), (id) => { settings.micFar = Number(id); saveSettings(); render(); }, 'Éloignement') : null,
+    gemOk && settings.micDistance !== 'off' ? h('div', { class: 'muted tiphint' }, micFar() === 1 ? 'De loin, c’est à deux mètres, de l’autre côté de la console : moins de graves et d’aigus, la voix un peu en retrait.'
+      : micFar() === 3 ? 'De loin, c’est dans le couloir, porte ouverte : la voix lointaine et étouffée, sans aigus ni graves, nettement moins forte.'
+        : 'De loin, c’est au fond du studio, à cinq mètres : la voix perd ses graves et ses aigus, et nettement de volume.') : null,
+    gemOk ? h('div', { class: 'btns' },
+      h('button', { class: 'btn small', type: 'button', title: 'Une phrase de l’animateur avec ce son', onclick: () => testGeminiVoice('A') }, 'Écouter ce son'),
+      h('button', { class: 'btn small', type: 'button', title: 'Près du micro, à sa place, de loin, en arrivant, puis en partant : cinq voix Gemini', onclick: () => testMicPlaces() }, 'Écouter les distances')) : null,
+    subhead('Jingles et fond sonore'),
     switchRow('Jingles', 'Petits habillages sonores Mood DJ', settings.jingles, (v) => { settings.jingles = v; saveSettings(); }),
     switchRow('Fond sonore', 'Musique discrète sous la voix pendant les interludes', settings.radioBed, (v) => { settings.radioBed = v; saveSettings(); }),
     h('div', { class: 'label' }, 'Habillage sonore'),
     seg([['auto', 'Selon l’ambiance'], ['classique', 'Classique Mood DJ']], settings.soundKit === 'classique' ? 'classique' : 'auto', (id) => { settings.soundKit = id; saveSettings(); render(); }, 'Habillage sonore'),
-    h('div', { class: 'muted' }, settings.soundKit === 'classique' ? 'Toujours le même jingle et le même fond, quelle que soit la musique.'
+    h('div', { class: 'muted tiphint' }, settings.soundKit === 'classique' ? 'Toujours le même jingle et le même fond, quelle que soit la musique.'
       : 'Jingles et fond des interludes changent avec la musique : guitares saturées pour le rock, kick et nappe pompée en électro, contrebasse et ride en jazz, bourdon et flûte en celtique, cordes et timbales pour le classique, congas et marimba en latino… Plus doux la nuit, en mineur pour les humeurs sombres, plus rapide quand l’énergie monte. En ce moment : ' + kitName(kitOpts().kit) + '.'),
     h('div', { class: 'btns' }, h('button', {
       class: 'btn small', type: 'button',
@@ -596,9 +640,11 @@ function settingsParts() {
         await callSafe('bedStop', 1.5);
       }
     }, 'Écouter l’habillage')),
+    subhead('Toi'),
     textField('mdj-listener', 'Ton prénom (facultatif)', settings.listenerName, 'Pour signer tes dédicaces à l’antenne', (v) => { settings.listenerName = v; saveSettings(); }),
     textField('mdj-city', 'Ville pour la météo (facultatif)', settings.weatherCity, 'ex. Lyon', (v) => { settings.weatherCity = v; weatherCache.at = 0; saveSettings(); }),
-    h('div', { class: 'muted' }, 'La météo vient d\'Open-Meteo (gratuit, sans compte).'),
+    h('div', { class: 'muted tiphint' }, 'La météo vient d\'Open-Meteo (gratuit, sans compte).'),
+    subhead('Essayer'),
     h('div', { class: 'btns' },
       h('button', { class: 'btn small', type: 'button', onclick: () => demoAnnouncement('talkover') }, 'Écouter une annonce'),
       h('button', { class: 'btn small', type: 'button', onclick: () => demoAnnouncement('interlude') }, 'Écouter un interlude')),
@@ -611,7 +657,7 @@ function settingsParts() {
   const lectureCard = (h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Lecture'),
     switchRow('Mood DJ prioritaire', 'Pendant une sélection, YouTube Music ne change plus de titre tout seul', settings.priority !== false, (v) => { settings.priority = v; saveSettings(); }),
-    h('div', { class: 'muted' }, "Les boutons Suivant et Précédent de YouTube Music, Maj+N, Maj+P et les touches multimédia pilotent Mood DJ. Si YouTube Music lance un titre de lui-même, Mood DJ reprend la main. Si tu choisis toi-même un morceau dans YouTube Music, il passe dans le mix et la sélection reprend juste après. La fenêtre « Toujours là ? » est confirmée automatiquement."),
+    h('div', { class: 'muted tiphint' }, "Les boutons Suivant et Précédent de YouTube Music, Maj+N, Maj+P et les touches multimédia pilotent Mood DJ. Si YouTube Music lance un titre de lui-même, Mood DJ reprend la main. Si tu choisis toi-même un morceau dans YouTube Music, il passe dans le mix et la sélection reprend juste après. La fenêtre « Toujours là ? » est confirmée automatiquement."),
     switchRow('Pas de lecture automatique au chargement', 'Quand la page se recharge, YouTube Music ne relance pas le dernier titre tout seul', settings.blockAutoplay !== false,
       (v) => { settings.blockAutoplay = v; saveSettings(); }),
     switchRow('Masquer le lecteur de YouTube Music en pleine page', 'Le mini-lecteur de Mood DJ prend sa place, en bas', settings.hideYtBar !== false,
@@ -675,7 +721,7 @@ function settingsParts() {
   const disliked = Object.entries(learn.disliked || {}).slice(-40).reverse();
   const banCard = h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Liste noire'),
-    h('div', { class: 'muted' }, "Les artistes de cette liste ne passent plus jamais, quelle que soit la source (catalogue, J'aime, similaires, nouveautés, Claude), même en featuring. Tu peux aussi en ajouter depuis En cours ou l'Historique."),
+    h('div', { class: 'muted tiphint' }, "Les artistes de cette liste ne passent plus jamais, quelle que soit la source (catalogue, J'aime, similaires, nouveautés, Claude), même en featuring. Tu peux aussi en ajouter depuis En cours ou l'Historique."),
     h('div', { class: 'row' }, banIn, h('button', { class: 'btn small', type: 'button', onclick: () => banArtist(banIn.value) }, 'Ajouter')),
     banned.length ? h('div', { class: 'chips' }, banned.map(([k, n]) => h('span', { class: 'ambchip' },
       h('span', { class: 'ambload' }, rawText(n)),
@@ -699,7 +745,7 @@ function settingsParts() {
       h('button', { class: 'btn small', type: 'button', onclick: () => markProblem() }, 'Signaler un souci'),
       h('a', { class: 'btn small', href: 'mailto:biduletrash@yahoo.com?subject=' + encodeURIComponent('Mood DJ ' + VERSION + inLang(' : un souci', ': an issue')), target: '_blank', rel: 'noopener' }, 'Écrire un mail'),
       h('button', { class: 'btn small', type: 'button', onclick: () => { dbgBuf = []; store({ debugLog: [] }); toast('Journal effacé.'); render(); } }, 'Effacer')),
-    h('div', { class: 'muted' }, "Note tout ce que fait Mood DJ (titres, annonces, voix, fondus, réactions de YouTube Music, erreurs) pour comprendre un souci. Il reste " + WHERE + ", ne contient aucune clé API, mais inclut tes réglages (prénoms, ville de la météo)."),
+    h('div', { class: 'muted tiphint' }, "Note tout ce que fait Mood DJ (titres, annonces, voix, fondus, réactions de YouTube Music, erreurs) pour comprendre un souci. Il reste " + WHERE + ", ne contient aucune clé API, mais inclut tes réglages (prénoms, ville de la météo)."),
     h('div', { class: 'muted' }, 'Un bug ? Clique sur « Signaler un souci » juste après, télécharge le journal, puis envoie-le par mail à biduletrash@yahoo.com en racontant ce qui s’est passé. Merci !')));
   const versionLine = h('div', { class: 'muted' }, 'Mood DJ · version ' + VERSION);
 
@@ -710,6 +756,10 @@ function settingsParts() {
     h('div', { class: 'btns' },
       h('button', { class: 'btn small', type: 'button', onclick: () => openExtPage('legal') }, 'Mentions légales et confidentialité'),
       h('button', { class: 'btn small', type: 'button', onclick: () => openExtPage('legal', 'credits') }, 'Sources et crédits')),
+    // 2.59.0 : le guide illustré et l'accueil, à rouvrir quand on veut.
+    h('div', { class: 'btns' },
+      h('button', { class: 'btn small', type: 'button', onclick: () => openGuide() }, 'Ouvrir le guide'),
+      h('button', { class: 'btn small', type: 'button', onclick: () => { welcomeStep = 0; render(); } }, 'Revoir l’accueil')),
     versionLine);
 
   // 2.44 : l'équipe à l'antenne. Un menu déroulant : les équipes livrées, puis celles de l'auditeur.
@@ -724,13 +774,13 @@ function settingsParts() {
       teamList().filter((t) => t.builtin).map((t) => h('option', { value: t.id, selected: t.id === tid }, plain(t.name))),
       mine.length ? h('optgroup', { label: tr('Mes équipes') }, mine.map((t) => h('option', { value: t.id, selected: t.id === tid }, plain(t.name)))) : null),
     // La description d'une équipe livrée vient de sa fiche (mdj-equipes.js), dans la langue de l'interface.
-    h('div', { class: 'muted' }, pack ? plain(pack.desc[lang]) : 'Une de tes équipes. Tout ce que tu changes dans cet onglet est gardé avec elle.'),
+    h('div', { class: 'muted tiphint' }, pack ? plain(pack.desc[lang]) : 'Une de tes équipes. Tout ce que tu changes dans cet onglet est gardé avec elle.'),
     h('div', { class: 'btns' },
       h('button', { class: 'btn small', type: 'button', onclick: newTeam, title: 'Garde les animateurs, la relation, l’univers, les personnages, les voix et les souvenirs du moment sous un nouveau nom' }, 'Enregistrer comme nouvelle équipe'),
       settings.duo ? h('button', { class: 'btn small', type: 'button', onclick: swapHosts, title: 'Le coanimateur devient l’animateur principal, et inversement' }, 'Inverser les animateurs') : null,
       pack ? h('button', { class: 'btn small', type: 'button', onclick: resetTeam, title: 'Fiches, relation, univers, personnages et voix d’origine ; les souvenirs sont effacés' }, 'Remettre à neuf')
         : h('button', { class: 'btn small', type: 'button', onclick: () => deleteTeam(tid) }, 'Supprimer cette équipe')),
-    h('div', { class: 'muted' }, 'Chaque équipe garde ses animateurs, leur relation, son univers, ses personnages, ses voix et ses souvenirs : tu les retrouves en la choisissant de nouveau.'));
+    h('div', { class: 'muted tiphint' }, 'Chaque équipe garde ses animateurs, leur relation, son univers, ses personnages, ses voix et ses souvenirs : tu les retrouves en la choisissant de nouveau.'));
   // Les personnages de l'équipe (2.50) : des habitués de la station qui passent au micro sur le créneau du spécialiste
   // invité. Chaque équipe a les siens, créés ici comme les animateurs : un prénom, qui c'est, sa fiche, sa fréquence,
   // son temps au micro, sa voix. Une fiche à la fois est dépliée.
@@ -759,12 +809,12 @@ function settingsParts() {
         placeholder: 'Son caractère, sa façon de parler, ce qu’il ou elle aime, ce qu’on ne lui fera jamais dire…',
         onchange: (e) => set({ fiche: e.target.value })
       }),
-      h('div', { class: 'muted' }, 'Tout ce que l’IA sait de lui ou d’elle : rien ne s’invente au-delà, et un secret de la fiche reste secret.'),
+      h('div', { class: 'muted tiphint' }, 'Tout ce que l’IA sait de lui ou d’elle : rien ne s’invente au-delà, et un secret de la fiche reste secret.'),
       h('div', { class: 'label' }, 'Il ou elle passe'),
       seg([['souvent', 'Souvent'], ['parfois', 'Parfois'], ['rare', 'Rarement']], c.freq, (v) => set({ freq: v }, true), 'Fréquence de ses visites'),
       h('div', { class: 'label' }, 'Au micro'),
       seg([['moment', 'Un moment'], ['peu', 'Peu de temps']], c.stay, (v) => set({ stay: v }, true), 'Temps passé au micro'),
-      h('div', { class: 'muted' }, ({ souvent: 'Souvent : à peu près un passage d’invité sur deux.', parfois: 'Parfois : de temps en temps, jamais deux fois en six heures.', rare: 'Rarement : jamais deux fois en vingt heures.' })[c.freq],
+      h('div', { class: 'muted tiphint' }, ({ souvent: 'Souvent : à peu près un passage d’invité sur deux.', parfois: 'Parfois : de temps en temps, jamais deux fois en six heures.', rare: 'Rarement : jamais deux fois en vingt heures.' })[c.freq],
         ' ', c.stay === 'peu' ? 'Peu de temps : il arrive, parfois une intervention de plus, et repart.' : 'Un moment : une ou deux interventions entre son arrivée et son départ.'),
       engine === 'gemini' ? h('label', { class: 'label', for: id + '-voice' }, 'Sa voix') : null,
       engine === 'gemini' ? h('div', { class: 'voicepick' },
@@ -772,12 +822,12 @@ function settingsParts() {
         hasGemini ? h('button', { class: 'btn small', type: 'button', disabled: !c.name || settings.castGuests === false, title: 'Écouter ce personnage arriver au micro', 'aria-label': 'Écouter ce personnage arriver au micro', onclick: () => demoAnnouncement('perso', c.key) }, 'Tester') : null) : null,
       engine === 'gemini' ? h('label', { class: 'label', for: id + '-vnote' }, 'Direction de la voix (Gemini)') : null,
       engine === 'gemini' ? h('input', { class: 'input', id: id + '-vnote', type: 'text', maxlength: '200', value: c.voiceNote, placeholder: 'ex. : voix vive, répartie rapide, accent du coin', onchange: (e) => set({ voiceNote: e.target.value }) }) : null,
-      engine === 'gemini' ? null : h('div', { class: 'muted' }, 'Avec les voix Gemini (carte Voix), chaque personnage a sa propre voix.'),
+      engine === 'gemini' ? null : h('div', { class: 'muted tiphint' }, 'Avec les voix Gemini (carte Voix), chaque personnage a sa propre voix.'),
       h('div', { class: 'btns' }, h('button', { class: 'btn small', type: 'button', onclick: () => castDelete(c.key) }, 'Retirer ce personnage')));
   };
   const castCard = h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Personnages de l’équipe'),
-    h('div', { class: 'muted' }, 'Des habitués de la station qui passent parfois au micro, sur le créneau du spécialiste invité, à la place d’un animateur. Ils ne sont pas spécialistes de musique : ils font la conversation, à leur façon. Chaque équipe a les siens.'),
+    h('div', { class: 'muted tiphint' }, 'Des habitués de la station qui passent parfois au micro, sur le créneau du spécialiste invité, à la place d’un animateur. Ils ne sont pas spécialistes de musique : ils font la conversation, à leur façon. Chaque équipe a les siens.'),
     castRaw.length ? castRaw.map(castBlock) : h('div', { class: 'muted' }, 'Pas encore de personnage dans cette équipe.'),
     h('div', { class: 'btns' },
       h('button', { class: 'btn small', type: 'button', disabled: castRaw.length >= CAST_MAX, onclick: () => { const c = castAdd(); if (c) { castOpen = c.key; render(); } } }, 'Ajouter un personnage')),
@@ -796,13 +846,13 @@ function settingsParts() {
     h('select', { class: 'select', id: 'mdj-formula', 'aria-label': 'Formule d’émission', onchange: (e) => switchFormula(e.target.value) },
       formulaList().filter((f) => f.builtin).map((f) => h('option', { value: f.id, selected: f.id === fid }, f.name)),
       fmine.length ? h('optgroup', { label: tr('Mes formules') }, fmine.map((f) => h('option', { value: f.id, selected: f.id === fid }, plain(f.name)))) : null),
-    h('div', { class: 'muted' }, fpack ? fpack.desc : 'Une de tes formules. Tout ce que tu changes dans cet onglet est gardé avec elle.'),
+    h('div', { class: 'muted tiphint' }, fpack ? fpack.desc : 'Une de tes formules. Tout ce que tu changes dans cet onglet est gardé avec elle.'),
     h('div', { class: 'btns' },
       h('button', { class: 'btn small', type: 'button', onclick: newFormula, title: 'Garde les réglages du moment sous un nouveau nom' }, 'Enregistrer comme nouvelle formule'),
       fpack ? (formulaChanged() ? h('button', { class: 'btn small', type: 'button', onclick: resetFormula, title: 'Les réglages d’origine de cette formule' }, 'Remettre à neuf') : null)
         : h('button', { class: 'btn small', type: 'button', onclick: () => deleteFormula(fid) }, 'Supprimer cette formule')),
-    h('div', { class: 'muted' }, 'Une formule garde le rythme des interventions, ce dont ils parlent, les invités, leurs choix de titres et l’habillage : tu les retrouves en la choisissant de nouveau. Une ambiance enregistrée retient la formule du moment. Ton prénom, ta ville et la grille des émissions restent les mêmes d’une formule à l’autre.'));
-  return { formulaCard, teamCard, castCard, hostCard, coCard, loreCard, pickCard, voiceCard, radioLangCard, uiCard, keysView, radioCards, gridCard: gridCard(), lectureCard, banCard, likesCard, catCard,
+    h('div', { class: 'muted tiphint' }, 'Une formule garde le rythme des interventions, ce dont ils parlent, les invités, leurs choix de titres et l’habillage : tu les retrouves en la choisissant de nouveau. Une ambiance enregistrée retient la formule du moment. Ton prénom, ta ville et la grille des émissions restent les mêmes d’une formule à l’autre.'));
+  return { formulaCard, teamCard, castCard, hostCard, coCard, loreCard, pickCard, voiceCard, radioLangCard, uiCard, keysView, radioCards, gridCard: gridCard(), themesCard: hasKey ? themesCard() : null, lectureCard, banCard, likesCard, catCard,
     logCard, backupCard: backupCard(), aboutCard, versionLine };
 }
 
@@ -826,8 +876,9 @@ function tabEmission() {
   const body = h('div', { class: 'body' });
   const P = settingsParts();
   // Pleine page : trois colonnes. Panneau latéral : dans l'ordre de lecture (formule, quand, quoi, qui), la grille à la fin.
-  if (isFull()) append(body, cols([P.formulaCard, P.radioCards[0], P.pickCard], [P.radioCards[1], P.radioCards[2]], [P.radioCards[3], P.gridCard]));
-  else append(body, [P.formulaCard, P.radioCards[0], P.radioCards[1], P.radioCards[2], P.pickCard, P.radioCards[3], P.gridCard]);
+  // 2.52 : les familles de thèmes, juste après « De quoi ils parlent ».
+  if (isFull()) append(body, cols([P.formulaCard, P.radioCards[0], P.pickCard], [P.radioCards[1], P.themesCard, P.radioCards[2]], [P.radioCards[3], P.gridCard]));
+  else append(body, [P.formulaCard, P.radioCards[0], P.radioCards[1], P.themesCard, P.radioCards[2], P.pickCard, P.radioCards[3], P.gridCard]);
   return [body];
 }
 
@@ -856,4 +907,167 @@ function tabReglages() {
     h('div', { class: 'navfoot' }, P.versionLine));
   append(body, h('div', { class: 'regwrap' }, nav, h('div', { class: 'regmain' }, h('h2', { class: 'regtitle' }, cur[1]), cur[3]())));
   return [body];
+}
+
+// ---------------------------------------------------------- créations de l'IA (2.52, 2.57)
+// La carte de l'onglet Émission : ce qui se repose, le réglage « Nouvelles créations de l'IA », ce que l'IA a créé
+// (familles, sujets, valeurs de cases ; 2.57 : dynamiques, variantes, retours à la musique), à accepter, renommer ou
+// modifier, fusionner ou retirer. open : la liste des familles dépliée ; fam : la famille dépliée (une à la fois) ;
+// rename : la famille de l'IA en cours de renommage ; play : la façon de jouer dépliée ; edit : la création en cours
+// de modification (« d|texte »).
+const themeUi = { open: false, fam: '', rename: '', play: false, edit: '' };
+const MADE_SHOWN = { d: 'Dynamiques de dialogue', t: 'Variantes de sujet', p: 'Retours à la musique' };
+const madeBaseCount = (what) => (what === 'd' ? DYNAMICS.length : what === 't' ? [].concat(...Object.values(TOPIC_TWISTS)).length : CHAT_PIVOTS.length);
+// Les sujets des listes livrées qui appartiennent à une famille (pour la montrer dépliée).
+function themeBaseSubjects(id) {
+  const out = [];
+  const add = (list, key) => { for (const t of list) if (subjectFams(t, key).includes(id) && !out.includes(t)) out.push(t); };
+  for (const k of Object.keys(CHAT_TOPICS)) add(CHAT_TOPICS[k], k);
+  for (const k of Object.keys(CHAT_POOL)) add(CHAT_POOL[k], k);
+  for (const k of Object.keys(ANGLE_TOPICS)) add(ANGLE_TOPICS[k], k);
+  return out;
+}
+const themeShown = (t) => String(t).replace(/\{[a-z_]+\}/g, '…');
+function themesCard() {
+  const en = uiIsEnglish();
+  const mode = themeMode();
+  const counts = themeCounts();
+  const rest = themeResting(session || null, Date.now());
+  const fams = themeFamilies();
+  const ai = fams.filter((f) => !f.base);
+  const pending = ai.filter((f) => f.status !== 'ok');
+  const nameOf = (f) => rawText(f.base ? (en ? f.en : f.name) : f.name);
+  const undoable = (msg, fn) => {
+    const snap = themeSnapshot();
+    fn();
+    render();
+    toast(msg, { label: 'Annuler', fn: () => { themeRestore(snap); render(); } }, 8000);
+  };
+  const MODE_NOTE = {
+    off: 'De temps en temps, l’IA invente elle-même son sujet (carte blanche), dans les familles existantes. Rien de ce qu’elle invente n’est gardé, et elle n’invente pas la façon de jouer.',
+    review: 'En carte blanche, l’IA peut inventer un sujet, une valeur (une destination, un loisir…), une famille entière, ou la façon de jouer : une dynamique de dialogue, une variante, une façon de revenir à la musique. Les sujets et les valeurs sont gardés tout de suite ; une nouvelle famille et la façon de jouer attendent ton accord, ici.',
+    free: 'En carte blanche, l’IA peut inventer un sujet, une valeur (une destination, un loisir…), une famille entière, ou la façon de jouer : une dynamique de dialogue, une variante, une façon de revenir à la musique. Tout est gardé tout de suite. Tu peux retirer ce qu’elle a créé, ici.'
+  };
+  const nSubj = themeStore.subjects.length;
+  const nVal = Object.values(themeStore.slots || {}).reduce((n, l) => n + l.length, 0);
+  const summary = en
+    ? fams.length + ' families' + (ai.length ? ' · ' + ai.length + ' created by the AI' + (pending.length ? ', ' + pending.length + ' awaiting approval' : '') : '') +
+      (nSubj || nVal ? ' · ' + nSubj + ' topic' + (nSubj === 1 ? '' : 's') + ' and ' + nVal + ' value' + (nVal === 1 ? '' : 's') + ' invented' : '') + '.'
+    : fams.length + ' familles' + (ai.length ? ' · ' + ai.length + ' créée' + (ai.length > 1 ? 's' : '') + ' par l’IA' + (pending.length ? ', dont ' + pending.length + ' à valider' : '') : '') +
+      (nSubj || nVal ? ' · ' + nSubj + ' sujet' + (nSubj > 1 ? 's' : '') + ' et ' + nVal + ' valeur' + (nVal > 1 ? 's' : '') + ' inventé' + (nSubj + nVal > 1 ? 's' : '') : '') + '.';
+  // Une famille de l'IA : ses boutons (accepter, renommer, fusionner, retirer).
+  const aiTools = (f) => {
+    if (themeUi.rename === f.id) {
+      const input = h('input', { class: 'input', type: 'text', maxlength: '40', value: f.name, 'aria-label': 'Nouveau nom de la famille' });
+      return h('div', { class: 'btns' }, input,
+        h('button', { class: 'btn small', type: 'button', onclick: () => { if (themeRename(f.id, input.value)) { themeUi.rename = ''; render(); } else toast('Un nom de trois lettres au moins.'); } }, 'Enregistrer'),
+        h('button', { class: 'btn small', type: 'button', onclick: () => { themeUi.rename = ''; render(); } }, 'Garder ce nom'));
+    }
+    const others = fams.filter((x) => x.id !== f.id);
+    const select = h('select', { class: 'input', 'aria-label': 'Fusionner avec la famille' }, others.map((x) => h('option', { value: x.id }, nameOf(x))));
+    return h('div', { class: 'section', style: { gap: '6px' } },
+      f.desc ? h('div', { class: 'muted' }, rawText(f.desc)) : null,
+      h('div', { class: 'btns' },
+        f.status !== 'ok' ? h('button', { class: 'btn small', type: 'button', onclick: () => { themeAccept(f.id); render(); } }, 'Accepter') : null,
+        h('button', { class: 'btn small', type: 'button', onclick: () => { themeUi.rename = f.id; render(); } }, 'Renommer'),
+        h('button', { class: 'btn small', type: 'button', onclick: () => undoable('Famille retirée : l’IA ne la recréera pas.', () => themeRemove(f.id)) }, 'Retirer')),
+      others.length ? h('div', { class: 'btns' }, select,
+        h('button', { class: 'btn small', type: 'button', title: 'Ses sujets et ses passages rejoignent l’autre famille',
+          onclick: () => undoable('Familles fusionnées.', () => themeMerge(f.id, select.value)) }, 'Fusionner')) : null);
+  };
+  // Une ligne par famille ; dépliée, ses sujets (ceux inventés par l'IA se retirent un par un).
+  const famRow = (f) => {
+    const n = counts[f.id] || 0;
+    const open = themeUi.fam === f.id;
+    const head = h('button', {
+      class: 'btn small', type: 'button', 'aria-expanded': open ? 'true' : 'false', style: { justifyContent: 'flex-start', textAlign: 'left', flex: '1', minWidth: '0' },
+      onclick: () => { themeUi.fam = open ? '' : f.id; render(); }
+    }, nameOf(f));
+    const tags = [];
+    if (!f.base) tags.push(pill(f.status === 'ok' ? 'IA' : 'IA, à valider'));
+    if (rest.has(f.id)) tags.push(pill('au repos'));
+    const passes = h('span', { class: 'muted', style: { flex: 'none' } }, en ? n + ' on air' : n + ' passage' + (n > 1 ? 's' : ''));
+    const row = h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, head, tags, passes);
+    if (!open) return row;
+    const mine = themeStore.subjects.filter((x) => x.f.includes(f.id));
+    const base = f.base ? themeBaseSubjects(f.id) : [];
+    return h('div', { class: 'section', style: { gap: '6px' } }, row,
+      !f.base ? aiTools(f) : null,
+      base.length ? h('div', { class: 'muted' }, rawText(base.slice(0, 40).map(themeShown).join(' · ') + (base.length > 40 ? ' …' : ''))) : null,
+      mine.length ? h('div', { class: 'label' }, 'Sujets inventés par l’IA') : null,
+      mine.map((x) => h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
+        h('span', { class: 'muted', style: { flex: '1', minWidth: '0' } }, rawText(x.t)),
+        h('button', {
+          class: 'btn small', type: 'button', title: 'Retirer ce sujet', 'aria-label': 'Retirer ce sujet', style: { flex: 'none', height: '26px', minWidth: '26px', padding: '0 8px' },
+          onclick: () => { themeRemoveSubject(x.t); render(); }
+        }, '×'))),
+      !base.length && !mine.length ? h('div', { class: 'muted' }, 'Pas encore de sujet dans cette famille.') : null);
+  };
+  const values = Object.keys(themeStore.slots || {}).filter((k) => (themeStore.slots[k] || []).length);
+  // 2.57 : la façon de jouer inventée par l'IA. Une création : son texte, et ses boutons (accepter, modifier, retirer).
+  const madeAll = ['d', 't', 'p'].map((w) => ({ w, list: madeList(w) }));
+  const madePending = [].concat(...madeAll.map((x) => x.list.filter((y) => y.status !== 'ok').map((y) => ({ w: x.w, x: y }))));
+  const madeRow = (w, x) => {
+    const key = w + '|' + x.t;
+    if (themeUi.edit === key) {
+      const input = h('input', { class: 'input', type: 'text', maxlength: String(MADE_KINDS[w].len), value: x.t, 'aria-label': 'Nouveau texte' });
+      return h('div', { class: 'section', style: { gap: '4px' } }, input, h('div', { class: 'btns' },
+        h('button', { class: 'btn small', type: 'button', onclick: () => { if (madeEdit(w, x.t, input.value)) { themeUi.edit = ''; render(); } else toast(inLang('Entre ' + MADE_KINDS[w].min + ' et ' + MADE_KINDS[w].len + ' caractères, et pas un doublon.', 'Between ' + MADE_KINDS[w].min + ' and ' + MADE_KINDS[w].len + ' characters, and not a duplicate.')); } }, 'Enregistrer'),
+        h('button', { class: 'btn small', type: 'button', onclick: () => { themeUi.edit = ''; render(); } }, 'Garder ce texte')));
+    }
+    return h('div', { class: 'section', style: { gap: '4px' } },
+      h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
+        h('span', { class: 'muted', style: { flex: '1', minWidth: '0' } }, rawText(x.t)), x.status !== 'ok' ? pill('à valider') : null),
+      h('div', { class: 'btns' },
+        x.status !== 'ok' ? h('button', { class: 'btn small', type: 'button', onclick: () => { madeAccept(w, x.t); render(); } }, 'Accepter') : null,
+        h('button', { class: 'btn small', type: 'button', onclick: () => { themeUi.edit = key; render(); } }, 'Modifier'),
+        h('button', { class: 'btn small', type: 'button', onclick: () => undoable('Retiré : l’IA ne le réinventera pas.', () => madeRemove(w, x.t)) }, 'Retirer')));
+  };
+  const nMade = madeAll.reduce((n, x) => n + x.list.length, 0);
+  const playSummary = !nMade ? '' : en
+    ? 'Way of playing invented by the AI: ' + madeAll.map((x) => x.list.length + ' ' + (x.list.length === 1 ? { d: 'dynamic', t: 'variant', p: 'way back to the music' } : { d: 'dynamics', t: 'variants', p: 'ways back to the music' })[x.w]).join(', ') +
+      (madePending.length ? ' (' + madePending.length + ' awaiting approval)' : '') + '.'
+    : 'Façon de jouer inventée par l’IA : ' + madeAll.map((x) => x.list.length + ' ' + ({ d: 'dynamique', t: 'variante', p: 'retour à la musique' })[x.w].replace(/^(\S+)/, (m) => m + (x.list.length > 1 ? 's' : ''))).join(', ') +
+      (madePending.length ? ' (dont ' + madePending.length + ' à valider)' : '') + '.';
+  return card(h('h2', { class: 'label white' }, 'Créations de l’IA'),
+    h('div', { class: 'muted tiphint' }, 'De temps en temps, l’IA invente elle-même : un sujet, une valeur (une destination, un loisir…), une famille de thèmes, une dynamique de dialogue, une variante de sujet ou une façon de revenir à la musique. Ce réglage dit ce qu’elle peut en garder.'),
+    h('div', { class: 'label' }, 'Nouvelles créations de l’IA'),
+    seg([['off', 'Jamais'], ['review', 'À valider'], ['free', 'Libre']], mode, (id) => { settings.themeCreate = id; saveSettings(); render(); }, 'Nouvelles créations de l’IA'),
+    h('div', { class: 'muted tiphint' }, MODE_NOTE[mode]),
+    h('div', { class: 'muted' }, rawText(summary)),
+    playSummary ? h('div', { class: 'muted' }, rawText(playSummary)) : null,
+    pending.length || madePending.length ? h('div', { class: 'section', style: { gap: '6px' } },
+      h('div', { class: 'label' }, 'À valider'),
+      pending.map((f) => h('div', { class: 'section', style: { gap: '4px' } }, h('div', { class: 'swtitle' }, rawText(f.name)), aiTools(f))),
+      madePending.map((y) => h('div', { class: 'section', style: { gap: '4px' } }, h('div', { class: 'swtitle' }, MADE_SHOWN[y.w]), madeRow(y.w, y.x)))) : null,
+    h('div', { class: 'label' }, 'Familles de thèmes'),
+    h('div', { class: 'muted tiphint' }, 'Chaque sujet, chaque élément de l’univers et chaque détail des fiches appartient à une famille (les boissons chaudes, le studio, les voyages…). Une famille qui vient de passer à l’antenne se repose une heure, et toute l’émission pour les personnages, l’intrigue et les légendes de la station : les animateurs n’y reviennent pas, même par un détour.'),
+    h('div', { class: 'btns' }, h('button', {
+      class: 'btn small', type: 'button', 'aria-expanded': themeUi.open ? 'true' : 'false',
+      onclick: () => { themeUi.open = !themeUi.open; render(); }
+    }, themeUi.open ? 'Masquer les familles' : 'Voir les familles')),
+    themeUi.open ? THEME_GROUPS.concat([['ia', 'Créées par l’IA', 'Created by the AI']]).map(([g, fr, enName]) => {
+      const list = fams.filter((f) => f.g === g);
+      if (!list.length) return null;
+      return h('div', { class: 'section', style: { gap: '6px' } }, h('div', { class: 'label' }, rawText(en ? enName : fr)), list.map(famRow));
+    }) : null,
+    themeUi.open && values.length ? h('div', { class: 'section', style: { gap: '6px' } },
+      h('div', { class: 'label' }, 'Valeurs inventées par l’IA'),
+      values.map((k) => themeStore.slots[k].map((x) => h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
+        h('span', { class: 'muted', style: { flex: '1', minWidth: '0' } }, rawText(x.v)),
+        h('button', {
+          class: 'btn small', type: 'button', title: 'Retirer cette valeur', 'aria-label': 'Retirer cette valeur', style: { flex: 'none', height: '26px', minWidth: '26px', padding: '0 8px' },
+          onclick: () => { themeRemoveValue(k, x.v); render(); }
+        }, '×'))))) : null,
+    // 2.57 : la façon de jouer, liste de départ et créations de l'IA.
+    h('div', { class: 'label' }, 'Façon de jouer'),
+    h('div', { class: 'muted tiphint' }, 'Les dynamiques (comment ils jouent un dialogue : complices, taquins, mauvaise foi…), les variantes (le petit détail qui change un sujet : « c’est arrivé aujourd’hui même ») et les façons de revenir à la musique. Une fois sur douze, l’IA en invente une, une de chaque sorte au plus par émission ; Mood DJ écarte une copie, un motif déjà épuisé ou un texte trop long. Au plus 20 dynamiques, 30 variantes et 20 retours inventés.'),
+    h('div', { class: 'btns' }, h('button', {
+      class: 'btn small', type: 'button', 'aria-expanded': themeUi.play ? 'true' : 'false',
+      onclick: () => { themeUi.play = !themeUi.play; render(); }
+    }, themeUi.play ? 'Masquer la façon de jouer' : 'Voir la façon de jouer')),
+    themeUi.play ? madeAll.map((x) => h('div', { class: 'section', style: { gap: '6px' } },
+      h('div', { class: 'label' }, MADE_SHOWN[x.w]),
+      h('div', { class: 'muted' }, rawText(en ? madeBaseCount(x.w) + ' to start with · ' + x.list.length + ' invented by the AI' : madeBaseCount(x.w) + ' de départ · ' + x.list.length + ' inventé' + (x.list.length > 1 ? 's' : '') + ' par l’IA')),
+      x.list.map((y) => madeRow(x.w, y)))) : null);
 }

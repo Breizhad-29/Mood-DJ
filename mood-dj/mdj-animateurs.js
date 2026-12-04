@@ -531,7 +531,9 @@ async function maybePlanPick(s) {
       kind, name, persona: settings[S.persona] || '', story: settings[S.story] || '',
       memories: (hostMemory[who] || []).slice(-8).map((m) => m.t),
       lore: kind === 'lore' ? { text: loreWithCast(), memories: (hostMemory.L || []).slice(-8).map((m) => m.t) } : null,
-      ambiance: plainLabel(s.sel), styles: styleText(s.sel), energy: aimEnergy || 3,
+      // 2.53 : avec une description, les styles du panneau ne comptent plus ; les artistes imposés cadrent le choix.
+      ambiance: plainLabel(s.sel), styles: promptUsed(s.sel) ? (s.focus && s.focus.style) || '' : styleText(s.sel), energy: aimEnergy || 3,
+      focus: focusSet(s) ? { artists: s.focus.artists, open: s.focus.open } : null,
       history: pickLog.filter((x) => x.who === who && x.name === name).slice(-6).map((x) => ({ title: x.title, skipped: !!x.skipped })),
       avoid: (s.played || []).slice(-30).concat(s.queue).map((t) => t.artist + ' – ' + t.title),
       power: aiPower()
@@ -544,6 +546,8 @@ async function maybePlanPick(s) {
     if (!it) { dlog('annonce', 'choix de ' + name + ' introuvable', { artiste: r.artist, titre: r.title }); return; }
     const t = trackFromItem(it, { energy: r.energy || 3 });
     if (C.isBanned(bannedSet(), t.artist) || s.usedKeys.has(t.key)) { dlog('annonce', 'choix de ' + name + ' écarté (liste noire ou déjà passé)', { titre: t.title }); return; }
+    // 2.53 : émission consacrée à quelques artistes : un choix hors de ce cadre est écarté.
+    if (focusClosed(s) && !C.artistIn(focusSet(s), t.artist)) { dlog('annonce', 'choix de ' + name + ' écarté : hors des artistes de l’émission', { titre: t.title + ' — ' + t.artist, artistes: s.focus.artists }); return; }
     // 2.48.1 : une envie de virage a été dite pendant la recherche : ce choix-là est écarté, un autre viendra
     // juste après le virage.
     if (autoTurnBusy(s)) {
@@ -664,8 +668,10 @@ function memFor(who, s) {
 }
 const saveMemory = debounce(() => store({ hostMemory }), 800);
 // who : 'A' ou 'B' (souvenirs d'un animateur), 'L' (ce qui s'est passé dans l'univers de la station).
-function rememberSelf(who, text) {
+// 2.52 : fams, les familles de thèmes du souvenir (données par l'IA avec sa ligne « SOUVENIR ») ; à défaut, ses mots.
+function rememberSelf(who, text, fams) {
   const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const f = (Array.isArray(fams) && fams.length ? fams : familiesOf(t)).slice(0, 3);
   if (!t || (who !== 'A' && who !== 'B' && who !== 'L')) return;
   const key = t.toLowerCase().replace(/[^a-z0-9à-ÿ]+/g, ' ').trim();
   const list = hostMemory[who] || [];
@@ -673,14 +679,14 @@ function rememberSelf(who, text) {
   // Presque le même souvenir : on garde la version la plus complète, remise parmi les récents.
   const twin = list.find((m) => memAlike(m.t, t));
   if (twin) {
-    hostMemory[who] = list.filter((m) => m !== twin).concat([{ t: twin.t.length >= t.length ? twin.t : t, at: Date.now() }]);
+    hostMemory[who] = list.filter((m) => m !== twin).concat([{ t: twin.t.length >= t.length ? twin.t : t, at: Date.now(), f: twin.t.length >= t.length && twin.f ? twin.f : f }]);
     saveMemory();
     dlog('annonce', 'souvenir déjà connu (' + who + ')', { texte: t, garde: twin.t.length >= t.length ? twin.t : t });
     return;
   }
-  hostMemory[who] = list.concat([{ t, at: Date.now() }]).slice(-MEM_MAX);
+  hostMemory[who] = list.concat([{ t, at: Date.now(), f }]).slice(-MEM_MAX);
   saveMemory();
-  dlog('annonce', 'souvenir retenu (' + who + ')', { texte: t });
+  dlog('annonce', 'souvenir retenu (' + who + ')', { texte: t, themes: f.map(famName).join(', ') });
 }
 // ------------------------------------------------ univers de la station (lore)
 // Un petit monde autour des animateurs : le studio, des personnages qu'on n'entend jamais, une
@@ -750,11 +756,19 @@ function lorePayload(s, kind, chat) {
   if (kind === 'talkover' && pct < LORE_OVER) chance = 0;
   if (chat) chance = Math.max(chance, 0.6);
   // « focus » : le bavardage porte sur la vie de la station, l'univers en est le sujet.
-  const go = chat === 'focus' || (!v.loreLast && Math.random() < chance);
+  let go = chat === 'focus' || (!v.loreLast && Math.random() < chance);
+  // 2.52 : un seul élément de l'univers, tiré par Mood DJ (loreDraw, mdj-themes.js) : pas encore utilisé dans
+  // l'émission, et dont les familles de thèmes ne sont pas au repos. S'il n'y en a aucun, pas d'allusion cette fois.
+  ensureLore();
+  const el = go ? loreDraw(s, chat === 'focus') : null;
+  if (go && !el) dlog('themes', 'pas d’allusion à l’univers : ses éléments sont au repos');
+  go = !!el;
   v.loreLast = go;
   if (!go) return null;
-  ensureLore();
-  return { text: loreWithCast(), memories: (hostMemory.L || []).slice(-10).map((m) => m.t), focus: chat === 'focus' };
+  // 2.52.1 : les événements de l'univers qui parlent d'un motif épuisé dans l'émission ne sont plus renvoyés (le sifflet,
+  // la pendule du camion…) : c'est par eux que les objets inventés revenaient.
+  const mots = motifsUsed(s);
+  return { text: loreWithCast(), memories: (hostMemory.L || []).map((m) => m.t).filter((t) => motifFree(t, mots)).slice(-10), focus: chat === 'focus', pick: el.text, fams: el.fams, key: el.key, advance: el.advance };
 }
 const aiPower = () => (settings.aiPower === 'eco' || settings.aiPower === 'max' ? settings.aiPower : 'normal');
 // Délai laissé à l'IA : la pleine puissance réfléchit plus longtemps (l'annonce est préparée à l'avance).
@@ -767,7 +781,9 @@ const aiTimeout = (ms) => (aiPower() === 'max' || slowModel() ? Math.max(ms, 450
 function personaPayload(duo, guestTalks, s, team, stayB) {
   ensurePersonas();
   const mem = (who) => memFor(who, s);
-  const thread = s && s.variety && s.variety.thread ? s.variety.thread : '';
+  // 2.52.1 : un sujet laissé en suspens qui parle d'un motif épuisé est abandonné.
+  const thread0 = s && s.variety && s.variety.thread ? s.variety.thread : '';
+  const thread = thread0 && motifFree(thread0, motifsUsed(s)) ? thread0 : '';
   const cities = hostCityPair();
   if (guestTalks && stayB) {
     return { a: settings.cohostPersona, memA: mem('B'), cityA: cities.b, storyA: settings.cohostLore || '', b: '', memB: [], cityB: '', storyB: '', relation: '', thread: duo ? thread : '' };
@@ -882,7 +898,7 @@ function ficheFocus(s, kind, speakers, atMs) {
   if (!v.mood) { const a = pick(DAY_MOODS); v.mood = { A: a, B: pick(DAY_MOODS.filter((x) => x !== a)) }; }
   const all = sayingsOf().filter((x) => on(x.who));
   const resting = (x) => v.said[x.key] && now - v.said[x.key] < (x.rare ? SAY_REST_RARE : SAY_REST);
-  const rest = all.filter(resting).sort((a, b) => v.said[b.key] - v.said[a.key]).slice(0, 8);
+  const restSay = all.filter(resting).sort((a, b) => v.said[b.key] - v.said[a.key]).slice(0, 8);
   // Une expression fétiche de temps en temps seulement, jamais deux interventions de suite.
   let tic = null;
   const free = all.filter((x) => x.offer && !resting(x));
@@ -904,8 +920,16 @@ function ficheFocus(s, kind, speakers, atMs) {
   let fromMem = [];
   for (const w of speakers) {
     fromFile = fromFile.concat(fileFacets(settings[slot[w]], w));
-    if (aiPower() !== 'eco') fromMem = fromMem.concat((hostMemory[w] || []).map((m) => ({ who: w, text: m.t })));
+    if (aiPower() !== 'eco') fromMem = fromMem.concat((hostMemory[w] || []).map((m) => ({ who: w, text: m.t, f: m.f })));
   }
+  // 2.52 : un détail dont la famille de thèmes est au repos (le mug de thé après un café) ne peut pas affleurer.
+  const rest = themeResting(s, now);
+  // 2.52.1 : ni un détail qui parle d'un motif épuisé dans l'émission.
+  const mots = motifsUsed(s, now);
+  const awake = (x) => !themeHits(facetFams(x), rest).length && motifFree(x.text, mots);
+  const fileN = fromFile.length + fromMem.length;
+  fromFile = fromFile.filter(awake);
+  fromMem = fromMem.filter(awake);
   const seen = v.facets || [];
   const freshOf = (list) => list.filter((x) => !seen.includes(x.text));
   let pool = fromFile.concat(fromMem);
@@ -917,6 +941,7 @@ function ficheFocus(s, kind, speakers, atMs) {
     const fresh = freshOf(pool);
     facet = pick(fresh.length ? fresh : pool);
     v.facets = seen.concat([facet.text]).slice(-Math.max(1, Math.min(30, fromFile.length + fromMem.length - 1)));
+    facet = { who: facet.who, text: facet.text, f: facetFams(facet) };
   }
   // Running gag : un seul par émission, différent de celui de l'émission précédente, placé une seule fois.
   const gags = duo && speakers.includes('B') ? fileGags(settings.duoRelation) : [];
@@ -927,7 +952,9 @@ function ficheFocus(s, kind, speakers, atMs) {
       v.gag = pick(others.length ? others : gags);
       v.gagAt = 2 + Math.floor(Math.random() * 5);
     }
-    if (!v.gagDone && (v.n >= v.gagAt + 3 || (v.n >= v.gagAt && kind !== 'talkover'))) {
+    // 2.52 : le running gag attend que sa famille de thèmes ne soit plus au repos (le compteur de cafés, pas juste
+    // après une conversation sur le café). S'il n'a jamais sa place, il n'est pas placé de l'émission.
+    if (!v.gagDone && (v.n >= v.gagAt + 3 || (v.n >= v.gagAt && kind !== 'talkover')) && !themeHits(familiesOf(v.gag), rest).length && motifFree(v.gag, mots)) {
       gag = v.gag;
       v.gagDone = true;
       airLog.gag = gag;
@@ -942,7 +969,7 @@ function ficheFocus(s, kind, speakers, atMs) {
   v.moodLast = moodOn;
   // hasSayings, hasFacets : la fiche a-t-elle été comprise ? Une fiche sans guillemets, sans phrases découpables ou
   // écrite dans un autre alphabet n'est pas dosée : l'IA la suit comme avant, sans rien lui interdire.
-  return { tic: tic ? { who: tic.who, text: tic.text } : null, rest: rest.map((x) => x.text), facet, gag, hasGags: gags.length > 0, hasSayings: all.length > 0, hasFacets: fromFile.length + fromMem.length > 0,
+  return { tic: tic ? { who: tic.who, text: tic.text } : null, rest: restSay.map((x) => x.text), facet, gag, gagFams: gag ? familiesOf(gag) : [], hasGags: gags.length > 0, hasSayings: all.length > 0, hasFacets: fileN > 0,
     mood: { A: moodOn && speakers.includes('A') ? v.mood.A : '', B: moodOn && speakers.includes('B') ? v.mood.B : '' } };
 }
 // Après l'écriture : quelles expressions des fiches ont été dites (elles passent « au repos »).

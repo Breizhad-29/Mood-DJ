@@ -131,7 +131,8 @@ test('Réglages et Animateurs : « Voix de … », la note du coanimateur, « Au
 
 test('messages : liste noire, ambiances et formule d’émission', () => {
   const t = panels();
-  t.run('session = null;');
+  // 2.55 : la description n'est reprise (libellés compris) qu'avec une clé d'IA.
+  t.run('session = null; hasKey = true;');
   t.toast("banArtist('" + ARTIST + "')", ARTIST + ' est en liste noire : plus aucun de ses titres ne passera.', ARTIST + ' is blocklisted: none of their tracks will play anymore.');
   // Le journal technique note le message tel qu'il est affiché, pas un objet.
   assert.match(t.en.run('dbgBuf[dbgBuf.length - 1]'), /\[message\] Bigflo et Oli is blocklisted: /);

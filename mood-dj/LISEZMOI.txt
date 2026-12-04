@@ -1,5 +1,774 @@
-MOOD DJ POUR YOUTUBE MUSIC — version 2.51.0
+MOOD DJ POUR YOUTUBE MUSIC — version 2.59.0
 ============================================
+
+2.59.0 : LES SILENCES CORRIGÉS, ET UN GUIDE ILLUSTRÉ
+Les silences (journal du 2 décembre)
+- Au lancement, quand rien ne jouait : 28 secondes sans rien (17 s pour
+  écrire l'ouverture, 11 s pour la voix). Désormais un fond sonore
+  d'attente démarre tout de suite et s'efface avant le jingle d'ouverture.
+- L'ouverture était trop longue (49 s) : elle tient maintenant en trois
+  phrases (50 mots au plus) seul, ou 4 répliques (60 mots au plus) à deux,
+  quelle que soit la puissance de l'IA.
+- Avant le bilan de fin : un blanc pendant que les animateurs
+  l'écrivaient. Le bilan s'écrit maintenant pendant le dernier titre
+  (75 secondes avant sa fin) et compte ce dernier titre. S'il n'est pas
+  prêt à temps, le fond sonore d'attente comble le blanc. « Continuer
+  l'émission » ou « Prolonger » jettent le bilan préparé.
+
+Le guide (bouton « ? » en haut du panneau)
+- Neuf chapitres, un par écran : Premiers pas, Ambiance, Énergie et
+  durée, En cours, Animateurs, Émission, Son, Radio automatique, Clés et
+  sauvegarde. 19 pages en tout.
+- Chaque page montre l'écran, dessiné avec les vrais éléments du panneau,
+  avec des repères numérotés et leur légende. « Précédent » et
+  « Suivant » passent d'une page à l'autre ; « Essayer » ferme le guide
+  sur le bon onglet.
+- Les infobulles (le petit « i ») ont un lien « Voir dans le guide » qui
+  ouvre la page du réglage.
+- Au premier lancement, un accueil en trois étapes (passable). Tu le
+  verras une fois après la mise à jour. Pour le revoir : sommaire du
+  guide, ou Réglages › Général › À propos › « Revoir l'accueil ».
+- En français et en anglais, thème clair et sombre, panneau et pleine
+  page.
+- Tests : 19 nouveaux (tests/silences.test.js, tests/guide.test.js),
+  320 au total.
+
+2.58.1 : HABILLAGE ET ÉCOUTE RANGÉ
+- La carte « Habillage et écoute » (onglet Émission) est découpée en
+  blocs, avec les mêmes séparateurs que dans l'onglet Animateurs :
+  - Le ton : émotions des animateurs, bruitages de plateau, chant ;
+  - La voix : son de la voix, distance au micro, éloignement, et les
+    boutons pour les écouter ;
+  - Jingles et fond sonore : jingles, fond sonore, habillage sonore ;
+  - Toi : ton prénom, ta ville pour la météo ;
+  - Essayer : écouter une annonce, écouter un interlude.
+- Aucun réglage ne change : seulement le rangement.
+- Tests : 2 nouveaux (tests/habillage-blocs.test.js), 301 au total.
+
+2.58.0 : LES ANNONCES « AU CHOIX DE L'IA »
+Le constat
+- Les animateurs parlaient selon une règle fixe : à chaque titre, un
+  titre sur trois, ou seulement au changement d'ambiance. Tu voulais que
+  l'IA décide : deux titres de suite, puis une annonce, un titre, du
+  tchitchat…
+
+Le nouveau choix
+- Onglet Émission › Quand ils parlent › Fréquence des interventions :
+  « Au choix de l'IA ». Les trois choix d'avant restent.
+- Tous les six titres environ, l'IA écrit le conducteur des prochains
+  enchaînements : pour chacun, la parole ou la musique seule. Elle
+  connaît les titres qui arrivent (artiste, année, énergie), ce qui
+  vient de se passer et l'heure, et on lui demande de varier le rythme
+  comme une vraie radio.
+- Garde-fou (ton choix) : jamais plus de 4 titres d'affilée sans voix.
+  S'il le faut, Mood DJ fait parler les animateurs au 4ᵉ enchaînement
+  muet.
+- Restent placés par Mood DJ, et l'IA le sait : l'intro, les dédicaces,
+  les choix des animateurs, la réponse d'un jeu, un changement
+  d'ambiance, l'arrivée et le départ d'un invité.
+
+Liberté de l'IA (rangée dans la formule d'émission)
+- « Selon ma formule » (par défaut) : l'IA choisit seulement le moment.
+  Ce dont ils parlent suit « De quoi ils parlent », et les pauses suivent
+  « Interludes ».
+- « Carte blanche » : l'IA choisit aussi la forme (annonce sur le fondu
+  ou interlude) et le contenu (titres, anecdote, discussion, jeu,
+  bavardage). Son intention (« garder l'histoire de ce titre ») est
+  transmise à l'IA qui écrit l'intervention. La répartition et le
+  curseur Interludes ne servent plus, et le panneau le dit à côté.
+
+Si quelque chose manque
+- Le conducteur pas encore arrivé, ou l'IA qui ne répond pas : un titre
+  sur trois en attendant (nouvel essai au bout d'une minute).
+- Titre passé alors qu'une intervention était prévue : elle attend
+  l'enchaînement suivant, comme avant.
+- Sans IA pour écrire les textes : « Au choix de l'IA » se conduit
+  comme « Un titre sur trois ».
+- Le conducteur changé de « Selon ma formule » à « Carte blanche » en
+  cours d'émission : il est refait.
+
+Ailleurs
+- L'onglet En cours dit la prochaine intervention prévue par le
+  conducteur (« Prochaine intervention : une annonce dans 2 titres
+  (choix de l'IA) »).
+- Le journal technique note chaque « conducteur » (ce qui est prévu pour
+  chaque titre), « intervention placée par Mood DJ » avec sa raison
+  (garde-fou, dédicace…), et « Pas d'annonce : l'IA laisse la musique
+  enchaîner ».
+- Coût : une petite demande de texte en plus tous les six titres
+  environ. Si l'IA parle souvent, ça coûte comme « À chaque titre ».
+- Guide anglais mis à jour.
+
+Tests : 9 nouveaux (tests/annonces-ia.test.js, et un dans
+tests/infobulles.test.js), 299 au total.
+
+2.57.0 : L'IA INVENTE AUSSI LA FAÇON DE JOUER
+Le constat
+- Les animateurs tiraient leur façon de jouer dans trois listes fixes :
+  10 dynamiques de dialogue (complices, taquins, mauvaise foi…), les
+  variantes d'un sujet (« c'est arrivé aujourd'hui même ») et 12 façons
+  de revenir à la musique. Depuis la 2.52, l'IA pouvait inventer des
+  sujets et des familles, mais pas ça.
+
+Ce qu'elle invente maintenant
+- Une occasion sur douze (une dynamique à tirer, une variante, un
+  retour à la musique) est laissée à l'IA, une seule de chaque sorte
+  par émission. Elle invente, en évitant les exemples qu'on lui donne,
+  et le note sur une ligne cachée (« DYNAMIQUE NEUVE », « VARIANTE
+  NEUVE », « RETOUR NEUF »), jamais lue.
+- Mood DJ ne garde pas une création qui copie une entrée existante, qui
+  reprend un motif épuisé de l'émission, ou qui est trop courte ou trop
+  longue. Ni une que tu as retirée.
+- Elle n'est gardée que si l'intervention passe à l'antenne.
+- Pas de dynamique inventée en ton intime ou sobre (il y faut une
+  dynamique calme), ni en puissance économe, ni sans clé d'IA.
+
+Ton réglage
+- « Nouveaux thèmes par l'IA » devient « Nouvelles créations de l'IA »,
+  et vaut aussi pour la façon de jouer : Jamais (rien n'est inventé),
+  À valider (par défaut : la création attend ton accord avant de
+  resservir), Libre (gardée tout de suite).
+- Plafonds : 20 dynamiques, 30 variantes, 20 retours inventés au total.
+- Une création acceptée est tirée avec les listes de départ ; une
+  variante reste dans la famille de sujets où elle est née, et un
+  retour inventé à deux ne sert pas à un animateur seul.
+
+La carte « Créations de l'IA » (onglet Émission)
+- C'est l'ancienne carte « Familles de thèmes ». Les familles y sont
+  toujours, et une rubrique « Façon de jouer » s'ajoute : « Voir la
+  façon de jouer » montre les trois listes, le nombre d'entrées de
+  départ et celles de l'IA, chacune à accepter, modifier ou retirer
+  (retirer s'annule).
+- Les créations à valider apparaissent aussi dans « À valider ».
+- Le journal technique note « … inventée par l'IA, gardée » ou « pas
+  gardée » avec la raison, et « à inventer, mais rien rendu par l'IA ».
+  La ligne « dosage des fiches » dit « carte blanche » à la place de la
+  dynamique, de la variante ou du retour tiré.
+- Guide anglais mis à jour.
+
+Tests : 7 nouveaux (tests/creations-ia.test.js), 290 au total. Dans les
+tests, la part laissée au hasard est coupée par défaut, pour que les
+anciens tests restent stables.
+
+2.56.1 : ENTRÉE NE COUPE PLUS L'ÉMISSION
+Le constat (journal du 3 décembre)
+- En Mes J'aime avec une description, la description changée pendant
+  l'émission puis Entrée : une nouvelle émission démarrait. « The Jack »
+  coupé à 4 min 31 sur 5 min 52, nouvelle intro, nouveau premier titre.
+- Entrée et le bouton ✨ de « Décris ton ambiance » lançaient toujours
+  une nouvelle émission, même pendant une émission. Le bandeau « Mettre
+  à jour l'ambiance » (qui change sans couper) n'apparaissait qu'au
+  prochain rafraîchissement du panneau : facile à rater.
+
+Maintenant
+- Pendant une émission, Entrée et ✨ appliquent le changement comme
+  « Mettre à jour l'ambiance » : le titre en cours va au bout, les
+  titres déjà annoncés passent encore, puis les animateurs annoncent le
+  changement. L'IA relit la nouvelle description (nouvelle ligne
+  « Compris »).
+- Pareil pour Entrée dans « Consigne pour la radio » (avant : le bandeau
+  seulement).
+- Pendant une émission, le bouton ✨ s'appelle « Appliquer à l'émission
+  en cours ».
+- Le bandeau apparaît dès que tu quittes la case.
+- Sans émission en cours, Entrée et ✨ lancent comme avant. En sélection
+  fixe, la liste est prête d'avance : Entrée propose de relancer, sans
+  rien couper.
+- Pour repartir vraiment de zéro, le bouton de lancement habituel.
+
+Tests : 2 nouveaux (tests/consigne-auto.test.js), 283 au total.
+
+2.56.0 : LA RADIO AUTOMATIQUE SUIT TA CONSIGNE
+Le constat
+- En radio automatique, la case « Décris ton ambiance » disparaissait :
+  seul le format décidait. Impossible de demander « ce soir, que des
+  groupes bretons », « spécial ZZ Top » ou « pas de rap ».
+
+La case « Consigne pour la radio »
+- Dans la carte Radio automatique, entre l'interrupteur et la liberté
+  des animateurs. Exemples : « ce soir, que des groupes bretons »,
+  « spécial ZZ Top et AC/DC », « pas de rap », « parlez de la mer ».
+- Une case à part, et non la description du mode normal : une vieille
+  phrase restée dans la description ne détourne pas ta radio.
+- Elle demande une clé Claude ou Gemini (sans clé, la case n'apparaît
+  pas : le catalogue de secours ne sait pas la lire). 200 caractères au
+  plus. Une croix la vide. Le mémo est dans l'infobulle du titre.
+- Sans émission en cours, Entrée lance la radio.
+
+Ce qu'elle change
+- Elle a le dernier mot, comme la description depuis la 2.53 : ce
+  qu'elle précise (artistes, style, époque, pays, langue, ce qu'elle
+  exclut) passe devant le format, le sous-format et la liberté, qui ne
+  servent que pour ce qu'elle ne dit pas.
+- Le programmateur la reçoit en premier, et renvoie ce qu'il en a
+  compris. Cette lecture est gardée pour tous les blocs suivants, et
+  s'affiche sous la case et dans l'onglet En cours (« Compris : … »).
+- Les artistes qu'elle impose ne sont plus limités à un par bloc : ils
+  alternent, au-delà de leurs tubes. Même souvent zappés, ils ne sont
+  plus « à éviter ». « Et ce genre de groupes » ouvre à des artistes
+  proches (environ la moitié des titres pour eux).
+- Une consigne qui n'accepte que quelques artistes (« spécial ZZ Top et
+  AC/DC ») : plus d'envie de virage. Sinon, un virage reste dans la
+  consigne (« pas de rap » vaut aussi pendant le virage).
+- Les animateurs la connaissent : un ton demandé, tout le temps ; un
+  sujet, de temps en temps, sans en faire le sujet de chaque
+  intervention. À l'antenne, ils la présentent comme le fil de
+  l'émission ou la demande d'un auditeur, jamais comme une « consigne ».
+  Leurs coups de cœur restent dans les artistes imposés.
+- La liste noire reste prioritaire, même pour un artiste nommé.
+
+Ailleurs
+- Le nom de l'émission la montre : « Radio rock · soirée · « que des
+  groupes bretons » ». Le résumé de lancement dit « programmés par les
+  animateurs, selon ta consigne ».
+- Gardée avec une ambiance enregistrée, dans l'historique et dans les
+  émissions programmées.
+- Pendant une émission, une nouvelle consigne passe par le bandeau
+  « Mettre à jour l'ambiance » (« Nouvelle consigne pour la radio ») :
+  la musique continue, les titres déjà annoncés servent de sas, puis la
+  programmation repart avec la nouvelle consigne et sa nouvelle lecture.
+  En sélection fixe, il faut relancer.
+- Le journal technique note la consigne au lancement, et « consigne
+  comprise » (artistes imposés, autres artistes, style, époque).
+- Guide anglais mis à jour.
+
+Tests : 8 nouveaux (tests/consigne-auto.test.js, et un dans
+tests/infobulles.test.js), 281 au total.
+
+2.55.3 : « TERMINER L'ÉMISSION »
+Le constat
+- En continu, une émission ne s'arrête jamais d'elle-même : la « Durée
+  du cycle » règle la courbe d'énergie, qui recommence à chaque cycle,
+  pas la durée de l'émission. Et pour finir avec le bilan des
+  animateurs, il fallait une sélection fixe : ni « Arrêter » ni la
+  minuterie ne font de bilan.
+
+Le bouton
+- Onglet En cours, sous Passer / Pause / Arrêter : « Terminer
+  l'émission », en continu comme en sélection fixe. Le titre en cours va
+  au bout, puis les animateurs font le bilan de fin d'émission, et la
+  musique se met en pause, comme à la fin d'une sélection fixe.
+- Plus aucun titre n'est ajouté, et rien n'est annoncé pour la suite.
+  « À suivre » le dit (« Plus rien : l'émission se termine après ce
+  titre »), et la ligne du direct affiche « Dernier titre de
+  l'émission ».
+- Si l'annonce du titre suivant est déjà à l'antenne (voix sur le fondu,
+  fondu enchaîné en route), ce titre passe encore et c'est lui le
+  dernier : l'annonce n'est pas coupée en pleine phrase.
+- « Continuer l'émission » (ou « Annuler » dans le message) remet les
+  titres retirés, dans le même ordre, avec l'annonce déjà prête. En
+  sélection fixe, « Prolonger de 30 min » annule aussi la demande.
+- « Terminer l'émission » passe devant la minuterie « Fin du titre » si
+  les deux sont demandés : c'est lui qui veut le bilan.
+- Inchangé : « Arrêter » coupe tout de suite, la minuterie baisse le son
+  sans bilan. Le bilan demande toujours l'interrupteur « Bilan de fin
+  d'émission » (onglet Émission), une clé d'IA et au moins trois titres
+  écoutés ; sinon, la musique s'arrête simplement à la fin du titre (le
+  bouton le dit au survol).
+- Le journal technique note « fin de l'émission demandée » (dernier
+  titre, titres retirés, bilan ou non) et « l'émission continue ».
+
+Tests : 13 nouveaux (tests/terminer-emission.test.js), 273 au total. Un
+test du minutage des annonces qui échouait une fois sur quatre depuis la
+2.55.2 (une réplique à distance tirée au hasard demandait une voix de
+plus) est stabilisé.
+
+2.55.2 : LA DISTANCE AU MICRO, RÉPLIQUE PAR RÉPLIQUE
+La distance décidée avant d'écrire
+- Mood DJ décide maintenant, avant que l'IA écrive, qui bouge dans
+  l'intervention : un animateur qui arrive au micro en parlant, une
+  remarque lancée depuis l'autre bout du studio, un animateur qui
+  s'éloigne sur la dernière réplique. Le texte, la voix et le son
+  racontent le même déplacement.
+- Avant, l'arrivée au micro était tirée au hasard par le son seul, après
+  l'écriture : la voix « arrivait » sans que la phrase le dise. C'est
+  fini.
+- Fréquence : une intervention sur quatre en duo, une sur huit en solo,
+  jamais deux dans les 20 minutes. À l'ouverture de l'émission, celui
+  qui ouvre arrive au micro une fois sur quatre.
+- Invités et personnages : ils arrivent au micro en parlant, ou
+  repartent en s'éloignant, une fois sur deux, même pendant la pause.
+- En ton Sobre : aucune mise en scène.
+
+Ce que l'IA reçoit
+- Hors consigne, plus de réplique à distance de sa propre initiative
+  (seulement « près du micro » pour une confidence).
+- Avec la consigne « DISTANCE AU MICRO, CETTE FOIS » : qui bouge, et
+  comment l'écrire. Une arrivée se dit en marchant puis en s'installant
+  (« J'arrive, j'arrive… voilà ») ; une remarque de loin est courte, un
+  peu forte, et l'autre peut réagir (« Reviens au micro, on t'entend à
+  peine ! ») ; un départ est la dernière réplique, qui se termine en
+  partant.
+- Après l'écriture, Mood DJ garde une seule réplique à distance : celle
+  du plan (il la pose lui-même si l'IA l'a oubliée), et retire les
+  autres. Le ton de la réplique reste.
+
+La voix en morceaux
+- Dans un dialogue avec une réplique à distance, la voix est demandée en
+  morceaux (ce qui précède, la réplique, ce qui suit), en même temps,
+  puis assemblée avec un court silence entre deux (0,28 s, presque rien
+  quand la réplique suivante coupe la parole).
+- La page règle la distance de chaque morceau : seul celui qui bouge
+  s'éloigne. Le changement tombe dans le silence entre deux morceaux ;
+  une arrivée glisse du loin vers sa place pendant sa réplique, un départ
+  glisse vers le loin jusqu'à la fin de la sienne.
+- Si un morceau échoue, l'intervention est redemandée d'un seul tenant,
+  comme avant.
+- Coût : une ou deux demandes de voix Gemini en plus, pour ces
+  interventions-là seulement. La durée de voix reste la même.
+- Le journal technique note « distance au micro prévue », le nombre de
+  morceaux (« 3 morceaux ») et la place de chacun sur la ligne playVoice.
+
+Tests : 7 nouveaux (tests/distance-repliques.test.js, et la page dans
+voix-son.test.js), 260 au total. Un test des familles de thèmes qui
+échouait une fois sur quinze (le format « tu préfères ») est stabilisé.
+
+2.55.1 : LES INFOBULLES S'AFFICHENT ENFIN
+- Premier essai de Luc : au survol de l'icône « i », le curseur « ? »
+  apparaissait, mais pas le texte.
+- La bulle s'ouvrait bien, mais sous le panneau : le panneau est réglé
+  pour passer au-dessus de YouTube Music (niveau 2 147 482 999), la
+  bulle l'était au niveau 10. Elle passe maintenant au-dessus du
+  panneau, du bouton rond et des messages.
+- Un test vérifie désormais cet ordre d'affichage.
+
+2.55.0 : UN PANNEAU PLUS LÉGER (INFOBULLES), ET LA DESCRIPTION PASSE DEVANT
+Les infobulles
+- Les explications ne s'affichent plus sous chaque réglage. Une petite
+  icône « i » à côté du titre du réglage les montre dans une bulle : au
+  survol de la souris, au clavier (Tab), ou au clic (le clic la garde
+  ouverte ; Échap ou un clic ailleurs la ferme).
+- Près d'une centaine d'explications sont concernées, dans tous les
+  onglets, et les descriptions des interrupteurs aussi. Plusieurs
+  explications d'un même réglage partagent la même icône (par exemple le
+  mémo de « Décris ton ambiance » et le modèle qui la lit).
+- Restent affichés : ce qui change pendant l'émission (« Compris : … »,
+  la programmation, le journal de l'animateur, les compteurs), les
+  avertissements (clé manquante, voix Gemini nécessaires…), les listes
+  et les nombres (titres au catalogue de chaque style).
+- Une explication qui suit un curseur (liberté, invités, fondu…) reste à
+  jour dans la bulle.
+- En anglais, la bulle montre la traduction.
+- Une seule bulle pour tout le panneau, placée pour ne pas sortir du
+  panneau (au-dessus de l'icône quand il n'y a plus de place dessous).
+
+La description passe devant Mes J'aime et Similaires (choix de Luc)
+- Le constat (journal du 2 décembre, 20 h 23) : source Mes J'aime, et
+  « est-ce que tu peux me faire une émission spécial zztop et acdc ? »
+  restée dans la case. La musique suivait tes J'aime (Falls, du rock
+  japonais), mais les animateurs lisaient la description : « ce soir
+  c'est spécial ZZ Top et AC/DC ! », puis AC/DC pour aller courir.
+- Maintenant, une description remplie l'emporte : l'émission la suit,
+  même avec Mes J'aime ou Similaires (seule la radio automatique garde
+  son format). Un message le dit au lancement, et la case affiche « Ta
+  description passe devant « Mes J'aime » ».
+- Une petite croix dans la case la vide d'un clic.
+- Sans clé d'IA, la description n'est reprise nulle part : ni par la
+  musique, ni par les animateurs, ni dans les libellés.
+
+Correctifs vus dans le journal du 2 décembre
+- Fondu enchaîné : trois titres de ZZ Top d'affilée interdits hors de
+  YouTube Music (erreur 150) avaient coupé le fondu enchaîné pour une
+  demi-heure. Les erreurs 150 et 101 ne comptent plus comme une panne du
+  second lecteur : seul ce titre passe en fondu habituel (le journal note
+  « ce_titre_seulement »).
+- Last.fm : depuis le 1er décembre au soir, toutes les demandes étaient
+  refusées (« Pro Required », 24 fois en deux soirées) : Last.fm
+  demande maintenant un abonnement Pro au propriétaire de la clé. Au
+  premier refus, Mood DJ ne le sollicite plus pendant 24 heures, et le
+  dit sous la clé (Réglages › Clés API). Une nouvelle clé, ou un test
+  réussi, lève la pause. Les anecdotes gardent leurs autres sources
+  (Deezer, Wikipédia, Discogs, MusicBrainz).
+
+Tests : 8 nouveaux (tests/infobulles.test.js, et des ajouts dans
+description.test.js et journal-2811.test.js), 252 au total.
+
+2.54.3 : PLUS LOIN, ET L'ÉLOIGNEMENT AU CHOIX
+- Retour de Luc : la voix de loin ne sonnait pas assez loin.
+- Ce qui l'en empêchait surtout : la compression de la voix (Radio,
+  Radio FM, Transistor) remontait une voix lointaine presque au niveau
+  d'une voix proche. Le niveau de la distance est maintenant appliqué
+  APRÈS la compression : une voix de loin reste moins forte.
+- Nouveau : le coupe-haut de l'air (une voix lointaine perd ses aigus,
+  comme à l'oreille).
+- Nouveau réglage « Éloignement » (sous « Distance au micro ») :
+  - Un peu : celui de la 2.54.1, à deux mètres, de l'autre côté de la
+    console (graves −8 dB, aigus −7 dB, niveau 85 %) ;
+  - Fond du studio (par défaut), à cinq mètres : graves −12 dB, aigus
+    −10 dB, coupe-haut à 5 500 Hz, niveau 62 % ;
+  - Couloir, porte ouverte, une dizaine de mètres : graves −16 dB, aigus
+    −14 dB, coupe-haut à 3 200 Hz, niveau 45 %.
+- La pièce ajoutée par la page reste discrète (de 0,16 à 0,24) : la voix
+  Gemini fait la sienne, et l'écho était le défaut de la 2.54.0.
+- La voix Gemini reçoit aussi l'endroit : « about five metres away, at
+  the far end of the studio, well off-mic », ou « out in the corridor,
+  through the open studio door… ». Pareil pour l'arrivée et la sortie.
+- Le journal technique note l'éloignement avec la distance (« loin 2 »,
+  « entree 3 »…) sur la réponse de playVoice.
+
+2.54.2 : LA DISTANCE DITE EN VOCABULAIRE DE PRISE DE SON
+- Les consignes données à la voix Gemini reprennent les termes proposés
+  par Luc :
+  - près : close-miked, intimate and dry (graves de proximité, souffle) ;
+  - de loin : distant, far-field, roomy and wet ; off-axis and slightly
+    muffled ; thinner, loses low end, less presence ; natural room
+    ambience, some room reverb ;
+  - en arrivant : de distant, far-field, roomy, off-axis vers
+    close-miked, present and dry ;
+  - en partant (nouveau) : de close-miked, intimate and dry vers
+    distant, far-field, roomy and wet, fading off-mic, receding into the
+    distance.
+- La pièce de loin vient maintenant de la voix Gemini : la page garde la
+  petite résonance de la 2.54.1, pour ne pas doubler l'écho.
+- Nouveau : {walking away from the mic}. L'IA peut faire s'éloigner un
+  animateur qui finit sa phrase (seulement sur la dernière réplique) ; la
+  page fait alors partir la fin de l'intervention vers le loin, sur les
+  deux dernières secondes et demie.
+- « Écouter les distances » ajoute « en partant » : cinq voix Gemini.
+
+2.54.1 : MOINS D'ÉCHO DE LOIN
+- Premier essai de Luc : trop d'écho dans la version « de loin ».
+- La pièce entendue de loin passe de 0,5 à 0,16, et la voix directe de
+  0,5 à 0,62 : la distance vient surtout du timbre (graves −8 dB, aigus
+  −7 dB) et d'une voix en retrait, plus de la résonance.
+- La résonance elle-même est plus courte et s'éteint plus vite (un quart
+  de seconde au lieu d'une demi-seconde) : un studio traité, pas une
+  salle.
+- La consigne donnée à la voix Gemini pour une réplique de loin ou une
+  arrivée ne parle plus d'une voix « qui résonne » : elle demande un
+  studio sans écho ni réverbération (la voix ajoutait son propre écho à
+  celui de la page).
+- L'arrivée au micro part de ce nouveau « loin ».
+
+2.54.0 : LE SON DE LA VOIX ET LA DISTANCE AU MICRO
+Dans Émission › Habillage et écoute, sous les émotions des animateurs
+(voix Gemini). Le traitement est fait par ton navigateur, sans appel à
+l'IA.
+
+Son de la voix
+- Naturel : la voix telle que Gemini la rend, sans traitement.
+- Radio (par défaut) : le traitement d'avant, inchangé (graves coupés
+  sous 90 Hz, un peu de chaleur et de présence, compression douce).
+- Radio FM : le grain d'une grande radio. Graves de proximité, médiums
+  creusés vers 350 Hz, présence vers 3 kHz, brillance au-dessus de
+  9,5 kHz, compression serrée (6 pour 1), légère saturation, limiteur.
+- Transistor : un vieux poste. Bande étroite (380 à 3 400 Hz), présence
+  nasale, saturation plus forte, un peu de souffle pendant la voix.
+- « Écouter ce son » fait dire une phrase à l'animateur avec ce son.
+
+Distance au micro (Variable par défaut, ou Toujours à sa place)
+- Par la voix Gemini, réplique par réplique : l'IA qui écrit les textes
+  peut, de temps en temps, placer une réplique {close to the mic}
+  (une confidence), {away from the mic} (une remarque lancée depuis la
+  console, en se retournant) ou {coming up to the mic} (quelqu'un qui
+  arrive en parlant). Mood DJ la traduit en consigne claire pour la voix
+  (« à deux mètres du micro, tourné, la voix plus lointaine… »). Gemini
+  la joue plus ou moins bien : c'est à écouter.
+- Par le son, pour toute l'intervention :
+  - près du micro (graves de proximité, voix pleine) la nuit (22 h à
+    6 h, six fois sur dix), au coucher, en détente, en méditation, ou en
+    ton intime ;
+  - de loin (moins de graves et d'aigus, la pièce entendue, la voix en
+    retrait) ;
+  - en arrivant : la voix part de loin et rejoint sa place en deux
+    secondes environ. Quand la première réplique de l'IA est une
+    arrivée, ou de temps en temps (au plus une fois toutes les
+    45 minutes, six chances sur cent par interlude ou annonce).
+- Limite : en duo, Gemini renvoie un seul fichier pour les deux voix.
+  Le son s'applique donc à toute l'intervention, pas à une réplique ni à
+  un seul animateur ; la distance d'une réplique passe par la voix.
+- « Écouter les distances » : près, à sa place, de loin, puis en
+  arrivant (quatre voix Gemini à la suite, le son choisi appliqué).
+- Le journal technique note le son et la distance de chaque voix (ligne
+  playVoice) ; la ligne de l'annonce ajoute « micro près », « micro de
+  loin » ou « micro en arrivant ».
+
+Tests : 5 nouveaux (tests/voix-son.test.js), 244 au total.
+
+2.53.0 : « DÉCRIS TON AMBIANCE » A LE DERNIER MOT
+Le constat (journal du 2 décembre, 19 h 02)
+- Demande : « émission spéciale ZZ Top et AC/DC ». Résultat : ZZ Top,
+  Blackberry Smoke, ZZ Top, Gary Clark Jr, Brothers Osborne, Gov't Mule.
+  Pas un AC/DC.
+- Les réglages restés de la session précédente l'emportaient : source
+  Découverte (au moins 70 % d'artistes que tu n'écoutes pas, pas de tubes,
+  tes J'aime écartés : AC/DC en fait partie), style country, années 2000 à
+  aujourd'hui. S'y ajoutaient deux règles fixes : deux morceaux au plus
+  par artiste côté IA, et l'espacement des passages d'un même artiste
+  côté Mood DJ. La description n'était qu'une ligne parmi d'autres.
+
+La description d'abord, les réglages en complément
+- L'IA lit d'abord ta description : ce qu'elle précise (artistes, style,
+  époque, énergie, ambiance) passe devant les réglages du panneau, qui ne
+  servent que pour ce qu'elle ne dit pas. « Soirée tranquille entre amis »
+  garde ton style et ton époque ; « spécial ZZ Top et AC/DC » met de côté
+  la country et les années 2000.
+- Avec une description, l'époque « Actuel » ne force plus les nouveautés.
+- Avec Mes J'aime ou Similaires, la description n'est toujours pas
+  utilisée : le mémo sous la case le dit.
+
+Les artistes que tu nommes
+- « Spécial ZZ Top et AC/DC », « que du Queen » : uniquement eux, sans
+  limite de morceaux, en alternant entre eux et au-delà de leurs tubes.
+- Ils fixent aussi le style et l'époque : toute leur carrière, sauf si
+  la description dit autre chose (« ZZ Top des années 80 »). Le style et
+  l'époque du panneau ne comptent plus ; le moment et l'énergie, si.
+- Pour ouvrir : « ZZ Top, AC/DC et ce genre de groupes », « dans l'esprit
+  de … » : environ la moitié des morceaux pour des artistes proches.
+- Côté Mood DJ, ces artistes échappent à l'espacement (seulement jamais
+  deux fois de suite, avec une légère préférence pour l'alternance), aux
+  zaps passés (ni « à éviter » pour l'IA, ni pénalité dans le choix) et au
+  filtre de Découverte (tes J'aime de ces artistes peuvent passer).
+- Avec Découverte : leurs faces B, albums moins connus, morceaux rares,
+  au lieu d'autres artistes. La liste des artistes que tu écoutes déjà
+  n'est plus envoyée dans ce cas.
+- La liste noire reste au-dessus de tout, même pour un artiste nommé.
+
+Ce que l'IA a compris
+- Avec les titres, l'IA renvoie sa lecture de la description : les
+  artistes imposés, si d'autres sont acceptés, le style, l'époque, et un
+  résumé (« ZZ Top + AC/DC · rock · toutes époques »). Mood DJ la garde
+  pour toute l'émission (les recharges repartent avec elle) et l'oublie
+  quand tu changes d'ambiance.
+- Une ligne « Compris : … » l'affiche sous la case (tant qu'elle n'a pas
+  changé) et dans l'onglet En cours. Le journal technique la note
+  (« description comprise »).
+- Les animateurs la reçoivent : « Cadre musical de l'émission, tel que
+  compris de la description ».
+- Leurs coups de cœur restent dans le cadre : un titre de l'un des
+  artistes imposés (ou d'un proche si c'est ouvert). Avec une description,
+  les styles du panneau ne leur sont plus imposés. Un choix hors des
+  artistes d'une émission spéciale est écarté.
+
+Le mémo sous « Décris ton ambiance »
+- Trois lignes : la description a le dernier mot ; « spécial ZZ Top et
+  AC/DC » = uniquement eux, « et ce genre de groupes » pour ouvrir ; avec
+  Découverte, leurs faces B, la liste noire reste prioritaire.
+
+Correctif (familles de thèmes, 2.52)
+- Une intervention gardait au plus quatre familles, en commençant par
+  celles du sujet tiré et de ses cases : une famille que l'IA disait avoir
+  abordée pouvait être coupée, et n'était donc pas mise au repos. La
+  limite passe à six. (Repéré par un test qui échouait une fois sur
+  vingt-cinq, selon le sujet tiré.)
+
+Tests : 5 nouveaux (tests/description.test.js), 239 au total.
+
+2.52.1 : LES MOTIFS QUE L'IA INVENTE NE REVIENNENT PLUS TOUTE LA SOIRÉE
+Le constat (journal du 1er décembre, 2.51, 74 interventions de 15 h à 22 h)
+- Ce qui revenait, ce n'étaient pas les sujets tirés par Mood DJ, mais des
+  objets inventés par l'IA, replacés partout : le sifflet disparu derrière
+  la console (7 interventions), l'arbitre imaginaire du tableau de bord
+  (6), la pendule du camion en avance (5), Anna (5), le vieux bonbon
+  « Monsieur Rangement » (3), les lunettes oubliées sur l'arbitre (3).
+- Le circuit : un sujet (« la pendule du studio, toujours un peu en
+  avance ») fait naître un objet ; l'IA l'enregistre comme événement de
+  l'univers (9 lignes de ce genre dans la soirée) ; ces événements lui
+  reviennent à chaque allusion à l'univers, et elle les replace jusque
+  dans un « tu préfères », une question aux auditeurs ou une ouverture.
+- Le même dilemme sous deux formes (« un dragon de la taille d'un chat »,
+  « un chat de la taille d'un dragon ») : 4 fois. « Match nul » ou
+  « personne ne gagne » : 3 fois. « Promesse tenue » à chacun des 3
+  virages de la radio automatique.
+- La 2.52 couvrait une partie (l'univers au compte-gouttes, les familles
+  au repos), mais une heure de repos ne suffit pas pour un objet qui
+  revient toutes les 30 minutes à 2 heures, et le classement rangeait le
+  sifflet dans « Chanter » et les lunettes dans « Clichés ».
+
+Les motifs
+- La ligne cachée CARNET se termine aussi par « | motifs : » : les choses
+  concrètes utilisées et qui pourraient revenir (un objet, un personnage,
+  un surnom, un gag ; « pendule du camion », « arbitre imaginaire »).
+  Les prénoms des animateurs et les mots trop courants (le studio, le
+  camion, l'émission…) n'en font pas.
+- Un motif passé à l'antenne est épuisé jusqu'à la fin de l'émission
+  (dans l'émission suivante, il peut revenir une fois, comme un clin
+  d'œil). Celui d'une intervention préparée et pas encore dite compte
+  déjà, dix minutes.
+- L'IA reçoit la liste des motifs épuisés : « n'y fais plus allusion, ni
+  en passant, ni transformés, ni comme clin d'œil ».
+- Mood DJ vérifie lui-même, sur les mots, sans appel d'IA : si le mot
+  d'un motif épuisé revient dans le texte (« pendules », « l'ARBITRE »),
+  une réécriture est demandée, s'il reste vingt secondes avant l'antenne.
+  Les mots du titre, de l'artiste et des prénoms ne comptent pas. Toujours
+  une seule réécriture en tout : d'abord pour une redite, puis pour un
+  motif, puis pour un thème au repos.
+- Plus rien ne le ramène : ni un sujet imposé, ni une valeur de case, ni
+  un élément de l'univers, ni un événement de l'univers renvoyé à l'IA, ni
+  un détail des fiches ou un souvenir, ni le running gag, ni le sujet
+  laissé en suspens, ni une variante (« avec un arbitre imaginaire »).
+- Historique › « Ce qui a été dit » : chaque ligne finit par ses motifs.
+
+Les jumeaux
+- Un sujet ou une moitié de dilemme trop proche d'un sujet déjà tiré dans
+  l'émission ne sort plus (le dragon de la taille d'un chat, puis le chat
+  de la taille d'un dragon).
+
+Les fins et les virages
+- Une fin sans vainqueur (la variante « personne ne gagne », la dynamique
+  « un vrai petit désaccord que personne ne gagne ») : une fois par
+  émission.
+- Un virage de la radio automatique arrive chaque fois d'une autre façon
+  (six en duo, quatre en solo, tirées sans reprise dans l'émission) :
+  celui qui l'avait voulu savoure, l'autre fait mine d'avoir oublié, ils y
+  glissent sans tambour, l'un doute et l'autre le pousse… L'IA ne doit
+  plus dire « promesse tenue ».
+
+Le classement
+- Le sifflet est un objet du studio (plus « Chanter » ; siffler et le
+  sifflement, si), les lunettes un vêtement (plus « Clichés », sauf les
+  lunettes d'une époque), le bonbon se mange.
+
+Le journal technique
+- « themes » : les motifs épuisés de chaque intervention, et la
+  réécriture demandée pour un motif revenu.
+
+Vérifications
+- Le journal du 1er décembre rejoué : 14 des 68 textes reprenaient un
+  motif déjà utilisé dans l'émission (l'arbitre 5 fois, la pendule 3, les
+  lunettes 3, le dragon 3, le sifflet 2, le bonbon 2, Anna 2) : chacun
+  aurait été réécrit, en plus de tout ce qui ne les ramène plus en amont.
+- Le tirage plus rapide : comparer chaque sujet à ceux de l'émission ne
+  ralentit pas une longue émission (la simulation de 4 000 interventions
+  tourne en trois secondes).
+- 8 nouveaux tests (234 en tout) : le mot d'un motif, les motifs épuisés,
+  les consignes, la réécriture à l'antenne, les tirages, les jumeaux, les
+  fins et les virages, le classement, l'historique.
+- Non vérifié : avec une vraie IA, dans Chrome, sur YouTube Music.
+
+
+2.52.0 : LES FAMILLES DE THÈMES, POUR QUE LES ANIMATEURS NE TOURNENT PLUS EN ROND
+Le constat
+- Les animateurs revenaient sur les mêmes sujets, même de façon indirecte :
+  une autre tournure, mais le même sens. Mood DJ empêchait bien de redire
+  la même phrase (contrôle après écriture) et de reprendre le même sujet
+  imposé, mais il comparait des libellés : « thé ou café », « la bouilloire
+  ou la cafetière du studio », « un café toujours trop chaud » et le
+  compteur de cafés du running gag étaient pour lui quatre sujets, et pour
+  l'oreille la même conversation.
+- L'univers de la station partait en entier avec « glisse une référence »
+  (jusqu'à six bavardages sur dix) : l'IA reprenait les mêmes
+  éléments. Les souvenirs des animateurs partaient à chaque intervention
+  avec « une allusion de temps en temps » : les mêmes revenaient.
+- Le contrôle après écriture compare des mots : une reformulation passait.
+
+Les familles de thèmes
+- 39 familles : la vie de tous les jours (boissons chaudes, manger, sommeil,
+  corvées, objets perdus, écrans, météo, trajets, vêtements, famille,
+  achats, petites histoires du quotidien), eux-mêmes (enfance, métiers,
+  manies, habitudes, sport, films et livres, animaux, imaginaire),
+  loisirs, voyages, sorties et grands événements sportifs, le duo et les
+  auditeurs, la station (matériel, le studio comme lieu, les personnages,
+  l'intrigue, les légendes) et la musique (chanter, danser, jouer d'un
+  instrument, façons d'écouter, souvenirs musicaux, goûts, le métier
+  d'animateur, clichés d'époque).
+- Chaque sujet imposé (600), chaque valeur de case, chaque élément de
+  l'univers, chaque détail des fiches et chaque souvenir a une ou deux
+  familles. Un sujet qui ne parle de rien de précis (« ni oui ni non,
+  pendant trois répliques ») n'en a pas.
+- Une famille qui vient de passer à l'antenne se repose une heure, quelle
+  que soit l'émission ou l'équipe ; les personnages, l'intrigue et les
+  légendes de la station, toute l'émission. Une intervention préparée et
+  pas encore dite compte déjà, dix minutes.
+- Pendant le repos : aucun sujet de cette famille n'est tiré (un format ou
+  un angle dont tous les sujets se reposent laisse la place aux autres),
+  aucune valeur de case (« le bulletin de santé de la cafetière » après un
+  café), aucun élément de l'univers, aucun détail des fiches, et le
+  running gag attend. Si tout se repose, un sujet sort quand même.
+- L'IA reçoit la liste des familles (dans la partie fixe des consignes,
+  gardée en cache) et, à chaque intervention, celles qui se reposent :
+  « n'y va pas, même par un détour, un souvenir, un objet ou une
+  allusion ».
+
+Le carnet dit les familles, et Mood DJ vérifie
+- La ligne cachée CARNET se termine par « | thèmes : » et les familles
+  abordées (ou « aucun » pour une histoire sur un artiste). Si l'IA est
+  revenue d'elle-même sur une famille au repos, et qu'il reste vingt
+  secondes avant l'antenne, une réécriture est demandée (une seule en tout,
+  comme pour les redites).
+- Le journal d'antenne garde, pour chaque intervention, ses familles, le
+  sujet imposé et l'élément de l'univers. Des émissions passées, l'IA
+  reçoit aussi ce qui a été dit dans les mêmes familles.
+- Historique › « Ce qui a été dit » : chaque ligne finit par ses thèmes.
+
+L'univers et les souvenirs au compte-gouttes
+- L'univers est découpé en éléments (le studio, les personnages, une
+  légende, leur histoire, l'intrigue…). Mood DJ en tire un seul, pas
+  encore utilisé dans l'émission, dont les familles ne se reposent pas, le
+  moins entendu ces 30 derniers jours. Le reste est envoyé pour la
+  cohérence seulement. L'intrigue n'avance qu'une fois par émission. Si
+  aucun élément n'est permis, pas d'allusion cette fois.
+- Les souvenirs des animateurs sont envoyés pour qu'ils ne se contredisent
+  pas, plus pour y faire allusion : un souvenir ressort quand le dosage des
+  fiches le propose comme détail de l'intervention. Un nouveau souvenir
+  est retenu avec ses familles (données par l'IA, sinon ses mots).
+
+97 nouveaux sujets de papotage
+- La famille et les proches, les achats et les courses, les petites
+  histoires du quotidien (« reconnu au supermarché par une auditrice, à la
+  voix »), les voyages faits, à venir ou rêvés, les sorties et rencontres
+  culturelles, les grands événements sportifs, les loisirs ; et un sujet
+  entre eux (« le loisir de l'autre qu'on ne comprend pas du tout »).
+- Six cases de plus : un proche, un achat, un lieu, une destination, un
+  événement sportif, un loisir.
+- Les grands événements sportifs sont toujours un souvenir ou une habitude
+  des animateurs : jamais un score ni un résultat du jour, que l'IA ne
+  connaît pas, et aucun fait inventé sur une équipe ou un sportif réels.
+- Les rencontres se font avec des musiciens anonymes ou inventés (musicien
+  de rue, groupe du bal, musicien du coin) : la règle « jamais de faux
+  souvenir avec un vrai artiste » tient toujours.
+
+Carte blanche : l'IA invente
+- Environ une intervention sur dix qui a un sujet imposé (bavardage, tous
+  formats, et discussions autour de la musique) le laisse à l'IA : elle
+  l'invente, sur un terrain neuf, et le rend sur la ligne cachée
+  « SUJET : ». Une case sur sept, de temps en temps, lui est laissée aussi
+  (« CASE destination : la Patagonie »).
+- Si aucune famille ne convient, elle peut en proposer une
+  (« FAMILLE NEUVE : »). Une famille déjà couverte par les mots d'une
+  autre (« Le café du matin ») n'est pas créée : le sujet rejoint
+  « Boissons chaudes ». Une famille que tu as retirée n'est jamais recréée.
+- Nouveau réglage, Émission › Familles de thèmes › « Nouveaux thèmes par
+  l'IA » : Jamais (la carte blanche reste, rien n'est gardé), À valider
+  (par défaut : les sujets et les valeurs sont gardés tout de suite, une
+  nouvelle famille attend ton accord), Libre (tout est gardé).
+- Plafonds : une famille, trois sujets et trois valeurs par émission ;
+  20 familles, 300 sujets (les moins utilisés laissent leur place) et 30
+  valeurs par case en tout. Un sujet ou une valeur qui existe déjà, même
+  écrit un peu autrement, n'est pas ajouté.
+- Tout est gardé seulement quand l'intervention passe à l'antenne, et part
+  dans la sauvegarde.
+
+La carte « Familles de thèmes » (onglet Émission)
+- Le réglage, un résumé, les familles à valider (Accepter, Renommer,
+  Fusionner, Retirer), puis « Voir les familles » : par groupe, chaque
+  famille, si elle se repose en ce moment, ses passages des 30 derniers
+  jours ; dépliée, ses sujets. Les sujets et les valeurs inventés par l'IA
+  se retirent un par un. Retirer ou fusionner s'annule pendant quelques
+  secondes. Une famille renommée ou fusionnée garde son ancien nom pour
+  l'IA.
+
+Le journal technique
+- « themes » : les familles de chaque intervention (sujet, univers, au
+  repos), une réécriture pour un thème au repos, ce que l'IA a créé ou ce
+  qui a été refusé (déjà couvert, déjà retiré, déjà dans la liste).
+
+Vérifications
+- Simulation de 40 émissions de deux heures (bavardage et discussions,
+  équipe Jeff & Laeti) : une intervention sur quatre environ retombait sur
+  une famille déjà entendue dans l'heure (26 à 29 %) ; avec la 2.52, 0 à
+  2 sur 1 200. La part de bavardage et de discussions ne bouge pas.
+- 12 nouveaux tests (226 en tout) : les familles et leur classement, le
+  repos, le tirage (sujets, cases, formats, angles), l'univers élément par
+  élément, les fiches et le running gag, les consignes envoyées à l'IA,
+  la réécriture pour un thème au repos, la carte blanche et ses plafonds,
+  les cases laissées à l'IA, accepter, renommer, fusionner et retirer,
+  l'écran. Trois tests existants mis à jour (nombres de sujets, lignes
+  cachées).
+- Non vérifié : avec une vraie IA (Claude ou Gemini), dans Chrome, sur
+  YouTube Music. Le classement des familles est fait sur les mots : l'IA
+  peut nommer une famille autrement que Mood DJ ne l'aurait fait.
+
 
 2.51.0 : CHANGER D'AMBIANCE SANS COUPER LA MUSIQUE
 Le constat

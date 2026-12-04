@@ -225,16 +225,18 @@ test('programme : la part des interventions qui deviennent une conversation suit
   assert.equal(p.run('__n'), 0);
 });
 
-test('bavardage : 261 sujets sans doublon en six formats, rien « entre eux » pour un animateur seul, jamais deux fois le même format de suite', () => {
+test('bavardage : 358 sujets sans doublon en six formats, rien « entre eux » pour un animateur seul, jamais deux fois le même format de suite', () => {
   const p = loadPanel();
   const duo = [...p.run('CHAT_DUO')];
   const solo = [...p.run('CHAT_SOLO')];
   const pools = JSON.parse(JSON.stringify(p.run('CHAT_POOL')));
   const all = duo.concat(...Object.values(pools));
-  assert.equal(duo.length, 146);
-  assert.equal(solo.length, 126);
-  assert.equal(all.length, 261);
-  assert.equal(new Set(all).size, 261);
+  // 2.52 : sept familles de papotage de plus (la famille, les achats, les petites histoires, les voyages, les sorties, les
+  // grands événements sportifs, les loisirs) et un sujet « entre eux » : 97 sujets.
+  assert.equal(duo.length, 243);
+  assert.equal(solo.length, 222);
+  assert.equal(all.length, 358);
+  assert.equal(new Set(all).size, 358);
   assert.deepEqual([...p.run('CHAT_FORMATS.map((f) => f.id)')], ['papotage', 'dilemme', 'minijeu', 'rubrique', 'nouvelles', 'auditeurs']);
   const between = [...p.run('CHAT_TOPICS.entreEux')];
   assert.ok(between.every((x) => !solo.includes(x)));
@@ -309,7 +311,8 @@ test('cases à remplir et variantes : chaque case a sa liste, deux cases identiq
   const slots = JSON.parse(JSON.stringify(p.run('TOPIC_SLOTS')));
   const used = new Set(all.join(' ').match(/\{[a-z_]+\}/g).map((x) => x.slice(1, -1)));
   for (const k of used) assert.ok(Array.isArray(slots[k]) && slots[k].length >= 3, 'case sans liste : ' + k);
-  assert.equal(all.filter((x) => x.includes('{')).length, 26);
+  // 26 sujets à cases, et 8 de plus en 2.52 (un proche, un achat, un lieu, une destination, un événement, un loisir).
+  assert.equal(all.filter((x) => x.includes('{')).length, 34);
   // Tous les sujets, une fois remplis, n'ont plus d'accolade ; « pour X ou pour Y » ne tire jamais deux fois le même mot.
   p.run("var __v = { variety: { angles: [] } };");
   for (const x of all) assert.doesNotMatch(p.run('fillSlots(__v, ' + JSON.stringify(x) + ')'), /[{}]/, x);

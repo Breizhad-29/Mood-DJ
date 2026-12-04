@@ -133,7 +133,8 @@ async function remote(lang) {
 // le fait chrome.tabs.sendMessage) et le libellé français de plainLabel(), celui qui est enregistré et dit à l'antenne.
 function tab(lang) {
   const p = loadPanel();
-  p.run(`settings.uiLang = '${lang}';
+  // 2.55 : la description n'est reprise (libellés compris) qu'avec une clé d'IA.
+  p.run(`settings.uiLang = '${lang}'; hasKey = true;
     customStyles = [{ id: 'u-soiree', label: 'Soirée', subs: [['fete', 'Fête']], kit: 'pop', tracks: [] }];
     applyStyleSet();
     var __ambiance = (x) => {

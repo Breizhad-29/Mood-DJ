@@ -102,7 +102,8 @@ var MDJ_CORE = (function () {
   const CYCLES = [['auto', 'Auto'], ['15', '15 min'], ['30', '30 min'], ['60', '1 h'], ['120', '2 h'], ['180', '3 h']];
   const TIMERS = [['off', 'Désactivée'], ['15', '15 min'], ['30', '30 min'], ['60', '1 h'], ['end', 'Fin du titre']];
   const MODELS = [['claude-sonnet-5-5', 'Claude Sonnet 5.5 · recommandé'], ['claude-opus-5-5', 'Claude Opus 5.5 · le plus vivant, plus cher'], ['claude-haiku-5-5', 'Claude Haiku 5.5 · le plus économique']];
-  const FREQS = [['third', 'Un titre sur trois'], ['every', 'À chaque titre'], ['change', "Seulement quand l'ambiance change"]];
+  // 2.58 : « Au choix de l'IA » : elle écrit le conducteur (quand parler, et en carte blanche quoi et comment).
+  const FREQS = [['third', 'Un titre sur trois'], ['every', 'À chaque titre'], ['change', "Seulement quand l'ambiance change"], ['ia', 'Au choix de l’IA']];
 
   const PRESETS = {
     rock: [2, 0, 2], 'rock/hard': [4, -1, 3], 'rock/soft': [1, 0, 1], 'rock/sudiste': [2, 1, 2],
@@ -398,7 +399,8 @@ var MDJ_CORE = (function () {
   }
 
   // ------------------------------------------------------- choix des titres
-  // ctx : { target, used:Set, failed:Set, artistDist:{artiste: titres d'écart}, lastArtists:[], skips:{}, recent:Set, sel, rnd }
+  // ctx : { target, used:Set, failed:Set, artistDist:{artiste: titres d'écart}, lastArtists:[], skips:{}, recent:Set, sel, rnd,
+  //         focus:Set (2.53, artistes imposés par la description) }
   function scoreTrack(t, ctx) {
     const sel = ctx.sel || {};
     let s = Math.abs(t.energy - ctx.target) * 2;
@@ -427,12 +429,15 @@ var MDJ_CORE = (function () {
     }
     if ((mo === 'coucher' || mo === 'detente') && t.energy >= 4) s += 2;
     const ak = artistKey(t.artist);
+    // 2.53 : artiste imposé par la description (« spécial ZZ Top et AC/DC ») : il peut revenir souvent. Seul
+    // un passage juste avant compte vraiment ; un léger écart fait alterner les artistes imposés entre eux.
+    const imposed = !!(ctx.focus && ctx.focus.size && artistIn(ctx.focus, t.artist));
     // Même artiste passé il y a peu : pénalité forte dans les 3 derniers titres, puis dégressive jusqu'à 10.
     if (ctx.artistDist) {
       const d = ctx.artistDist[ak];
-      if (d) s += d <= 3 ? 6 : d <= 6 ? 3 : 1.2;
-    } else if (ctx.lastArtists && ctx.lastArtists.includes(ak)) s += 2.5;
-    const sk = (ctx.skips && ctx.skips[ak]) || 0;
+      if (d) s += imposed ? (d === 1 ? 6 : d === 2 ? 0.6 : d === 3 ? 0.3 : 0) : d <= 3 ? 6 : d <= 6 ? 3 : 1.2;
+    } else if (ctx.lastArtists && ctx.lastArtists.includes(ak)) s += imposed ? (ctx.lastArtists[ctx.lastArtists.length - 1] === ak ? 2.5 : 0) : 2.5;
+    const sk = imposed ? 0 : (ctx.skips && ctx.skips[ak]) || 0;
     s += Math.min(3, sk * 0.8);
     if (ctx.recent && ctx.recent.has(t.key)) s += 2.5;
     if (typeof t.fit === 'number') s += (3 - t.fit) * 0.8;
@@ -440,14 +445,19 @@ var MDJ_CORE = (function () {
     return s;
   }
 
-  // Liste noire : un artiste banni ne passe plus, même en featuring (« X feat. Y », « X & Y »).
-  function isBanned(banned, artist) {
+  // Un artiste fait-il partie d'une liste (clés artistKey), seul ou en featuring (« X feat. Y », « X & Y ») ?
+  // Sert à la liste noire, et (2.53) aux artistes imposés par la description.
+  function artistIn(banned, artist) {
     if (!banned || !banned.size || !artist) return false;
     // « The Black Eyed Peas » et « Black Eyed Peas » sont le même artiste.
     const bare = (k) => k.replace(/^(the|les|le|la) /, '');
     const hit = (a) => { const k = artistKey(a); if (banned.has(k)) return true; const b = bare(k); for (const x of banned) if (bare(x) === b) return true; return false; };
     if (hit(artist)) return true;
     return String(artist).split(/,| & | et | feat\.? | ft\.? | x | with /i).some((a) => a.trim() && hit(a));
+  }
+  // Liste noire : un artiste banni ne passe plus, même en featuring.
+  function isBanned(banned, artist) {
+    return artistIn(banned, artist);
   }
 
   function pickTrack(levels, ctx) {
@@ -459,7 +469,8 @@ var MDJ_CORE = (function () {
         if (ctx.banned && isBanned(ctx.banned, t.artist)) continue;
         if (ctx.failed && ctx.failed.has(t.key)) continue;
         if (ctx.capped && ctx.capped.has(artistKey(t.artist))) continue;
-        if (ctx.excluded && (ctx.excluded.has(t.key) || (t.videoId && ctx.excluded.has(t.videoId)))) continue;
+        // Découverte : tes J'aime et ton historique sont écartés, sauf les titres des artistes imposés (2.53).
+        if (ctx.excluded && (ctx.excluded.has(t.key) || (t.videoId && ctx.excluded.has(t.videoId))) && !(ctx.focus && artistIn(ctx.focus, t.artist))) continue;
         const sc = scoreTrack(t, ctx);
         if (sc < bestScore) { bestScore = sc; best = t; }
       }
@@ -617,7 +628,7 @@ var MDJ_CORE = (function () {
   return {
     soundKit, setStyleSet, slugId, BUILTIN_IDS, BUILTIN_LABELS, KIT_IDS,
     STYLES, MOMENTS, MOODS, ERAS, SOURCES, VOICE_GENDERS, ENERGY_LABELS, DURATIONS, CYCLES, TIMERS, MODELS, FREQS,
-    clamp, styleById, momentById, moodFits, cycleMinutes, liveQuery, liveQueries, isBanned,
+    clamp, styleById, momentById, moodFits, cycleMinutes, liveQuery, liveQueries, isBanned, artistIn,
     styleList, subPairs, styleFits, subFits, hasSubs, mainStyle, subsOf, onlyStyle, onlySub, toggleStyle, toggleSub, cleanSubs, styleText, norm, tokens, keyOf, artistKey,
     parseCatalog, eraMatch, eraList, toggleEra, eraText, catalogLevels, poolLevels,
     curveDelta, targetEnergy, curvePath, curveY, CURVE_POINTS, CURVE_CHOICES, hasCustomCurve, curvePattern, resampleCurve,

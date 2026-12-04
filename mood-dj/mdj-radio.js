@@ -232,6 +232,7 @@ function quietReason(idx, reason, pending) {
   if (reason === 'skip') return "Titre passé : pas d'annonce, pour ne pas couper ton geste.";
   if (reason === 'failed') return "Titre précédent illisible : pas d'annonce.";
   if (settings.radioFreq === 'change') return "Pas d'annonce : réglage « seulement quand l'ambiance change ».";
+  if (iaMode()) return "Pas d'annonce : l'IA laisse la musique enchaîner.";
   if (programmeOn()) return "Pas d'annonce : ce titre était déjà au programme.";
   return "Pas d'annonce sur ce titre : réglage « un titre sur trois ».";
 }
@@ -248,6 +249,8 @@ function nextRadioPlan(s) {
 }
 function nextRadioPlanBase(s) {
   if (!settings.radio) return 'Mode radio coupé.';
+  // 2.58 : au choix de l'IA, d'après son conducteur (et le garde-fou).
+  if (iaMode() && s && s.queue) return iaNextText(s);
   if (programmeOn() && s.queue) {
     let keys = s.programme ? s.programme.keys.slice() : [];
     for (let k = 1; k <= Math.min(12, s.queue.length); k++) {
@@ -387,12 +390,16 @@ function commitProgramme(s, t) {
 
 // Un titre avec une dédicace, ou choisi par un animateur, a toujours son annonce, même si aucune n'était prévue.
 function announceKind(s, idx, reason, peek, nextTrack) {
-  const k = announceKindBase(s, idx, reason, peek, nextTrack);
-  if (!k && settings.radio && idx > 0 && nextTrack && (nextTrack.dedic || (nextTrack.pick && settings.claudeAnnounce && hasKey))) return 'talkover';
+  let k = announceKindBase(s, idx, reason, peek, nextTrack);
+  if (!k && settings.radio && idx > 0 && nextTrack && (nextTrack.dedic || (nextTrack.pick && settings.claudeAnnounce && hasKey))) k = 'talkover';
+  // 2.58 : au choix de l'IA, chaque enchaînement réel compte pour le garde-fou et pour le conducteur suivant.
+  if (!peek && iaMode() && s && s.queue) iaNote(s, idx, nextTrack, k);
   return k;
 }
 function announceKindBase(s, idx, reason, peek, nextTrack) {
   if (!settings.radio) return null;
+  // 2.58 : au choix de l'IA (le faux état de nextRadioPlanBase n'a pas de file : il passe par iaNextText).
+  if (iaMode() && s && s.queue) return iaKind(s, idx, reason, peek, nextTrack);
   if (programmeOn() && nextTrack && s.queue && s.played) {
     if (idx === 0) { if (!peek) commitProgramme(s, nextTrack); return 'intro'; }
     if (reason === 'skip' || reason === 'failed' || reason === 'takeover' || reason === 'guest') return null;
@@ -413,6 +420,151 @@ function announceKindBase(s, idx, reason, peek, nextTrack) {
   if (!peek) s.pendingKind = null;
   if (changeFor(s, nextTrack)) return betterKind(r, 'talkover');
   return r;
+}
+
+// ------------------------------------------- annonces au choix de l'IA (2.58)
+// Demandé par Luc le 3 décembre : l'IA choisit elle-même quand les animateurs parlent (deux titres de suite, puis une
+// annonce, un titre, du tchitchat…), au lieu de « à chaque titre » ou « un titre sur trois ». Tous les six titres
+// environ, elle écrit le conducteur des prochains enchaînements (action « conducteur ») : pour chacun, la parole ou la
+// musique seule. En « Carte blanche », aussi la forme (annonce sur le fondu ou interlude) et le contenu (titres,
+// anecdote, discussion, jeu, bavardage) ; « Selon ma formule », la forme suit la part d'interludes et le contenu suit
+// « De quoi ils parlent ». Restent placés par Mood DJ : l'intro, les dédicaces, les choix des animateurs, la réponse
+// d'un jeu, l'annonce d'un changement d'ambiance, l'arrivée et le départ d'un invité. Garde-fou choisi par Luc : jamais
+// plus de 4 titres d'affilée sans voix (au plus 3 enchaînements muets de suite). Sans IA pour écrire, ce réglage
+// revient à « un titre sur trois ».
+const IA_MAX_SILENT = 3;
+const IA_BLOCK = 6;
+const IA_CATS = ['titres', 'anecdotes', 'discussions', 'jeux', 'bavardage'];
+const iaMode = () => !!(settings.radio && settings.radioFreq === 'ia' && settings.claudeAnnounce && hasKey);
+const iaFree = () => settings.iaFreedom === 'libre';
+// État du conducteur, dans l'émission : steps (décision par titre), past (les derniers enchaînements réels), silent
+// (enchaînements muets de suite), mode (formule ou libre au moment du conducteur).
+function iaState(s) {
+  if (!s.ia) s.ia = { steps: {}, past: [], silent: 0, fetching: false, failAt: 0, mode: '' };
+  return s.ia;
+}
+// La décision du conducteur pour ce titre (null : pas encore de conducteur, ou il a été écrit pour l'autre réglage).
+function iaStep(s, t) {
+  const st = s && s.ia;
+  if (!st || !t || st.mode !== (iaFree() ? 'libre' : 'formule')) return null;
+  return st.steps[t.key] || null;
+}
+// Ce que Mood DJ place lui-même : une intervention obligatoire avant ce titre (rend sa raison, ou '').
+function iaMust(s, t) {
+  if (!t) return '';
+  if (t.dedic && !t.dedic.done) return 'dédicace';
+  if (t.pick && settings.claudeAnnounce && hasKey) return 'choix d’un animateur';
+  if (changeFor(s, t)) return 'changement d’ambiance';
+  if (hookDue(s, t)) return 'réponse du jeu';
+  if (s.guest && (s.guest.phase === 'arrivee' || s.guest.phase === 'depart')) return s.guest.phase === 'arrivee' ? 'arrivée de l’invité' : 'départ de l’invité';
+  return '';
+}
+// La décision pour l'enchaînement vers t, sans rien changer. silent : enchaînements muets juste avant.
+function iaDecide(s, idx, t, silent) {
+  const d = iaStep(s, t);
+  let why = d ? 'conducteur' : 'sans conducteur';
+  // Sans conducteur (pas encore arrivé, ou l'IA n'a pas répondu) : un titre sur trois.
+  let talk = d ? d.talk : silent >= 2;
+  const must = iaMust(s, t);
+  if (!talk && must) { talk = true; why = must; }
+  if (!talk && silent >= IA_MAX_SILENT) { talk = true; why = 'garde-fou'; }
+  if (!talk) return { kind: null, why, d };
+  // La forme : celle du conducteur en carte blanche ; sinon la part d'interludes (rythme naturel), comme ailleurs.
+  let kind;
+  if (iaFree() && d && d.talk) kind = d.form === 'interlude' ? 'interlude' : 'talkover';
+  else { const r = rhythmOf(s); kind = r.every && idx >= r.il ? 'interlude' : 'talkover'; }
+  return { kind, why, d };
+}
+function iaKind(s, idx, reason, peek, nextTrack) {
+  conducteurEnsure(s);
+  if (idx === 0) return 'intro';
+  const st = iaState(s);
+  const dec = iaDecide(s, idx, nextTrack, st.silent);
+  // Titre passé, illisible ou remplacé : l'intervention prévue attend le prochain enchaînement.
+  if (reason === 'skip' || reason === 'failed' || reason === 'takeover' || reason === 'guest') {
+    if (dec.kind && !peek) s.pendingKind = betterKind(s.pendingKind, dec.kind);
+    return null;
+  }
+  let k = betterKind(dec.kind, s.pendingKind);
+  if (!peek) {
+    s.pendingKind = null;
+    // Un interlude dit : le suivant est tiré plus loin (la part d'interludes, en formule).
+    if (k === 'interlude') { const r = rhythmOf(s); if (r.every) r.il = idx + drawIlGap(r.every); }
+    if (dec.why !== 'conducteur' && dec.kind) dlog('annonce', 'conducteur : intervention placée par Mood DJ (' + dec.why + ')', { pour: nextTrack ? nextTrack.title : '', muets_avant: st.silent });
+  }
+  if (changeFor(s, nextTrack)) k = betterKind(k, 'talkover');
+  return k;
+}
+// Un enchaînement réel : il compte pour le garde-fou, et le conducteur suivant le connaîtra.
+function iaNote(s, idx, t, k) {
+  const st = iaState(s);
+  st.silent = idx === 0 || k ? 0 : st.silent + 1;
+  if (idx === 0 || !t) return;
+  const d = iaStep(s, t);
+  st.past = st.past.concat([{ title: t.title, artist: t.artist, kind: k || '', cat: k && d && d.talk ? d.cat || '' : '' }]).slice(-10);
+}
+// « Prochaine intervention » de l'onglet En cours, d'après le conducteur.
+function iaNextText(s) {
+  const st = iaState(s);
+  let silent = st.silent;
+  for (let k = 1; k <= Math.min(8, s.queue.length); k++) {
+    const t = s.queue[k - 1];
+    const dec = iaDecide(s, s.transitions + k, t, silent);
+    if (dec.kind) {
+      // Écrit directement dans les deux langues : un nombre au milieu de la phrase (voir tr()).
+      const il = dec.kind === 'interlude';
+      const ai = dec.why === 'conducteur';
+      return inLang('Prochaine intervention : ' + (il ? 'un interlude' : 'une annonce') + (k === 1 ? ' au prochain titre' : ' dans ' + k + ' titres') + (ai ? ' (choix de l’IA).' : '.'),
+        'Next segment: ' + (il ? 'an interlude' : 'an announcement') + (k === 1 ? ' at the next track' : ' in ' + k + ' tracks') + (ai ? ' (the AI’s choice).' : '.'));
+    }
+    silent++;
+  }
+  return st.fetching ? "Prochaine intervention : l'IA prépare son conducteur." : "Prochaine intervention : au choix de l'IA.";
+}
+// Demande le conducteur des prochains enchaînements quand il en reste moins de deux d'avance.
+function conducteurEnsure(s) {
+  if (!iaMode() || !s || s !== session || s.demo || !s.queue || s.status === 'ended' || s.finishing) return;
+  const st = iaState(s);
+  const mode = iaFree() ? 'libre' : 'formule';
+  if (st.mode && st.mode !== mode) { st.steps = {}; st.mode = ''; }
+  if (st.fetching || Date.now() - st.failAt < 60000) return;
+  const q = s.queue;
+  let ahead = 0;
+  while (ahead < q.length && iaStep(s, q[ahead])) ahead++;
+  const todo = q.slice(ahead, ahead + IA_BLOCK);
+  // Rien à prévoir, assez d'avance, ou presque rien d'arrivé dans la file (on attend qu'elle se remplisse).
+  if (!todo.length || ahead >= 2 || (ahead === 1 && todo.length < 3)) return;
+  st.fetching = true;
+  conducteurFetch(s, st, mode, q.slice(0, ahead), todo).catch((e) => { st.failAt = Date.now(); dlog('annonce', 'conducteur impossible : ' + e.message); })
+    .finally(() => { st.fetching = false; });
+}
+async function conducteurFetch(s, st, mode, before, todo) {
+  // Ce qui est déjà prévu compte comme passé : le garde-fou part du bon compte.
+  let silent = st.silent;
+  const planned = before.map((t) => { const d = iaStep(s, t); silent = d && d.talk ? 0 : silent + 1; return { title: t.title, artist: t.artist, kind: d && d.talk ? (mode === 'libre' && d.form === 'interlude' ? 'interlude' : 'annonce') : '', cat: d && d.talk ? d.cat || '' : '', planned: true }; });
+  const tp = timeParts(new Date());
+  const r = await withTimeout(claude('conducteur', {
+    mode, duo: duoOnAir(), ambiance: plainLabel(s.sel), moment: C.momentById(s.sel.moment).label, time: tp.time,
+    silent, maxSilent: IA_MAX_SILENT, games: !!(settings.claudeAnnounce && hasKey && !s.hook),
+    past: st.past.slice(-8).map((x) => ({ title: x.title, artist: x.artist, kind: x.kind ? (x.kind === 'interlude' ? 'interlude' : 'annonce') : '', cat: x.cat })).concat(planned),
+    tracks: todo.map((t) => ({ title: t.title, artist: t.artist, year: t.year || 0, energy: t.energy || 3, must: iaMust(s, t) }))
+  }), aiTimeout(25000));
+  if (session !== s) return;
+  const steps = (r && Array.isArray(r.steps)) ? r.steps : [];
+  if (!steps.length) throw new Error('aucun conducteur rendu');
+  st.mode = mode;
+  const shown = [];
+  todo.forEach((t, i) => {
+    const x = steps.find((y) => y.i === i + 1);
+    if (!x) return;
+    st.steps[t.key] = { talk: !!x.talk, form: x.form === 'interlude' ? 'interlude' : 'annonce', cat: IA_CATS.includes(x.cat) ? x.cat : '', idea: String(x.idea || '').slice(0, 160) };
+    shown.push(t.title + ' : ' + (x.talk ? (mode === 'libre' ? (x.form === 'interlude' ? 'interlude' : 'annonce') + (x.cat ? ', ' + x.cat : '') : 'parole') + (x.idea ? ' (' + x.idea + ')' : '') : 'musique seule'));
+  });
+  // Les décisions des titres qui ne sont plus dans la file sont oubliées.
+  const keep = new Set(s.queue.map((t) => t.key).concat(s.current ? [s.current.key] : []));
+  for (const k of Object.keys(st.steps)) if (!keep.has(k)) delete st.steps[k];
+  dlog('annonce', 'conducteur', { mode, muets_avant: silent, enchainements: shown });
+  render();
 }
 
 // ------------------------------------------- rythme « naturel »
@@ -535,6 +687,14 @@ async function weatherLine() {
 }
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+// Un élément au hasard parmi ceux qui passent le test, sans tester toute la liste (2.52.1 : comparer chaque sujet à
+// tous ceux déjà tirés dans l'émission coûtait trop sur de longues listes). undefined : aucun ne passe.
+function pickWhere(list, ok) {
+  const order = (list || []).map((x, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
+  for (const i of order) if (ok(list[i])) return list[i];
+  return undefined;
+}
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 const progNames = (list) => list.map((t) => spokenTitle(t.title) + ' de ' + t.artist);
@@ -733,18 +893,30 @@ const ANGLES_SOLO = [
 ];
 // Sujets précis pour les angles qui finissent sinon toujours pareil (la même vanne trois fois
 // dans la soirée) : un sujet est tiré au sort à chaque fois, sans reprise dans la session.
-// Bavardage, hors musique (2.35). « Papotage » : 145 sujets sans saison, sans actualité et sans lieu précis, rangés
-// par famille ; les cinq premières familles valent pour un animateur seul comme pour un duo, « entreEux » demande
-// deux animateurs. Cinq autres formats ont chacun leurs sujets (CHAT_POOL) : en tout, 260 sujets hors musique.
+// Bavardage, hors musique (2.35). « Papotage » : 146 sujets sans saison, sans actualité et sans lieu précis, rangés
+// par famille ; les familles valent pour un animateur seul comme pour un duo, sauf « entreEux », qui demande deux
+// animateurs. Cinq autres formats ont chacun leurs sujets (CHAT_POOL) : en tout, 260 sujets hors musique.
+// 2.52 : sept familles de plus (la famille, les achats, les petites histoires du quotidien, les voyages, les sorties,
+// les grands événements sportifs, les loisirs), soit 97 sujets : 243 sujets de papotage, 358 hors musique. Les familles de thèmes de mdj-themes.js
+// (boissons, studio, voyages…) sont une autre chose : elles disent de quoi parle chaque sujet, quelle que soit sa liste.
 const CHAT_TOPICS = {
   quotidien: ["le repas raté (ou réussi) du jour", "la nuit trop courte de la veille", "le café ou le thé du moment, et la tasse de trop", "un rêve bizarre fait cette nuit", "ce qu'il y a de prévu en sortant du studio", "le réveil qui n'a pas sonné", "une course oubliée, encore", "les clés perdues, puis retrouvées au pire endroit", "un vêtement mis à l'envers sans s'en rendre compte", "la lessive qui attend depuis trop longtemps", "un téléphone à trois pour cent de batterie", "la liste de choses à faire qui ne raccourcit jamais", "le seul plat qu'on sait vraiment faire", "la sieste, pour ou contre", "{repas} idéal", "un objet acheté sans raison et jamais utilisé", "une notice de montage impossible à suivre", "le tiroir fourre-tout que tout le monde a chez soi", "une plante qu'on essaie de garder en vie", "le grignotage de fin de soirée", "un mot de passe oublié pour la dixième fois", "le rangement toujours remis à demain", "une recette tentée après l'avoir vue en vidéo", "la tasse préférée, et pourquoi on n'en change pas", "ce qu'on trouve au fond de ses poches aujourd'hui"],
   studio: ["une disparition dans le studio : {objet}", "une petite panne dans le studio : {panne}", "un message reçu d'un collègue ou d'un proche de la station", "un petit rituel d'avant-émission", "ce qui traîne sur la table du studio", "le chauffage du studio, éternel sujet de discorde", "la chaise du studio qui grince", "un câble dont personne ne sait à quoi il sert", "le bouton de la console qu'il ne faut surtout pas toucher", "le casque qui a rendu l'âme", "un mot mystérieux retrouvé collé sur la console", "la réserve de biscuits du studio, et qui la vide", "la lumière du studio, trop forte ou trop faible", "une vieille affiche accrochée au mur", "le stylo qui ne marche jamais quand il faut", "un carton jamais déballé dans un coin", "la pendule du studio, toujours un peu en avance", "un micro capricieux", "la meilleure place du studio, que tout le monde se dispute", "une odeur inexpliquée dans le studio", "la bouilloire ou la cafetière du studio, et ses humeurs", "le ménage du studio, et à qui c'est le tour", "une mise à jour du matériel qui a tout déréglé", "les objets oubliés par les visiteurs", "ce qu'on voit par la fenêtre du studio, sans dire où", "ce qu'un collègue écoute en boucle hors antenne", "le carnet où quelqu'un note tout", "un vieil objet retrouvé au fond d'un tiroir du studio", "le porte-bonheur du studio", "le voyant rouge de l'antenne, et ce qu'on fait quand il s'éteint"],
   soi: ["le métier d'avant la radio", "un souvenir d'enfance lié à un long trajet", "le pire talent caché", "une bonne résolution déjà abandonnée", "une chose apprise cette semaine", "ce qui fait rire en ce moment", "le métier rêvé quand on était enfant", "une peur un peu ridicule", "une collection commencée et jamais finie", "un sport tenté une seule fois : {sport}", "le plus beau raté en cuisine", "une langue qu'on aurait aimé parler", "un surnom d'enfance", "la matière détestée à l'école", "un petit plaisir un peu honteux, qui n'a rien de musical", "un objet gardé depuis toujours", "le pire cadeau jamais reçu", "le meilleur conseil jamais reçu", "une superstition qu'on respecte quand même", "un talent parfaitement inutile", "ce qu'on ferait d'une journée sans rien de prévu", "un jeu d'enfance auquel on rejouerait bien", "une manie de rangement", "une chose qu'on ne sait toujours pas faire à son âge", "le premier petit boulot", "une habitude prise récemment", "ce qu'on emporte toujours en voyage", "une invention qu'on aimerait voir exister", "le sens de l'orientation, ou son absence", "une petite victoire de la semaine"],
   jeux: ["un débat absurde : le superpouvoir le plus inutile", "un débat absurde : la pire invention du quotidien", "un top 3 improvisé : {top}", "ce qu'on emporterait sur une île déserte (pas de disque)", "un débat absurde : le meilleur moment de la journée", "un débat absurde : chat ou chien, sans se fâcher", "un débat absurde : le meilleur parfum de glace", "un débat absurde : la meilleure place dans une voiture", "un débat absurde : sucré ou salé au petit-déjeuner", "un débat absurde : escalier ou ascenseur", "un débat absurde : l'ananas sur la pizza", "l'époque où on aimerait passer une semaine", "le métier qu'on ferait pendant une seule journée", "pouvoir revenir dix secondes en arrière : pour quoi faire", "trois objets pour décrire quelqu'un", "le pire nom possible pour {animal}", "inventer {invention} qui n'existe pas", "le mot le plus drôle de la langue", "la devise que pourrait avoir le studio", "le classement des jours de la semaine", "une règle à ajouter à un jeu de société", "le meilleur bruit du quotidien", "la question à poser à {interlocuteur}", "un sport qui devrait exister", "le pire superhéros imaginable", "un débat absurde : {duel}"],
   culture: ["un film ou une série vus récemment, sans rien divulguer", "un jeu vidéo ou un jeu de société du moment", "un livre ou une bande dessinée en cours", "un film vu dix fois sans s'en lasser", "le méchant de fiction préféré", "une série jamais terminée", "un dessin animé d'enfance", "un livre commencé trois fois", "le pire film vu jusqu'au bout", "une réplique de film qu'on ressort à tout propos", "un personnage de fiction avec qui on partirait en voyage", "un jeu auquel on triche un peu", "un documentaire qui a fait changer d'avis", "le héros de fiction le plus agaçant", "une fin d'histoire qu'on aurait écrite autrement, sans rien divulguer"],
-  entreEux: ["{vetement} de l'autre aujourd'hui", "un mot que l'un des deux n'arrive jamais à prononcer", "le dernier fou rire hors antenne", "un compliment sincère, pour une fois", "un pari stupide entre eux", "ce que l'un a emprunté à l'autre et jamais rendu", "la fois où l'un a sauvé la mise à l'autre", "qui arrive toujours le premier, et qui le dernier", "le défaut de l'autre qu'on finit par trouver attachant", "un secret de polichinelle entre eux", "ce que l'un sait faire et que l'autre lui envie", "qui range, et qui dérange", "le souvenir de leur première émission ensemble", "un désaccord vieux de plusieurs années, toujours pas réglé", "ce que l'un mange et que l'autre ne supporte pas", "qui conduit, et qui lit la carte", "le cadeau que l'un devrait offrir à l'autre", "l'imitation que l'un fait de l'autre", "ce qu'ils feraient s'ils échangeaient leurs places une journée", "la dette d'honneur que l'un doit encore à l'autre"]
+  entreEux: ["{vetement} de l'autre aujourd'hui", "un mot que l'un des deux n'arrive jamais à prononcer", "le dernier fou rire hors antenne", "un compliment sincère, pour une fois", "un pari stupide entre eux", "ce que l'un a emprunté à l'autre et jamais rendu", "la fois où l'un a sauvé la mise à l'autre", "qui arrive toujours le premier, et qui le dernier", "le défaut de l'autre qu'on finit par trouver attachant", "un secret de polichinelle entre eux", "ce que l'un sait faire et que l'autre lui envie", "qui range, et qui dérange", "le souvenir de leur première émission ensemble", "un désaccord vieux de plusieurs années, toujours pas réglé", "ce que l'un mange et que l'autre ne supporte pas", "qui conduit, et qui lit la carte", "le cadeau que l'un devrait offrir à l'autre", "l'imitation que l'un fait de l'autre", "ce qu'ils feraient s'ils échangeaient leurs places une journée", "la dette d'honneur que l'un doit encore à l'autre", "le loisir de l'autre qu'on ne comprend pas du tout"],
+  famille: ["une nouvelle d'un frère ou d'une sœur", "le repas de famille du week-end, et qui a relancé le débat", "ce que {proche} a dit ce matin", "l'appel d'un parent pendant la préparation de l'émission", "le groupe de discussion de la famille, et ses messages de six heures du matin", "une tradition de famille un peu bizarre", "l'anniversaire d'un proche à ne pas oublier", "ce qu'on a hérité d'un grand-parent (un objet, une manie, une expression)", "les vacances chez les grands-parents", "le cousin qui sait tout sur tout", "un conseil reçu d'un proche, suivi ou pas", "{proche} qui écoute l'émission, et l'a fait savoir"],
+  courses: ["le dernier achat, et s'il en valait la peine", "un achat prévu depuis des mois et toujours repoussé", "la liste de courses, et ce qui finit vraiment dans le chariot", "l'article oublié à chaque fois en faisant les courses", "la caisse automatique qui refuse un article", "un achat sur un coup de tête, regretté ou assumé", "la file choisie au supermarché, toujours la plus lente", "un colis attendu qui n'arrive pas", "un objet acheté en double sans le savoir", "les soldes, pour ou contre", "le marché du week-end", "{achat} à acheter bientôt, et l'hésitation entre deux modèles", "le cadeau à trouver pour quelqu'un", "une trouvaille d'occasion pour presque rien"],
+  histoires: ["reconnu {lieu} par un auditeur ou une auditrice, à la voix", "une conversation entendue malgré soi {lieu}", "un inconnu qui a rendu service", "le voisin croisé dans une tenue improbable", "un ancien camarade de classe retrouvé par hasard", "un malentendu avec un commerçant", "une question imparable posée par un enfant", "un chien du quartier qui a suivi quelqu'un jusqu'au studio", "avoir salué quelqu'un en le prenant pour un autre", "un compliment inattendu d'un inconnu", "un fou rire là où il ne fallait pas", "une coïncidence étonnante de la semaine"],
+  voyages: ["le dernier voyage, et le détail qu'on n'oublie pas", "un voyage prévu bientôt, et ce qu'il reste à préparer", "le voyage rêvé, un jour", "la valise faite trop tôt ou trop tard", "un voyage où rien ne s'est passé comme prévu", "le plat découvert en voyage", "un mot appris dans une autre langue, en voyage", "la pire nuit d'hôtel ou de camping", "le souvenir rapporté de voyage, et où il est maintenant", "partir loin ou rester près, pour les prochaines vacances", "un trajet en train mémorable", "la ville où on aimerait vivre un an", "les photos de voyage que personne ne veut regarder", "{destination} : y aller un jour, ou jamais"],
+  sorties: ["la dernière expo vue", "l'œuvre devant laquelle on est resté planté au musée", "un musicien de rue qui a fait s'arrêter tout le monde", "le groupe du bal ou de la fête de village", "la fanfare ou la chorale du quartier", "un petit festival, et le moment qu'on en garde", "une discussion avec un musicien du coin, après son spectacle", "une séance de cinéma en plein air", "un spectacle de théâtre ou d'humour", "un souvenir de fête de la musique", "des vieux disques dénichés dans un vide-grenier", "le disquaire du coin et ses conseils", "un cours essayé une seule fois (poterie, danse, chant…)", "le spectacle vu enfant qui a tout déclenché"],
+  // Les grands événements sportifs : vécus par les animateurs (un souvenir, une habitude), jamais un résultat du jour.
+  evenements: ["la finale regardée entre amis, et qui criait le plus fort", "le grand match manqué à cause d'un contretemps", "les superstitions de supporter (le maillot pas lavé, la même place sur le canapé)", "une grande compétition vue enfant, et le souvenir qu'on en garde", "l'ambiance d'un stade, la première fois", "le sport qu'on ne regarde qu'aux Jeux olympiques", "l'hymne avant un grand match, et la chair de poule", "le pronostic raté en beauté", "une soirée devant un sport dont on ne connaît pas les règles", "le voisin qui crie à chaque but", "le passage d'une course cycliste au bord de la route", "{evenement} : vibrer devant l'écran, ou s'en moquer complètement", "le maillot ou l'écharpe gardés depuis un grand soir de match", "le cri de joie qui a réveillé tout l'immeuble"],
+  loisirs: ["le loisir du moment, et depuis quand ça dure", "un loisir abandonné au bout de trois séances", "le matériel acheté pour un loisir, encore dans son carton", "le potager ou les plantes du balcon, et la récolte de la semaine", "le bricolage du week-end, et ce qui a mal tourné", "la randonnée du dimanche, et le raccourci qui n'en était pas un", "un puzzle de mille pièces, et la pièce qui manque", "la soirée jeux de société, et le mauvais perdant", "la pêche, ou l'art d'attendre", "la photo ratée devenue la préférée", "un tricot ou une couture commencés pour un cadeau", "les mots croisés ou le sudoku du matin", "un escape game, et qui a trouvé la solution", "la balade à vélo ou à moto, et la route préférée", "une compétition entre amis (pétanque, fléchettes, billard)", "{loisir} : essayer un jour, ou jamais"]
 };
-const CHAT_SOLO = [].concat(CHAT_TOPICS.quotidien, CHAT_TOPICS.studio, CHAT_TOPICS.soi, CHAT_TOPICS.jeux, CHAT_TOPICS.culture);
+const CHAT_SOLO = [].concat(CHAT_TOPICS.quotidien, CHAT_TOPICS.studio, CHAT_TOPICS.soi, CHAT_TOPICS.jeux, CHAT_TOPICS.culture,
+  CHAT_TOPICS.famille, CHAT_TOPICS.courses, CHAT_TOPICS.histoires, CHAT_TOPICS.voyages, CHAT_TOPICS.sorties, CHAT_TOPICS.evenements, CHAT_TOPICS.loisirs);
 const CHAT_DUO = CHAT_SOLO.concat(CHAT_TOPICS.entreEux);
 const CHAT_POOL = {
   dilemme: ["ne plus jamais manger de fromage, ou ne plus jamais manger de chocolat", "avoir toujours trop chaud, ou toujours trop froid", "parler toutes les langues, ou parler aux animaux", "vivre sans téléphone, ou sans chaussures", "être toujours en avance d'une heure, ou en retard de dix minutes", "voler à un mètre du sol, ou être invisible seulement quand personne ne regarde", "éternuer des paillettes, ou rire comme une porte qui grince", "ne manger que des pâtes, ou ne plus jamais en manger", "être annoncé par un crieur à chaque entrée dans une pièce, ou applaudi à chaque sortie", "tout savoir sur un seul sujet, ou un peu sur tout", "la montagne sans jamais redescendre, ou la mer sans jamais se baigner", "des mains à la place des pieds, ou des pieds à la place des mains", "dire tout ce qu'on pense, ou ne plus jamais donner son avis", "revivre toujours le même lundi, ou sauter tous les week-ends", "un dragon de la taille d'un chat, ou un chat de la taille d'un dragon", "ne plus jamais faire la queue, ou ne plus jamais chercher ses clés", "une mémoire parfaite, ou pouvoir tout oublier à volonté", "vivre dans un phare, ou sur une péniche", "se téléporter mais arriver toujours en retard, ou voler mais très lentement", "être célèbre pour une chose ridicule, ou inconnu pour une chose géniale", "ne parler qu'en rimes, ou ne parler qu'en questions", "un café toujours trop chaud, ou toujours tiède", "connaître la fin de tous les films, ou ne jamais voir la fin d'aucun", "un caillou dans la chaussure pour toujours, ou une manche toujours mouillée", "un jardin sans maison, ou une maison sans fenêtres", "être le meilleur du monde à un jeu que personne ne connaît, ou moyen à tout", "vivre cent ans dans le passé, ou cent ans dans le futur", "un robot qui fait le ménage mais commente tout, ou pas de robot", "ne plus jamais avoir sommeil, ou ne plus jamais avoir faim", "le petit-déjeuner à tous les repas, ou plus jamais de petit-déjeuner", "savoir réparer tout ce qui casse, ou ne jamais rien casser", "toujours dire la vérité, ou toujours mentir très mal", "un sac sans fond impossible à ranger, ou des poches minuscules toujours pleines", "lire deux fois plus vite, ou tout retenir du premier coup", "un double qui fait toutes les corvées mais raconte tout, ou tout faire soi-même", "ne plus pouvoir s'asseoir, ou ne plus pouvoir rester debout", "une chambre dans une bibliothèque, ou dans une boulangerie", "mettre le monde sur pause cinq minutes par jour, ou l'accélérer pendant une heure", "être suivi partout par un canard affectueux, ou par une chèvre jalouse", "avoir un avis sur tout, ou ne jamais avoir d'avis sur rien"],
@@ -819,6 +991,13 @@ const TOPIC_SLOTS = {
   fois: ["cinq", "dix", "vingt"],
   renverse: ["son café", "le pot à crayons", "la pile de disques", "un verre d'eau", "la plante", "le paquet de biscuits"],
   moment: ["cuisiner", "conduire la nuit", "le dimanche matin", "se réveiller", "travailler", "courir", "ranger", "s'endormir", "fêter une bonne nouvelle", "bouder"],
+  // 2.52 : cases des nouvelles familles de papotage.
+  proche: ["la grand-mère", "le petit frère", "la sœur aînée", "le cousin", "la tante", "le neveu", "la voisine", "le meilleur ami d'enfance"],
+  achat: ["un vélo", "un canapé", "des chaussures de marche", "un téléphone", "une lampe", "un barbecue", "une plante", "une tente"],
+  lieu: ["au supermarché", "à la boulangerie", "à la station-service", "chez le coiffeur", "dans le train", "au marché", "à la poste", "dans une salle d'attente"],
+  destination: ["le Japon", "l'Islande", "l'Écosse", "le Portugal", "le Canada", "la Grèce", "le Mexique", "la Nouvelle-Zélande", "le Maroc", "la Norvège"],
+  evenement: ["la finale de la Coupe du monde", "les Jeux olympiques", "le Tour de France", "le Tournoi des Six Nations", "la finale de Roland-Garros", "la Ligue des champions", "le Super Bowl", "les championnats du monde d'athlétisme"],
+  loisir: ["la poterie", "l'astronomie", "le modélisme", "la calligraphie", "le paddle", "l'apiculture", "la sculpture sur bois", "le théâtre amateur"],
   choix: ["ne plus jamais manger de fromage", "ne plus jamais manger de chocolat", "avoir toujours trop chaud", "avoir toujours trop froid", "parler toutes les langues", "parler aux animaux", "vivre sans téléphone", "vivre sans chaussures", "être toujours en avance d'une heure", "être toujours en retard de dix minutes", "voler à un mètre du sol", "être invisible seulement quand personne ne regarde", "éternuer des paillettes", "rire comme une porte qui grince", "ne manger que des pâtes", "être annoncé par un crieur à chaque entrée dans une pièce", "être applaudi à chaque sortie", "tout savoir sur un seul sujet", "savoir un peu de tout", "avoir des mains à la place des pieds", "dire tout ce qu'on pense", "ne plus jamais donner son avis", "revivre toujours le même lundi", "sauter tous les week-ends", "avoir un dragon de la taille d'un chat", "avoir un chat de la taille d'un dragon", "ne plus jamais faire la queue", "ne plus jamais chercher ses clés", "avoir une mémoire parfaite", "pouvoir tout oublier à volonté", "vivre dans un phare", "vivre sur une péniche", "se téléporter mais arriver toujours en retard", "voler mais très lentement", "être célèbre pour une chose ridicule", "ne parler qu'en rimes", "ne parler qu'en questions", "connaître la fin de tous les films", "avoir un caillou dans la chaussure pour toujours", "avoir une manche toujours mouillée", "être le meilleur du monde à un jeu que personne ne connaît", "vivre cent ans dans le passé", "vivre cent ans dans le futur", "avoir un robot qui fait le ménage mais commente tout", "ne plus jamais avoir sommeil", "ne plus jamais avoir faim", "prendre le petit-déjeuner à tous les repas", "savoir réparer tout ce qui casse", "ne jamais rien casser", "toujours dire la vérité", "toujours mentir très mal", "lire deux fois plus vite", "tout retenir du premier coup", "ne plus pouvoir s'asseoir", "ne plus pouvoir rester debout", "dormir dans une bibliothèque", "dormir dans une boulangerie", "mettre le monde sur pause cinq minutes par jour", "être suivi partout par un canard affectueux", "être suivi partout par une chèvre jalouse", "avoir un avis sur tout", "ne jamais avoir d'avis sur rien"]
 };
 // Variantes (2.35) : un petit décalage ajouté au sujet, une fois sur deux (toujours, il deviendrait une habitude).
@@ -826,13 +1005,13 @@ const TOPIC_SLOTS = {
 const TOPIC_TWISTS = {
   recit: [{t: "c'est arrivé aujourd'hui même"}, {t: "c'était il y a très longtemps"}, {t: "ça dure depuis une semaine"}, {t: "raconté par celui des deux qui n'y était pas", duo: true}, {t: "chacun a sa version", duo: true}, {t: "l'un des deux découvre l'histoire à l'antenne", duo: true}, {t: "c'est une catastrophe minuscule"}, {t: "c'est devenu une affaire d'État dans le studio"}, {t: "personne d'autre n'a rien remarqué"}, {t: "raconté comme un fait divers"}, {t: "raconté comme une petite annonce"}, {t: "avec un détail absurdement précis"}, {t: "et ce n'est toujours pas réglé"}, {t: "et tout s'est bien fini, à la surprise générale"}],
   avis: [{t: "l'un des deux a changé d'avis depuis la dernière fois", duo: true}, {t: "ils en ont déjà parlé hors antenne", duo: true}, {t: "à trancher en dix secondes"}, {t: "en comptant les points", duo: true}, {t: "avec l'avis de quelqu'un de la station, absent aujourd'hui"}, {t: "d'accord pour une fois, mais pas pour la même raison", duo: true}, {t: "sans jamais dire j'aime ni j'aime pas"}],
-  jeu: [{t: "l'un des deux triche un peu", duo: true}, {t: "pris beaucoup trop au sérieux"}, {t: "avec un enjeu dérisoire"}, {t: "ça se retourne contre celui qui l'a lancé", duo: true}, {t: "c'est la revanche d'une fois précédente", duo: true}, {t: "les règles changent en cours de route"}, {t: "personne ne gagne"}, {t: "avec un arbitre imaginaire"}],
+  jeu: [{t: "l'un des deux triche un peu", duo: true}, {t: "pris beaucoup trop au sérieux"}, {t: "avec un enjeu dérisoire"}, {t: "ça se retourne contre celui qui l'a lancé", duo: true}, {t: "c'est la revanche d'une fois précédente", duo: true}, {t: "les règles changent en cours de route"}, {t: "personne ne gagne", end: 'nul'}, {t: "avec un arbitre imaginaire"}],
   aveu: [{t: "c'est la première fois que c'est dit à l'antenne"}, {t: "l'autre le savait déjà", duo: true}, {t: "avec une précision inattendue"}, {t: "regretté aussitôt dit"}, {t: "l'autre promet de ne jamais le répéter", duo: true}, {t: "raconté comme si c'était très grave"}, {t: "et c'est un peu une fierté, au fond"}],
   adresse: [{t: "à voix basse, comme un secret"}, {t: "très solennellement"}, {t: "avec un faux règlement officiel"}, {t: "en s'y reprenant à deux fois"}, {t: "comme une annonce de gare"}, {t: "avec beaucoup trop de précautions"}],
   rubrique: [{t: "c'est le tout premier numéro"}, {t: "c'est le dernier numéro, faute de succès"}, {t: "présentée par celui des deux qui n'y croit pas", duo: true}, {t: "interrompue avant la fin", duo: true}, {t: "avec un sponsor imaginaire"}, {t: "en version raccourcie, pour cause de retard"}]
 };
 // Famille de variantes de chaque type de discussion, de chaque famille de papotage et de chaque format de bavardage.
-const TWIST_OF = {"chambre": "recit", "debat": "avis", "reaction": "avis", "devinette": "jeu", "auditeur": "adresse", "defi": "jeu", "aveu": "aveu", "coulisses": "recit", "question": "aveu", "quotidien": "recit", "studio": "recit", "soi": "aveu", "jeux": "jeu", "culture": "avis", "entreEux": "recit", "dilemme": "jeu", "minijeu": "jeu", "rubrique": "rubrique", "nouvelles": "recit", "auditeurs": "adresse"};
+const TWIST_OF = {"chambre": "recit", "debat": "avis", "reaction": "avis", "devinette": "jeu", "auditeur": "adresse", "defi": "jeu", "aveu": "aveu", "coulisses": "recit", "question": "aveu", "quotidien": "recit", "studio": "recit", "soi": "aveu", "jeux": "jeu", "culture": "avis", "entreEux": "recit", "dilemme": "jeu", "minijeu": "jeu", "rubrique": "rubrique", "nouvelles": "recit", "auditeurs": "adresse", "famille": "recit", "courses": "recit", "histoires": "recit", "voyages": "recit", "sorties": "avis", "evenements": "recit", "loisirs": "aveu"};
 const TOPIC_LABEL = {"devinette": "Forme imposée cette fois", "lien": "Lien imposé cette fois", "mode_emploi": "Point de la notice imposé cette fois", "defi": "Défi imposé cette fois", "aveu": "Aveu imposé cette fois", "coulisses": "Détail imposé cette fois", "question": "Question imposée cette fois", "teaser": "Forme imposée cette fois"};
 // Conversations (2.38) : une conversation se joue toujours à deux quand l'émission a un duo, prend trois à cinq
 //   répliques, et revient à la musique d'une façon tirée à chaque fois ; à l'ouverture d'un programme, elle sert
@@ -947,7 +1126,7 @@ const chatAlways = () => { const m = talkMix(); return m.discussions + m.jeux + 
 // l'antenne vit dans les réglages ; quand on en change, celle qu'on quitte est rangée telle qu'elle est, et on la
 // retrouve comme on l'avait laissée. Une ambiance enregistrée et une émission de l'historique retiennent leur formule.
 const SHOW_KEYS = ['radioFreq', 'rhythm', 'programme', 'announceAt', 'interludes', 'showRecap', 'talkMix', 'guestFreq', 'hostPicks',
-  'emotion', 'sfx', 'sing', 'jingles', 'radioBed', 'soundKit'];
+  'emotion', 'sfx', 'sing', 'jingles', 'radioBed', 'soundKit', 'iaFreedom'];
 const FORMULA_DEFAULT = 'equilibre';
 const FORMULA_PACKS = [
   { id: 'equilibre', name: 'Équilibrée', desc: 'Un peu de tout : des présentations, des anecdotes, des discussions, un jeu de temps en temps.', settings: {} },
@@ -1073,7 +1252,7 @@ function formulaLine() {
   const m = talkMix();
   const top = MIX_KEYS.filter((k) => m[k] > 0).sort((a, b) => m[b] - m[a]).slice(0, 2);
   const en = uiIsEnglish();
-  const FREQ = en ? { every: 'on every track', third: 'on one track in three', change: 'only when the vibe changes' } : { every: 'à chaque titre', third: 'un titre sur trois', change: 'seulement quand l’ambiance change' };
+  const FREQ = en ? { every: 'on every track', third: 'on one track in three', change: 'only when the vibe changes', ia: 'when the AI chooses' } : { every: 'à chaque titre', third: 'un titre sur trois', change: 'seulement quand l’ambiance change', ia: 'quand l’IA le choisit' };
   const NAMES = en ? { titres: 'track intros', anecdotes: 'trivia', discussions: 'music talk', jeux: 'games', bavardage: 'chit-chat' } : { titres: 'présentations', anecdotes: 'anecdotes', discussions: 'discussions', jeux: 'jeux', bavardage: 'bavardage' };
   const g = guestEvery();
   return (en ? 'They speak ' : 'Ils parlent ') + (FREQ[settings.radioFreq] || FREQ.third) + ' · ' + top.map((k) => NAMES[k] + ' ' + m[k] + ' %').join(', ') +
@@ -1103,14 +1282,19 @@ const CHAT_PIVOTS = [
   { t: "le titre est lancé comme une évidence, sur le ton de la conversation, sans changer de voix" },
   { t: "tu t'interromps toi-même, amusé d'être parti si loin, et tu lances le titre", solo: true }
 ];
+// 2.57 : une fois sur douze, l'IA invente elle-même sa façon de revenir à la musique (PIVOT_CARTE, voir mdj-themes.js) ;
+// ses retours acceptés rejoignent la liste.
+const PIVOT_CARTE = '@carte';
 function drawPivot(s, solo) {
   const v = s.variety;
+  if (madeCarte(s, 'p')) return PIVOT_CARTE;
   const last = v.pivots || [];
-  const ok = CHAT_PIVOTS.filter((x) => (solo ? !x.duo : !x.solo));
+  const ok = CHAT_PIVOTS.concat(aiPivots()).filter((x) => (solo ? !x.duo : !x.solo));
   const fresh = ok.filter((x) => !last.includes(x.t));
-  const t = pick(fresh.length ? fresh : ok).t;
-  v.pivots = last.concat([t]).slice(-4);
-  return t;
+  const x = pick(fresh.length ? fresh : ok);
+  if (x.ai) madeNoteUse('p', x.t);
+  v.pivots = last.concat([x.t]).slice(-4);
+  return x.t;
 }
 // Le jeu (vrai ou faux) est un type de conversation parmi les autres (2.38). Jusqu'à la 2.36, il avait sa propre
 // règle (70 % des programmes, plus l'express) : dans le journal du 28/11, 27 interventions sur 61 portaient un jeu.
@@ -1133,28 +1317,38 @@ const DYNAMICS = [
   { id: 'curieux', calm: true, txt: "l'un pose de vraies questions et l'autre répond : on sent la curiosité, pas un numéro de duettistes" },
   { id: 'pose', calm: true, quiet: true, txt: 'ton posé, peu de mots, on prend son temps' },
   { id: 'surenchere', hot: true, txt: "ils renchérissent l'un sur l'autre jusqu'à l'absurde, puis l'un des deux arrête tout d'un mot" },
-  { id: 'desaccord', txt: 'un vrai petit désaccord, courtois, que personne ne gagne' }
+  { id: 'desaccord', end: 'nul', txt: 'un vrai petit désaccord, courtois, que personne ne gagne' }
 ];
 // Ces angles portent déjà leur dynamique (chambrage, débat, vanne, devinette) : on n'en tire pas une autre.
 const OWN_DYNAMIC = new Set(['chambre', 'debat', 'vanne', 'devinette', 'defi', 'verdict']);
 function pickDynamic(s, angle, emo) {
   if (angle && OWN_DYNAMIC.has(angle.id)) return null;
   const v = s.variety;
+  // 2.57 : une fois sur douze, l'IA invente la dynamique (pas en ton intime ou sobre : il y faut une dynamique calme).
+  if (emo !== 'intime' && emo !== 'sobre' && madeCarte(s, 'd')) return { id: 'carte', carte: true, txt: '' };
   const recent = v.dyn || [];
   const story = !!(angle && (/^anecdote/.test(angle.id) || angle.id === 'ephemeride' || angle.id === 'programme'));
   const ok = (d) => (emo === 'intime' || emo === 'sobre' ? d.calm : emo === 'dechaine' ? !d.quiet : true)
     && (!story || d.calm || d.id === 'taquin') && (!d.hot || emo === 'expressif' || emo === 'dechaine');
-  const pool = DYNAMICS.filter((d) => ok(d) && !recent.includes(d.id));
-  const use = pool.length ? pool : DYNAMICS.filter(ok);
-  const d = use[Math.floor(Math.random() * use.length)];
+  // 2.52.1 : une fin sans vainqueur une fois par émission (voir drawTwist).
+  const ends = v.ends || [];
+  // 2.57 : avec les dynamiques inventées par l'IA et acceptées (jamais tenues pour calmes).
+  const all = DYNAMICS.concat(aiDynamics());
+  const pool = all.filter((d) => ok(d) && !recent.includes(d.id) && !(d.end && ends.includes(d.end)));
+  const use = pool.length ? pool : all.filter((d) => ok(d) && !(d.end && ends.includes(d.end)));
+  const d = use.length ? use[Math.floor(Math.random() * use.length)] : DYNAMICS[0];
+  if (d.ai) madeNoteUse('d', d.txt);
   v.dyn = recent.concat([d.id]).slice(-3);
+  if (d.end) v.ends = ends.concat([d.end]);
   return d;
 }
 // Tire le sujet imposé d'un angle, sans reprise dans l'émission ni d'une émission à l'autre. Pour le bavardage,
 // les 100 derniers sujets (tous formats) sont écartés ; pour chaque type de discussion musicale, les derniers
 // sujets tirés, à hauteur de 70 % de sa liste : une petite liste (8 ou 10 sujets) ne retombe plus sur le même
 // sujet deux émissions de suite.
-function drawTopic(s, key, list, isChat) {
+// 2.52 : listKey, la liste d'où viennent les sujets (« papotage », un format, un angle) : un sujet dont une famille de
+// thèmes est au repos (mdj-themes.js) ne sort que s'il n'y a pas d'autre choix, même jamais tiré.
+function drawTopic(s, key, list, isChat, listKey) {
   const v = s.variety;
   v.topics = v.topics || {};
   airLog.topics = airLog.topics || {};
@@ -1162,7 +1356,16 @@ function drawTopic(s, key, list, isChat) {
   const before = isChat ? airLog.chat : (airLog.topics[key] || []);
   const unused = list.filter((x) => !used.includes(x));
   const free = unused.filter((x) => !before.includes(x));
-  const topic = pick(free.length ? free : unused.length ? unused : list);
+  const rest = themeResting(s);
+  const calm = (x) => !themeHits(subjectFams(x, listKey || key), rest).length;
+  // 2.52.1 : ni un jumeau d'un sujet déjà tiré dans l'émission (« un dragon de la taille d'un chat » après « avoir un
+  // chat de la taille d'un dragon »), ni un sujet qui parle d'un motif épuisé (la pendule, après la pendule du camion).
+  const said = v.saidTopics || [];
+  const mots = motifsUsed(s);
+  const fresh = (x) => calm(x) && motifFree(x, mots) && !said.some((y) => themeAlike(x, y, 0.6));
+  const any = () => true;
+  const topic = pickWhere(free, fresh) || pickWhere(unused, fresh) || pickWhere(free, calm) || pickWhere(unused, calm) || pickWhere(free, any) || pickWhere(unused, any) || pick(list);
+  themeNoteDraw(topic);
   v.topics[key] = (unused.length ? used : []).concat([topic]);
   if (!s.demo) {
     if (isChat) airLog.chat = airLog.chat.filter((x) => x !== topic).concat([topic]).slice(-CHAT_KEEP);
@@ -1173,61 +1376,130 @@ function drawTopic(s, key, list, isChat) {
 }
 // Remplit les {cases} d'un sujet. La même case deux fois donne deux valeurs différentes, et une valeur déjà tirée
 // dans l'émission ne revient pas tant que la moitié de sa liste n'est pas passée.
-function fillSlots(s, text) {
+// 2.52 : les valeurs inventées par l'IA s'ajoutent à celles de la liste, et une valeur dont la famille de thèmes est
+// au repos (« la cafetière » après un café) ne sort que s'il n'y a pas d'autre choix. open : la case laissée à l'IA,
+// marquée entre crochets.
+function fillSlots(s, text, open) {
   const v = s.variety;
   v.slots = v.slots || {};
   const here = [];
+  const rest = themeResting(s);
+  const said = v.saidTopics || [];
+  const mots = motifsUsed(s);
+  let opened = false;
   return String(text).replace(/\{([a-z_]+)\}/g, (m, name) => {
-    const list = TOPIC_SLOTS[name];
-    if (!list) return '';
+    if (open && name === open && !opened && SLOT_OPEN[name]) { opened = true; return '[' + SLOT_OPEN[name] + ']'; }
+    const list = slotValues(name);
+    if (!list.length) return '';
     const recent = v.slots[name] || [];
-    const free = list.filter((x) => !here.includes(x) && !recent.includes(x));
-    const val = pick(free.length ? free : list.filter((x) => !here.includes(x)));
+    const calm = (x) => !themeHits(familiesOf(x), rest).length;
+    // 2.52.1 : pas une valeur jumelle d'un sujet déjà tiré dans l'émission (la moitié de dilemme « avoir un chat de la
+    // taille d'un dragon » après « un dragon de la taille d'un chat »), ni une valeur qui parle d'un motif épuisé.
+    const fresh = (x) => calm(x) && motifFree(x, mots) && !said.some((y) => themeAlike(x, y, 0.6));
+    const free0 = list.filter((x) => !here.includes(x) && !recent.includes(x));
+    const other = list.filter((x) => !here.includes(x));
+    // D'abord une valeur neuve, pas tirée récemment et dont la famille ne se repose pas, puis une valeur qui ne se
+    // repose pas (même tirée récemment), puis comme avant.
+    const val = pickWhere(free0, fresh) || pickWhere(other, fresh) || pickWhere(free0, calm) || pickWhere(other, calm) || pickWhere(free0, () => true) || pick(other);
     here.push(val);
     v.slots[name] = recent.concat([val]).slice(-Math.floor(list.length / 2));
     return val;
   });
 }
 // Une variante, une fois sur deux, dans la famille du sujet ; jamais une des quatre dernières de l'émission.
+// 2.52.1 : une variante qui parle d'un motif épuisé (« avec un arbitre imaginaire », après l'arbitre du tableau de bord)
+// ne sort plus, et une fin sans vainqueur (end: 'nul') sert une fois par émission (« match nul » trois fois le 1er/12).
 function drawTwist(s, family, solo) {
-  const list = (TOPIC_TWISTS[TWIST_OF[family]] || []).filter((x) => !(solo && x.duo));
-  if (!list.length || Math.random() >= 0.5) return '';
   const v = s.variety;
+  const ends = v.ends || [];
+  const mots = motifsUsed(s);
+  // 2.57 : avec les variantes inventées par l'IA et acceptées pour cette famille.
+  const list = (TOPIC_TWISTS[TWIST_OF[family]] || []).concat(aiTwists(TWIST_OF[family], solo)).filter((x) => !(solo && x.duo) && !(x.end && ends.includes(x.end)) && motifFree(x.t, mots));
+  if (!list.length || Math.random() >= 0.5) return '';
   const recent = v.twists || [];
   const free = list.filter((x) => !recent.includes(x.t));
-  const tw = pick(free.length ? free : list).t;
-  v.twists = recent.concat([tw]).slice(-4);
-  return tw;
+  const tw = pick(free.length ? free : list);
+  if (tw.ai) madeNoteUse('t', tw.t);
+  v.twists = recent.concat([tw.t]).slice(-4);
+  if (tw.end) v.ends = ends.concat([tw.end]);
+  return tw.t;
 }
 const twistText = (tw) => (tw ? ' Variante de cette fois : ' + tw + '.' : '');
+// Une précision pour certaines familles de papotage (2.52). Les grands événements sportifs : l'IA ne connaît ni les
+// scores ni les résultats du jour, et inventerait.
+const CHAT_NOTES = {
+  evenements: " C'est un souvenir ou une habitude à eux : jamais un score, un résultat ou une actualité sportive (tu ne les connais pas), et aucun fait inventé sur une équipe ou un sportif réels."
+};
+// Les sujets tirés dans l'émission, une fois remplis (2.52.1) : leurs jumeaux ne sortent plus.
+function noteSaidTopic(s, topic) {
+  if (!s || !s.variety || !topic || s.demo) return;
+  s.variety.saidTopics = (s.variety.saidTopics || []).concat([String(topic).replace(/\[[^\]]*\]/g, ' ')]).slice(-80);
+}
+// Les sujets d'un format de bavardage, avec ceux que l'IA a inventés pour lui (2.52).
+const chatList = (fmtId, solo) => (fmtId === 'papotage' ? (solo ? CHAT_SOLO : CHAT_DUO) : CHAT_POOL[fmtId]).concat(aiSubjectsFor(fmtId, solo));
+// Familles d'un sujet tiré, avec celles de ses cases une fois remplies (« la cafetière » dans « le bulletin de santé de
+// {patient} »). Trois au plus.
+function topicFams(base, topic, listKey) {
+  const out = subjectFams(base, listKey);
+  const vals = [];
+  const re = new RegExp('^' + String(base).replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\?\{[a-z_]+\\?\}/g, '(.+?)') + '$');
+  const m = String(topic).match(re);
+  if (m) for (const x of m.slice(1)) vals.push(x);
+  for (const x of vals) for (const f of familiesOf(x)) if (!out.includes(f)) out.push(f);
+  return out.slice(0, 3);
+}
 function chatAngle(s, angle, kind) {
   const v = s.variety;
   const solo = !!angle.solo;
   const last = v.chatFormats || [];
+  const rest = themeResting(s);
+  // 2.52 : un format dont tous les sujets sont au repos (les nouvelles de la station, quand les personnages ont déjà
+  // fait leur passage de l'émission) laisse la place aux autres.
+  const awake = (f) => listAwake(chatList(f.id, solo), f.id, rest);
   const ok = (f) => !(f.duoOnly && solo) && !(f.long && kind === 'talkover') && !(f.lore && (!lorePct() || aiPower() === 'eco' || s.demo));
-  const pool = CHAT_FORMATS.filter((f) => ok(f) && !last.includes(f.id));
+  const pool0 = CHAT_FORMATS.filter((f) => ok(f) && !last.includes(f.id));
+  const pool = pool0.filter(awake).length ? pool0.filter(awake) : pool0;
   const use = pool.length ? pool : CHAT_FORMATS.filter(ok);
   let r = Math.random() * use.reduce((n, f) => n + f.w, 0);
   const fmt = use.find((f) => (r -= f.w) <= 0) || use[0];
   v.chatFormats = [fmt.id];
-  // Un « tu préfères » sur deux est inédit : deux moitiés tirées au hasard parmi 62.
-  const base = fmt.id === 'dilemme' && Math.random() < 0.5 ? '{choix}, ou {choix}'
-    : drawTopic(s, 'bavardage', fmt.id === 'papotage' ? (solo ? CHAT_SOLO : CHAT_DUO) : CHAT_POOL[fmt.id], true);
-  const topic = fillSlots(s, base);
+  const head = solo ? fmt.solo : fmt.duo;
+  // 2.52 : carte blanche, de temps en temps : l'IA invente le sujet (sans le libellé « Sujet imposé cette fois : »).
+  if (themeCarteBlanche(s)) {
+    return Object.assign({}, angle, { format: fmt.id, lore: fmt.lore ? 'focus' : '', base: '', topic: '', twist: '', cb: fmt.id, fams: [],
+      txt: head.replace(/\s*(Sujet imposé cette fois|Le dilemme|Le jeu|La rubrique|Le sujet)\s*:\s*$/, '') + ' ' + themeCarteText(s, false) });
+  }
+  // Un « tu préfères » sur deux est inédit : deux moitiés tirées au hasard parmi 62 (2.52 : pas quand l'imaginaire se
+  // repose ; un dilemme de la liste, qui parle aussi d'autre chose, peut encore sortir).
+  const base = fmt.id === 'dilemme' && Math.random() < 0.5 && !themeHits(subjectFams('{choix}, ou {choix}', 'dilemme'), rest).length ? '{choix}, ou {choix}'
+    : drawTopic(s, 'bavardage', chatList(fmt.id, solo), true, fmt.id);
+  const open = themeOpenSlot(s, base);
+  const topic = fillSlots(s, base, open);
+  noteSaidTopic(s, topic);
   // Le papotage prend les variantes de la famille du sujet (le quotidien, le studio, eux-mêmes…).
   const family = fmt.id === 'papotage' ? Object.keys(CHAT_TOPICS).find((k) => CHAT_TOPICS[k].includes(base)) : fmt.id;
-  const twist = drawTwist(s, family, solo);
-  return Object.assign({}, angle, { format: fmt.id, lore: fmt.lore ? 'focus' : '', base, topic, twist, txt: (solo ? fmt.solo : fmt.duo) + ' ' + topic + '.' + twistText(twist) });
+  // 2.57 : de temps en temps, la variante est laissée à l'IA.
+  const twCb = twistCarte(s, family);
+  const twist = twCb ? '' : drawTwist(s, family, solo);
+  return Object.assign({}, angle, { format: fmt.id, lore: fmt.lore ? 'focus' : '', base, topic, twist, twistCb: twCb ? { list: twCb, duo: !solo } : null, fams: topicFams(base, topic, fmt.id), open: open ? { slot: open, list: fmt.id } : null,
+    txt: head + ' ' + topic + '.' + (CHAT_NOTES[family] || '') + (twCb ? twistCarteText(twCb, solo) : twistText(twist)) + (open ? themeOpenText(open) : '') });
 }
 // solo : un seul animateur parle (pas de variante qui en demande deux).
 function withTopic(s, angle, kind, solo) {
   if (angle && angle.id === 'bavardage') return chatAngle(s, angle, kind);
-  const list = angle && ANGLE_TOPICS[angle.id];
-  if (!list) return angle;
-  const base = drawTopic(s, angle.id, list, false);
-  const topic = fillSlots(s, base);
-  const twist = drawTwist(s, angle.id, solo);
-  return Object.assign({}, angle, { base, topic, twist, txt: angle.txt + ' ' + (TOPIC_LABEL[angle.id] || 'Sujet imposé cette fois') + ' : ' + topic + ' (déjà utilisé dans l\'émission, il ne doit pas revenir).' + twistText(twist) });
+  const list0 = angle && ANGLE_TOPICS[angle.id];
+  if (!list0) return angle;
+  // 2.52 : carte blanche de temps en temps, et les sujets inventés par l'IA pour cet angle.
+  if (themeCarteBlanche(s)) return Object.assign({}, angle, { base: '', topic: '', twist: '', cb: angle.id, fams: [], txt: angle.txt + ' ' + themeCarteText(s, true) });
+  const list = list0.concat(aiSubjectsFor(angle.id, solo));
+  const base = drawTopic(s, angle.id, list, false, angle.id);
+  const open = themeOpenSlot(s, base);
+  const topic = fillSlots(s, base, open);
+  noteSaidTopic(s, topic);
+  const twCb = twistCarte(s, angle.id);
+  const twist = twCb ? '' : drawTwist(s, angle.id, solo);
+  return Object.assign({}, angle, { base, topic, twist, twistCb: twCb ? { list: twCb, duo: !solo } : null, fams: topicFams(base, topic, angle.id), open: open ? { slot: open, list: angle.id } : null,
+    txt: angle.txt + ' ' + (TOPIC_LABEL[angle.id] || 'Sujet imposé cette fois') + ' : ' + topic + ' (déjà utilisé dans l\'émission, il ne doit pas revenir).' + (twCb ? twistCarteText(twCb, solo) : twistText(twist)) + (open ? themeOpenText(open) : '') });
 }
 
 const STOP_WORDS = new Set(('alors aussi avant avec avoir bien cette cela comme dans deux elle elles encore entre fait faire juste leurs maintenant mais même parce petit petite place pour quand quoi sans sont suite tout toute toujours très vient voilà votre ' +
@@ -1386,6 +1658,8 @@ const formOf = (plan) => (plan.free ? null : plan.role === 'programme' ? 'progra
 function planAnnouncement(s, kind, prev, next, atMs, role, progLen, noFree) {
   const now = atMs || Date.now();
   const v = s.variety || (s.variety = { angles: [], timeAt: 0, weatherAt: 0, stationAt: 0, momentAt: 0 });
+  // 2.52 : l'heure de l'intervention, pour savoir quelles familles de thèmes sont au repos à ce moment-là.
+  v.planAt = now;
   const lines = (s.lastLines || []).slice(-6);
   const duoOn = settings.voiceEngine === 'gemini' && hasGemini && settings.duo;
   // Exemple « bavardage » des Réglages : toujours un moment de bavardage, quel que soit le réglage.
@@ -1399,7 +1673,11 @@ function planAnnouncement(s, kind, prev, next, atMs, role, progLen, noFree) {
   const mixed = !!(kind !== 'intro' && !noFree && !s.demo && !changeFor(s, next));
   // Catégorie de cette intervention. Hors répartition : la forme du créneau (programme, anecdote de la chronique ou
   // de la culture courte, tant que les anecdotes ont une part), sinon un tirage sans le bavardage hors musique.
+  // 2.58 : au choix de l'IA, en carte blanche : le contenu prévu par son conducteur.
+  const iaPick = mixed && iaMode() && iaFree() ? iaStep(s, next) : null;
+  const iaCat = iaPick && iaPick.talk && IA_CATS.includes(iaPick.cat) && mix && can(iaPick.cat) ? iaPick.cat : '';
   const cat = demoChat ? 'bavardage' : kind === 'intro' ? null
+    : iaCat ? iaCat
     : mixed ? drawCat(mix, can) || 'titres'
       : opening ? 'titres'
         : (role === 'chronique' || role === 'culture') && mix.anecdotes > 0 ? 'anecdotes'
@@ -1409,8 +1687,10 @@ function planAnnouncement(s, kind, prev, next, atMs, role, progLen, noFree) {
   const free = demoChat || (mixed && (cat === 'discussions' || cat === 'jeux' || cat === 'bavardage' || (cat === 'anecdotes' && opening)));
   // Une conversation se joue à deux, même par-dessus le fondu, où un seul animateur parle d'habitude six fois sur dix.
   const duo = duoOn && (kind !== 'talkover' || free || Math.random() < 0.4);
+  // 2.52 : un angle de discussion dont tous les sujets ont une famille de thèmes au repos laisse la place aux autres.
+  const rest = themeResting(s, now);
   const okA = (a) => (!a.history || lines.length >= 2) && (a.facts !== 'prev' || !!prev) && (a.facts !== 'both' || !!prev) && (!a.year || !!(next && next.year)) && (!a.prev || !!prev) &&
-    (!a.game || gameCan);
+    (!a.game || gameCan) && (!ANGLE_TOPICS[a.id] || listAwake(ANGLE_TOPICS[a.id].concat(aiSubjectsFor(a.id, !duo)), a.id, rest));
   const recent = v.angles.slice(-3);
   let angle = cat ? catAngle(cat, { duo, role, progLen, okA, recent }) || catAngle('titres', { duo, role, progLen }) : null;
   angle = withTopic(s, angle, kind, !duo);
@@ -1513,7 +1793,7 @@ async function artistWiki(name) {
 }
 // Sources structurées (MusicBrainz, Wikidata, Deezer, Wikipédia retrouvé par Wikidata), gardées 60 jours.
 // Une réponse arrivée après le délai est quand même gardée : elle servira à l'annonce suivante.
-function extCached(k, action, payload, ms) {
+function extCached(k, action, payload, ms, onErr) {
   const c = wikiCache[k];
   if (wikiFresh(c)) return Promise.resolve(c.data);
   const p = claude(action, payload).then((data) => {
@@ -1521,7 +1801,19 @@ function extCached(k, action, payload, ms) {
     saveWikiCache();
     return data || {};
   });
-  return withTimeout(p, ms).catch(() => null);
+  return withTimeout(p, ms).catch((e) => { if (onErr) onErr(e); return null; });
+}
+// 2.55 : Last.fm refuse maintenant certaines clés sans abonnement Pro (« Pro Required » : 24 refus en deux soirées
+// dans le journal du 2 décembre). Au premier refus, Mood DJ ne le sollicite plus pendant 24 heures, et le dit dans
+// Réglages › Clés API. Une nouvelle clé remet le compteur à zéro.
+let lastfmPause = { until: 0 };
+const lastfmOn = () => hasLastfm && Date.now() >= (Number(lastfmPause.until) || 0);
+function noteLastfmError(e) {
+  const m = String((e && e.message) || e || '');
+  if (!/abonnement Pro|Pro Required/i.test(m)) return;
+  lastfmPause = { until: Date.now() + 24 * 3600e3, at: Date.now() };
+  store({ lastfmPause });
+  dlog('api', 'Last.fm en pause pour 24 h : la clé demande un abonnement Pro');
 }
 const artistK = (name) => C.artistKey(mainArtist(name));
 // Prochains concerts de l'artiste, dans le pays choisi, sur les 9 prochains mois : une recherche Google faite par
@@ -1635,7 +1927,7 @@ async function factsFor(t, opts) {
     // Deux recherches au lieu d'une (version d'origine), à une demande par seconde : un peu plus de temps laissé.
     extCached('mbr:' + t.key, 'mbrecording', { artist: t.artist, title: t.title }, 10000),
     extCached('dz:' + t.key, 'deezer', { artist: t.artist, title: t.title, duration: t.listedDur || t.duration || 0 }, 5000),
-    hasLastfm ? extCached('lfm:' + t.key, 'lastfm', { artist: t.artist, title: t.title }, 5000) : null,
+    lastfmOn() ? extCached('lfm:' + t.key, 'lastfm', { artist: t.artist, title: t.title }, 5000, noteLastfmError) : null,
     hasDiscogs ? extCached('dg:' + t.key, 'discogs', { artist: t.artist, title: t.title }, 6000) : null
   ]);
   // Concerts : prochaines dates (recherche Google de Gemini, gardées 5 jours) et place du morceau sur scène (Setlist.fm).
@@ -1838,22 +2130,32 @@ function whenText(at, en) {
 }
 
 // Bilan de fin d'émission : quelques souvenirs, les invités, le score, puis la prochaine émission de la grille.
-async function playRecap(s) {
-  if (!settings.radio || settings.showRecap === false || !(settings.claudeAnnounce && hasKey)) return;
-  const played = s.played.filter((t) => t && t.title && !t.guest);
-  if (played.length < 3) return;
+// 2.59.0 : le bilan s'écrit et se met en voix pendant le dernier titre (dernier d'une sélection fixe, ou après
+// « Terminer l'émission »), pour passer dès que la musique s'arrête. Avant, il n'était demandé qu'une fois la musique
+// en pause : un silence de 10 à 25 s. last : le titre qui joue encore, compté dans le bilan.
+const RECAP_LEAD = 75;
+function lastTrackNow(s) {
+  if (!s || s.status !== 'playing' || !s.current || s.current.guest) return false;
+  if (s.finishing) return true;
+  return s.mode === 'fixe' && !s.queue.length && !s.filling && !needMore(s);
+}
+async function prepareRecap(s, last) {
+  const played = s.played.concat(last ? [last] : []).filter((t) => t && t.title && !t.guest);
+  if (played.length < 3) return null;
   const counts = {};
   for (const t of played) counts[t.artist] = (counts[t.artist] || 0) + 1;
   const artists = Object.entries(counts).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
   const kept = played.filter((t) => !t.skipped);
   const highlights = [kept[0], kept[Math.floor(kept.length / 2)], kept[kept.length - 1]].filter((t, i, a) => t && a.indexOf(t) === i).map((t) => spokenTitle(t.title) + ' de ' + t.artist);
   const nx = nextScheduled();
-  const tp = timeParts(new Date());
+  const tp = timeParts(new Date(Date.now() + (last ? Math.max(0, ((ps.duration || last.duration || 0) - (ps.time || 0))) * 1000 : 0)));
   const duo = useGemini() && settings.duo;
   const g = hostGenders();
   const host = (settings.hostName || 'Alex').trim() || 'Alex';
   const cohost = (settings.cohostName || 'Sam').trim() || 'Sam';
-  radioLog(s, 'Bilan de fin : préparation…');
+  const sec = (s.playedSec || 0) + (last ? (Number(last.duration) || ps.duration || 0) : 0);
+  radioLog(s, last ? 'Bilan de fin : préparé pendant le dernier titre…' : 'Bilan de fin : préparation…');
+  const t0 = Date.now();
   let text = '';
   try {
     text = await withTimeout(claude('announce', {
@@ -1861,12 +2163,12 @@ async function playRecap(s) {
       sayTime: false, duo, turns: duo ? 4 : 0, cohost, cohostStyle: settings.cohostStyle, hostGender: g.host, cohostGender: g.cohost,
       tags: useGemini(), emotion: emotionFor(s, 'outro', null, null, {}), sfx: false, sing: false, recent: (s.lastLines || []).slice(-4),
       show: s.show ? { name: s.show.name } : null, power: aiPower(), persona: personaPayload(duo, false, null), lore: lorePayload(s, 'outro'),
-      recap: { count: played.length, minutes: Math.max(1, Math.round((s.playedSec || 0) / 60)), artists, highlights,
+      recap: { count: played.length, minutes: Math.max(1, Math.round(sec / 60)), artists, highlights,
         guests: (s.guestList || []).map((x) => x.name + ' (' + x.role + ')'), dedics: (s.dedicList || []).length, score: s.score || null,
         hostName: host, cohostName: cohost, next: nx ? { name: nx.e.name, when: whenText(nx.at) } : null }
     }), aiTimeout(15000));
-  } catch (e) { dlog('annonce', 'bilan : ' + e.message); return; }
-  if (!text || session !== s) return;
+  } catch (e) { dlog('annonce', 'bilan : ' + e.message); return null; }
+  if (!text || session !== s) return null;
   const turns = takeMarks(parseTurns(String(text).split('\n@@MDJ@@')[0], duo)).turns;
   const plain = stripTags(turns.map((x) => x.text).join(' '));
   let audio = null;
@@ -1878,11 +2180,41 @@ async function playRecap(s) {
       audio = b64ToBuffer(r.b64);
     } catch (e) { dlog('annonce', 'bilan, voix : ' + e.message); }
   }
-  if (session !== s) return;
+  dlog('annonce', 'bilan prêt en ' + (Date.now() - t0) + ' ms', { titres: played.length, voix: audio ? 'Gemini' : 'ordinateur', pendant_le_dernier_titre: !!last });
+  return { plain, audio, count: played.length, nx: !!nx };
+}
+// Pendant le dernier titre (appelé par la lecture) : le bilan se prépare une fois, à RECAP_LEAD s de la fin.
+function maybePrepareRecap(s, remaining) {
+  if (s.recapP || !(remaining > 3 && remaining < RECAP_LEAD) || !recapPossible() || !lastTrackNow(s)) return;
+  const last = s.current;
+  const rec = { key: last.key, done: false, value: null, promise: null };
+  rec.promise = prepareRecap(s, last).catch((e) => { dlog('annonce', 'bilan : ' + e.message); return null; })
+    .then((v) => { rec.done = true; rec.value = v; return v; });
+  s.recapP = rec;
+  dlog('annonce', 'bilan : préparation pendant le dernier titre', { titre: last.title, reste: Math.round(remaining) });
+}
+async function playRecap(s) {
+  if (!recapPossible()) return;
+  const lastPlayed = s.played[s.played.length - 1];
+  // Préparé pour ce titre-là : sinon (titre passé, émission prolongée…), il est refait maintenant.
+  const rec = s.recapP && lastPlayed && s.recapP.key === lastPlayed.key ? s.recapP : null;
+  s.recapP = null;
+  if (!rec && s.played.filter((t) => t && t.title && !t.guest).length < 3) return;
+  const pre = rec ? rec.promise : prepareRecap(s, null);
+  // Pas encore prêt : le fond sonore de la station tourne pendant qu'il s'écrit, au lieu d'un silence.
+  let r = rec && rec.done ? rec.value : null;
+  let waitBed = false;
+  if (!(rec && rec.done)) {
+    const b = await callSafe('bedStart', 0.3, kitOpts());
+    waitBed = !!(b && b.ok);
+    r = await pre;
+  }
+  if (!r || session !== s) { if (waitBed) callSafe('bedStop', 1.5); return; }
+  if (waitBed) { callSafe('bedStop', 0.8); await sleep(800); }
   if (settings.jingles) await jingle(s, 2);
   if (session !== s) return;
   if (settings.radioBed) callSafe('bedStart', 0.45, kitOpts());
-  await sayIt({ text: plain, audio, engine: audio ? 'Gemini' : '', s, kind: 'outro', info: 'bilan de ' + played.length + ' titres' + (nx ? ', prochaine émission annoncée' : '') });
+  await sayIt({ text: r.plain, audio: r.audio, engine: r.audio ? 'Gemini' : '', s, kind: 'outro', info: 'bilan de ' + r.count + ' titres' + (r.nx ? ', prochaine émission annoncée' : '') });
   if (settings.radioBed) callSafe('bedStop', 2);
 }
 

@@ -40,6 +40,9 @@ function rememberTold(subjects, text) {
 //   t : heure de passage · sid : émission · team : équipe à l'antenne · kind, cat, angle, rub : la forme
 //   who : le titre lancé · idea : de quoi ils ont parlé, en une ligne (écrite par l'IA avec son texte)
 //   open : les premiers mots · subj : sujets (a:artiste, s:titre, g:style, e:fait d'éphéméride)
+//   2.52 : fam : familles de thèmes (mdj-themes.js : celles du sujet imposé, et celles que l'IA dit avoir abordées) ·
+//   top : le sujet imposé · lo : l'élément de l'univers proposé à l'IA (sa clé)
+//   2.52.1 : mot : les motifs utilisés (objets, personnages, surnoms, gags concrets), nommés par l'IA
 // Un seul journal : ce que l'auditeur a entendu, quelle que soit l'équipe (elle est notée sur chaque ligne).
 let airJournal = [];
 let airSaveTimer = null;
@@ -50,7 +53,9 @@ function cleanJournal(x) {
   const str = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   return (Array.isArray(x) ? x : []).filter((e) => e && typeof e.t === 'number' && now - e.t < AIR_TTL && now - e.t > -86400000 && typeof e.idea === 'string' && e.idea.trim())
     .map((e) => ({ t: e.t, sid: str(e.sid, 40), team: str(e.team, 40), kind: str(e.kind, 12), cat: str(e.cat, 14), angle: str(e.angle, 24), rub: str(e.rub, 60), who: str(e.who, 120),
-      idea: str(e.idea, 160), open: str(e.open, 40), subj: (Array.isArray(e.subj) ? e.subj : []).filter((k) => typeof k === 'string' && k).slice(0, 10).map((k) => k.slice(0, 90)) }))
+      idea: str(e.idea, 160), open: str(e.open, 40), subj: (Array.isArray(e.subj) ? e.subj : []).filter((k) => typeof k === 'string' && k).slice(0, 10).map((k) => k.slice(0, 90)),
+      fam: (Array.isArray(e.fam) ? e.fam : []).filter((k) => typeof k === 'string' && /^[a-z_0-9]{2,20}$/.test(k)).slice(0, 6), top: str(e.top, 160), lo: str(e.lo, 60),
+      mot: (Array.isArray(e.mot) ? e.mot : []).map((k) => str(k, 40)).filter(Boolean).slice(0, 4) }))
     .sort((a, b) => a.t - b.t).slice(-AIR_MAX);
 }
 function saveJournal() {
@@ -75,14 +80,17 @@ function airAgo(ms) {
 }
 // Les lignes à rappeler à l'IA avant un texte : toute l'émission en cours, puis, des émissions passées, seulement ce
 // qui touche le même artiste, le même titre, le même style, le même type de conversation ou la même rubrique.
+// 2.52 : ou la même famille de thèmes (o.fams : celles du sujet imposé, de l'élément de l'univers et du détail permis).
 function airLinesFor(s, o) {
   const now = (o && o.now) || Date.now();
   const eco = aiPower() === 'eco';
   const live = airJournal.filter((e) => now - e.t < AIR_TTL);
   const show = live.filter((e) => e.sid === s.id).slice(eco ? -8 : -24);
   const keys = new Set((o && o.subjects) || []);
+  const fams = new Set((o && o.fams) || []);
   const conv = o && (o.cat === 'discussions' || o.cat === 'bavardage' || o.cat === 'jeux');
-  const before = live.filter((e) => e.sid !== s.id && (e.subj.some((k) => keys.has(k)) || (conv && o.angle && e.angle === o.angle) || (o && o.rub && e.rub === o.rub))).slice(eco ? -4 : -12);
+  const before = live.filter((e) => e.sid !== s.id && (e.subj.some((k) => keys.has(k)) || (conv && o.angle && e.angle === o.angle) || (o && o.rub && e.rub === o.rub) ||
+    (e.fam || []).some((k) => fams.has(k)))).slice(eco ? -4 : -12);
   return { show: show.map(airLine), before: before.map((e) => airAgo(now - e.t) + ' : ' + airLine(e)) };
 }
 // Une anecdote sur cet artiste vient-elle de passer ? 45 minutes entre deux, 15 quand l'émission tourne autour de lui.
@@ -333,8 +341,8 @@ async function buildSimilarPool(s) {
   if (s.sel.seed && s.sel.seed.artist) {
     const a = await artistByName(s.sel.seed.artist).catch(() => null);
     // Avec Last.fm : les artistes proches selon ses auditeurs s'intercalent avec ceux de YouTube Music.
-    if (hasLastfm) {
-      const r = await withTimeout(claude('lastfmsimilar', { artist: s.sel.seed.artist, limit: 25 }), 6000).catch(() => null);
+    if (lastfmOn()) {
+      const r = await withTimeout(claude('lastfmsimilar', { artist: s.sel.seed.artist, limit: 25 }), 6000).catch((e) => { noteLastfmError(e); return null; });
       const extra = [];
       for (const x of ((r && r.artists) || []).slice(0, 10)) {
         if (session !== s || extra.length >= 6) break;

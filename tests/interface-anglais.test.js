@@ -11,7 +11,8 @@ const plain = (x) => JSON.parse(JSON.stringify(x));
 // Une ambiance : rock, moment « Route », et ce qu'on y change.
 function panel(lang) {
   const p = loadPanel();
-  p.run("settings.uiLang = '" + lang + "'; var __sel = (x) => Object.assign(clone(DEFAULT_SEL), { style: 'rock', sub: 'all', moment: 'route', prompt: '' }, x || {});");
+  // 2.55 : la description n'est reprise (libellés compris) qu'avec une clé d'IA.
+  p.run("settings.uiLang = '" + lang + "'; hasKey = true; var __sel = (x) => Object.assign(clone(DEFAULT_SEL), { style: 'rock', sub: 'all', moment: 'route', prompt: '' }, x || {});");
   p.sel = (x) => '__sel(' + JSON.stringify(x || {}) + ')';
   return p;
 }

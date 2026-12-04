@@ -4,7 +4,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.51.0.
+Up to date with version 2.59.0.
 
 ---
 
@@ -43,6 +43,10 @@ Good to know:
 - In full page, YouTube Music's own player bar is hidden and Mood DJ's mini-player becomes a bar. To keep YouTube Music's bar: Settings › Playback and library › **Hide the YouTube Music player on full pages**.
 - The mini-player shows the track, time bar, previous / play-pause / next, volume, **Like** (heart), **Dislike** (thumb down) and **Mix from this track** (the waves icon, left of the thumb).
 
+**Built-in guide** (2.59): the **?** button at the top of the panel opens an illustrated guide: nine chapters, one per screen (Getting started, Vibe, Energy and length, Now playing, Hosts, Show, Sound, Automatic radio, Keys and backup). Each page draws the screen with numbered markers and what they do; **Try it** closes the guide on the right tab. Every tooltip has a **See in the guide** link. A three-step welcome shows once at first launch (once more after updating); replay it from the guide's contents or Settings › General › About.
+
+**Tooltips** (2.55): explanations no longer sit under every setting. A small **i** next to a setting's title shows them in a bubble when you hover it, reach it with Tab, or click it (a click keeps it open; Esc or a click elsewhere closes it). What changes during a show (what the AI understood, the programming, the host log, counters) and warnings stay on screen.
+
 The panel has five tabs: **Vibe**, **Now playing**, **Hosts**, **Show** and **Settings**. **Hosts** holds the team on air, its hosts, their world, voices and the radio language. Since 2.47, **Show** is a tab of its own (the show formula and everything it keeps: when the hosts speak, what they talk about, guests, sound branding, plus the show schedule), and **History** is a view of **Now playing** (a **Live / History** switch at the top). Settings has four sections: **Sound**, **API keys**, **Playback and library** and **General** (theme, interface language, log, backup, about) — the same menu in full page (on the left) and in the side panel (a row of pills at the top).
 
 **Light or dark theme** (Settings › General › Appearance): **Automatic** follows your computer's theme; **Light** and **Dark** force one. Both use YouTube's colours (white or near-black backgrounds, grey controls, red for the logo, the main button, switches and sliders). The API keys page, the legal pages and the toolbar remote follow the same choice.
@@ -65,20 +69,29 @@ The panel has five tabs: **Vibe**, **Now playing**, **Hosts**, **Show** and **Se
 
 ### Playback mode and cycle length
 
-- **Continuous**: Mood DJ keeps a few tracks ahead and follows your changes live. The **Cycle length** (15 min to 4 h, by quarter hours) sets how fast the energy moves: short cycle, quick changes; long cycle, gradual ones. **Auto** uses the length planned for the moment. You can change it before starting or from Now playing.
+- **Continuous**: Mood DJ keeps a few tracks ahead and follows your changes live. The **Cycle length** (15 min to 4 h, by quarter hours) sets how fast the energy moves: short cycle, quick changes; long cycle, gradual ones. **Auto** uses the length planned for the moment. You can change it before starting or from Now playing. The cycle length is not the length of the show: when it runs out, the curve starts over and the music goes on. A continuous show only ends when you end it (**End the show**, **Stop** or the **Timer**, in Now playing).
 - **Fixed selection**: choose a length, or **Until a set time**. The energy curve spreads over the whole length. The length is a target: the selection ends a few minutes before or after, always at the end of a track. **Save as playlist** creates a private playlist in your library.
 
 ### Track source
 
 - **All**: the built-in catalog (about 5,150 tracks) plus your discoveries.
 - **My Likes**: your liked tracks, filtered by vibe and ordered by the energy curve. You can mix in tracks from close artists (1 for 1, 1 for 2 or 1 for 3); they are marked "discovery" in Up next, for you only.
-- **Discovery**: none of your Likes or history; with an AI key, less obvious artists and tracks.
+- **Discovery**: none of your Likes or history; with an AI key, less obvious artists and tracks. With a description naming artists, their B-sides and lesser-known albums (2.53).
 - **Similar**: starts from artists that fit the vibe (first from your Likes), explores their "You might also like" on YouTube Music and picks their most-played tracks (no live versions or remixes). **Close artists** or **Further out** (similar artists of similar artists). A discovered artist plays at most twice an hour.
 - My Likes and Discovery need you to be signed in to YouTube Music.
 
 ### Describe your vibe in words
 
-Type something like "rock for driving at night in the rain" in **Describe your vibe**. The AI builds the selection. This needs a Claude or Gemini key.
+Type something like "rock for driving at night in the rain" in **Describe your vibe**. The AI builds the selection. This needs a Claude or Gemini key. Since 2.55, a filled-in description also takes over from **My Likes** and **Similar**: the show follows what you wrote, a message says so at launch, and a small cross in the field clears it in one click (handy when an old description was left there). Only the Automatic radio ignores it: it has its own field, **Instructions for the radio** (2.56). During a show, **Enter** or the ✨ button in either field applies the change like **Update vibe** (2.56.1): the current track plays to the end and nothing is cut. Before, they started a new show. With no show on, they start one as before. Without an AI key, the description isn't used at all, not even by the hosts.
+
+Since 2.53, **the description has the final say**. Whatever it specifies (artists, style, era, energy) overrides the panel settings; the settings only fill in what it doesn't say. "A quiet evening with friends" keeps your style and era; "ZZ Top and AC/DC special" sets aside a country style or a 2000s era chosen in the panel. The Actuel era no longer switches to new releases when a description is there.
+
+- **Artists you name** ("ZZ Top and AC/DC special", "only Queen") get the whole show: no two-tracks-per-artist limit, no spacing between their tracks beyond never twice in a row, and the selection alternates between them. Your past skips don't hold them back. They also set the style and era (their whole career, unless the description says otherwise, like "80s ZZ Top"); the panel's moment and energy still apply.
+- **To open it up**, say so: "ZZ Top, AC/DC and bands like them" — about half the tracks go to similar artists.
+- **With Discovery**, the AI digs into their repertoire (B-sides, lesser-known albums) instead of replacing them, and your Likes by those artists are no longer filtered out.
+- **The hosts' picks** stay within those artists (or close to them, if you opened it up).
+- **The blocklist** still comes first, even for an artist you name.
+- Under the field, a short memo recalls how it works; once the show has started, an **Understood** line shows what the AI read from your description (for example "ZZ Top + AC/DC · rock · all eras"), in the Vibe tab and in Now playing. The hosts get it too. If the AI misread, you'll see it right away.
 
 ### Automatic radio (2.48)
 
@@ -86,6 +99,7 @@ At the top of the Vibe tab, the **Automatic radio** switch hands all the program
 
 - **Twelve formats**: General, All-time hits, Rock, 60s–80s classics, 80s–2000s generation, Rap and R&B, Electro and dance, Jazz and soul, Classical, Chill, French chanson, Indie and discoveries. The format replaces the style, sub-style, mood, era and description; the **moment**, the **energy**, the energy curve and the length still apply.
 - **Sub-formats** (2.49), under the format, like the sub-styles of a style: an era, a language or a colour of the format. Each format has four, the first being the default. **General** now starts on **Today** (mostly tracks from recent years, nothing before 2010); **All eras** keeps the older mix, from the 60s to today. Other examples: Rock › French rock, Rap and R&B › French rap, 60s–80s classics › 1970–1979, Classical › Baroque. The sub-format goes to the AI with the format, and to the hosts, so their whims know which era the radio starts from. It is saved with the vibe and shows in the radio's name when it isn't the default ("General-interest radio · All eras"). Changing it during a show goes through **Update vibe**. A General radio saved before 2.49 starts on Today.
+- **Instructions for the radio** (2.56): a field of its own in the Automatic radio card, for what the format can't say: "tonight, only Breton bands", "ZZ Top and AC/DC special", "no rap", "talk about the sea". Like the description in a regular vibe, it has the final say: whatever it specifies (artists, style, era, what it rules out) overrides the format, the sub-format and the hosts' freedom, which fill in the rest. Artists it names are no longer limited to one per block and alternate; add "and bands like them" to open up to similar artists. With only named artists, there is no change of course; otherwise a whim stays within the instructions. The hosts know them too: a tone you ask for, all the time; a topic, now and then. What the AI understood shows under the field and in Now playing ("Understood: …"). It is a separate field so that an old description left in the regular vibe never hijacks the radio. It is saved with the vibe; changing it during a show goes through **Update vibe**, and the programming starts over from the tracks already announced. It needs a Claude or Gemini key.
 - **The hosts own their picks**: each track comes with the reason for its place in the running order, and the hosts talk about it as their choice. The reason shows when you hover a track in Up next.
 - **Hosts' freedom** (five steps, from **Strict format** to **Free rein**): now and then, a conversation makes a host want to change course ("right, after this one we're off to Jamaica"). They say so on air; the music follows two or three tracks later (tracks already announced stay), with a track that bridges the two worlds, stays on the new course for a few tracks, then comes back to the format. The higher the setting, the more often it happens and the longer they stay; at **Strict format** it never does. Now playing shows the turn ahead, and **Change now** brings it forward.
 - A whim only comes out of a conversation (music talk or chit-chat), never while a guest is on, during a dedication or a game. It needs radio mode and AI-written scripts; without them the programming stays automatic, with no change of course.
@@ -130,6 +144,7 @@ During a show, the button at the bottom of the Vibe tab is called **New show** a
 ### Now playing tab
 
 - **Now playing**: cover, buttons (**Skip**, pause, **Stop**), energy curve, cycle length and **Timer** (the volume fades over the last minute).
+- **End the show** (under the buttons, since 2.55.3, in continuous mode as in a fixed selection): the current track plays to the end, then the hosts give the end-of-show recap and the music stops. If the next track is already being announced (voice over the fade, or a crossfade under way), that track still plays and becomes the last, so the announcement isn't cut. **Keep the show going** puts the removed tracks back, ready-made announcements included. **Stop** still stops at once, and the **Timer** still fades out without a recap.
 - **Up next**: the coming tracks. Remove one with its cross, or use **Regenerate the rest**. Locked tracks (already announced) show "· locked" and won't change.
 - It also shows when the next host segment comes, and whether a guest is announced, in the studio or leaving.
 - **Never play …** (under the buttons) adds the current artist to the blocklist.
@@ -152,7 +167,7 @@ Sound › **True crossfade** (on by default): the two tracks overlap like a DJ m
 - **Close** on that window: usual fade for that track.
 - Needs a fade of 3 s or more. No overlap before an interlude, at the end of a selection or timer, or during an ad. When a host talks over the transition, the end fades faster to make room.
 - If a track can't be embedded outside YouTube Music, the player isn't in sync in time, or Chrome blocks sound until you've clicked the page, Mood DJ uses the usual fade (the log says "crossfade not possible").
-- After three failures in a row, the second player isn't opened again for half an hour (usual fade). When Chrome refuses the sound, the technical log says what the page knows: whether it was clicked, whether it lets the embedded player play with sound, and whether YouTube reported the block.
+- After three failures in a row, the second player isn't opened again for half an hour (usual fade). Since 2.55, a track whose label forbids playing it outside YouTube Music (error 150 or 101) no longer counts as a failure: only that track uses the usual fade. When Chrome refuses the sound, the technical log says what the page knows: whether it was clicked, whether it lets the embedded player play with sound, and whether YouTube reported the block.
 - The second player doesn't go through Mood DJ's equalizer or car boost: for those last seconds the sound may differ slightly.
 
 ### Equalizer
@@ -229,7 +244,8 @@ With a Claude or Gemini key, Hosts › **The station’s universe** gives the ho
 ### Announcements
 
 - **AI writes the announcements**: with a Claude or Gemini key, every announcement is written fresh (comeback on the last track, time, energy going up or down, trivia). Without a key, ready-made phrases are used.
-- **How often the hosts speak**: **Every track**, **One track in three** or **Only when the vibe changes**.
+- **How often the hosts speak**: **Every track**, **One track in three**, **Only when the vibe changes** or **When the AI chooses** (2.58).
+- **When the AI chooses** (2.58): about every six tracks, the AI writes the rundown of the next transitions: for each one, talk or music only. It varies the rhythm like a real station (two or three tracks in a row, then a segment, a track, some chit-chat…). Safety net: never more than 4 tracks in a row without a voice. The intro, dedications, the hosts' picks, the answer to a game, a change of vibe and a guest's arrival or departure are still placed by Mood DJ. **AI's freedom** (saved with the show format): **Following my format** (it only chooses the moment; what they talk about follows "What they talk about", and the breaks follow "Interludes") or **Free rein** (it also chooses the form, a short announcement over the fade or an interlude, and the content: tracks, trivia, music talk, a game or chit-chat; its intention is passed on to the writing; the mix and the interlude slider are no longer used). One more small AI request every six tracks or so. If the rundown hasn't arrived, the hosts speak on one track in three in the meantime. Without an AI to write the scripts, this choice works like One track in three. Now playing shows the next segment the rundown plans.
 - **Announcement timing**: **Over the fade** (default: the host starts talking over the end of the track, the music dips, and the next track rises when they finish) or **Over the next track's intro**.
 - The time comes back at most every quarter hour, the weather about every 35 minutes, the station name about every 12 minutes.
 - Track names are said without technical tags ("Remastered", "Live", "Official Video"…).
@@ -307,6 +323,22 @@ The ready-made mixes that sat above the sliders until 2.46 are now the show form
 - They stick to the facts in their sources and never talk about private life, health, deaths or legal affairs. When nothing is found, they tell a music-culture story instead.
 - Small nods: your weather city when a source mentions it; the station's own rotation ("fourth time on air this month"), at most once every 30 minutes. The hosts never mention your likes, your tastes or how a track was picked.
 
+### Theme families (2.52)
+
+Show tab › **AI creations** (called **Theme families** before 2.57). Until 2.51, Mood DJ stopped the hosts from repeating a sentence or drawing the same imposed topic twice, but it compared labels: "tea or coffee", "the studio kettle" and a running gag about coffee were different topics to it, and the same conversation to your ear. The station's world and the hosts' memories, sent with almost every segment, brought the same subjects back too.
+
+- Every topic, every element of the station's world, every detail of the profiles and every segment that goes on air now belongs to one or two of 39 **theme families** (hot drinks, studio gear, travel, family, big sporting events, singing…).
+- A family that has just been on air **rests for an hour**, and for the whole show for the station's characters, its ongoing plot and its legends. While it rests, no topic, case value, world element, profile detail or running gag from that family is drawn, and the AI is told not to go there, even in a roundabout way.
+- On its hidden **log line**, the AI says which families it talked about. If it slipped back into a resting family on its own and there is time before going on air, one rewrite is requested.
+- **The station's world, one element at a time**: Mood DJ picks a single element of the world (a character, the plot, a legend…), not used yet in the show; the rest is only there for consistency. The plot moves forward at most once per show.
+- **Memories** are sent for consistency only; one comes back only when the profile dosage offers it.
+- New topics: family, shopping, little everyday stories, travel, outings and cultural encounters, big sporting events, hobbies (97 topics). Sporting events are always the hosts' own memories and habits, never a score or a result of the day, which the AI doesn't know.
+- **Free rein**: about one segment in ten has no imposed topic; the AI makes one up. Sometimes a case is left to it too (a destination, a loved one, a hobby…). **New themes from the AI**: *Never* (nothing it invents is kept), *To approve* (default: topics and values are kept, a new family waits for your approval in the card) or *Free* (everything is kept). At most one new family per show and 20 in all; a family already covered by an existing one, or one you removed, is never created.
+- **Motifs** (2.52.1): on the same hidden log line, the AI names the concrete things it used that could come back — an object, a character, a nickname, a gag ("the van's clock", "the imaginary referee"). A motif that has been on air is used up for the rest of the show: the AI gets the list, no topic, world element, memory, twist or pending thread that mentions it is sent, and Mood DJ checks the words itself — if the motif comes back, one rewrite is requested. In the next show it may return once, as a nod. History shows each segment's motifs.
+- Twin topics: a topic or half of a "would you rather" too close to one already drawn in the show doesn't come out. An ending where nobody wins is used once per show, and an automatic-radio swerve is brought in a different way each time (no more "promise kept").
+- In the card: what is resting right now, how often each family went on air in the last 30 days, its topics. A family created by the AI can be accepted, renamed, merged into another or removed (each can be undone). In History, **What was said** shows the themes of each segment.
+- **The way of playing** (2.57): the AI can also invent a **dialogue dynamic** (how they play it: close, teasing, bad faith…), a **topic variant** (the small detail that changes a topic: "it happened today") or a **way back to the music**. About one occasion in twelve is left to it, at most one of each kind per show. It writes it on a hidden line, and Mood DJ adds it to the list under the same setting, now called **New AI creations**: *Never*, *To approve* (default: it waits for your approval in the card before it can come back) or *Free*. A copy of an existing entry, a motif already used up in the show, or a text that is too long is not kept; neither is one you removed. At most 20 dynamics, 30 variants and 20 ways back in all. In the card, **Show the way of playing** lists them, each to accept, edit or remove.
+
 ### Conversations
 
 The **Music talk**, **Games** and **Off-topic chit-chat** shares of the mix are conversations between the hosts. The **Test** button next to Off-topic chit-chat plays one right away, whatever its share.
@@ -321,6 +353,8 @@ The **Music talk**, **Games** and **Off-topic chit-chat** shares of the mix are 
 
 ### Host emotions
 
+Since 2.58.1, the **Sound branding and listening** card of the Show tab is split into blocks: **Tone** (emotions, sound effects, singing), **Voice** (voice sound, distance from the mic), **Jingles and background music**, **You** (first name, weather city) and **Try it** (listen to an announcement, an interlude). No setting has changed.
+
 Show tab › **Host emotions** (with the Gemini voices), with a **Test** button:
 
 - **Subdued**, **Intimate** (close to the mic, soft and tender, short sentences, silences, no sound effects), **Expressive** (real laughs, surprise, emotion), **Wild** (big bursts of laughter, shared giggles, shouted exclamations).
@@ -331,6 +365,19 @@ Show tab › **Host emotions** (with the Gemini voices), with a **Test** button:
 
 - **Studio sound effects**: applause, cheers, ba-dum-tss after a joke, a drumroll before a true-or-false answer, a buzzer for a lost bet, a small fanfare for a won one. Generated by the extension, no files. **Listen to the sound effects** to hear them.
 - **Singing (experimental)** (off by default): a host may hum, sing the station name to a jingle tune, or sing off-key for fun. Never the lyrics of a real song. **Test singing** forces it once; it needs an AI key for the texts, the Gemini voices and Expressive or Wild emotions.
+
+### Voice sound and distance from the mic (2.54)
+
+In the same place as the emotions, with the Gemini voices. The processing is done by your browser, with no AI call.
+
+- **Voice sound**: **Natural** (exactly as Gemini renders it), **Radio** (default, the light processing from before: low end trimmed, a little warmth and presence, gentle compression), **FM radio** (the texture of a big station: voice pushed forward, proximity bass, presence, sparkle, tight compression, light saturation), **Transistor** (an old set: narrow mids, saturation, a little hiss).
+- **Distance from the mic**: **Varies** (default) or **Always in place**. With Varies:
+  - since 2.55.2, Mood DJ decides **before the text is written** who moves: a host walking up to the mic while talking, a remark thrown from the other end of the studio, a host walking away on the last line, or a guest arriving or leaving while talking (about one time in two). The AI is told who and how, and writes for it (short lines called from afar, "I'm coming, I'm coming… there", the other host reacting: "Come back to the mic, we can barely hear you!"). At most one such line per segment, never twice within 20 minutes, never in the Subdued tone; outside a plan, the AI may only put a line close to the mic for a confidence. The Gemini voice gets the position in sound-engineering terms (close-miked, intimate and dry; distant, far-field, roomy and wet; off-axis, muffled…), and how well it plays it can vary;
+  - **line by line** (2.55.2): in a dialogue with such a line, the voice is requested in pieces (what comes before, the line, what follows), at the same time, then joined with a short silence; the browser sets each piece's distance, so only that host moves, and an arrival glides in during its line. If a piece fails, the whole segment is requested in one go, as before. It costs one or two extra Gemini voice requests for those segments only;
+  - the browser places the whole segment: closer to the mic at night (10 pm to 6 am), at bedtime, in relaxation or meditation, or in the Intimate tone; when a single host's segment arrives or leaves, its start or end glides.
+- **How far** (with Varies): **A little** (two metres, across the desk), **Back of the studio** (default, five metres), **Corridor** (door open, about ten metres). It sets both what the Gemini voice is told and the browser's processing: less low end and treble, the air cutting the highs, and a lower level applied after the compression (otherwise the compression brings a far voice back up). The room stays discreet, since the Gemini voice makes its own.
+- **Hear this sound** plays one line from the host; **Hear the distances** plays close, in place, from a distance, walking up, then walking away (five Gemini voices).
+- The debug log shows the sound and position of each segment (playVoice line, and "mic …" in the segment's info).
 
 ### Guest specialist
 
@@ -355,7 +402,7 @@ The **Games** share of the mix (Show tab › What they talk about; 5 % by defaul
 
 ### End-of-show recap
 
-Show tab › **End-of-show recap** (on by default): when a selection reaches its length, the hosts wrap up over a background bed — a memory or two, the guests, the game score and the next show on the schedule.
+Show tab › **End-of-show recap** (on by default): when a selection reaches its length, or after **End the show** (Now playing), the hosts wrap up over a background bed — a memory or two, the guests, the game score and the next show on the schedule. It needs an AI key and at least three tracks played. **Stop** and the **Timer** end without a recap.
 
 ### Test buttons
 
@@ -487,7 +534,7 @@ Settings › **API keys** › **Enter key…**, or the remote › **API keys**. 
 
 ### Other keys
 
-- **Last.fm**: sign in at last.fm, go to last.fm/api/account/create, paste the "API key" (not the secret).
+- **Last.fm**: sign in at last.fm, go to last.fm/api/account/create, paste the "API key" (not the secret). Since early December 2026, Last.fm refuses some keys unless their owner has a Pro subscription ("Pro Required"). After such a refusal, Mood DJ stops asking Last.fm for 24 hours and says so under the key; a new key, or a successful **Test**, lifts the pause.
 - **Discogs**: on discogs.com, Settings › Developers › "Generate new token".
 - **Setlist.fm**: create an account, then setlist.fm/settings/api.
 

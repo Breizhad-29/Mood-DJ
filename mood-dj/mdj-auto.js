@@ -127,6 +127,13 @@ const autoSub = (x) => { const F = autoFormat(x && x.format); return F.subs.find
 // Le nom du format tel que l'IA et les animateurs le reçoivent : « Généraliste · D’aujourd’hui », « Rock ».
 const autoFormatName = (x) => { const F = autoFormat(x && x.format); const U = autoSub(x); return F.name + (U.id !== 'tout' ? ' · ' + U.name : ''); };
 const isAuto = (x) => !!x && x.source === 'auto';
+// 2.56 : la consigne de la radio automatique (« ce soir, que des groupes bretons », « spécial ZZ Top », « pas de rap »).
+// Elle a le dernier mot sur le format, le sous-format et la liberté ; les animateurs la connaissent aussi. Elle a sa
+// propre case : une description restée dans la case du mode normal ne détourne pas la radio.
+const CONSIGNE_MAX = 200;
+const consigneText = (x) => String((x && x.consigne) || '').replace(/\s+/g, ' ').trim().slice(0, CONSIGNE_MAX).trim();
+// Celle qui sert vraiment : en radio automatique, avec une clé d'IA (sans clé, le catalogue ne sait pas la lire).
+const autoConsigne = (x) => (isAuto(x) && hasKey ? consigneText(x) : '');
 // Liberté des animateurs, par crans de 25 %. gap : titres entre deux envies ; chance : part des conversations où
 // l'envie est proposée une fois ce délai passé ; stay : titres passés dans le virage avant de revenir au format.
 const LIB_DEFAULT = 50;
@@ -217,8 +224,13 @@ async function fetchAutoBlock(s, count) {
     const rule = libertyRule(s.sel);
     const seq = s.played.concat(s.current ? [s.current] : [], s.queue, autoWaiting(s));
     const at = plannedTotal(s);
-    const avoidArtists = Object.keys(learn.skips || {}).filter((k) => learn.skips[k] >= 2).map((k) => (learn.skipNames && learn.skipNames[k]) || k).slice(0, 15);
+    // 2.56 : les artistes que la consigne impose ne sont jamais « à éviter », même souvent zappés.
+    const fs = focusSet(s);
+    const avoidArtists = Object.keys(learn.skips || {}).filter((k) => learn.skips[k] >= 2 && !(fs && fs.has(k))).map((k) => (learn.skipNames && learn.skipNames[k]) || k).slice(0, 15);
+    const consigne = autoConsigne(s.sel);
     const r = await claude('autoblock', {
+      // 2.56 : la consigne, et ce que l'IA en a compris au premier bloc (gardé pour les suivants).
+      consigne, focus: consigne && s.focus ? { artists: s.focus.artists, open: s.focus.open, style: s.focus.style, era: s.focus.era, sum: s.focus.sum } : null,
       format: F.name, brief: F.brief, liberty: libertyOf(s.sel),
       // 2.49 : le sous-format, quand il précise le format (une époque, une langue, une couleur).
       sub: U.id !== 'tout' ? { name: U.name, brief: U.brief } : null,
@@ -230,6 +242,11 @@ async function fetchAutoBlock(s, count) {
       count, exclude: autoExclude(s), avoidArtists, bannedArtists: Object.values(learn.banned || {}).slice(0, 60)
     });
     if (session !== s) return 0;
+    if (consigne && !s.focus && r && r.focus) {
+      s.focus = r.focus;
+      dlog('auto', 'consigne comprise', { consigne, compris: r.focus.sum, artistes_imposes: r.focus.artists, autres_artistes: r.focus.artists.length ? (r.focus.open ? 'proches acceptés' : 'aucun') : '', style: r.focus.style, epoque: r.focus.era });
+      render();
+    }
     const tracks = (r && r.tracks) || [];
     // 2.48.1 : les titres du virage (pont d'entrée compris), tels que l'IA les a marqués ; sinon, les premiers du
     // bloc, autant que le cran de liberté en demande. Tant qu'il en reste à passer, pas de choix d'animateur.
@@ -270,6 +287,8 @@ function autoWhimDue(s, plan, kind, o) {
   if (o.guest || o.dedic || o.hook || o.pick) return false;
   // Une envie naît d'une conversation, pas d'une simple présentation ni d'une anecdote.
   if (!plan || !(plan.free || plan.cat === 'discussions' || plan.cat === 'bavardage')) return false;
+  // 2.56 : une consigne qui n'accepte que quelques artistes (« spécial ZZ Top et AC/DC ») : aucun virage ne la quitte.
+  if (focusClosed(s)) return false;
   if (a.since < rule.gap) return false;
   // En sélection fixe, pas de virage quand il reste moins d'un quart d'heure.
   if (s.mode === 'fixe' && s.targetSec - contentTime(s) < 900) return false;
@@ -346,5 +365,7 @@ function autoFallback(s, why) {
 function autoPayload(s, next, whim) {
   if (!s || s.source !== 'auto' || !s.auto) return null;
   // 2.49 : avec le sous-format (« Généraliste · D’aujourd’hui ») : une envie de virage ne part pas à l'opposé de son époque.
-  return { format: autoFormatName(s.sel), why: (next && next.why) || '', whim: !!whim, liberty: libertyOf(s.sel) };
+  // 2.56 : avec la consigne de l'auditeur, qui passe avant le format.
+  const consigne = autoConsigne(s.sel);
+  return Object.assign({ format: autoFormatName(s.sel), why: (next && next.why) || '', whim: !!whim, liberty: libertyOf(s.sel) }, consigne ? { consigne } : {});
 }

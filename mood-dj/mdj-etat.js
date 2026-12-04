@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.51.0';
+const VERSION = '2.59.0';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -37,7 +37,7 @@ function withTimeout(promise, ms) {
 // ============================================================ état
 const DEFAULT_SETTINGS = {
   fade: 6, eq: { bass: 0, mid: 0, treble: 0 }, boost: false, autoSound: true, tempo: 100, skipSilence: true,
-  radio: true, radioFreq: 'third', announceAt: 'fondu', voiceURI: '', voiceGender: 'auto', claudeAnnounce: true, model: 'claude-sonnet-5-5', panelOpen: false, panelFull: false, hideYtBar: true, blockAutoplay: true, curveBrush: 'moyen', concerts: false, concertCountry: 'FR', teamCast: '', theme: 'auto', guestFreq: 60, sfx: true, sing: false, schedule: [], showRecap: true, crossfade: true, soundKit: 'auto', emotion: 'auto', radioLang: 'fr', uiLang: 'auto', textEngine: 'claude', geminiTextModel: 'gemini-3.8-flash', rhythm: 'naturel',
+  welcomeSeen: false, radio: true, radioFreq: 'third', announceAt: 'fondu', voiceURI: '', voiceGender: 'auto', claudeAnnounce: true, model: 'claude-sonnet-5-5', panelOpen: false, panelFull: false, hideYtBar: true, blockAutoplay: true, curveBrush: 'moyen', concerts: false, concertCountry: 'FR', teamCast: '', theme: 'auto', guestFreq: 60, sfx: true, sing: false, voiceSound: 'radio', micDistance: 'auto', micFar: 2, schedule: [], showRecap: true, crossfade: true, soundKit: 'auto', emotion: 'auto', radioLang: 'fr', uiLang: 'auto', textEngine: 'claude', geminiTextModel: 'gemini-3.8-flash', rhythm: 'naturel',
   hostName: 'Alex', hostStyle: 'chaleureux', listenerName: '', weatherCity: '', interludes: 25, jingles: true, radioBed: true,
   voiceEngine: 'systeme',
   geminiVoice: '', geminiVoiceB: '', geminiModel: 'gemini-3.8-flash-tts', duo: true, priority: true, debugLog: true, similarDepth: 'proche', useLearned: true, cohostName: 'Sam', cohostStyle: 'decale', cohostGender: 'auto',
@@ -52,21 +52,29 @@ const DEFAULT_SETTINGS = {
   // livrée dont venaient les personnages avant la 2.50, lue seulement pour les recopier (migrateCast).
   cast: [],
   // voiceChosen : l'auditeur a choisi lui-même son moteur de voix ; voiceOffered : la bascule lui a déjà été proposée.
-  voiceChosen: false, voiceOffered: false
+  voiceChosen: false, voiceOffered: false,
+  // 2.52 : ce que l'IA peut créer en carte blanche (familles de thèmes, sujets, valeurs de cases) : 'off', 'review'
+  // (les familles attendent l'accord de l'auditeur) ou 'free'. Voir mdj-themes.js.
+  themeCreate: 'review',
+  // 2.58 : annonces « Au choix de l'IA » : 'formule' (elle choisit le moment ; le contenu et les interludes suivent la
+  // formule) ou 'libre' (carte blanche : le moment, la forme et le contenu).
+  iaFreedom: 'formule'
 };
 const DEFAULT_SEL = {
   style: 'rock', sub: 'all', moment: 'route', energy: 3, mood: null, era: 'all', prompt: '',
   mode: 'continu', duration: '90', until: '18:30', source: 'all', cycle: 'auto', likesMix: 'off', curve: null, seed: null,
   // Radio automatique (2.48) : source « auto », avec son format et la liberté laissée aux animateurs.
   // 2.49 : subformat, le sous-format du format (null : celui d'office).
-  format: 'generaliste', subformat: null, liberty: 50
+  format: 'generaliste', subformat: null, liberty: 50,
+  // 2.56 : consigne de la radio automatique (« ce soir, que des groupes bretons »). Elle a le dernier mot sur le format.
+  consigne: ''
 };
 
 let settings = clone(DEFAULT_SETTINGS);
 let sel = clone(DEFAULT_SEL);
 // Mes ambiances : des réglages d'Ambiance enregistrés sous un nom, à recharger d'un clic.
 let savedAmb = [];
-const AMB_FIELDS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'prompt', 'mode', 'duration', 'until', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'format', 'subformat', 'liberty'];
+const AMB_FIELDS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'prompt', 'mode', 'duration', 'until', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'format', 'subformat', 'liberty', 'consigne'];
 const ambSnap = (x) => { const o = {}; for (const k of AMB_FIELDS) o[k] = x[k] === undefined ? DEFAULT_SEL[k] : x[k]; return o; };
 const sameAmb = (a, b) => AMB_FIELDS.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
 let learn = { skips: {}, skipNames: {}, recent: [] };
@@ -195,7 +203,7 @@ function markProblem() {
 // Exporter : un fichier avec les réglages, les J'aime classés, les découvertes et les mémoires des
 // animateurs (jamais les clés API ni le journal). Importer : le même fichier, par exemple sur un autre
 // ordinateur.
-const BACKUP_KEYS = ['settings', 'sel', 'savedAmbiances', 'showHistory', 'learn', 'resolveCache', 'likes', 'trackMeta', 'learnedCat', 'artistCache', 'wikiCache', 'toldCache', 'airJournal', 'dataVersion', 'customStyles', 'hostMemory', 'hostTeams', 'showFormulas', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog'];
+const BACKUP_KEYS = ['settings', 'sel', 'savedAmbiances', 'showHistory', 'learn', 'resolveCache', 'likes', 'trackMeta', 'learnedCat', 'artistCache', 'wikiCache', 'toldCache', 'airJournal', 'dataVersion', 'customStyles', 'hostMemory', 'hostTeams', 'showFormulas', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'themeStore'];
 async function exportData() {
   try {
     const all = await chrome.storage.local.get(BACKUP_KEYS);
@@ -251,13 +259,14 @@ function backupCard() {
 }
 
 async function loadAll() {
-  const d = await chrome.storage.local.get(['settings', 'sel', 'learn', 'resolveCache', 'apiKey', 'likes', 'trackMeta', 'elevenKey', 'geminiKey', 'geminiKey2', 'debugLog', 'learnedCat', 'artistCache', 'wikiCache', 'dataVersion', 'toldCache', 'airJournal', 'savedAmbiances', 'lastfmKey', 'discogsToken', 'setlistfmKey', 'ticketmasterKey', 'hostTeams', 'showFormulas', 'showHistory', 'customStyles', 'hostMemory', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'aiUsage']);
+  const d = await chrome.storage.local.get(['lastfmPause', 'settings', 'sel', 'learn', 'resolveCache', 'apiKey', 'likes', 'trackMeta', 'elevenKey', 'geminiKey', 'geminiKey2', 'debugLog', 'learnedCat', 'artistCache', 'wikiCache', 'dataVersion', 'toldCache', 'airJournal', 'savedAmbiances', 'lastfmKey', 'discogsToken', 'setlistfmKey', 'ticketmasterKey', 'hostTeams', 'showFormulas', 'showHistory', 'customStyles', 'hostMemory', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'aiUsage', 'themeStore']);
   showHistory = Array.isArray(d.showHistory) ? d.showHistory.filter((x) => x && x.id && Array.isArray(x.tracks)) : [];
   hasSetlist = !!d.setlistfmKey;
   // 2.43 : Ticketmaster est retiré. Sa clé ne sert plus à rien : elle est effacée de ce navigateur.
   hadTicketmaster = !!d.ticketmasterKey;
   if (hadTicketmaster) { try { chrome.storage.local.remove('ticketmasterKey'); } catch (e) { /* ignore */ } }
   hasLastfm = !!d.lastfmKey;
+  lastfmPause = d.lastfmPause && typeof d.lastfmPause === 'object' ? d.lastfmPause : { until: 0 };
   hasDiscogs = !!d.discogsToken;
   savedAmb = Array.isArray(d.savedAmbiances) ? d.savedAmbiances.filter((a) => a && a.name && a.sel) : [];
   wikiCache = d.wikiCache && typeof d.wikiCache === 'object' ? d.wikiCache : {};
@@ -271,6 +280,8 @@ async function loadAll() {
   hostMemory = { A: cleanMemories(hm.A), B: cleanMemories(hm.B), L: cleanMemories(hm.L) };
   pickLog = Array.isArray(d.pickLog) ? d.pickLog.filter((x) => x && typeof x.title === 'string').slice(-40) : [];
   airLog = cleanAirLog(d.airLog);
+  // 2.52 : ce que l'IA a créé (familles de thèmes, sujets, valeurs de cases), voir mdj-themes.js.
+  themeStore = cleanThemeStore(d.themeStore);
   aiUsage = d.aiUsage && typeof d.aiUsage === 'object' ? d.aiUsage : null;
   learned = Array.isArray(d.learnedCat) ? d.learnedCat : [];
   artistCache = d.artistCache && d.artistCache.pages ? d.artistCache : { names: {}, pages: {} };
@@ -291,6 +302,7 @@ async function loadAll() {
   mergeLearnedIntoCatalog();
   sel = Object.assign(clone(DEFAULT_SEL), d.sel || {});
   sel.prompt = sel.prompt || '';
+  sel.consigne = typeof sel.consigne === 'string' ? sel.consigne : '';
   learn = Object.assign({ skips: {}, skipNames: {}, recent: [] }, d.learn || {});
   cache = d.resolveCache || {};
   hasClaude = !!d.apiKey;
@@ -386,7 +398,7 @@ try {
     // Consommation du jour, tenue par le service : affichée au prochain affichage des Réglages.
     if (area === 'local' && changes.aiUsage) aiUsage = changes.aiUsage.newValue || null;
     if (area === 'local' && changes.geminiKey) { const had = hasGemini; hasGemini1 = !!changes.geminiKey.newValue; hasGemini = hasGemini1 || hasGemini2; syncTextKey(); if (!had && hasGemini) geminiVoicesByDefault(); render(); }
-    if (area === 'local' && changes.lastfmKey) { hasLastfm = !!changes.lastfmKey.newValue; render(); }
+    if (area === 'local' && changes.lastfmKey) { hasLastfm = !!changes.lastfmKey.newValue; lastfmPause = { until: 0 }; store({ lastfmPause }); render(); }
     if (area === 'local' && changes.setlistfmKey) { hasSetlist = !!changes.setlistfmKey.newValue; render(); }
     if (area === 'local' && changes.discogsToken) { hasDiscogs = !!changes.discogsToken.newValue; render(); }
     if (area === 'local' && changes.geminiKey2) { const had = hasGemini; hasGemini2 = !!changes.geminiKey2.newValue; hasGemini = hasGemini1 || hasGemini2; syncTextKey(); if (!had && hasGemini) geminiVoicesByDefault(); render(); }

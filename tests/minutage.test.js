@@ -36,7 +36,9 @@ test('annonce préparée à l’avance : le texte d’abord, la voix seulement q
     // Pas de recherche d'anecdotes ici : dans ce faux navigateur, les délais d'attente ne se déclenchent jamais.
     "factsFor = async () => ({ text: '', src: '' }); genreFacts = async () => null;" +
     "hasKey = true; hasClaude = true; hasGemini = true; hasGemini1 = true;" +
-    "Object.assign(settings, { radio: true, claudeAnnounce: true, voiceEngine: 'gemini', duo: true, programme: false, radioFreq: 'every', guestFreq: 'off', hostPicks: 'off', loreLevel: 'off', hostName: 'Jeff', cohostName: 'Laeti' });" +
+    // 2.55.3 : sans distance au micro. Une fois sur quatre en duo, une réplique à distance fait demander la voix en
+    // morceaux (une demande de plus) : le test échouait alors au hasard.
+    "Object.assign(settings, { radio: true, claudeAnnounce: true, voiceEngine: 'gemini', duo: true, programme: false, radioFreq: 'every', guestFreq: 'off', hostPicks: 'off', loreLevel: 'off', micDistance: 'off', hostName: 'Jeff', cohostName: 'Laeti' });" +
     "var __next = { key: 'blur-song2', title: 'Song 2', artist: 'Blur', energy: 4 }; var __prev = { key: 'oasis-w', title: 'Wonderwall', artist: 'Oasis', energy: 2 };" +
     "var __s = { id: 's1', sel: clone(DEFAULT_SEL), queue: [__next], played: [__prev], lastLines: [], startedAt: Date.now(), transitions: 1 };");
   const ann = await p.run("prepareAnnouncement(__s, 'interlude', __prev, __next, Date.now() + 60000, { voice: 'later' })");

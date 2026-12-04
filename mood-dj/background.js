@@ -156,9 +156,23 @@ const PLAYLIST_TOOL = {
           },
           required: ['artiste', 'titre', 'energie']
         }
+      },
+      // 2.53 : ce que l'IA a compris de la description (artistes imposés, style, époque), montré dans le panneau
+      // et appliqué ensuite par Mood DJ lui-même (les artistes imposés échappent à ses propres limites).
+      lecture: {
+        type: 'object',
+        description: 'Ce que tu as compris de la description de l\'utilisateur.',
+        properties: {
+          artistes: { type: 'array', items: { type: 'string' }, description: 'Artistes que la description impose (« spécial X et Y », « que du X », « soirée X »), écrits comme sur les plateformes. Vide si elle n\'en impose pas, ou si elle les cite seulement pour situer un style.' },
+          ouvert: { type: 'boolean', description: 'true si la description accepte d\'autres artistes autour de ceux-là (« et ce genre de groupes », « dans l\'esprit de X », « autour de X »).' },
+          style: { type: 'string', description: 'Style que la description impose, vide sinon.' },
+          epoque: { type: 'string', description: 'Époque que la description impose, vide sinon.' },
+          resume: { type: 'string', description: 'Ce que tu as compris, en quelques mots, par exemple « ZZ Top + AC/DC · rock · toutes époques ».' }
+        },
+        required: ['artistes', 'ouvert', 'resume']
       }
     },
-    required: ['titres']
+    required: ['titres', 'lecture']
   }
 };
 
@@ -167,8 +181,13 @@ const PLAYLIST_SYSTEM = [
   'Tu choisis des morceaux réels, publiés et disponibles sur les plateformes de streaming. N\'invente jamais un titre ni un artiste : si tu as un doute, choisis un autre morceau.',
   'Donne le titre exact et l\'artiste principal, sans « remastered », « live » ni autre mention de version.',
   'Note l\'énergie de chaque morceau de 1 (très calme) à 5 (à fond) d\'après son tempo et son intensité.',
-  'Varie les artistes : pas plus de deux morceaux du même artiste.',
-  'La description de l\'utilisateur prime sur les autres indications.',
+  // 2.53 : la description a le dernier mot ; les réglages du panneau ne comblent que ce qu'elle ne dit pas.
+  'LA DESCRIPTION DE L\'UTILISATEUR A LE DERNIER MOT. Lis-la d\'abord : ce qu\'elle précise (artistes, style, époque, énergie, ambiance) passe devant les réglages du panneau, qui ne servent que pour ce qu\'elle ne dit pas.',
+  'Si elle impose des artistes (« spécial X et Y », « que du X », « soirée X »), ne choisis que leurs morceaux, autant qu\'il en faut, en alternant entre eux et en allant au-delà de leurs tubes. N\'ajoute d\'autres artistes que si elle l\'accepte (« et ce genre de groupes », « dans l\'esprit de X », « autour de X ») : alors, environ la moitié des morceaux pour les artistes imposés, le reste pour des artistes proches.',
+  'Des artistes imposés fixent aussi le style et l\'époque : toute leur carrière, sauf si la description dit autre chose ; le style et l\'époque du panneau ne comptent plus.',
+  'Sinon, varie les artistes : pas plus de deux morceaux du même artiste.',
+  'Les artistes en liste noire restent interdits, même nommés dans la description.',
+  'Remplis « lecture » avec ce que tu as compris de la description.',
   'Ne propose aucun morceau de la liste d\'exclusion.'
 ].join('\n');
 
@@ -177,25 +196,63 @@ const DISCOVER_RULES = [
   'Évite les tubes les plus connus et les titres incontournables du style.',
   'Privilégie des morceaux moins évidents : faces B, albums moins connus, artistes de niche ou émergents, autres pays, autres époques du même style.',
   'Au moins 70 % des artistes doivent être absents de la liste des artistes qu\'il écoute déjà.',
-  'Reste fidèle à l\'ambiance demandée : surprendre, mais sans hors-sujet.'
+  'Reste fidèle à l\'ambiance demandée : surprendre, mais sans hors-sujet.',
+  // 2.53 : un « spécial ZZ Top » en Découverte fouille leur répertoire au lieu de les remplacer.
+  'Les artistes que la description impose ne sont jamais écartés par ces règles : pour eux, la découverte se fait dans leur répertoire (faces B, albums moins connus, morceaux rares), et la règle des 70 % ne vaut que pour les artistes ajoutés autour.'
 ].join('\n');
+
+// 2.53 : Découverte quand la description impose des artistes (lecture déjà faite).
+const DISCOVER_FOCUS_RULES = [
+  'MODE DÉCOUVERTE, dans le cadre de la description : pour les artistes imposés, privilégie les faces B, les albums moins connus, les morceaux rares, plutôt que leurs tubes les plus rabâchés ; quelques classiques restent permis.',
+  'Pour les artistes ajoutés autour (si la description en accepte), des noms moins évidents.'
+].join('\n');
+
+// Lecture de la description renvoyée par l'IA, nettoyée (2.53).
+function cleanFocus(l) {
+  if (!l || typeof l !== 'object') return null;
+  const q = (x, n) => String(x || '').replace(/[\n{}<>«»"]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim();
+  const seen = new Set();
+  const artists = (Array.isArray(l.artistes) ? l.artistes : []).map((a) => q(a, 60)).filter((a) => {
+    const k = a.toLowerCase();
+    if (!a || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).slice(0, 8);
+  const f = { artists, open: artists.length ? l.ouvert === true : true, style: q(l.style, 60), era: q(l.epoque, 60), sum: q(l.resume, 120) };
+  if (!f.sum) f.sum = [artists.join(' + '), f.style, f.era].filter(Boolean).join(' · ');
+  return f.sum || artists.length ? f : null;
+}
 
 function buildPlaylistPrompt(p) {
   const lines = [];
-  if (p.prompt) lines.push('Description de l\'ambiance : « ' + p.prompt + ' »');
-  if (p.styleHint) lines.push('Style choisi dans le panneau (indicatif) : ' + p.styleHint);
-  if (p.moment) lines.push('Moment : ' + p.moment);
-  if (p.energy) lines.push('Énergie moyenne visée : ' + p.energy + ' sur 5');
-  if (p.mood) lines.push('Humeur : ' + p.mood);
-  if (p.era) lines.push('Époque : ' + p.era);
+  // 2.53 : la description d'abord, puis la lecture déjà faite (les recharges gardent la même), puis les réglages
+  // du panneau, présentés comme un complément.
+  const f = p.focus && typeof p.focus === 'object' ? cleanFocus({ artistes: p.focus.artists, ouvert: p.focus.open, style: p.focus.style, epoque: p.focus.era, resume: p.focus.sum }) : null;
+  const imposed = f ? f.artists : [];
+  if (p.prompt) lines.push('DESCRIPTION DE L\'UTILISATEUR (elle a le dernier mot) : « ' + p.prompt + ' »');
+  if (f) {
+    lines.push('Lecture déjà faite de cette description, à garder : ' + f.sum +
+      (imposed.length ? '. Artistes imposés : ' + imposed.join(', ') + (f.open ? ', et des artistes proches autour.' : ', et aucun autre.') : '.'));
+  }
+  const panel = [];
+  if (p.styleHint) panel.push('Style : ' + p.styleHint);
+  if (p.moment) panel.push('Moment : ' + p.moment);
+  if (p.energy) panel.push('Énergie moyenne visée : ' + p.energy + ' sur 5');
+  if (p.mood) panel.push('Humeur : ' + p.mood);
+  if (p.era) panel.push('Époque : ' + p.era);
+  if (panel.length) lines.push((p.prompt ? 'Réglages du panneau, seulement pour ce que la description ne précise pas :' : 'Réglages du panneau :') + '\n- ' + panel.join('\n- '));
   if (p.instrumental) lines.push('Privilégie des morceaux instrumentaux ou avec peu de paroles.');
   lines.push('Nombre de morceaux demandés : ' + p.count);
   if (p.exclude && p.exclude.length) lines.push('Liste d\'exclusion (déjà joués ou prévus) :\n- ' + p.exclude.join('\n- '));
-  if (p.avoidArtists && p.avoidArtists.length) lines.push('Artistes que l\'utilisateur passe souvent, à éviter : ' + p.avoidArtists.join(', '));
+  const isImposed = (a) => imposed.some((x) => x.toLowerCase() === String(a).toLowerCase());
+  const avoid = (p.avoidArtists || []).filter((a) => !isImposed(a));
+  if (avoid.length) lines.push('Artistes que l\'utilisateur passe souvent, à éviter (sauf ceux que la description impose) : ' + avoid.join(', '));
   if (p.bannedArtists && p.bannedArtists.length) lines.push('Artistes en liste noire, à ne JAMAIS proposer (ni seuls, ni en featuring) : ' + p.bannedArtists.map((x) => String(x).slice(0, 60)).join(', '));
-  if (p.discover) {
+  if (p.discover && imposed.length) {
+    lines.push(DISCOVER_FOCUS_RULES);
+  } else if (p.discover) {
     lines.push(DISCOVER_RULES);
-    if (p.knownArtists && p.knownArtists.length) lines.push('Artistes qu\'il écoute déjà (à éviter en majorité) : ' + p.knownArtists.join(', '));
+    if (p.knownArtists && p.knownArtists.length) lines.push('Artistes qu\'il écoute déjà (à éviter en majorité, sauf ceux que la description impose) : ' + p.knownArtists.join(', '));
   }
   lines.push('Utilise l\'outil proposer_titres pour répondre.');
   return lines.join('\n');
@@ -212,14 +269,18 @@ async function proposeTracks(p) {
   const block = (data.content || []).find((b) => b.type === 'tool_use');
   if (!block) throw new Error("L'IA n'a pas renvoyé de liste de titres" + (data.stop_reason === 'max_tokens' ? ' (réponse coupée)' : '') + '.');
   const list = block && block.input && Array.isArray(block.input.titres) ? block.input.titres : [];
-  return list
-    .filter((t) => t && t.artiste && t.titre)
-    .map((t) => ({
-      artist: String(t.artiste).trim(),
-      title: String(t.titre).trim(),
-      energy: Math.max(1, Math.min(5, Math.round(Number(t.energie) || 3))),
-      year: Number(t.annee) || 0
-    }));
+  // 2.53 : les titres et la lecture de la description.
+  return {
+    tracks: list
+      .filter((t) => t && t.artiste && t.titre)
+      .map((t) => ({
+        artist: String(t.artiste).trim(),
+        title: String(t.titre).trim(),
+        energy: Math.max(1, Math.min(5, Math.round(Number(t.energie) || 3))),
+        year: Number(t.annee) || 0
+      })),
+    focus: p.prompt ? cleanFocus(block.input.lecture) : null
+  };
 }
 
 // ------------------------------------------------------- radio automatique (2.48)
@@ -254,16 +315,45 @@ const AUTO_TOOL = {
     required: ['titres']
   }
 };
+// 2.56 : avec une consigne de l'auditeur, l'outil renvoie aussi ce que l'IA en a compris (comme la description, 2.53).
+const AUTO_TOOL_READING = {
+  name: AUTO_TOOL.name,
+  description: AUTO_TOOL.description,
+  input_schema: {
+    type: 'object',
+    properties: Object.assign({}, AUTO_TOOL.input_schema.properties, {
+      lecture: {
+        type: 'object',
+        description: 'Ce que tu as compris de la consigne de l\'auditeur.',
+        properties: {
+          artistes: { type: 'array', items: { type: 'string' }, description: 'Artistes que la consigne impose (« spécial X et Y », « que du X », « soirée X »), écrits comme sur les plateformes. Vide si elle n\'en impose pas, ou si elle les cite seulement pour situer un style.' },
+          ouvert: { type: 'boolean', description: 'true si la consigne accepte d\'autres artistes autour de ceux-là (« et ce genre de groupes », « dans l\'esprit de X », « autour de X »).' },
+          style: { type: 'string', description: 'Style que la consigne impose, vide sinon.' },
+          epoque: { type: 'string', description: 'Époque que la consigne impose, vide sinon.' },
+          resume: { type: 'string', description: 'Ce que tu as compris, en quelques mots, par exemple « groupes bretons · rock et folk · sans rap ».' }
+        },
+        required: ['artistes', 'ouvert', 'resume']
+      }
+    }),
+    required: ['titres', 'lecture']
+  }
+};
 const AUTO_SYSTEM = [
   "Tu es le programmateur d'une radio musicale. Tu choisis les prochains titres de l'émission DANS L'ORDRE où ils passeront, comme une vraie programmation de radio, pas comme une liste de lecture triée.",
   "Tu choisis des morceaux réels, publiés et disponibles sur les plateformes de streaming. N'invente jamais un titre ni un artiste : si tu as un doute, choisis un autre morceau.",
   'Donne le titre exact et l\'artiste principal, sans « remastered », « live » ni autre mention de version.',
   "L'ordre compte : chaque titre s'enchaîne avec le précédent (tempo, époque, couleur, ou un contraste voulu). Pas de grand écart sans un titre qui fait le pont.",
-  'Un artiste au plus une fois par bloc, et aucun artiste des derniers titres passés.',
+  'Un artiste au plus une fois par bloc, et aucun artiste des derniers titres passés (sauf les artistes que la consigne de l\'auditeur impose, voir plus bas).',
   "Selon le format, mélange des titres que tout le monde connaît et des choix moins attendus : une radio qui ne passe que les dix plus grands tubes d'un style lasse vite.",
   'Note l\'énergie de chaque morceau de 1 (très calme) à 5 (à fond) d\'après son tempo et son intensité.',
   "« pourquoi » : en une phrase courte, ce qui justifie la place du titre (l'enchaînement, l'époque, l'humeur du moment). Elle doit se comprendre seule : ne cite ni le titre d'avant ni celui d'après par leur nom. Aucun fait sur l'artiste dont tu n'es pas certain.",
-  "Ne propose aucun morceau de la liste d'exclusion."
+  "Ne propose aucun morceau de la liste d'exclusion.",
+  // 2.56 : la consigne de l'auditeur, quand il en donne une, a le dernier mot (comme la description en mode normal).
+  "CONSIGNE DE L'AUDITEUR, quand il en donne une : elle a le dernier mot. Ce qu'elle précise (artistes, style, époque, pays, langue, énergie, ce qu'elle exclut) passe devant le format, le sous-format et la liberté, qui ne servent que pour ce qu'elle ne dit pas.",
+  "Si elle impose des artistes (« spécial X et Y », « que du X », « soirée X »), ne programme que leurs morceaux, en alternant entre eux et en allant au-delà de leurs tubes ; pour eux, la règle d'un artiste par bloc ne vaut pas. D'autres artistes seulement si elle l'accepte (« et ce genre de groupes », « autour de X ») : alors environ la moitié des titres pour eux, le reste pour des artistes proches. Ils fixent aussi le style et l'époque, sauf si elle dit autre chose.",
+  "Ce qu'elle exclut (« pas de rap », « rien d'avant 2000 ») ne passe jamais, même dans un virage. Ce qu'elle demande aux animateurs (un sujet, un ton) ne change la programmation que par la couleur.",
+  'Les artistes en liste noire restent interdits, même nommés dans la consigne.',
+  "Avec une consigne, remplis « lecture » avec ce que tu en as compris."
 ].join('\n');
 
 function buildAutoPrompt(p) {
@@ -271,6 +361,14 @@ function buildAutoPrompt(p) {
   const count = Math.max(4, Math.min(20, Number(p.count) || 10));
   const lib = Math.max(0, Math.min(100, Number(p.liberty) || 0));
   const lines = [];
+  // 2.56 : la consigne d'abord, puis la lecture déjà faite (les blocs suivants gardent la même), puis le format.
+  const consigne = q(p.consigne, 200);
+  const f = consigne && p.focus && typeof p.focus === 'object' ? cleanFocus({ artistes: p.focus.artists, ouvert: p.focus.open, style: p.focus.style, epoque: p.focus.era, resume: p.focus.sum }) : null;
+  const imposed = f ? f.artists : [];
+  if (consigne) {
+    lines.push("CONSIGNE DE L'AUDITEUR (elle a le dernier mot) : « " + consigne + ' ». Le format, le sous-format et la liberté ci-dessous ne servent que pour ce qu\'elle ne précise pas, jamais contre elle.');
+    if (f) lines.push('Lecture déjà faite de cette consigne, à garder : ' + f.sum + (imposed.length ? '. Artistes imposés : ' + imposed.join(', ') + (f.open ? ', et des artistes proches autour.' : ', et aucun autre.') : '.'));
+  }
   lines.push('FORMAT DE LA RADIO : « ' + q(p.format, 60) + ' ». ' + q(p.brief, 500));
   // 2.49 : le sous-format précise le format (une époque, une langue, une couleur) : il passe avant sa description.
   const sub = p.sub && typeof p.sub === 'object' ? p.sub : null;
@@ -295,22 +393,26 @@ function buildAutoPrompt(p) {
       ' Ce bloc prend ce cap : le premier titre fait le pont depuis le dernier titre prévu (un morceau qui tient des deux mondes), ' +
       (stay >= count ? 'et tout le bloc reste dans ce cap.' : 'puis ' + stay + ' titre' + (stay > 1 ? 's' : '') + ' en tout dans ce cap, dont le pont ; ensuite un titre-pont ramène vers le format, et le bloc se termine dans le format.') +
       ' Dans « pourquoi », le premier titre dit qu\'il ouvre ce virage' + (stay >= count ? '.' : ', et celui du retour dit qu\'on revient au format.') +
-      (stay >= count ? ' Marque « virage » à true pour chaque titre.' : ' Marque « virage » à true pour ' + (stay > 1 ? 'ces ' + stay + ' titres' : 'ce titre') + ', et à false pour les suivants.'));
+      (stay >= count ? ' Marque « virage » à true pour chaque titre.' : ' Marque « virage » à true pour ' + (stay > 1 ? 'ces ' + stay + ' titres' : 'ce titre') + ', et à false pour les suivants.') +
+      (consigne ? " Le virage reste dans la consigne de l'auditeur : s'il la contredit, prends le cap le plus proche qui la respecte." : ''));
   }
   lines.push('Nombre de morceaux demandés : ' + count);
   const ex = (Array.isArray(p.exclude) ? p.exclude : []).map((x) => q(x, 120)).filter(Boolean).slice(-220);
   if (ex.length) lines.push("Liste d'exclusion (déjà passés, récemment ou dans de précédentes émissions) :\n- " + ex.join('\n- '));
-  if (Array.isArray(p.avoidArtists) && p.avoidArtists.length) lines.push("Artistes que l'auditeur passe souvent, à éviter : " + p.avoidArtists.slice(0, 15).map((x) => q(x, 60)).join(', '));
+  const isImposed = (a) => imposed.some((x) => x.toLowerCase() === String(a).toLowerCase());
+  const avoid = (Array.isArray(p.avoidArtists) ? p.avoidArtists : []).filter((a) => !isImposed(a));
+  if (avoid.length) lines.push("Artistes que l'auditeur passe souvent, à éviter" + (consigne ? ' (sauf ceux que sa consigne impose)' : '') + ' : ' + avoid.slice(0, 15).map((x) => q(x, 60)).join(', '));
   if (Array.isArray(p.bannedArtists) && p.bannedArtists.length) lines.push('Artistes en liste noire, à ne JAMAIS proposer (ni seuls, ni en featuring) : ' + p.bannedArtists.slice(0, 60).map((x) => q(x, 60)).join(', '));
-  lines.push("Utilise l'outil programmer_bloc pour répondre.");
+  lines.push("Utilise l'outil programmer_bloc pour répondre" + (consigne ? ', avec ta lecture de la consigne.' : '.'));
   return lines.join('\n');
 }
 
 async function programBlock(p) {
+  const reading = !!String(p.consigne || '').trim();
   const data = await callText({
     max_tokens: 4000,
     system: AUTO_SYSTEM,
-    tools: [AUTO_TOOL],
+    tools: [reading ? AUTO_TOOL_READING : AUTO_TOOL],
     tool_choice: { type: 'tool', name: 'programmer_bloc' },
     messages: [{ role: 'user', content: buildAutoPrompt(p) }]
   });
@@ -329,6 +431,95 @@ async function programBlock(p) {
       why: line(t.pourquoi, 220),
       // 2.48.1 : les titres du virage, quand l'IA les marque (sinon, le panneau prend les premiers du bloc).
       ...(typeof t.virage === 'boolean' ? { virage: t.virage } : {})
+    })),
+    // 2.56 : ce que l'IA a compris de la consigne (montré dans le panneau, appliqué ensuite par Mood DJ).
+    focus: reading ? cleanFocus(block.input && block.input.lecture) : null
+  };
+}
+
+// ------------------------------------------------- annonces au choix de l'IA (2.58)
+// Le conducteur des prochains enchaînements : pour chacun, la parole ou la musique seule ; en carte blanche, aussi la
+// forme (annonce sur le fondu ou interlude) et le contenu. Le panneau place lui-même les interventions obligatoires et
+// tient le garde-fou (pas plus de quatre titres d'affilée sans voix).
+const CONDUCTEUR_CATS = ['titres', 'anecdotes', 'discussions', 'jeux', 'bavardage'];
+const CONDUCTEUR_TOOL = {
+  name: 'conducteur',
+  description: 'Renvoie le conducteur des prochains enchaînements, dans l\'ordre.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      enchainements: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            i: { type: 'integer', description: 'Numéro de l\'enchaînement, tel que donné' },
+            parle: { type: 'boolean', description: 'true : les animateurs prennent la parole avant ce titre ; false : la musique enchaîne seule' },
+            forme: { type: 'string', enum: ['annonce', 'interlude'], description: 'Seulement en carte blanche : annonce courte sur le fondu, ou interlude (la musique s\'arrête)' },
+            contenu: { type: 'string', enum: CONDUCTEUR_CATS, description: 'Seulement en carte blanche : de quoi ils parlent' },
+            idee: { type: 'string', description: 'Seulement en carte blanche, facultatif : l\'intention en quelques mots' }
+          },
+          required: ['i', 'parle']
+        }
+      }
+    },
+    required: ['enchainements']
+  }
+};
+function buildConducteurPrompt(p) {
+  const q = (x, n) => String(x || '').replace(/[«»"\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  const free = p.mode === 'libre';
+  const max = Math.max(1, Math.min(6, Number(p.maxSilent) || 3));
+  const silent = Math.max(0, Math.min(max, Number(p.silent) || 0));
+  const lines = [];
+  lines.push("Tu es le réalisateur d'une émission de radio musicale. Tu écris le conducteur : pour chacun des prochains enchaînements entre deux titres, tu décides si " +
+    (p.duo ? 'les deux animateurs prennent' : "l'animateur prend") + ' la parole, ou si la musique enchaîne seule.');
+  lines.push('Ambiance : ' + q(p.ambiance, 160) + (q(p.moment, 40) ? '. Moment : ' + q(p.moment, 40) : '') + (q(p.time, 20) ? '. Il est ' + q(p.time, 20) : '') + '.');
+  lines.push('RÈGLE ABSOLUE : jamais plus de ' + (max + 1) + " titres d'affilée sans que personne ne parle, donc au plus " + max + ' enchaînements sans voix de suite. ' +
+    (silent ? 'Il y en a déjà ' + silent + ' juste avant le premier enchaînement ci-dessous.' : 'Juste avant le premier enchaînement ci-dessous, quelqu\'un vient de parler.'));
+  lines.push("Varie le rythme comme une vraie radio : parfois deux ou trois titres qui s'enchaînent sans rien, parfois une intervention juste après une autre. Parle quand il y a quelque chose à dire (un titre qui a une histoire, un changement d'énergie, un moment de la soirée) ; laisse s'enchaîner les titres qui vont bien ensemble. Ne parle pas à chaque titre, et ne te tais pas toujours au même rythme.");
+  if (free) {
+    lines.push('CARTE BLANCHE : pour chaque intervention, choisis aussi la forme et le contenu.');
+    lines.push("- forme : « annonce » (courte, sur le fondu entre les deux titres) ou « interlude » (la musique s'arrête : un vrai moment d'antenne, plus long) ; un interlude de temps en temps, pas à chaque fois.");
+    lines.push('- contenu : « titres » (présenter le titre qui arrive), « anecdotes » (une histoire vraie sur l\'artiste ou le morceau), « discussions » (parler musique entre eux : un avis, un chambrage, une devinette)' +
+      (p.games ? ', « jeux » (un vrai ou faux sur le titre qui arrive)' : '') + ', « bavardage » (hors musique : la vie du studio, un « tu préfères », un petit débat).' +
+      (p.games ? '' : ' Pas de jeu cette fois.') + ' Varie les contenus, jamais le même trois fois de suite.');
+    lines.push("- idee : facultative, l'intention en quelques mots (par exemple « garder l'histoire de ce titre pour lui », « bavardage après deux titres calmes »). Pas de fait sur un artiste.");
+  } else {
+    lines.push('Tu ne choisis que le moment : la forme et le contenu de chaque intervention sont décidés ailleurs. Laisse « forme », « contenu » et « idee » vides.');
+  }
+  const past = (Array.isArray(p.past) ? p.past : []).slice(-10).filter((x) => x && x.title);
+  if (past.length) {
+    lines.push("Derniers enchaînements, du plus ancien au plus récent (« prévu » : déjà décidé, pas encore passé) :\n- " + past.map((x) => 'avant « ' + q(x.title, 80) + ' » de ' + q(x.artist, 60) + ' : ' +
+      (x.kind ? (free ? x.kind + (x.cat ? ', ' + q(x.cat, 20) : '') : 'parole') : 'musique seule') + (x.planned ? ' (prévu)' : '')).join('\n- '));
+  }
+  const tracks = (Array.isArray(p.tracks) ? p.tracks : []).slice(0, 8);
+  lines.push("Prochains enchaînements à décider (chacun : juste avant ce titre) :\n" + tracks.map((t, i) => (i + 1) + '. avant « ' + q(t.title, 80) + ' » de ' + q(t.artist, 60) +
+    (Number(t.year) ? ' (' + Number(t.year) + ')' : '') + ', énergie ' + Math.max(1, Math.min(5, Math.round(Number(t.energy) || 3))) + ' sur 5' +
+    (q(t.must, 40) ? ' : intervention obligatoire (' + q(t.must, 40) + '), mets parle à true' : '')).join('\n'));
+  lines.push("Utilise l'outil conducteur : une entrée par enchaînement, numérotée comme ci-dessus.");
+  return lines.join('\n');
+}
+async function conducteurPlan(p) {
+  const data = await callText({
+    max_tokens: 1200,
+    tools: [CONDUCTEUR_TOOL],
+    tool_choice: { type: 'tool', name: 'conducteur' },
+    messages: [{ role: 'user', content: buildConducteurPrompt(p) }]
+  });
+  const block = (data.content || []).find((b) => b.type === 'tool_use');
+  if (!block) throw new Error("L'IA n'a pas renvoyé de conducteur" + (data.stop_reason === 'max_tokens' ? ' (réponse coupée)' : '') + '.');
+  const list = block.input && Array.isArray(block.input.enchainements) ? block.input.enchainements : [];
+  const free = p.mode === 'libre';
+  const n = Array.isArray(p.tracks) ? p.tracks.length : 0;
+  const seen = new Set();
+  return {
+    steps: list.filter((x) => x && Number.isInteger(Number(x.i)) && Number(x.i) >= 1 && Number(x.i) <= n && !seen.has(Number(x.i)) && seen.add(Number(x.i))).map((x) => ({
+      i: Number(x.i),
+      talk: x.parle === true || x.parle === 'true',
+      form: free && x.forme === 'interlude' ? 'interlude' : free ? 'annonce' : '',
+      cat: free && CONDUCTEUR_CATS.includes(x.contenu) && (p.games || x.contenu !== 'jeux') ? x.contenu : '',
+      idea: free ? String(x.idee || '').replace(/[«»"\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160) : ''
     }))
   };
 }
@@ -557,7 +748,8 @@ function emotionRules(p) {
   if (lvl === 'intime') {
     out.push("TON INTIME : l'animateur parle tout près du micro, à voix douce, comme une confidence faite tard le soir. Phrases courtes, tendres, sincères, avec des silences ; pas d'exclamation, pas d'éclat de rire, pas d'emballement. " +
       "Balises possibles, avec parcimonie (trois au plus) : <breath>, <short pause>, <chuckle> (un sourire dans la voix). Aucune autre balise entre chevrons.");
-    out.push("TON DE CHAQUE RÉPLIQUE : tu peux commencer une réplique par une courte indication de jeu entre accolades, en anglais, dans ce registre : {softly, close to the mic}, {whispering tenderly}, {warm and intimate}, {gently amused}, {moved, almost a whisper}. Une seule indication par réplique, tout au début.");
+    out.push("TON DE CHAQUE RÉPLIQUE : tu peux commencer une réplique par une courte indication de jeu entre accolades, en anglais, dans ce registre : {softly, close to the mic}, {whispering tenderly}, {warm and intimate}, {gently amused}, {moved, almost a whisper}. Une seule indication par réplique, tout au début." +
+      (p.mic ? ' Une réplique loin du micro, en arrivant ou en partant, seulement quand la demande le dit (« DISTANCE AU MICRO, CETTE FOIS »).' : ''));
     if (p.sing) out.push("CHANT, À L'ESSAI : " + (p.singNow ? 'dans CETTE intervention, un animateur fredonne obligatoirement, tout doucement, ' : 'de temps en temps, un animateur peut fredonner tout doucement, ') +
       "avec {humming softly} au début de la réplique : un petit air sans paroles (hmm hmm, la la la). Jamais les paroles d'une vraie chanson.");
     return out.join('\n');
@@ -580,6 +772,12 @@ function emotionRules(p) {
     out.push('BRUITAGES DE PLATEAU : tu peux placer, au plus ' + (lvl === 'dechaine' ? 'deux fois' : 'une fois') + ' et seulement quand ça a du sens, un bruitage entre doubles accolades, seul à sa place dans le texte : ' +
       '{{applaudissements}} (arrivée d\'un invité, bel exploit), {{acclamations}} (grand moment, gros tube), {{badumtss}} (juste après une blague), {{roulement}} (juste avant la réponse d\'un vrai ou faux), {{buzzer}} (pari perdu, mauvaise réponse), {{victoire}} (pari gagné). Aucun autre nom.');
   }
+  // 2.54 : la distance au micro, jouée par la voix de synthèse. 2.55.2 : décidée par Mood DJ avant l'écriture (une
+  // arrivée, une remarque de loin, un départ), dite dans la demande ; l'IA n'en ajoute pas d'elle-même.
+  if (p.mic && lvl !== 'sobre') {
+    out.push("DISTANCE AU MICRO : une réplique dite loin du micro, en arrivant ou en partant ne vient que quand la demande le dit (« DISTANCE AU MICRO, CETTE FOIS »), et une seule. " +
+      'Sans cette consigne, tout le monde reste au micro ; pour une confidence, tu peux seulement commencer une réplique par {close to the mic}.');
+  }
   if (p.sing && lvl !== 'sobre') {
     out.push("CHANT, À L'ESSAI : " + (p.singNow
       ? "dans CETTE intervention, un animateur chante obligatoirement (et l'autre peut le rejoindre ou se moquer gentiment) : une réplique entière chantée, commencée par {singing playfully}, {singing loudly and off-key on purpose} ou {humming a jingle}. "
@@ -588,6 +786,34 @@ function emotionRules(p) {
       'Jamais les paroles d\'une vraie chanson, ni même un vers : seulement des mots inventés ou des onomatopées.');
   }
   return out.join('\n');
+}
+
+// 2.55.2 : la distance au micro décidée par Mood DJ avant l'écriture (p.micPlan : { cue, who, guest }). Le texte est
+// écrit pour le déplacement ; l'indication de jeu le dit à la voix ; la page règle le son de la même réplique.
+function micPlanLines(p) {
+  const m = p && p.micPlan;
+  if (!m || !p.tags || !p.mic || !['entree', 'loin', 'sortie'].includes(m.cue)) return [];
+  const q = (x) => String(x || '').replace(/[«»"\n]/g, ' ').trim().slice(0, 40);
+  const duo = !!p.duo;
+  const name = !duo ? '' : m.who === 'B' ? q(p.cohost) || 'B' : q(p.host) || 'A';
+  const label = duo ? ' (' + (m.who === 'B' ? 'B' : 'A') + ')' : '';
+  const head = 'DISTANCE AU MICRO, CETTE FOIS : ';
+  if (m.cue === 'entree') {
+    if (!duo) {
+      return [head + "tu arrives au micro en parlant (tu revenais de la régie, du couloir, de la machine à café…). Commence ton texte par {coming up to the mic}, et écris le début comme quelqu'un qui parle en marchant puis s'installe (« J'arrive, j'arrive… voilà »), en phrases courtes. Ensuite, tu es au micro."];
+    }
+    return [head + name + label + (m.guest ? ", l'invité, entre dans le studio et arrive au micro en parlant : sa première réplique commence par {coming up to the mic} ; il salue en approchant, en phrases courtes, et s'installe."
+      : " arrive au micro en parlant (il revenait de la régie, du couloir, de la machine à café…) : sa première réplique commence par {coming up to the mic} ; écris-la comme quelqu'un qui parle en marchant puis s'installe (« J'arrive, j'arrive… voilà »), en phrases courtes. L'autre peut le remarquer d'un mot. Ensuite, il est au micro.")];
+  }
+  if (m.cue === 'sortie') {
+    if (!duo) {
+      return [head + "tu t'éloignes du micro en finissant : ta dernière phrase se dit en partant (« Je file en régie, je reviens… »). Commence ton texte par {walking away from the mic}."];
+    }
+    return [head + name + label + (m.guest ? ", l'invité, repart en parlant : la DERNIÈRE réplique de l'intervention est la sienne, elle commence par {walking away from the mic} ; il salue en s'éloignant. Aucune réplique après."
+      : " s'éloigne du micro en finissant : la DERNIÈRE réplique de l'intervention est la sienne, elle commence par {walking away from the mic} et se termine en partant (« Je file en régie, je reviens… »). Aucune réplique après.")];
+  }
+  return [head + name + label + " lance une réplique depuis l'autre bout du studio (la console, la fenêtre, la porte) : elle commence par {away from the mic} ; courte, un peu forte, comme quand on parle de loin. " +
+    "L'autre peut réagir (« Reviens au micro, on t'entend à peine ! »). Sa réplique suivante, s'il en a une, est de retour au micro, sans indication de distance."];
 }
 
 // Langue de la radio : les consignes restent en français, mais les animateurs parlent la langue choisie.
@@ -634,21 +860,43 @@ function memLines(label, memories) {
   const q = (x, n) => String(x || '').replace(/[«»"\n]/g, ' ').replace(/\s+/g, ' ').slice(0, n).trim();
   const out = [];
   const mem = (Array.isArray(memories) ? memories : []).map((m) => q(m, 160)).filter(Boolean).slice(-16);
-  if (mem.length) out.push((label ? 'CE QUE ' + label + ' A DÉJÀ RACONTÉ SUR SA PROPRE VIE' : 'CE QUE TU AS DÉJÀ RACONTÉ SUR TA PROPRE VIE') + " à l'antenne (reste cohérent ; une allusion de temps en temps, comme à une vieille blague, pas à chaque fois) :\n- " + mem.join('\n- '));
+  // 2.52 : pour la cohérence seulement. Jusqu'à la 2.51, « une allusion de temps en temps » : l'IA y revenait à
+  // presque chaque intervention, et les mêmes souvenirs ressortaient. Un souvenir ressort quand le dosage le permet.
+  if (mem.length) out.push((label ? 'CE QUE ' + label + ' A DÉJÀ RACONTÉ SUR SA PROPRE VIE' : 'CE QUE TU AS DÉJÀ RACONTÉ SUR TA PROPRE VIE') + " à l'antenne (pour rester cohérent, sans le contredire ; n'y reviens pas de toi-même : un souvenir ne ressort que si la demande te le propose comme détail de cette fois) :\n- " + mem.join('\n- '));
   return out;
 }
 // Lignes « SOUVENIR A : », « SOUVENIR B : », « À SUIVRE : » et « LORE : » : la mémoire des
 // animateurs et de l'univers de la station, jamais lue. « CARNET : » (2.46) : de quoi ils viennent de parler, en une
 // ligne, pour le journal d'antenne.
+// 2.52 : « CARNET : … | thèmes : … » et « SOUVENIR A : … | thèmes : … » disent aussi les familles de thèmes abordées ;
+// en carte blanche, « SUJET : … » (le sujet inventé), « FAMILLE NEUVE : nom — ce qu'elle couvre » et « CASE x : … ».
+// 2.52.1 : « | motifs : … » aussi (les objets, personnages, surnoms ou gags concrets utilisés).
+const splitThemes = (t) => {
+  const parts = String(t).split(/\s*[|｜]\s*/);
+  const out = { text: parts[0].trim(), themes: [], motifs: [] };
+  for (const p of parts.slice(1)) {
+    const m = p.match(/^(th[èe]mes?|motifs?)\s*:\s*(.*)$/i);
+    if (!m) { out.text += ' | ' + p; continue; }
+    const items = m[2].split(/\s*[,;]\s*/).map((x) => x.replace(/[.!]+$/, '').trim()).filter(Boolean);
+    if (/^th/i.test(m[1])) out.themes = items.slice(0, 3);
+    else out.motifs = items.filter((x) => !/^(aucun|aucune|rien|none|nothing|-)$/i.test(x)).slice(0, 4);
+  }
+  return out;
+};
 function splitMemory(raw) {
-  const mem = { souvenirs: [], suivi: '', lore: [], carnet: '', cap: '', capWho: '' };
-  const spoken = String(raw || '').replace(/^[ \t]*(?:[AB]\s*:\s*)?[«"*]*\s*(SOUVENIR\s*([AB])|[ÀA] SUIVRE|LORE|CARNET|CAP(?:\s+([AB]))?)\s*[»"*]*\s*:\s*(.+)$/gm, (m, k, who, capWho, v) => {
-    const t = v.replace(/[«»"*]/g, '').trim().slice(0, 200);
-    if (t && who) mem.souvenirs.push({ who, text: t });
-    else if (t && k === 'LORE') mem.lore.push(t);
-    else if (t && k === 'CARNET') mem.carnet = t.slice(0, 160);
+  const mem = { souvenirs: [], suivi: '', lore: [], carnet: '', themes: [], motifs: [], cap: '', capWho: '', sujet: '', famNew: null, cases: {}, dyn: '', twist: '', pivot: '' };
+  // 2.57 : « DYNAMIQUE NEUVE : … », « VARIANTE NEUVE : … » et « RETOUR NEUF : … », la façon de jouer inventée par l'IA.
+  const spoken = String(raw || '').replace(/^[ \t]*(?:[AB]\s*:\s*)?[«"*]*\s*(SOUVENIR\s*([AB])|[ÀA] SUIVRE|LORE|CARNET|SUJET|FAMILLE NEUVE|DYNAMIQUE NEUVE|VARIANTE NEUVE|RETOUR NEUF|CASE\s+([a-z_]+)|CAP(?:\s+([AB]))?)\s*[»"*]*\s*:\s*(.+)$/gm, (m, k, who, slot, capWho, v) => {
+    const t = v.replace(/[«»"*]/g, '').trim().slice(0, 240);
+    if (t && /^(DYNAMIQUE|VARIANTE|RETOUR) NEU/.test(k)) { mem[k[0] === 'D' ? 'dyn' : k[0] === 'V' ? 'twist' : 'pivot'] = t.replace(/[.!\s]+$/, '').slice(0, 200); return ''; }
+    if (t && who) { const x = splitThemes(t); mem.souvenirs.push({ who, text: x.text.slice(0, 200), themes: x.themes }); }
+    else if (t && k === 'LORE') mem.lore.push(t.slice(0, 200));
+    else if (t && k === 'CARNET') { const x = splitThemes(t); mem.carnet = x.text.slice(0, 160); mem.themes = x.themes; mem.motifs = x.motifs; }
+    else if (t && k === 'SUJET') mem.sujet = t.replace(/[.!\s]+$/, '').slice(0, 140);
+    else if (t && k === 'FAMILLE NEUVE') { const x = t.split(/\s+[—–-]\s+/); mem.famNew = { name: x[0].replace(/[.!\s]+$/, '').slice(0, 40), desc: x.slice(1).join(' — ').slice(0, 160) }; }
+    else if (t && slot) mem.cases[slot] = t.replace(/[.!\s]+$/, '').slice(0, 60);
     else if (t && /^CAP/.test(k)) { mem.cap = t.replace(/[.!\s]+$/, '').slice(0, 100); mem.capWho = capWho || ''; }
-    else if (t) mem.suivi = t;
+    else if (t) mem.suivi = t.slice(0, 200);
     return '';
   });
   return { spoken: spoken.replace(/\n{2,}/g, '\n').trim(), mem };
@@ -701,9 +949,17 @@ async function hostPick(p) {
     const ev = (Array.isArray(p.lore.memories) ? p.lore.memories : []).map((m) => q(m, 200)).filter(Boolean).slice(-8);
     lines.push("L'UNIVERS DE LA STATION : " + q(p.lore.text, 1500) + (ev.length ? '\nÉvénements récents :\n- ' + ev.join('\n- ') : ''));
   }
-  lines.push('CONTRAINTES : le titre doit coller à l’ambiance en cours, « ' + q(p.ambiance, 200) + ' » (styles : ' + q(p.styles, 200) + '), avec une énergie autour de ' + (Number(p.energy) || 3) + ' sur 5. ' +
+  // 2.53 : une émission consacrée à des artistes (« spécial ZZ Top et AC/DC ») : le choix reste dans ce cadre.
+  const fa = p.focus && Array.isArray(p.focus.artists) ? p.focus.artists.map((a) => q(a, 60)).filter(Boolean).slice(0, 8) : [];
+  const fOpen = !!(p.focus && p.focus.open);
+  const avoidList = Array.isArray(p.avoid) && p.avoid.length ? p.avoid.slice(-40).map((x) => q(x, 120)).join(' ; ') : '';
+  lines.push('CONTRAINTES : le titre doit coller à l’ambiance en cours, « ' + q(p.ambiance, 200) + ' »' + (q(p.styles, 200) ? ' (styles : ' + q(p.styles, 200) + ')' : '') + ', avec une énergie autour de ' + (Number(p.energy) || 3) + ' sur 5. ' +
+    (fa.length && !fOpen ? 'L’émission est consacrée à ' + fa.join(', ') + ' : choisis un titre de l’un d’eux, et d’aucun autre artiste ; un morceau que tu aimes vraiment, de préférence pas leur tube le plus connu. ' : '') +
+    (fa.length && fOpen ? 'L’émission tourne autour de ' + fa.join(', ') + ' : choisis un titre de l’un d’eux ou d’un artiste proche. ' : '') +
     'Un vrai titre qui existe en version studio sur YouTube Music ; pas de live, de remix ni de karaoké. ' +
-    (Array.isArray(p.avoid) && p.avoid.length ? 'Pas un de ceux-ci, ni un titre de ces artistes (déjà passés ou prévus) : ' + p.avoid.slice(-40).map((x) => q(x, 120)).join(' ; ') + '. ' : ''));
+    (avoidList ? (fa.length && !fOpen ? 'Pas un de ces titres (déjà passés ou prévus) : '
+      : fa.length ? 'Pas un de ces titres, ni un autre titre de ces artistes sauf ' + fa.join(', ') + ' (déjà passés ou prévus) : '
+        : 'Pas un de ceux-ci, ni un titre de ces artistes (déjà passés ou prévus) : ') + avoidList + '. ' : ''));
   lines.push('Réponds uniquement avec ce JSON, sans rien autour : {"artiste": "…", "titre": "…", "energie": 1 à 5, "pourquoi": "en une phrase, à la première personne, ce que tu vas raconter pour l\'amener : un ressenti, un souvenir de ta vie, un lien avec l\'univers ; aucun fait inventé sur l\'artiste"}');
   const data = await callText({ max_tokens: 600, messages: [{ role: 'user', content: lines.join('\n') }], output_config: { format: { type: 'json_schema', schema: PICK_SCHEMA } } },
     power === 'max' ? OPUS_MODEL : undefined, power === 'max' ? { geminiModel: 'gemini-4-argon', thinkingLevel: 'medium' } : undefined);
@@ -722,6 +978,11 @@ async function writeAnnouncement(p) {
   const who = (g) => (g === 'femme' ? 'une femme' : g === 'homme' ? 'un homme' : '');
   // Puissance de l'IA : économe (court, modèle léger), normale, ou pleine puissance (meilleur modèle, plus de place).
   const power = p.power === 'eco' || p.power === 'max' ? p.power : 'normal';
+  // 2.57 : la façon de jouer à inventer cette fois (dynamique, retour à la musique : avec les exemples à ne pas recopier ;
+  // variante : demandée dans l'angle).
+  const exList = (l) => { const o = (Array.isArray(l) ? l : []).map((x) => String(x || '').replace(/[«»"\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)).filter(Boolean).slice(0, 40); return o.length ? o : null; };
+  const iv = p.invent && typeof p.invent === 'object' ? p.invent : {};
+  const inv = { dyn: p.duo ? exList(iv.dyn) : null, pivot: exList(iv.pivot), twist: !!iv.twist };
   const pz = p.persona || {};
   const memoryOn = power !== 'eco' && p.kind !== 'outro';
   // Partie fixe des consignes (identité, langue, fiches, relation du duo, règles) : identique d'une annonce à
@@ -747,6 +1008,10 @@ async function writeAnnouncement(p) {
     "Quand tu racontes un fait, garde exactement qui a fait ou dit quoi, quand et où, comme dans la fiche : n'attribue jamais à un membre du groupe ce qu'un autre a fait, et ne change ni l'année ni le lieu. " +
       "N'ajoute aucun détail qui n'est pas dans la fiche (nationalité, origine, date, chiffre) : même pour une blague, une personne réelle garde sa vraie nationalité.",
     "Chaque intervention doit sonner neuve : change d'attaque, de construction et de vocabulaire par rapport aux précédentes, sans formule rituelle.",
+    // 2.52 : les familles de thèmes. La liste ne change qu'avec une famille créée, acceptée ou retirée : elle reste dans
+    // la partie fixe (en cache).
+    ...(Array.isArray(p.themes) && p.themes.length ? ["FAMILLES DE THÈMES (Mood DJ s'en sert pour que les mêmes thèmes ne reviennent pas trop souvent ; tu les nommes sur la ligne cachée CARNET, en recopiant leurs noms tels quels) : " +
+      p.themes.slice(0, 80).map((x) => String(x).replace(/[«»"\n;]/g, ' ').trim().slice(0, 40)).join(' ; ') + '.'] : []),
     "Tu n'entends pas la musique : ne décris jamais le son d'un morceau, un instrument, une voix ou un passage précis (une ligne de basse, un solo, une intro, un refrain) si les fiches ne le disent pas. Parle de son histoire quand tu l'as, sinon de l'envie qu'il donne ou de la façon de l'écouter.",
     // Noms (2.45.1). Les fiches sont pleines de crédits (producteur, manager, patron de label, musiciens de studio) et
     // l'IA les récitait ; elle redonnait aussi le nom complet d'un artiste à chaque phrase. Le nom « de plus » est dosé
@@ -776,7 +1041,8 @@ async function writeAnnouncement(p) {
     chronique: ' Pour cette chronique, tu as droit à cinq ou six phrases, 110 mots au plus.' };
   // Culture courte sur le fondu : elle passe sous la fin du titre et le début du suivant.
   if (p.role === 'culture' && p.kind === 'talkover') LONG.talkover = ' Pour cette culture courte, tu as droit à deux phrases, 40 mots au plus.';
-  const PROG_LEN = { talkover: ' Pour ce programme, tu as droit à trois phrases, 55 mots au plus.', intro: ' Pour cet accueil et le programme, tu as droit à quatre phrases, 70 mots au plus.',
+  // 2.59.0 : l'intro avec le programme raccourcie (70 mots, puis une ouverture de 49 s dans le journal du 2 décembre).
+  const PROG_LEN = { talkover: ' Pour ce programme, tu as droit à trois phrases, 55 mots au plus.', intro: ' Pour cet accueil et le programme, tu as droit à trois phrases, 50 mots au plus.',
     interlude: ' Pour cette pause et le programme, tu as droit à quatre ou cinq phrases, 90 mots au plus.' };
   const isProg = Array.isArray(p.programme) && p.programme.length >= 2;
   // Conversation (chatMode) : elle passe d'abord, puis le rappel des titres à venir (recall), ou du seul suivant.
@@ -807,19 +1073,24 @@ async function writeAnnouncement(p) {
   if (p.duo) {
     const cohost = String(p.cohost || 'Sam').slice(0, 40);
     const cstyle = HOST_STYLES[p.cohostStyle] || HOST_STYLES.decale;
-    const n = Math.max(2, Math.min(power === 'max' ? 8 : power === 'eco' ? 3 : 6, Number(p.turns) || (p.kind === 'talkover' ? 2 : 4)));
-    const words0 = (isProg ? ({ talkover: 75, intro: 85, interlude: 110 }[p.kind] || 80)
+    // 2.59.0 : l'intro, quatre répliques au plus, quelle que soit la puissance.
+    const n = Math.max(2, Math.min(p.kind === 'intro' ? 4 : power === 'max' ? 8 : power === 'eco' ? 3 : 6, Number(p.turns) || (p.kind === 'talkover' ? 2 : 4)));
+    // 2.59.0 : intro en duo, 60 mots au plus avec le programme, 50 sans (environ 25 s à l'antenne).
+    const words0 = (isProg ? ({ talkover: 75, intro: 60, interlude: 110 }[p.kind] || 80)
       : recall ? ({ talkover: 55, interlude: 85 }[p.kind] || 60) + recallWords
       : p.chatMode && !p.long && p.kind === 'talkover' ? 55
+      : p.kind === 'intro' ? 50
       : p.long ? (p.kind === 'talkover' ? (p.role === 'culture' ? 45 : 55) : p.role === 'chronique' ? Math.min(135, n * 24) : Math.min(115, n * 22)) : p.kind === 'talkover' ? 35 : Math.min(90, n * 20)) +
       hookWords + answerWords + expressWords;
-    const words = Math.round(words0 * (power === 'max' && p.kind !== 'talkover' ? 1.35 : power === 'eco' ? 0.8 : 1));
+    const words = Math.round(words0 * (power === 'max' && p.kind !== 'talkover' && p.kind !== 'intro' ? 1.35 : power === 'eco' ? 0.8 : 1));
     lines.push("FORMAT DUO : l'émission est animée à deux. A = " + host + (who(p.hostGender) ? ', ' + who(p.hostGender) : '') + ', style ' + style + '. ' +
       'B = ' + cohost + (who(p.cohostGender) ? ', ' + who(p.cohostGender) : '') + ', style ' + cstyle + '. ' +
       'Chacun garde sa personnalité, sa façon de parler et ses accords (masculin ou féminin). ' +
       "C'est une vraie conversation entre deux complices qui se connaissent par cœur, pas deux annonces mises bout à bout : chaque réplique répond à la précédente (elle la contredit, la relance, la détourne ou en rajoute), et on doit sentir qui parle sans lire les prénoms. " +
-      (p.dynamic ? 'Dynamique de cette intervention (« l\'un » et « l\'autre » : choisis selon leurs caractères) : ' + String(p.dynamic).replace(/[«»"\n]/g, ' ').slice(0, 200).trim() + '. '
-        : "Ils se chambrent, s'envoient des vannes gentilles, se coupent un peu et ne sont pas toujours d'accord : une petite divergence vaut mieux qu'un consensus mou. ") +
+      (inv.dyn ? "Dynamique de cette intervention : invente-la toi-même, une façon de jouer ce dialogue qui colle à leurs caractères et ne ressemble à aucune de celles-ci : " +
+        inv.dyn.map((x) => '« ' + x + ' »').join(', ') + ". Elle tient en une phrase (« l'un…, l'autre… »). Après le texte, sur sa propre ligne cachée (jamais lue, hors du nombre de mots), écris « DYNAMIQUE NEUVE : … », cette dynamique en une phrase courte, comme une entrée de liste. "
+        : p.dynamic ? 'Dynamique de cette intervention (« l\'un » et « l\'autre » : choisis selon leurs caractères) : ' + String(p.dynamic).replace(/[«»"\n]/g, ' ').slice(0, 200).trim() + '. '
+          : "Ils se chambrent, s'envoient des vannes gentilles, se coupent un peu et ne sont pas toujours d'accord : une petite divergence vaut mieux qu'un consensus mou. ") +
       "Pas deux monologues à la suite, et jamais de méchanceté envers les auditeurs ou les artistes. " +
       'Écris ' + n + ' répliques, ' + words + ' mots au plus au total. ' + (p.opener === 'B' ? "Cette fois, c'est B qui ouvre. " : '') +
       'Une réplique par ligne, chaque ligne commence par « A: » ou « B: ».' + (p.kind === 'outro' ? ' Ils se disent au revoir tous les deux.' : ' Le titre suivant et son artiste doivent être clairement annoncés.'));
@@ -867,10 +1138,19 @@ async function writeAnnouncement(p) {
     const facts = (Array.isArray(lore.memories) ? lore.memories : []).map((m) => q(m, 200)).filter(Boolean).slice(-10);
     lines.push("L'UNIVERS DE LA STATION (le « lore » de l'émission, que les auditeurs fidèles connaissent) : " + q(lore.text, 1500) +
       (facts.length ? "\nCe qui s'est déjà passé à l'antenne dans cet univers (reste cohérent) :\n- " + facts.join('\n- ') : '') +
-      (lore.focus
-        ? "\nCette fois, le bavardage porte sur cet univers : sers-t'en pour le sujet imposé, par petites touches concrètes (un personnage, un objet du studio, l'intrigue en cours), comme un potin entre habitués, sans l'expliquer ni le résumer. "
-        : "\nCette fois, glisse UNE référence à cet univers (un personnage, un objet du studio, une légende, " + (p.duo ? 'leur histoire commune' : 'ton histoire avec ton coanimateur, absent aujourd\'hui') + " ou l'intrigue en cours), en passant, comme une blague entre habitués : une réplique ou une demi-phrase, jamais une explication ni un résumé. ") +
-      "Tu peux faire avancer un tout petit peu l'intrigue en cours. Ne contredis jamais cet univers, et la musique reste le sujet principal.");
+      // 2.52 : Mood DJ tire un seul élément de l'univers (pick) ; le reste n'est là que pour la cohérence, et l'intrigue
+      // n'avance qu'une fois par émission (advance).
+      (lore.pick
+        ? (lore.focus
+          ? "\nCette fois, le bavardage porte sur cet univers, et sur cet élément-là seulement : « " + q(lore.pick, 500).replace(/[.!…\s]+$/, '') + " ». Sers-t'en pour le sujet imposé, par petites touches concrètes, comme un potin entre habitués, sans l'expliquer ni le résumer. "
+          : "\nCette fois, glisse UNE référence à cet univers, et à cet élément-là seulement : « " + q(lore.pick, 500).replace(/[.!…\s]+$/, '') + " ». En passant, comme une blague entre habitués : une réplique ou une demi-phrase, jamais une explication ni un résumé. ") +
+          "Le reste de l'univers est là pour que tu restes cohérent : n'en parle pas cette fois, ni de ce qui s'est déjà passé. " +
+          (lore.advance ? "Tu peux faire avancer un tout petit peu l'intrigue en cours. " : "L'intrigue en cours n'avance pas cette fois. ")
+        : (lore.focus
+          ? "\nCette fois, le bavardage porte sur cet univers : sers-t'en pour le sujet imposé, par petites touches concrètes (un personnage, un objet du studio, l'intrigue en cours), comme un potin entre habitués, sans l'expliquer ni le résumer. "
+          : "\nCette fois, glisse UNE référence à cet univers (un personnage, un objet du studio, une légende, " + (p.duo ? 'leur histoire commune' : 'ton histoire avec ton coanimateur, absent aujourd\'hui') + " ou l'intrigue en cours), en passant, comme une blague entre habitués : une réplique ou une demi-phrase, jamais une explication ni un résumé. ") +
+          "Tu peux faire avancer un tout petit peu l'intrigue en cours. ") +
+      'Ne contredis jamais cet univers, et la musique reste le sujet principal.');
   }
   // Le choix d'un animateur : il l'annonce lui-même, avant on le fait attendre, après on en reparle.
   const pickWho = (x) => (x.who === 'B' && p.duo ? 'B (' + String(x.name || '').slice(0, 40) + ')' : p.duo ? 'A (' + String(x.name || '').slice(0, 40) + ')' : 'toi');
@@ -903,18 +1183,37 @@ async function writeAnnouncement(p) {
   } else if (power === 'eco') {
     lines.push('VERSION COURTE : reste nettement sous les longueurs indiquées et va droit au but.');
   }
+  const themeOn = Array.isArray(p.themes) && p.themes.length > 0;
+  const themeTail = themeOn ? ', suivie de « | thèmes : » et de sa famille de thèmes' : '';
   if (memoryOn) {
     lines.push('MÉMOIRE DES ANIMATEURS (lignes cachées, jamais lues à l\'antenne) : après le texte, tu peux ajouter, chacune sur sa propre ligne : ' +
-      (p.duo ? "« SOUVENIR A : … » ou « SOUVENIR B : … » si un animateur vient de révéler un détail vraiment nouveau sur lui-même, qui ne figure pas déjà dans sa fiche (un goût, une manie, un souvenir, un bout de sa vie), en une courte phrase à la troisième personne ; et « À SUIVRE : … » si leur conversation laisse un sujet à reprendre à la prochaine intervention. "
-        : "« SOUVENIR A : … » si tu viens de révéler un détail vraiment nouveau sur toi-même, qui ne figure pas déjà dans ta fiche (un goût, une manie, un souvenir), en une courte phrase à la troisième personne. ") +
+      (p.duo ? "« SOUVENIR A : … » ou « SOUVENIR B : … » si un animateur vient de révéler un détail vraiment nouveau sur lui-même, qui ne figure pas déjà dans sa fiche (un goût, une manie, un souvenir, un bout de sa vie), en une courte phrase à la troisième personne" + themeTail + " ; et « À SUIVRE : … » si leur conversation laisse un sujet à reprendre à la prochaine intervention. "
+        : "« SOUVENIR A : … » si tu viens de révéler un détail vraiment nouveau sur toi-même, qui ne figure pas déjà dans ta fiche (un goût, une manie, un souvenir), en une courte phrase à la troisième personne" + themeTail + '. ') +
       (lore ? "« LORE : … » si tu viens d'inventer un fait nouveau dans l'univers de la station (un incident au studio, un nouveau personnage, l'intrigue qui avance), en une courte phrase. " : '') +
       "Au plus une ligne de chaque sorte, et aucune s'il n'y a rien de neuf. Ces lignes n'entrent pas dans le nombre de mots.");
   }
   // Journal d'antenne (2.46) : une ligne cachée dit de quoi ils viennent de parler ; elle sera rappelée aux
   // interventions suivantes, et aux émissions suivantes quand le sujet revient.
   if (p.kind !== 'outro') {
-    lines.push("CARNET (ligne cachée, jamais lue à l'antenne, hors du nombre de mots) : après le texte, sur sa propre ligne, écris « CARNET : … » : en quinze mots au plus, de qui ou de quoi vous venez de parler et l'idée ou la chute. " +
-      "Exemple : « CARNET : The Police, la chanson d'amour qui parle en fait de surveillance ».");
+    lines.push(themeOn
+      ? "CARNET (ligne cachée, jamais lue à l'antenne, hors du nombre de mots) : après le texte, sur sa propre ligne, écris « CARNET : … » : en quinze mots au plus, de qui ou de quoi vous venez de parler et l'idée ou la chute, " +
+        "puis « | thèmes : » et la ou les familles de thèmes de la liste dont vous avez parlé (deux au plus), ou « aucun » pour une histoire sur un artiste ou un morceau, ou une simple présentation de titre, " +
+        "puis « | motifs : » et les choses concrètes que vous avez utilisées et qui pourraient revenir : un objet, un personnage, un surnom, un gag (trois au plus, un nom court, le nom d'abord : « pendule du camion », « arbitre imaginaire »), ou « aucun ». " +
+        "Exemples : « CARNET : The Police, la chanson d'amour qui parle en fait de surveillance | thèmes : aucun | motifs : aucun » ; « CARNET : le cinquième café de la matinée, l'autre tient les comptes | thèmes : Boissons chaudes | motifs : compteur de cafés »."
+      : "CARNET (ligne cachée, jamais lue à l'antenne, hors du nombre de mots) : après le texte, sur sa propre ligne, écris « CARNET : … » : en quinze mots au plus, de qui ou de quoi vous venez de parler et l'idée ou la chute. " +
+        "Exemple : « CARNET : The Police, la chanson d'amour qui parle en fait de surveillance ».");
+  }
+  // 2.52.1 : les motifs épuisés de l'émission (objets, personnages, surnoms, gags déjà utilisés).
+  if (Array.isArray(p.motifs) && p.motifs.length && p.kind !== 'outro') {
+    lines.push("MOTIFS DÉJÀ UTILISÉS DANS CETTE ÉMISSION, épuisés : n'y fais plus allusion, ni en passant, ni transformés, ni comme clin d'œil : " +
+      p.motifs.slice(0, 24).map((x) => String(x).replace(/[«»"\n]/g, ' ').trim().slice(0, 40)).join(', ') + '.');
+  }
+  // 2.55.2 : la distance au micro de cette intervention, décidée par Mood DJ.
+  lines.push(...micPlanLines(p));
+  // 2.52 : les familles de thèmes au repos, déjà abordées dans l'heure (ou dans l'émission).
+  if (Array.isArray(p.themeRest) && p.themeRest.length && p.kind !== 'outro') {
+    lines.push("THÈMES AU REPOS, déjà abordés tout à l'heure : n'y va pas, même par un détour, un souvenir, un objet ou une allusion : " +
+      p.themeRest.slice(0, 30).map((x) => String(x).replace(/[«»"\n]/g, ' ').trim().slice(0, 40)).join(', ') + '.');
   }
   // Radio automatique (2.48) : ce sont les animateurs qui programment. La raison du titre leur est donnée ; de temps
   // en temps (tiré par Mood DJ), l'un d'eux lance une envie de virage, signalée par la ligne cachée « CAP : ».
@@ -924,8 +1223,15 @@ async function writeAnnouncement(p) {
     lines.push("PROGRAMMATION PAR L'ÉQUIPE : dans cette émission, ce sont les animateurs qui choisissent les titres" + (aq(au.format, 60) ? ' (format de la radio : « ' + aq(au.format, 60) + ' »)' : '') + '. ' +
       (p.duo ? 'Ils en parlent comme de leurs choix (« on a eu envie de », « je voulais vous passer »), jamais comme d\'une liste tombée du ciel.' : 'Tu en parles comme de tes choix (« j\'avais envie de »), jamais comme d\'une liste tombée du ciel.') +
       (aq(au.why, 220) && !(p.change && p.change.to) ? ' Pourquoi ce titre maintenant : « ' + aq(au.why, 220) + ' ». À glisser avec vos mots si ça sert le moment, jamais récité, et sans rien y ajouter d\'inventé.' : ''));
+    // 2.56 : la consigne de l'auditeur, qui passe avant le format. Elle peut aussi demander quelque chose aux animateurs.
+    if (aq(au.consigne, 200)) {
+      lines.push("CONSIGNE DE L'AUDITEUR pour cette radio : « " + aq(au.consigne, 200) + ' ». Elle passe avant le format : la programmation la suit. ' +
+        (p.duo ? 'Si elle vous demande quelque chose à vous (un ton, un sujet), tenez-en compte : un ton, tout le temps ; un sujet, de temps en temps, sans en faire le sujet de chaque intervention. À l\'antenne, présentez-la comme le fil de votre émission, ou la demande d\'un auditeur ; jamais comme une « consigne ».'
+          : 'Si elle te demande quelque chose à toi (un ton, un sujet), tiens-en compte : un ton, tout le temps ; un sujet, de temps en temps, sans en faire le sujet de chaque intervention. À l\'antenne, présente-la comme le fil de ton émission, ou la demande d\'un auditeur ; jamais comme une « consigne ».'));
+    }
     if (au.whim && p.kind !== 'outro') {
-      const wide = Number(au.liberty) >= 75 ? "N'importe quel style ou époque est permis, même loin du format." : Number(au.liberty) >= 50 ? 'Un style ou une époque différents du format, sans partir à l\'opposé.' : 'Un écart voisin du format (une époque, un pays, un sous-genre proche).';
+      const wide = (Number(au.liberty) >= 75 ? "N'importe quel style ou époque est permis, même loin du format." : Number(au.liberty) >= 50 ? 'Un style ou une époque différents du format, sans partir à l\'opposé.' : 'Un écart voisin du format (une époque, un pays, un sous-genre proche).') +
+        (aq(au.consigne, 200) ? " Le cap reste dans la consigne de l'auditeur, jamais contre elle." : '');
       lines.push("ENVIE DE VIRAGE : cette fois, ce qu'" + (p.duo ? 'ils se disent donne à l\'un des deux' : 'tu racontes te donne') + " l'envie de changer de cap musical pour quelques titres, pour une raison née de la conversation (un chambrage, un souvenir, un pari, la météo, le titre qu'on vient d'entendre). " +
         (p.duo ? "Il l'annonce à l'antenne comme une décision prise sur un coup de tête (du genre « allez, après ça on part en Jamaïque »), et l'autre réagit selon son caractère." : "Annonce-le à l'antenne comme une décision prise sur un coup de tête (du genre « allez, après ça on part en Jamaïque »).") +
         " Le virage arrivera dans deux ou trois titres : le titre qui suit reste celui qui était prévu, lance-le normalement. " + wide +
@@ -944,7 +1250,9 @@ async function writeAnnouncement(p) {
   if (p.retry && p.retry.why) {
     const q = String(p.retry.quote || '').replace(/[«»"\n]/g, ' ').slice(0, 160).trim();
     lines.push('RÉÉCRITURE DEMANDÉE : ta première version ' +
-      (p.retry.why === 'debut' ? 'commençait comme une intervention récente (« ' + q + '… »)' : p.retry.why === 'formule' ? 'reprenait presque mot pour mot une formule déjà dite (« ' + q + ' »)' : "redisait à peu près la même chose qu'une intervention récente") +
+      (p.retry.why === 'debut' ? 'commençait comme une intervention récente (« ' + q + '… »)' : p.retry.why === 'formule' ? 'reprenait presque mot pour mot une formule déjà dite (« ' + q + ' »)'
+        : p.retry.why === 'theme' ? 'revenait sur un thème au repos, déjà abordé tout à l\'heure (« ' + q + ' »), même par un détour'
+          : p.retry.why === 'motif' ? 'reprenait un motif déjà utilisé dans l\'émission (« ' + q + ' ») : il ne doit plus apparaître du tout' : "redisait à peu près la même chose qu'une intervention récente") +
       ". Écris-la autrement : une autre attaque, une autre construction, une autre idée si besoin, avec les mêmes consignes." +
       (p.retry.first ? '\nPremière version, à ne pas reprendre : ' + String(p.retry.first).replace(/\n/g, ' / ').slice(0, 700) : ''));
   }
@@ -1027,10 +1335,15 @@ async function writeAnnouncement(p) {
       : "MODE BAVARDAGE : dans cette émission, tu bavardes avec les auditeurs comme avec des amis. Cette intervention n'est pas une annonce : c'est une confidence ou une bêtise glissée entre deux disques, sans ton d'animateur.");
   }
   // Fin d'une conversation : la façon de revenir à la musique est tirée à chaque fois par Mood DJ.
-  if (p.chatMode && p.pivot) {
-    lines.push('RETOUR À LA MUSIQUE, cette fois : ' + String(p.pivot).replace(/[«»"\n]/g, ' ').slice(0, 200).trim() + ". Pas de mot de liaison passe-partout pour y revenir (« Bref », « Allez », « Bon »). " +
+  if (p.chatMode && (p.pivot || inv.pivot)) {
+    lines.push('RETOUR À LA MUSIQUE, cette fois : ' + (inv.pivot
+      ? 'invente-le toi-même, une façon de revenir au titre qui ne ressemble à aucune de celles-ci : ' + inv.pivot.map((x) => '« ' + x + ' »').join(', ') +
+        ". Après le texte, sur sa propre ligne cachée (jamais lue, hors du nombre de mots), écris « RETOUR NEUF : … », cette façon de revenir à la musique en une phrase courte, comme une entrée de liste"
+      : String(p.pivot).replace(/[«»"\n]/g, ' ').slice(0, 200).trim()) + ". Pas de mot de liaison passe-partout pour y revenir (« Bref », « Allez », « Bon »). " +
       "La conversation passe d'abord, et la musique ne revient qu'à la fin ; l'heure, la météo ou le nom de la station, s'ils sont demandés, se disent à ce moment-là, jamais au milieu de la conversation.");
   }
+  // 2.58 : au choix de l'IA, en carte blanche : l'intention notée dans son conducteur.
+  if (p.conducteur) lines.push("CE QUE LE CONDUCTEUR DE L'ÉMISSION A PRÉVU POUR CE MOMENT : « " + String(p.conducteur).replace(/[«»"\n]/g, ' ').slice(0, 160).trim() + ' ». Suis cette intention si elle colle à ce qui suit.');
   if (p.angle) lines.push('ANGLE DE CETTE INTERVENTION : ' + p.angle);
   if (isProg) {
     const prog = p.programme.slice(0, 4).map((x, i) => (i + 1) + '. ' + String(x).slice(0, 160) + (i === 0 ? ' (il démarre tout de suite)' : '')).join(' ; ');
@@ -1047,7 +1360,8 @@ async function writeAnnouncement(p) {
   }
   if (p.change && p.change.to && p.change.auto) {
     lines.push("VIRAGE : avec ce titre, on prend le cap lancé à l'antenne tout à l'heure" + (p.change.by ? ' par ' + String(p.change.by).slice(0, 40) : '') + ' (« ' + String(p.change.to).slice(0, 120) + ' »). ' +
-      "C'est une promesse tenue : rappelle-la en quelques mots (qui l'avait voulu, pourquoi), puis lance le titre. Ne dis pas « changement d'ambiance ».");
+      // 2.52.1 : la façon de l'amener est tirée par Mood DJ (dans l'angle) ; « promesse tenue » revenait à chaque virage.
+      "Rappelle-le en quelques mots (qui l'avait voulu, pourquoi), de la façon que dit l'angle, puis lance le titre. Ne dis ni « changement d'ambiance » ni « promesse tenue ».");
   } else if (p.change && p.change.to && p.change.teased) {
     lines.push("CHANGEMENT D'AMBIANCE : comme annoncé tout à l'heure, à partir de ce titre on passe de « " + p.change.from + ' » à « ' + p.change.to + " » : la programmation de la station change. Rappelle-le en quelques mots, comme une promesse tenue (pas comme une surprise), puis lance le titre.");
   } else if (p.change && p.change.to) lines.push("CHANGEMENT D'AMBIANCE : à partir de ce titre, on passe de « " + p.change.from + ' » à « ' + p.change.to + " » : c'est la programmation de la station qui change. Annonce ce virage clairement, puis le titre.");
@@ -1073,6 +1387,8 @@ async function writeAnnouncement(p) {
   if (p.yearOk === false) nots.push("l'année de sortie des titres");
   if (nots.length) lines.push('Cette fois, ne mentionne pas : ' + nots.join(', ') + ' (déjà dit récemment ou sans intérêt ici).');
   if (p.ambiance) lines.push('Ambiance de la sélection : ' + p.ambiance);
+  // 2.53 : ce que l'IA a compris de la description (« ZZ Top + AC/DC · rock · toutes époques »).
+  if (p.cadre) lines.push('Cadre musical de l\'émission, tel que compris de ' + (p.auto ? 'la consigne de l\'auditeur' : 'la description') + ' : ' + String(p.cadre).replace(/\s+/g, ' ').slice(0, 120));
   if (p.previous) lines.push('Titre précédent : ' + p.previous);
   if (p.next) lines.push('Titre suivant : ' + p.next);
   if (p.trend) lines.push("Énergie : elle " + p.trend + ' avec le titre suivant.');
@@ -1180,13 +1496,23 @@ async function writeAnnouncement(p) {
   if (mem && mem.souvenirs.length) hidden.souvenirs = mem.souvenirs.slice(0, 2);
   if (mem && mem.suivi) hidden.suivi = mem.suivi;
   if (split.mem.carnet) hidden.carnet = split.mem.carnet;
+  // 2.52 : les familles de thèmes abordées, et ce que l'IA a inventé en carte blanche.
+  if (split.mem.themes.length) hidden.themes = split.mem.themes;
+  if (split.mem.motifs.length) hidden.motifs = split.mem.motifs;
+  if (split.mem.sujet) hidden.sujet = split.mem.sujet;
+  if (split.mem.famNew && split.mem.famNew.name) hidden.famNew = split.mem.famNew;
+  if (Object.keys(split.mem.cases).length) hidden.cases = split.mem.cases;
+  // 2.57 : la façon de jouer inventée, seulement quand elle était demandée cette fois.
+  if (split.mem.dyn && inv.dyn) hidden.dyn = split.mem.dyn;
+  if (split.mem.twist && inv.twist) hidden.twist = split.mem.twist;
+  if (split.mem.pivot && inv.pivot && p.chatMode) hidden.pivot = split.mem.pivot;
   // Radio automatique : le cap n'est retenu que si une envie de virage était permise cette fois.
   if (split.mem.cap && p.auto && p.auto.whim) { hidden.cap = split.mem.cap; hidden.capWho = split.mem.capWho; }
   if (mem && lore && mem.lore.length) hidden.lore = mem.lore.slice(0, 1);
   // Mots-jetons lus depuis le cache des consignes (Claude) : pour le journal technique.
   const u = data.usage || {};
   if (u.cache_read_input_tokens || u.cache_creation_input_tokens) hidden.cache = { lus: u.cache_read_input_tokens || 0, ecrits: u.cache_creation_input_tokens || 0, autres: u.input_tokens || 0 };
-  return out + (hidden.question || hidden.answer || hidden.souvenirs || hidden.suivi || hidden.lore || hidden.cache || hidden.carnet || hidden.cap ? '\n@@MDJ@@' + JSON.stringify(hidden) : '');
+  return out + (hidden.question || hidden.answer || hidden.souvenirs || hidden.suivi || hidden.lore || hidden.cache || hidden.carnet || hidden.cap || hidden.themes || hidden.motifs || hidden.sujet || hidden.famNew || hidden.cases || hidden.dyn || hidden.twist || hidden.pivot ? '\n@@MDJ@@' + JSON.stringify(hidden) : '');
 }
 // Lignes « QUESTION : » et « RÉPONSE : » du jeu : retirées du texte lu, gardées pour la suite.
 function splitHidden(raw) {
@@ -1739,6 +2065,8 @@ async function lastfmGet(method, params) {
   if (data && data.error) {
     if (data.error === 10 || data.error === 26) throw new Error('clé Last.fm refusée');
     if (data.error === 6) return null; // artiste ou titre inconnu
+    // 2.55 : depuis le 1er décembre au soir, Last.fm refuse certaines clés sans abonnement Pro du propriétaire.
+    if (/pro required|pro subscription/i.test(String(data.message || ''))) throw new Error('Last.fm demande un abonnement Pro au propriétaire de cette clé (« Pro Required »)');
     throw new Error('Last.fm : ' + (data.message || data.error));
   }
   return data;
@@ -2485,7 +2813,7 @@ async function paidLimit(kind) {
 }
 // Plafond sur 24 heures glissantes, en plus du plafond par heure : huit heures au plafond, au plus.
 const DAY_FACTOR = 8;
-const PAID_ACTIONS = { tracks: 'texte', autoblock: 'texte', announce: 'texte', hostcities: 'texte', hostpick: 'texte', classify: 'texte', test: 'texte', testgeminitext: 'texte', newstyle: 'texte', 'gemini-tts': 'voix' };
+const PAID_ACTIONS = { tracks: 'texte', autoblock: 'texte', conducteur: 'texte', announce: 'texte', hostcities: 'texte', hostpick: 'texte', classify: 'texte', test: 'texte', testgeminitext: 'texte', newstyle: 'texte', 'gemini-tts': 'voix' };
 let paidLog = null;
 let paidLoad = null;
 async function paidGuard(action) {
@@ -2535,6 +2863,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 function runAction(msg) {
   return msg.action === 'tracks' ? proposeTracks(msg.payload || {})
     : msg.action === 'autoblock' ? programBlock(msg.payload || {})
+    : msg.action === 'conducteur' ? conducteurPlan(msg.payload || {})
     : msg.action === 'announce' ? writeAnnouncement(msg.payload || {})
       : msg.action === 'hostcities' ? hostCities(msg.payload || {})
       : msg.action === 'hostpick' ? hostPick(msg.payload || {})

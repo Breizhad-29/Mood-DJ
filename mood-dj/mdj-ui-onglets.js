@@ -88,7 +88,7 @@ function tabStyles() {
   // Ajouter un style.
   const addCard = h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Ajouter un style'),
-    h('div', { class: 'muted' }, "Donne un nom (et, si tu veux, des précisions) : l'IA propose les sous-styles et une centaine de vrais titres classés par énergie et par époque. Ils restent dans ce navigateur, et tu peux en demander d'autres ensuite."),
+    h('div', { class: 'muted tiphint' }, "Donne un nom (et, si tu veux, des précisions) : l'IA propose les sous-styles et une centaine de vrais titres classés par énergie et par époque. Ils restent dans ce navigateur, et tu peux en demander d'autres ensuite."),
     h('label', { class: 'label', for: 'mdj-newstyle' }, 'Nom du style'),
     h('input', { class: 'input', id: 'mdj-newstyle', type: 'text', maxlength: '40', value: v.name || '', placeholder: 'ex. Bossa nova, Shoegaze, Musique des Balkans…', disabled: v.busy, oninput: (e) => { v.name = e.target.value; } }),
     h('label', { class: 'label', for: 'mdj-newstyle-d' }, 'Précisions (facultatif)'),
@@ -137,11 +137,14 @@ function tabStyles() {
   const hidden = new Set(settings.hiddenStyles || []);
   const base = h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Styles de base'),
-    h('div', { class: 'muted' }, 'Un style retiré disparaît des choix, et ses titres ne passent plus, même avec « Tous les styles ». Tu peux le remettre quand tu veux.'),
+    h('div', { class: 'muted tiphint' }, 'Un style retiré disparaît des choix, et ses titres ne passent plus, même avec « Tous les styles ». Tu peux le remettre quand tu veux.'),
     C.BUILTIN_IDS.filter((id) => id !== 'all').map((id) => {
       const on = !hidden.has(id);
       const lab = (C.BUILTIN_LABELS[id] || id);
-      return switchRow(lab, on ? (counts[id] || 0) + ' titres au catalogue' : 'Retiré', on, (x) => toggleBuiltinStyle(id, x));
+      const row = switchRow(lab, on ? (counts[id] || 0) + ' titres au catalogue' : 'Retiré', on, (x) => toggleBuiltinStyle(id, x));
+      // Le nombre de titres reste affiché : c'est une information, pas une explication.
+      if (row._desc) row._desc.classList.remove('tiphint');
+      return row;
     }));
   append(body, isFull() ? cols(addCard, [mine, base]) : [addCard, mine, base]);
   const foot = h('div', { class: 'foot' },
@@ -169,7 +172,7 @@ function tabAmbiance() {
   };
   const lib = libertyOf(sel);
   const libVal = h('span', { class: 'label white dose' }, LIB_NAMES[lib]);
-  const libNote = h('div', { class: 'muted' }, libertyNote(lib));
+  const libNote = h('div', { class: 'muted tiphint' }, libertyNote(lib));
   const setLiberty = (v) => {
     sel.liberty = v;
     // La liberté s'applique tout de suite à l'émission en cours : ce n'est pas un changement d'ambiance.
@@ -177,7 +180,9 @@ function tabAmbiance() {
   };
   const autoCard = h('div', { class: 'card autocard' + (auto ? ' on' : '') },
     switchRow('Radio automatique', 'Les animateurs font toute la programmation', auto, setAuto),
-    auto ? null : h('div', { class: 'muted' }, 'Choisis un format et lance : l’IA programme les titres dans l’ordre, comme une vraie radio, sans passer par le catalogue. Les animateurs présentent leurs choix, et peuvent changer de cap sur un coup de tête.'),
+    auto ? null : h('div', { class: 'muted tiphint' }, 'Choisis un format et lance : l’IA programme les titres dans l’ordre, comme une vraie radio, sans passer par le catalogue. Les animateurs présentent leurs choix, et peuvent changer de cap sur un coup de tête.'),
+    // 2.56 : la consigne de la radio, qui a le dernier mot sur le format (sa propre case, voir consigneText).
+    auto && hasKey ? consigneSection() : null,
     auto ? h('div', { class: 'section dosebox' },
       h('div', { class: 'row' }, h('label', { class: 'label', for: 'mdj-liberty' }, 'Liberté des animateurs'), libVal),
       h('input', {
@@ -194,42 +199,53 @@ function tabAmbiance() {
   const formatSec = auto ? section('Format de la radio', [
     // Un autre format repart de son sous-format d'office.
     chips(AUTO_FORMATS.map((f) => [f.id, f.name]), fmt.id, (id) => { sel = autoSnap(Object.assign({}, sel, { format: id, subformat: id === fmt.id ? sel.subformat : null })); selChanged(); }),
-    h('div', { class: 'muted' }, fmt.desc)]) : null;
+    h('div', { class: 'muted tiphint' }, fmt.desc)]) : null;
   // 2.49 : le sous-format, comme le sous-style d'un style : une époque, une langue ou une couleur du format.
   const subFmtSec = auto ? section('Sous-format · ' + tr(fmt.name), [
     chips(fmt.subs.map((u) => [u.id, u.name]), fsub.id, (id) => { sel = autoSnap(Object.assign({}, sel, { subformat: id })); selChanged(); }),
-    fsub.desc ? h('div', { class: 'muted' }, fsub.desc) : null]) : null;
+    fsub.desc ? h('div', { class: 'muted tiphint' }, fsub.desc) : null]) : null;
   const srcSec = (h('div', { class: 'section' },
     h('h2', { class: 'label' }, 'Source des titres'),
     seg(C.SOURCES, sel.source || 'all', (id) => { sel.source = id; sel.seed = null; selChanged(); }, 'Source des titres'),
-    h('div', { class: 'muted' }, sourceNote()),
+    h('div', { class: 'muted tiphint' }, sourceNote()),
     sel.source === 'similar' && sel.seed && sel.seed.artist ? h('div', { class: 'row seedrow' },
       h('span', { class: 'label white' }, rawText(tr('Dans l’esprit de ') + sel.seed.artist + (sel.seed.title ? ' – ' + sel.seed.title : ''))),
       h('button', { class: 'x', type: 'button', 'aria-label': 'Ne plus partir de ce titre', title: 'Revenir aux artistes de départ habituels', onclick: () => { sel.seed = null; selChanged(); } }, icon('x', 16))) : null,
     sel.source === 'likes' ? h('div', { class: 'label' }, 'Mélanger avec des titres similaires') : null,
     sel.source === 'likes' ? seg([['off', "Que mes J'aime"], ['1', '1 pour 1'], ['2', '1 pour 2'], ['3', '1 pour 3']], sel.likesMix || 'off', (id) => { sel.likesMix = id; saveSel(); render(); liveUpdate(); }, "Mélange avec des titres similaires") : null,
-    sel.source === 'likes' && sel.likesMix && sel.likesMix !== 'off' ? h('div', { class: 'muted' },
+    sel.source === 'likes' && sel.likesMix && sel.likesMix !== 'off' ? h('div', { class: 'muted tiphint' },
       "Un titre de tes J'aime, puis " + (sel.likesMix === '1' ? 'un titre' : sel.likesMix === '2' ? 'deux titres' : 'trois titres') +
       " d'artistes proches de ceux que tu aimes (leurs « Vous aimerez peut-être aussi » sur YouTube Music), et ainsi de suite. Repère « découverte » dans À suivre.") : null,
     sel.source === 'similar' ? h('div', { class: 'label' }, 'Exploration') : null,
     sel.source === 'similar' ? seg([['proche', 'Artistes proches'], ['loin', 'Plus loin']], settings.similarDepth === 'loin' ? 'loin' : 'proche', (id) => { settings.similarDepth = id; saveSettings(); render(); }, 'Exploration des artistes similaires') : null,
-    sel.source === 'similar' ? h('div', { class: 'muted' }, settings.similarDepth === 'loin'
+    sel.source === 'similar' ? h('div', { class: 'muted tiphint' }, settings.similarDepth === 'loin'
       ? 'Plus loin : les similaires des similaires, pour sortir des sentiers battus.'
       : 'Artistes proches : les similaires directs des artistes de départ.') : null));
+  const live = showLive();
   const input = h('input', {
     class: 'input', id: 'mdj-prompt', type: 'text', placeholder: 'ex. rock pour rouler la nuit sous la pluie', value: sel.prompt,
     oninput: (e) => { sel.prompt = e.target.value; saveSel(); updateSummary(); },
-    onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); startFromUi(false); } }
+    // 2.56.1 : le bandeau « Mettre à jour l'ambiance » apparaît dès qu'on quitte la case.
+    onchange: () => liveUpdate(),
+    onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); launchOrApply(); } }
   });
   const modelName = (C.MODELS.find((m) => m[0] === settings.model) || C.MODELS[0])[1].split(' · ')[0];
   const promptSec = (h('div', { class: 'section' },
     h('label', { class: 'label white', for: 'mdj-prompt' }, 'Décris ton ambiance'),
     h('div', { class: 'row' }, input,
+      // 2.55 : une croix pour vider la case (une description oubliée passe devant la source choisie).
+      sel.prompt && sel.prompt.trim() ? h('button', {
+        class: 'x', type: 'button', 'aria-label': 'Vider la description', title: 'Vider la description',
+        onclick: () => { sel.prompt = ''; saveSel(); render(); }
+      }, icon('close', 16)) : null,
       h('button', {
-        class: 'sq', type: 'button', 'aria-label': 'Demander à Claude', title: 'Demander à Claude',
-        onclick: () => { if (!sel.prompt.trim()) { input.focus(); return; } startFromUi(false); }
+        class: 'sq', type: 'button', 'aria-label': live ? 'Appliquer à l’émission en cours' : 'Demander à Claude', title: live ? 'Appliquer à l’émission en cours' : 'Demander à Claude',
+        onclick: () => { if (!sel.prompt.trim()) { input.focus(); return; } launchOrApply(); }
       }, icon('sparkle', 20))),
-    h('div', { class: 'muted' }, hasKey ? 'Envoyé à ' + (settings.textEngine === 'gemini' && hasGemini || !hasClaude ? 'Gemini' : modelName) : 'Ajoute une clé Claude ou Gemini dans Réglages pour utiliser ce champ.')));
+    h('div', { class: hasKey ? 'muted tiphint' : 'muted warn' }, hasKey ? 'Envoyé à ' + (settings.textEngine === 'gemini' && hasGemini || !hasClaude ? 'Gemini' : modelName) : 'Ajoute une clé Claude ou Gemini dans Réglages pour utiliser ce champ.'),
+    // 2.53 : petit mémo sur la description qui a le dernier mot, et ce que l'IA en a compris pour l'émission en cours.
+    hasKey ? promptMemo() : null,
+    hasKey ? promptUnderstood() : null));
   const divider = h('div', { class: 'divider' }, 'ou compose-la');
 
   // Styles et sous-styles : on peut en allumer plusieurs. Un style sans sous-style choisi est pris en entier.
@@ -243,7 +259,7 @@ function tabAmbiance() {
       sel.sub = C.cleanSubs(sel);
       selChanged();
     }),
-    styles.length > 1 ? h('div', { class: 'muted' }, styles.length + ' styles mélangés. Touche un style pour le retirer, « Tous les styles » pour tout effacer.') : null,
+    styles.length > 1 ? h('div', { class: 'muted tiphint' }, styles.length + ' styles mélangés. Touche un style pour le retirer, « Tous les styles » pour tout effacer.') : null,
     h('div', { class: 'btns' },
       h('button', { class: 'btn small', type: 'button', onclick: () => { stylesView = { add: true }; render(); } }, '+ Ajouter un style'),
       h('button', { class: 'btn small', type: 'button', onclick: () => { stylesView = { add: false }; render(); } }, 'Gérer les styles'))]);
@@ -279,15 +295,15 @@ function tabAmbiance() {
     chips(C.MOODS.map((m) => [m[0], m[1]]), sel.mood, (id) => { sel.mood = sel.mood === id ? null : id; selChanged(); })));
   const eraSec = (section(['Époque ', h('span', { class: 'light' }, '(facultatif)')],
     [eraChips(),
-      C.eraList(sel.era).length > 1 ? h('div', { class: 'muted' }, C.eraText(sel.era) + ' mélangées. Touche une décennie pour la retirer, « Toutes » pour tout effacer.') : null,
-      sel.era === 'actuel' ? h('div', { class: 'muted' }, sel.source === 'likes'
+      C.eraList(sel.era).length > 1 ? h('div', { class: 'muted tiphint' }, C.eraText(sel.era) + ' mélangées. Touche une décennie pour la retirer, « Toutes » pour tout effacer.') : null,
+      sel.era === 'actuel' ? h('div', { class: 'muted tiphint' }, sel.source === 'likes'
         ? "Actuel : tes J'aime sortis ces 12 derniers mois (date estimée)."
         : "Actuel : titres tirés des playlists de nouveautés de YouTube Music pour ce style.") : null]));
 
   const modeSec = (h('div', { class: 'section' },
     h('h2', { class: 'label' }, 'Mode de lecture'),
     seg([['continu', 'En continu'], ['fixe', 'Sélection fixe']], sel.mode, (id) => { sel.mode = id; saveSel(); render(); }, 'Mode de lecture'),
-    h('div', { class: 'muted' }, sel.mode === 'fixe'
+    h('div', { class: 'muted tiphint' }, sel.mode === 'fixe'
       ? "Toute la sélection est préparée d'un coup, et la courbe d'énergie s'étale sur la durée choisie."
       : "Garde quelques titres d'avance et s'adapte si tu changes d'ambiance en cours de route.")));
   const timing = [];
@@ -295,11 +311,11 @@ function tabAmbiance() {
   const cycleSec = sel.mode === 'continu'
     ? section('Durée du cycle', [
       cycleChips(sel, (id) => { sel.cycle = id; selChanged(); }),
-      h('div', { class: 'muted' }, cycleNote(sel))])
+      h('div', { class: 'muted tiphint' }, cycleNote(sel))])
     : null;
   if (sel.mode === 'fixe') {
     timing.push(section('Durée', [chips(C.DURATIONS, sel.duration, (id) => { sel.duration = id; saveSel(); render(); }),
-      h('div', { class: 'muted' }, sel.duration === 'until'
+      h('div', { class: 'muted tiphint' }, sel.duration === 'until'
         ? "Heure visée : le titre en cours à cette heure-là est joué jusqu'au bout, puis la sélection s'arrête."
         : 'Durée visée : la sélection peut finir quelques minutes avant ou après, sans jamais couper le dernier titre.')]));
     if (sel.duration === 'until') {
@@ -382,6 +398,26 @@ function statusLabel(s) {
   return ps.paused ? 'En pause' : 'En lecture';
 }
 
+// 2.55.3 : « Terminer l'émission », sous Passer / Pause / Arrêter. Une fois demandé : ce qui va se passer, et de quoi
+// revenir en arrière. Rien quand la fin est déjà en route d'elle-même (heure d'arrivée d'une sélection fixe atteinte).
+function finishRow(s) {
+  const recap = recapPossible();
+  if (s.finishAsked) {
+    const note = s.finishAfter
+      ? (recap ? 'Le titre déjà annoncé est le dernier de l’émission : les animateurs feront ensuite le bilan, puis la musique s’arrêtera.' : 'Le titre déjà annoncé est le dernier de l’émission : la musique s’arrêtera ensuite.')
+      : (recap ? 'Dernier titre de l’émission : à la fin du morceau, les animateurs font le bilan, puis la musique s’arrête.' : 'Dernier titre de l’émission : la musique s’arrêtera à la fin du morceau.');
+    return h('div', { class: 'card' },
+      h('div', { class: 'muted' }, note),
+      h('div', { class: 'btns' }, h('button', { class: 'btn small', type: 'button', onclick: () => continueShow() }, 'Continuer l’émission')));
+  }
+  if (s.finishing) return null;
+  return h('div', { class: 'btns' }, h('button', {
+    class: 'btn grow', type: 'button', onclick: finishShow,
+    title: recap ? 'Le titre en cours va au bout, puis les animateurs font le bilan de l’émission (à partir de trois titres écoutés) et la musique s’arrête.'
+      : 'Le titre en cours va au bout, puis la musique s’arrête. Pour un bilan des animateurs, active « Bilan de fin d’émission » (onglet Émission).'
+  }, 'Terminer l’émission'));
+}
+
 function liveNote() {
   const s = session;
   if (!s) return '';
@@ -389,6 +425,7 @@ function liveNote() {
   if (ps.ad) return 'Publicité en cours : Mood DJ reprend juste après.';
   if (s.note) return s.note;
   const parts = [];
+  if (s.finishAsked) parts.push(s.finishAfter ? 'Fin de l’émission après le titre annoncé' : 'Dernier titre de l’émission');
   const cur = s.current;
   if (cur && ps.videoId === cur.videoId) {
     const d = ps.duration || cur.duration || 0;
@@ -457,11 +494,14 @@ function tabEnCours() {
       pill({ auto: 'Radio automatique', claude: 'Proposé par Claude', likes: "Mes J'aime", live: 'Nouveautés YouTube Music', similar: 'Artistes similaires' }[s.source] || 'Catalogue intégré'),
       s.source === 'auto' ? pill(libertyPill(s.sel)) : null,
       s.discover ? pill('Découverte') : null,
-      s.sel.prompt && s.sel.prompt.trim() ? null : pillRaw(styleTextUi(s.sel)),
+      promptUsed(s.sel) ? null : pillRaw(styleTextUi(s.sel)),
       pill(C.momentById(s.sel.moment).label),
       pill(inLang('Énergie ', 'Energy ') + s.sel.energy),
       s.sel.mood ? pill(moodLabel(s.sel.mood)) : null,
       pill(s.mode === 'fixe' ? 'Sélection fixe · ' + C.fmtDuration(s.targetSec / 60) : 'En continu'))));
+  // 2.53 : ce que l'IA a compris de la description (affiché tel quel).
+  // 2.56 : ce que l'IA a compris de la consigne d'une radio automatique.
+  if ((s.source === 'claude' || s.source === 'auto') && s.focus && s.focus.sum) colA.push(understoodLine(s));
   // Radio automatique : le fil de la programmation en cours, écrit par l'IA (affiché tel quel).
   if (s.source === 'auto' && s.auto && s.auto.thread && s.status !== 'ended') {
     const th = h('div', { class: 'muted' });
@@ -508,7 +548,7 @@ function tabEnCours() {
         ensureQueue();
         render();
       }),
-      h('div', { class: 'muted' }, cycleNote(s.sel))]));
+      h('div', { class: 'muted tiphint' }, cycleNote(s.sel))]));
   }
   // En pleine page, le titre en cours passe en tête ; la courbe vient après.
   if (!full) colA.push(curveEl, cycleEl);
@@ -534,6 +574,8 @@ function tabEnCours() {
       h('button', { class: 'btn grow', type: 'button', onclick: skip }, 'Passer'),
       h('button', { class: 'btn grow', type: 'button', onclick: () => Promise.resolve(ctl.toggle()).then(() => setTimeout(render, 300)) }, ps.paused ? 'Lecture' : 'Pause'),
       h('button', { class: 'btn grow', type: 'button', onclick: () => endSession('stop', 0) }, 'Arrêter')));
+    const finishEl = finishRow(s);
+    if (finishEl) colA.push(finishEl);
     if (cur && cur.artist && !cur.guest) colA.push(h('div', { class: 'btns' }, h('button', {
       class: 'btn small', type: 'button', title: 'Liste noire : plus aucun titre de cet artiste ne passera', onclick: () => banArtist(mainArtist(cur.artist))
     }, rawText(tr('Ne plus passer ') + mainArtist(cur.artist)))));
@@ -552,7 +594,8 @@ function tabEnCours() {
   const upcoming = s.queue.slice(0, shown);
   const list = h('div', { class: 'section' }, h('h2', { class: 'label' }, 'À suivre' + (s.queue.length > shown ? ' (' + s.queue.length + ' titres)' : '')));
   if (!upcoming.length) {
-    list.appendChild(h('div', { class: 'muted' }, s.filling ? 'Recherche des titres…' : (s.status === 'ended' ? 'Sélection terminée.' : 'Rien pour le moment.')));
+    list.appendChild(h('div', { class: 'muted' }, s.status === 'ended' ? (s.finishAsked ? 'Émission terminée.' : 'Sélection terminée.')
+      : s.finishAsked ? 'Plus rien : l’émission se termine après ce titre.' : s.filling ? 'Recherche des titres…' : 'Rien pour le moment.'));
   }
   const lockN = lockedCount(s);
   upcoming.forEach((t, i) => {
@@ -583,7 +626,7 @@ function tabEnCours() {
     const timerEl = h('div', { class: 'section' },
       h('h2', { class: 'label' }, 'Minuterie'),
       chips(C.TIMERS, s.timer.kind, setTimer),
-      h('div', { class: 'muted' }, notes[s.timer.kind] || 'Le volume baisse doucement sur la dernière minute, puis la lecture s’arrête.'));
+      h('div', { class: 'muted tiphint' }, notes[s.timer.kind] || 'Le volume baisse doucement sur la dernière minute, puis la lecture s’arrête.'));
     if (full) curveSide.appendChild(timerEl); else colC.push(timerEl);
   }
   if (full) {
@@ -599,9 +642,10 @@ function tabEnCours() {
     if (s.mode === 'fixe') {
       btns.appendChild(h('button', {
         class: 'btn grow', type: 'button',
-        onclick: () => { s.targetSec += 1800; if (s.endAt) s.endAt += 1800000; s.ending = false; s.finishing = false; ensureQueue(); toast('Sélection prolongée de 30 minutes.'); render(); }
+        // 2.55.3 : prolonger annule aussi « Terminer l'émission » (les titres retirés reviennent).
+        onclick: () => { if (s.finishAsked) continueShow(true); s.recapP = null; s.targetSec += 1800; if (s.endAt) s.endAt += 1800000; s.ending = false; s.finishing = false; ensureQueue(); toast('Sélection prolongée de 30 minutes.'); render(); }
       }, 'Prolonger de 30 min'));
-    } else {
+    } else if (!s.finishAsked) {
       btns.appendChild(h('button', {
         class: 'btn grow', type: 'button',
         onclick: () => { const n = lockedCount(s); const cut = s.queue.splice(n); for (const t of cut) s.usedKeys.delete(t.key); autoDrop(s, cut); ensureQueue(); toast('Suite regénérée (' + (n === 1 ? 'le prochain titre reste verrouillé' : 'les ' + n + ' prochains titres restent verrouillés') + ').'); render(); }
@@ -650,7 +694,7 @@ function dedicCard(s) {
   const pending = s.queue.filter((t) => t.dedic && !t.dedic.done).length;
   return h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Dédicace ou demande'),
-    h('div', { class: 'muted' }, 'Les animateurs la lisent juste avant le prochain titre. Avec un titre demandé, il passe juste après celui en cours.'),
+    h('div', { class: 'muted tiphint' }, 'Les animateurs la lisent juste avant le prochain titre. Avec un titre demandé, il passe juste après celui en cours.'),
     field('to', 'mdj-ded-to', 'Pour', 'ex. Marie, qui fête ses 30 ans', 60),
     field('msg', 'mdj-ded-msg', 'Message (facultatif)', 'ex. Bon anniversaire, on pense fort à toi !', 280),
     field('ask', 'mdj-ded-ask', 'Titre demandé (facultatif)', "ex. Tri Martolod d'Alan Stivell", 120),
@@ -736,7 +780,7 @@ function gridCard() {
     h('select', { class: 'select', id: 'mdj-grid-amb', onchange: (ev) => { gridDraft.amb = ev.target.value; } },
       h('option', { value: '', selected: !gridDraft.amb }, gridDraft.id ? 'Celle enregistrée avec cette émission' : "Les réglages actuels de l'onglet Ambiance"),
       savedAmb.map((a) => h('option', { value: a.name, selected: gridDraft.amb === a.name }, rawText(tr('Mes ambiances : ') + a.name)))),
-    savedAmb.length ? h('div', { class: 'muted' }, 'Une de tes ambiances amène aussi sa formule d’émission.') : null,
+    savedAmb.length ? h('div', { class: 'muted tiphint' }, 'Une de tes ambiances amène aussi sa formule d’émission.') : null,
     switchRow('Réveil en douceur', "Ouvre YouTube Music si besoin, volume qui monte doucement sur trois minutes, animateurs du matin", gridDraft.wake, (v) => { gridDraft.wake = v; }),
     h('div', { class: 'btns' },
       h('button', { class: 'btn primary grow', type: 'button', onclick: saveGridEntry }, gridDraft.id ? 'Enregistrer' : 'Ajouter à la grille'),
@@ -761,7 +805,17 @@ function saidList(e) {
   const en = uiIsEnglish();
   const hm = (t) => new Date(t).toLocaleTimeString(uiLocale(), { hour: '2-digit', minute: '2-digit' });
   // Le texte vient de l'IA, dans la langue de la radio : il est affiché tel quel, jamais traduit par morceaux.
-  const line = (x) => { const el = h('div', { class: 'muted' }); el.textContent = hm(x.t) + ' · ' + ((en ? AIR_CAT_EN : AIR_CAT)[x.cat] ? (en ? AIR_CAT_EN : AIR_CAT)[x.cat] + ' · ' : '') + x.idea; return el; };
+  // 2.52 : les familles de thèmes de l'intervention, pour voir ce qui se repose ensuite.
+  const famsOf = (x) => (x.fam || []).map((id) => { const f = themeFam(id); return f ? (en ? f.en : f.name) : ''; }).filter(Boolean);
+  const line = (x) => {
+    const el = h('div', { class: 'muted' });
+    const fams = famsOf(x);
+    // 2.52.1 : et ses motifs (les objets, personnages ou gags qu'elle a utilisés, épuisés pour le reste de l'émission).
+    const mot = x.mot || [];
+    el.textContent = hm(x.t) + ' · ' + ((en ? AIR_CAT_EN : AIR_CAT)[x.cat] ? (en ? AIR_CAT_EN : AIR_CAT)[x.cat] + ' · ' : '') + x.idea + (fams.length ? (en ? ' — themes: ' : ' — thèmes : ') + fams.join(', ') : '') +
+      (mot.length ? (en ? ' — motifs: ' : ' — motifs : ') + mot.join(', ') : '');
+    return el;
+  };
   return h('div', { class: 'section saidlist', style: { gap: '4px' } },
     h('div', { class: 'label' }, 'Ce qui a été dit'),
     said.map(line),
@@ -967,7 +1021,7 @@ function soundParts() {
       onchange: saveSettings
     }),
     h('div', { class: 'scale' }, h('span', null, '90 %'), h('span', null, '110 %')),
-    h('div', { class: 'muted' }, 'La hauteur des voix reste naturelle. Le tempo ne s’applique que pendant une sélection Mood DJ.')));
+    h('div', { class: 'muted tiphint' }, 'La hauteur des voix reste naturelle. Le tempo ne s’applique que pendant une sélection Mood DJ.')));
 
   const silenceCard = (h('div', { class: 'card' },
     switchRow('Sauter les silences', 'En début et en fin de titre', settings.skipSilence, (v) => { settings.skipSilence = v; saveSettings(); })));
@@ -987,4 +1041,68 @@ function fadeNoteText() {
   if (!settings.autoSound) return 'Durée appliquée telle quelle.';
   const f = effectiveFade();
   return f === Number(settings.fade) ? 'Adapté à l’ambiance : ' + (f ? f + ' s' : inLang('aucun', 'none')) + ' en ce moment.' : 'Adapté à l’ambiance : ' + f + ' s en ce moment.';
+}
+
+// 2.56.1 : Entrée (ou ✨) dans « Décris ton ambiance » ou « Consigne pour la radio ». Sans émission, lance. Pendant
+// une émission, applique les changements comme « Mettre à jour l'ambiance » : le titre en cours va au bout, les titres
+// déjà annoncés passent encore, puis les animateurs annoncent le changement. Avant, Entrée lançait une nouvelle
+// émission et coupait le titre en cours (journal du 3 décembre : « The Jack » coupé à 4 min 31).
+const showLive = () => !!(session && (session.status === 'playing' || session.status === 'suspended'));
+function launchOrApply() {
+  if (!showLive()) { startFromUi(false); return; }
+  if (pendingAmb(session)) applyAmbiance(false);
+  else render();
+}
+
+// 2.56 : la consigne de la radio automatique. Pendant une émission, une nouvelle consigne passe par le bandeau
+// « Mettre à jour l'ambiance », comme un changement de format.
+function consigneSection() {
+  const c = consigneText(sel);
+  const input = h('input', {
+    class: 'input', id: 'mdj-consigne', type: 'text', maxlength: String(CONSIGNE_MAX), value: sel.consigne || '',
+    placeholder: 'ex. ce soir, que des groupes bretons',
+    oninput: (e) => { sel.consigne = e.target.value; saveSel(); updateSummary(); },
+    onchange: () => liveUpdate(),
+    onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); launchOrApply(); } }
+  });
+  return h('div', { class: 'section consigne' },
+    h('label', { class: 'label white', for: 'mdj-consigne' }, 'Consigne pour la radio'),
+    h('div', { class: 'row' }, input,
+      c ? h('button', {
+        class: 'x', type: 'button', 'aria-label': 'Vider la consigne', title: 'Vider la consigne',
+        onclick: () => { sel.consigne = ''; saveSel(); render(); liveUpdate(); }
+      }, icon('close', 16)) : null),
+    h('div', { class: 'memo' },
+      h('div', { class: 'muted tiphint' }, 'Ta consigne a le dernier mot : ce qu’elle précise (artistes, style, époque, ce qu’elle exclut) passe devant le format et la liberté des animateurs. Ils la connaissent aussi : un ton ou un sujet à leur demander, ils en tiennent compte.'),
+      h('div', { class: 'muted tiphint' }, '« Spécial ZZ Top et AC/DC » : uniquement eux, et pas d’envie de virage. Ajoute « et ce genre de groupes » pour ouvrir à des artistes proches. La liste noire reste prioritaire.')),
+    consigneUnderstood());
+}
+// Ce que l'IA a compris de la consigne de l'émission en cours (tant que la case n'a pas changé).
+function consigneUnderstood() {
+  const s = session;
+  if (!s || s.status === 'ended' || s.source !== 'auto' || !s.focus || !s.focus.sum || consigneText(s.sel) !== consigneText(sel)) return null;
+  return understoodLine(s);
+}
+
+// 2.53 : mémo sous « Décris ton ambiance ». La description a le dernier mot sur les réglages du panneau.
+// 2.55 : le mémo passe dans l'infobulle du titre ; reste affiché ce qui change le lancement : une description
+// remplie passe devant « Mes J'aime » ou « Similaires ».
+function promptMemo() {
+  const over = !!(sel.prompt && sel.prompt.trim()) && (sel.source === 'likes' || sel.source === 'similar');
+  return h('div', { class: 'memo' },
+    over ? h('div', { class: 'muted' }, sel.source === 'likes' ? 'Ta description passe devant « Mes J’aime ».' : 'Ta description passe devant « Similaires ».') : null,
+    h('div', { class: 'muted tiphint' }, 'Ta description a le dernier mot : ce qu’elle précise (artistes, style, époque, énergie) passe devant les réglages, qui complètent le reste.'),
+    h('div', { class: 'muted tiphint' }, '« Spécial ZZ Top et AC/DC » : uniquement eux, sans limite de morceaux. Ajoute « et ce genre de groupes » pour ouvrir à des artistes proches.'),
+    h('div', { class: 'muted tiphint' }, 'Avec Découverte : leurs faces B et albums moins connus. La liste noire reste prioritaire.'));
+}
+// Ce que l'IA a compris de la description de l'émission en cours (tant que le champ n'a pas changé).
+function promptUnderstood() {
+  const s = session;
+  if (!s || s.status === 'ended' || !s.focus || !s.focus.sum || !s.sel || (s.sel.prompt || '').trim() !== (sel.prompt || '').trim()) return null;
+  return understoodLine(s);
+}
+function understoodLine(s) {
+  const el = h('div', { class: 'muted understood' });
+  el.textContent = (uiIsEnglish() ? 'Understood: ' : 'Compris : ') + s.focus.sum;
+  return el;
 }

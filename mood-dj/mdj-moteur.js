@@ -6,19 +6,26 @@
 
 // ======================================================== moteur
 const styleText = (s) => C.styleText(s);
+// 2.55 : la description est utilisée dès qu'elle est remplie (avec une clé d'IA), quelle que soit la source choisie,
+// sauf en radio automatique. Sinon, personne ne la reprend : ni la musique, ni les animateurs, ni les libellés.
+function promptUsed(s) {
+  return !!(s && !isAuto(s) && s.prompt && String(s.prompt).trim() && hasKey);
+}
+// 2.56 : une radio automatique avec sa consigne : « Radio rock · soirée · « que des groupes bretons » ».
+const consigneTail = (s) => { const c = autoConsigne(s); return c ? ' · « ' + c + ' »' : ''; };
 function plainLabel(s) {
-  if (isAuto(s)) return autoLabel(s) + ' · ' + C.momentById(s.moment).label.toLowerCase();
-  if (s.prompt && s.prompt.trim()) return s.prompt.trim();
+  if (isAuto(s)) return autoLabel(s) + ' · ' + C.momentById(s.moment).label.toLowerCase() + consigneTail(s);
+  if (promptUsed(s)) return s.prompt.trim();
   return styleText(s) + ' · ' + C.momentById(s.moment).label.toLowerCase();
 }
 function selLabel(s) {
   if (s.seed && s.seed.artist && s.source === 'similar') return 'Dans l’esprit de ' + s.seed.artist + (s.seed.title ? ' – ' + s.seed.title : '');
-  return s.prompt && s.prompt.trim() ? '« ' + s.prompt.trim() + ' »' : plainLabel(s);
+  return promptUsed(s) ? '« ' + s.prompt.trim() + ' »' : plainLabel(s);
 }
 // Ambiance dite en anglais par les phrases toutes faites (styles et moment traduits par le dictionnaire).
 function ambianceEn(s) {
-  if (isAuto(s)) { const mo = C.momentById(s.moment); return autoLabelEn(s) + (mo ? ' · ' + tr(mo.label, true).toLowerCase() : ''); }
-  if (s.prompt && s.prompt.trim()) return s.prompt.trim();
+  if (isAuto(s)) { const mo = C.momentById(s.moment); const c = autoConsigne(s); return autoLabelEn(s) + (mo ? ' · ' + tr(mo.label, true).toLowerCase() : '') + (c ? ' · “' + c + '”' : ''); }
+  if (promptUsed(s)) return s.prompt.trim();
   const en = (x) => tr(x, true);
   const names = C.styleList(s.style).map((id) => { const st = C.styleById(id); return st ? en(st.label) : id; });
   const styles = !names.length ? 'all styles' : names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
@@ -31,19 +38,20 @@ const eraLabel = (id) => C.eraText(id);
 // D'où viennent les titres d'une ambiance : description (Claude), radio automatique, similaires, J'aime, nouveautés,
 // ou le catalogue intégré.
 function sourceOf(snap) {
-  const useClaude = !!(snap.prompt && snap.prompt.trim()) && hasKey;
-  let source = useClaude ? 'claude' : 'catalog';
-  if (snap.source === 'auto') source = hasKey ? 'auto' : 'catalog';
-  else if (snap.source === 'similar') source = 'similar';
-  else if (snap.source === 'likes') source = 'likes';
-  else if (snap.era === 'actuel') source = 'live';
-  return source;
+  if (snap.source === 'auto') return hasKey ? 'auto' : 'catalog';
+  // 2.53 : avec une description, l'époque « Actuel » n'impose plus les nouveautés ; 2.55 : Mes J'aime et Similaires
+  // non plus. La description a le dernier mot.
+  if (promptUsed(snap)) return 'claude';
+  if (snap.source === 'similar') return 'similar';
+  if (snap.source === 'likes') return 'likes';
+  if (snap.era === 'actuel') return 'live';
+  return 'catalog';
 }
 function newSession(snap, opts) {
   const mo = C.momentById(snap.moment);
   const source = sourceOf(snap);
   const s = {
-    id: uid(), startedAt: Date.now(), mode: snap.mode, source, discover: snap.source === 'discover', sel: snap,
+    id: uid(), startedAt: Date.now(), mode: snap.mode, source, discover: snap.source === 'discover', sel: snap, focus: null,
     label: selLabel(snap), levels: C.catalogLevels(CATALOG, snap),
     pool: [], poolKeys: new Set(), poolExhausted: false, fetchingPool: false,
     usedKeys: new Set(), failedKeys: new Set(Object.keys(learn.disliked || {})),
@@ -156,9 +164,21 @@ function pickCtx(s, target) {
     target, used: s.usedKeys, failed: s.failedKeys, artistDist, banned: bannedSet(),
     lastArtists: seq.slice(-3).map((t) => C.artistKey(t.artist)),
     skips: learn.skips, recent: recentSet(), sel: s.sel,
-    excluded: s.discover ? discoverExcluded() : null
+    excluded: s.discover ? discoverExcluded() : null,
+    focus: focusSet(s)
   };
 }
+
+// 2.53 : artistes imposés par la description (« spécial ZZ Top et AC/DC »), d'après la lecture de l'IA.
+// Ils échappent à l'espacement entre artistes, aux zaps passés et au filtre de Découverte.
+function focusSet(s) {
+  const a = s && s.focus && Array.isArray(s.focus.artists) ? s.focus.artists : [];
+  if (!a.length) return null;
+  if (!s.focusKeys || s.focusKeys.src !== s.focus) s.focusKeys = { src: s.focus, set: new Set(a.map((x) => C.artistKey(x))) };
+  return s.focusKeys.set;
+}
+// Une émission consacrée à ces seuls artistes (pas « et ce genre de groupes »).
+const focusClosed = (s) => !!(focusSet(s) && !s.focus.open);
 
 // ---------------------------------------------------------- liste noire
 // Artistes à ne plus jamais passer (learn.banned : clé → nom affiché). Vaut pour toutes les sources.
@@ -215,11 +235,12 @@ async function fetchClaudePool(s, count) {
   try {
     const seq = s.played.concat(s.current ? [s.current] : [], s.queue, s.pool);
     const exclude = seq.map((t) => t.artist + ' – ' + t.title).slice(-120);
+    const fs = focusSet(s);
     const avoidArtists = Object.keys(learn.skips || {})
-      .filter((k) => learn.skips[k] >= 2)
+      .filter((k) => learn.skips[k] >= 2 && !(fs && fs.has(k)))
       .map((k) => (learn.skipNames && learn.skipNames[k]) || k)
       .slice(0, 15);
-    const list = await claude('tracks', {
+    const res = await claude('tracks', {
       prompt: (s.sel.prompt || '').trim(),
       styleHint: C.styleList(s.sel.style).length ? styleText(s.sel) : '',
       moment: C.momentById(s.sel.moment).label,
@@ -229,9 +250,17 @@ async function fetchClaudePool(s, count) {
       instrumental: s.sel.moment === 'concentration' || s.sel.moment === 'meditation',
       count, exclude, avoidArtists, bannedArtists: Object.values(learn.banned || {}).slice(0, 60),
       discover: !!s.discover,
-      knownArtists: s.discover ? knownArtists() : []
+      knownArtists: s.discover ? knownArtists().filter((a) => !(fs && C.artistIn(fs, a))) : [],
+      focus: s.focus ? { artists: s.focus.artists, open: s.focus.open, style: s.focus.style, era: s.focus.era, sum: s.focus.sum } : null
     });
-    for (const t of list || []) {
+    // 2.53 : la réponse porte les titres et la lecture de la description (avant : la liste seule).
+    const list = Array.isArray(res) ? res : (res && res.tracks) || [];
+    if (session === s && !s.focus && res && res.focus) {
+      s.focus = res.focus;
+      dlog('session', 'description comprise', { compris: res.focus.sum, artistes_imposes: res.focus.artists, autres_artistes: res.focus.artists.length ? (res.focus.open ? 'proches acceptés' : 'aucun') : '', style: res.focus.style, epoque: res.focus.era });
+      render();
+    }
+    for (const t of list) {
       const key = C.keyOf(t.artist, t.title);
       if (s.poolKeys.has(key) || s.usedKeys.has(key) || C.isBanned(bannedSet(), t.artist)) continue;
       s.poolKeys.add(key);
@@ -282,6 +311,8 @@ function pickFor(s, target) {
 // toujours à la fin d'un titre.
 const FIXE_SLACK = 120;
 function needMore(s) {
+  // 2.55.3 : « Terminer l'émission » demandé : plus aucun titre n'est ajouté.
+  if (s.finishAsked) return false;
   if (s.mode === 'fixe') return !s.finishing && plannedTotal(s) < s.targetSec - FIXE_SLACK;
   return s.queue.length < LOOKAHEAD;
 }
@@ -479,13 +510,17 @@ async function startSession(snap, opts) {
     if (!hasKey) toast('La radio automatique demande une clé Claude ou Gemini : sélection tirée du catalogue intégré.', null, 9000);
   }
   if (snap.prompt.trim() && !hasKey) toast('Pas de clé API : sélection tirée du catalogue intégré.');
+  // 2.55 : la description passe devant la source choisie ; on le dit, au cas où elle serait restée d'une autre fois.
+  else if (promptUsed(snap) && (snap.source === 'likes' || snap.source === 'similar')) {
+    toast(rawText(tr(snap.source === 'likes' ? 'Ta description passe devant « Mes J’aime » : la sélection suit ce que tu as écrit.' : 'Ta description passe devant « Similaires » : la sélection suit ce que tu as écrit.')), null, 6000);
+  }
   if (!opts.saveOnly) {
     const a = await call('initAudio').catch(() => null);
     if (!a || !a.ok) toast("Le son passe par le volume du lecteur (l'égaliseur sera actif à la prochaine sélection).");
   }
   checkDuplicate(true);
   dlog('session', 'lancement', {
-    source: snap.source, format: snap.source === 'auto' ? snap.format : undefined, sous_format: snap.source === 'auto' ? autoSub(snap).id : undefined, liberte: snap.source === 'auto' ? libertyOf(snap) + ' %' : undefined, mode: snap.mode, style: snap.style, sous: snap.sub, moment: snap.moment, energie: snap.energy, humeur: snap.mood,
+    source: snap.source, format: snap.source === 'auto' ? snap.format : undefined, sous_format: snap.source === 'auto' ? autoSub(snap).id : undefined, liberte: snap.source === 'auto' ? libertyOf(snap) + ' %' : undefined, consigne: snap.source === 'auto' ? consigneText(snap) || undefined : undefined, mode: snap.mode, style: snap.style, sous: snap.sub, moment: snap.moment, energie: snap.energy, humeur: snap.mood,
     epoque: snap.era, cycle: snap.cycle, duree: snap.duration, libre: snap.prompt ? 'oui' : 'non', melange: snap.source === 'likes' ? snap.likesMix || 'off' : undefined,
     fondu: effectiveFade(), radio: settings.radio, formule: formulaName(formulaId()), annonces: settings.radioFreq, programme: programmeOn(), interludes: ilPct() + ' %', contenu: mixLine(), invites: guestEvery() ? 'toutes les ' + guestEvery() + ' min' : 'non', choix_animateurs: pickPct() + ' %', univers: lorePct() + ' %', moment_annonce: settings.announceAt,
     voix: settings.voiceEngine, duo: settings.duo, prioritaire: settings.priority, jingles: settings.jingles, fond: settings.radioBed, claude: settings.claudeAnnounce
