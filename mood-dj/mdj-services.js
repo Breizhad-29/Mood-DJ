@@ -49,10 +49,18 @@ window.addEventListener('message', (e) => {
       if (!bridgeReady) { bridgeReady = true; applySound(); }
       autoplayGuard();
       onTick();
+      syncYtBar();
     } else if (m.type === 'next') {
       onUserNext();
     } else if (m.type === 'prev') {
       onUserPrev();
+    } else if (m.type === 'blocked') {
+      barBlocked(m.what);
+    } else if (m.type === 'dislike') {
+      // 2.61.0 : 👎 de la barre de YouTube Music pendant une émission (le pont a gardé le clic).
+      toggleDislike();
+    } else if (m.type === 'rated') {
+      onYtRated(m.videoId, m.status);
     } else if (m.type === 'log') {
       dlog('pont', m.msg, m.data);
     } else if (m.type === 'youthere') {

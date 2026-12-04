@@ -1893,5 +1893,13 @@ var MDJ_I18N_EN = {
 "Les jeux au programme":"Games on the show",
 "Garde au moins un jeu (ou mets la part « Jeux » à 0 %).":"Keep at least one game (or set the “Games” share to 0%).",
 "Des jeux sur le titre suivant, tirés des fiches, avec pari et score entre les animateurs (ou posés aux auditeurs). Coche ceux que tu veux entendre.":"Games about the next track, drawn from the fact sheets, with bets and a score between the hosts (or put to the listeners). Tick the ones you want to hear.",
-"Last.fm refuse cette clé sans abonnement Pro : Mood DJ ne la sollicite plus, jusqu’à ce que tu en mettes une autre (ou que « Tester » la trouve bonne). Les animateurs ont leurs autres sources.":"Last.fm refuses this key without a Pro subscription: Mood DJ no longer calls it, until you enter another one (or “Test” finds it valid). The hosts have their other sources."
+"Last.fm refuse cette clé sans abonnement Pro : Mood DJ ne la sollicite plus, jusqu’à ce que tu en mettes une autre (ou que « Tester » la trouve bonne). Les animateurs ont leurs autres sources.":"Last.fm refuses this key without a Pro subscription: Mood DJ no longer calls it, until you enter another one (or “Test” finds it valid). The hosts have their other sources.",
+"Le cycle, les annonces et les interludes reprennent avec « Reprendre ».":"The cycle, announcements and interludes pick up again with “Resume”.",
+"Plus jamais ":"Never again ",
+"Indisponible pendant une émission":"Not available during a show",
+"Pas de retour en arrière pendant une émission.":"No going back during a show.",
+"Lecture en boucle indisponible pendant une émission : elle reviendra à la fin.":"Repeat is not available during a show: it comes back at the end.",
+"Lecture aléatoire indisponible pendant une émission : Mood DJ choisit chaque titre.":"Shuffle is not available during a show: Mood DJ picks every track.",
+"En écoute dans YouTube Music":"Playing in YouTube Music",
+"Je n'aime pas : ce titre ne reviendra plus dans Mood DJ.":"Dislike: this track won’t come back in Mood DJ."
 };

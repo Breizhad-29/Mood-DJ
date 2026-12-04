@@ -139,12 +139,13 @@ test('sans bilan possible (bilan désactivé) : le message le dit, et la fin se 
   assert.ok(!J(p.run('__log')).includes('bilan'));
 });
 
-test('onglet En cours : le bouton sous Passer / Pause / Arrêter, puis la carte « Continuer l’émission »', () => {
+test('onglet En cours : le bouton de secours (aucun lecteur ne l’a), puis la carte « Continuer l’émission »', () => {
   const p = panel();
   const buttons = () => J(p.run("__tag(tabEnCours(), 'button').map(__own)"));
   let b = buttons();
   assert.ok(b.includes('Terminer l’émission'), b.join(' | '));
-  assert.ok(b.indexOf('Terminer l’émission') > b.indexOf('Arrêter'));
+  // 2.61.0 : plus de Passer / Pause / Arrêter dans l'onglet (le lecteur du bas les a).
+  for (const x of ['Passer', 'Pause', 'Arrêter']) assert.ok(!b.includes(x), x);
   assert.ok(b.includes('Regénérer la suite'));
   assert.match(p.run("__tag(tabEnCours(), 'button').find((x) => __own(x) === 'Terminer l’émission').attrs.title"), /puis les animateurs font le bilan/);
   p.run('finishShow()');

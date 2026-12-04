@@ -35,6 +35,7 @@
   .transport { display: flex; align-items: center; gap: 4px; }
   .icon { width: 40px; height: 40px; border: none; background: transparent; color: var(--text); border-radius: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .icon:hover { background: var(--hover); }
+  .icon:disabled { opacity: .35; cursor: not-allowed; background: transparent; }
   .play { width: 48px; height: 48px; border-radius: 24px; border: none; background: var(--inv); color: var(--on-inv); display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .like { justify-self: end; }
   .btns { display: flex; gap: 8px; }
@@ -89,6 +90,7 @@
     </div>
     <div class="btns">
       <button class="btn" type="button" id="panel">Afficher le panneau</button>
+      <button class="btn" type="button" id="finish" hidden>Terminer l’émission</button>
       <button class="btn" type="button" id="stop" hidden>Arrêter Mood DJ</button>
     </div>
   </div>

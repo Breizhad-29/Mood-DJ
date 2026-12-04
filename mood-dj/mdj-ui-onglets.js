@@ -154,6 +154,25 @@ function tabStyles() {
 
 // Radio automatique : ce qu'était l'ambiance avant de l'allumer, pour la retrouver en l'éteignant.
 let autoBack = null;
+// 2.61.0 : « Mix de ce titre » quand le mini-lecteur de Mood DJ n'est pas à l'écran (panneau sur le côté, où la barre
+// de YouTube Music est le seul lecteur) et qu'aucune émission ne tourne : une sélection dans le même esprit que le titre
+// qui passe (artistes proches, même style, même énergie). Titre et artiste posés tels quels.
+function mixCard() {
+  if (miniShown() || (session && session.status !== 'ended')) return null;
+  const np = nowPlaying();
+  if (!np.videoId) return null;
+  return h('div', { class: 'card' },
+    h('div', { class: 'row' },
+      h('div', { class: 'qtext' },
+        h('span', { class: 'muted' }, 'En écoute dans YouTube Music'),
+        h('span', { class: 'qt' }, np.title ? trackTitle(np.title) : '—'),
+        h('span', { class: 'qa' }, rawText(np.artist))),
+      h('button', {
+        class: 'btn small', type: 'button', onclick: ctl.mix,
+        title: 'Mix de ce titre : une sélection dans le même esprit (artistes proches, même style et même énergie)'
+      }, 'Mix de ce titre')));
+}
+
 function tabAmbiance() {
   if (stylesView) return tabStyles();
   const body = h('div', { class: 'body' });
@@ -357,12 +376,12 @@ function tabAmbiance() {
     // reste le moment.
     const autoPicker = auto ? h('div', { class: 'picker' }, pcol(formatSec), pcol(subFmtSec), pcol(momentSec)) : null;
     append(body, h('div', { class: 'ambgrid' },
-      h('div', { class: 'col aleft' }, colTitle('Point de départ'), autoCard, auto ? null : promptSec, card(ambianceSection()), auto ? null : srcSec, card(showSec)),
+      h('div', { class: 'col aleft' }, colTitle('Point de départ'), mixCard(), autoCard, auto ? null : promptSec, card(ambianceSection()), auto ? null : srcSec, card(showSec)),
       h('div', { class: 'col amid' }, colTitle(auto ? 'Compose ta radio' : 'Compose ton ambiance'), auto ? autoPicker : picker),
       h('div', { class: 'col aright' }, colTitle('Énergie et durée'), energySec, curve, cycleSec, modeSec, timing)));
   } else {
-    append(body, auto ? [autoCard, formatSec, subFmtSec, ambianceSection(), momentSec, energySec, curve, cycleSec, modeSec, timing, showSec]
-      : [autoCard, promptSec, ambianceSection(), srcSec, divider, styleSec, subSec, momentSec, energySec, curve, cycleSec, moodSec, eraSec, modeSec, timing, showSec]);
+    append(body, auto ? [mixCard(), autoCard, formatSec, subFmtSec, ambianceSection(), momentSec, energySec, curve, cycleSec, modeSec, timing, showSec]
+      : [mixCard(), autoCard, promptSec, ambianceSection(), srcSec, divider, styleSec, subSec, momentSec, energySec, curve, cycleSec, moodSec, eraSec, modeSec, timing, showSec]);
   }
 
   const foot = h('div', { class: 'foot' });
@@ -398,8 +417,10 @@ function statusLabel(s) {
   return ps.paused ? 'En pause' : 'En lecture';
 }
 
-// 2.55.3 : « Terminer l'émission », sous Passer / Pause / Arrêter. Une fois demandé : ce qui va se passer, et de quoi
-// revenir en arrière. Rien quand la fin est déjà en route d'elle-même (heure d'arrivée d'une sélection fixe atteinte).
+// 2.55.3 : « Terminer l'émission ». Une fois demandé : ce qui va se passer, et de quoi revenir en arrière. Rien quand
+// la fin est déjà en route d'elle-même (heure d'arrivée d'une sélection fixe atteinte).
+// 2.61.0 : le bouton est dans le lecteur du bas (barre de YouTube Music ou mini-lecteur) ; ici seulement en secours,
+// quand aucun des deux ne l'a (barre de YouTube Music introuvable ou changée).
 function finishRow(s) {
   const recap = recapPossible();
   if (s.finishAsked) {
@@ -410,7 +431,7 @@ function finishRow(s) {
       h('div', { class: 'muted' }, note),
       h('div', { class: 'btns' }, h('button', { class: 'btn small', type: 'button', onclick: () => continueShow() }, 'Continuer l’émission')));
   }
-  if (s.finishing) return null;
+  if (s.finishing || finishInPlayer()) return null;
   return h('div', { class: 'btns' }, h('button', {
     class: 'btn grow', type: 'button', onclick: finishShow,
     title: recap ? 'Le titre en cours va au bout, puis les animateurs font le bilan de l’émission (à partir de trois titres écoutés) et la musique s’arrête.'
@@ -499,6 +520,24 @@ function tabEnCours() {
       pill(inLang('Énergie ', 'Energy ') + s.sel.energy),
       s.sel.mood ? pill(moodLabel(s.sel.mood)) : null,
       pill(s.mode === 'fixe' ? 'Sélection fixe · ' + C.fmtDuration(s.targetSec / 60) : 'En continu'))));
+  // 2.61.0 : plus de carte « En lecture » (pochette, titre, Passer, Pause, Arrêter). Le lecteur du bas fait déjà tout
+  // cela : la barre de YouTube Music (avec « Terminer l'émission » ajouté après ⏭), ou en pleine page le mini-lecteur de
+  // Mood DJ. Restent ici la ligne d'infos (fondu, minuterie, fin prévue, publicité), masquée quand elle est vide, la carte
+  // « dernier titre » après « Terminer l'émission », la reprise quand Mood DJ s'est mis en pause tout seul, et
+  // « Terminer l'émission » en secours si le lecteur du bas ne l'a pas.
+  R.note = h('div', { class: 'stat' }, icon('mic', 16), h('span', null, ''));
+  R.note.hidden = !liveNote();
+  colA.push(R.note);
+  if (s.status === 'playing') {
+    const finishEl = finishRow(s);
+    if (finishEl) colA.push(finishEl);
+  } else if (s.status === 'suspended') {
+    colA.push(h('div', { class: 'card' },
+      h('div', { class: 'muted' }, 'Le cycle, les annonces et les interludes reprennent avec « Reprendre ».'),
+      h('div', { class: 'btns' },
+        h('button', { class: 'btn primary grow', type: 'button', onclick: resume }, 'Reprendre'),
+        h('button', { class: 'btn grow', type: 'button', onclick: () => { s.status = 'ended'; render(); } }, 'Terminer'))));
+  }
   // 2.53 : ce que l'IA a compris de la description (affiché tel quel).
   // 2.56 : ce que l'IA a compris de la consigne d'une radio automatique.
   if ((s.source === 'claude' || s.source === 'auto') && s.focus && s.focus.sum) colA.push(understoodLine(s));
@@ -553,37 +592,6 @@ function tabEnCours() {
   // En pleine page, le titre en cours passe en tête ; la courbe vient après.
   if (!full) colA.push(curveEl, cycleEl);
 
-  const cur = s.current;
-  R.nowBar = h('div');
-  R.nowTime = h('div', { class: 'scale' }, h('span', null, ''), h('span', null, ''));
-  R.statusLine = h('div', { class: 'accent' }, statusLabel(s));
-  colA.push(h('div', { class: 'now' },
-    h('div', { class: 'art' }, cur && cur.videoId ? h('img', { src: 'https://i.ytimg.com/vi/' + cur.videoId + '/hqdefault.jpg', alt: '' }) : icon('vinyl', 28)),
-    h('div', { class: 'qtext' },
-      R.statusLine,
-      // Titre et artiste : posés tels quels. Le repli « Préparation… », lui, est un texte de l'interface.
-      h('div', { class: 'qt', style: { fontSize: '16px' } }, cur ? trackTitle(cur.title) : (s.status === 'preparing' ? 'Préparation…' : '—')),
-      h('div', { class: 'qa', style: { fontSize: '13px' } }, cur ? rawText(cur.artist) : ''),
-      h('div', { class: 'bar' }, R.nowBar),
-      R.nowTime)));
-  R.note = h('div', { class: 'stat' }, icon('mic', 16), h('span', null, ''));
-  colA.push(R.note);
-
-  if (s.status === 'playing') {
-    colA.push(h('div', { class: 'btns' },
-      h('button', { class: 'btn grow', type: 'button', onclick: skip }, 'Passer'),
-      h('button', { class: 'btn grow', type: 'button', onclick: () => Promise.resolve(ctl.toggle()).then(() => setTimeout(render, 300)) }, ps.paused ? 'Lecture' : 'Pause'),
-      h('button', { class: 'btn grow', type: 'button', onclick: () => endSession('stop', 0) }, 'Arrêter')));
-    const finishEl = finishRow(s);
-    if (finishEl) colA.push(finishEl);
-    if (cur && cur.artist && !cur.guest) colA.push(h('div', { class: 'btns' }, h('button', {
-      class: 'btn small', type: 'button', title: 'Liste noire : plus aucun titre de cet artiste ne passera', onclick: () => banArtist(mainArtist(cur.artist))
-    }, rawText(tr('Ne plus passer ') + mainArtist(cur.artist)))));
-  } else if (s.status === 'suspended') {
-    colA.push(h('div', { class: 'btns' },
-      h('button', { class: 'btn primary grow', type: 'button', onclick: resume }, 'Reprendre'),
-      h('button', { class: 'btn grow', type: 'button', onclick: () => { s.status = 'ended'; render(); } }, 'Terminer')));
-  }
   // En pleine page : la courbe à gauche, la durée du cycle à sa droite et la minuterie dessous (tout
   // tient à l'écran). La minuterie est ajoutée plus bas, dans le même bloc.
   const curveSide = full ? h('div', { class: 'cpr' }, cycleEl) : null;
@@ -664,18 +672,9 @@ function updateLive() {
   const s = session;
   if (!s || !R.note) return;
   const span = R.note.lastChild;
-  if (span) span.textContent = tr(liveNote());
-  if (R.statusLine) R.statusLine.textContent = tr(statusLabel(s));
-  const cur = s.current;
-  if (cur && ps.videoId === cur.videoId && R.nowBar) {
-    const d = ps.duration || cur.duration || 0;
-    const t = ps.time || 0;
-    R.nowBar.style.width = (d ? Math.min(100, (t / d) * 100) : 0).toFixed(1) + '%';
-    if (R.nowTime) {
-      R.nowTime.firstChild.textContent = C.fmtTime(t);
-      R.nowTime.lastChild.textContent = d ? '-' + C.fmtTime(d - t) : '';
-    }
-  }
+  const note = liveNote();
+  if (span) span.textContent = tr(note);
+  R.note.hidden = !note;
   if (R.markerLine) {
     const p = posFromSec(s, contentTime(s));
     const x = (10 + p * 320).toFixed(1);

@@ -88,6 +88,14 @@ function show(st) {
   $('like').setAttribute('aria-pressed', String(!!st.liked));
   setIcon($('mute'), st.volume ? 'vol' : 'mute');
   $('stop').hidden = !(s && s.status !== 'ended');
+  // 2.61.0 : « Terminer l'émission » (ou « Continuer l'émission » une fois demandé) ; pas de retour en arrière pendant
+  // une émission.
+  const fin = s ? s.finish : '';
+  $('finish').hidden = !fin;
+  if (fin) $('finish').textContent = fin === 'asked' ? 'Continuer l’émission' : 'Terminer l’émission';
+  const onAir = !!(s && s.status === 'playing');
+  $('prev').disabled = onAir;
+  $('prev').title = onAir ? 'Indisponible pendant une émission' : '';
 }
 
 async function refresh() {
@@ -105,6 +113,7 @@ $('prev').addEventListener('click', () => act('prev'));
 $('nextbtn').addEventListener('click', () => act('next'));
 $('like').addEventListener('click', () => act('like'));
 $('stop').addEventListener('click', () => act('stop'));
+$('finish').addEventListener('click', () => act('finish'));
 $('panel').addEventListener('click', async () => {
   if (!tab) return;
   await chrome.tabs.update(tab.id, { active: true });

@@ -321,6 +321,10 @@ input[type=range].seekbar { flex: 1; min-width: 0; height: 20px; }
 .volbox { display: flex; align-items: center; min-width: 0; }
 input[type=range].vol { width: 72px; height: 20px; }
 .transport { display: flex; align-items: center; gap: 4px; }
+/* 2.61.0 : pendant une émission, le précédent est grisé ; le drapeau (Terminer l'émission) s'allume une fois demandé. */
+.iconbtn[aria-disabled="true"] { opacity: .35; cursor: not-allowed; }
+.iconbtn[aria-disabled="true"]:hover { background: transparent; }
+.transport .iconbtn[aria-pressed="true"] { color: var(--red-text); }
 .playbtn { width: 48px; height: 48px; border-radius: 24px; border: none; background: var(--inv); color: var(--on-inv); display: flex;
   align-items: center; justify-content: center; cursor: pointer; }
 .playbtn:hover { background: var(--inv-h); }
@@ -426,6 +430,7 @@ textarea.input { color: var(--text); }
 .glaunch { width: 52px; height: 52px; border-radius: 26px; background: var(--logo-bg); color: var(--logo-ink); display: flex; align-items: center; justify-content: center;
   box-shadow: 0 4px 14px var(--shadow); }
 .gtrack { justify-content: space-between; gap: 8px; }
+.gytbar { background: var(--card); border-radius: 12px; padding: 6px 12px; gap: 8px; }
 .gtitleline { font-weight: 500; }
 .glegend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .glegend li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; }

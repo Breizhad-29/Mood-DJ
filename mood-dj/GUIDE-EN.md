@@ -4,7 +4,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.60.1.
+Up to date with version 2.61.0.
 
 ---
 
@@ -40,8 +40,9 @@ Good to know:
 - A round white Mood DJ button (the smiling face with headphones) appears at the bottom right of YouTube Music: it opens the panel. During a show, the little face nods along.
 - The extension icon in Chrome's toolbar opens the **remote**: the same playback controls from any tab, plus **Show panel** and **API keys**.
 - The four-corner button at the top of the panel (next to the cross) switches to **Full page**: Mood DJ fills YouTube Music's content area, and its tabs spread out in columns. The same button takes you **Back to side panel**. Your choice is remembered.
-- In full page, YouTube Music's own player bar is hidden and Mood DJ's mini-player becomes a bar. To keep YouTube Music's bar: Settings › Playback and library › **Hide the YouTube Music player on full pages**.
-- The mini-player shows the track, time bar, previous / play-pause / next, volume, **Like** (heart), **Dislike** (thumb down) and **Mix from this track** (the waves icon, left of the thumb).
+- **One player on screen (2.61)**: with the side panel, YouTube Music's own player bar is the player. In full page, YouTube Music's bar is hidden and Mood DJ's mini-player takes its place. To keep YouTube Music's bar in full page: Settings › Playback and library › **Hide the YouTube Music player on full pages** (then it stays the only player).
+- The mini-player shows the track, time bar, previous / play-pause / next, the **End the show** flag, volume, **Like** (heart), **Dislike** (thumb down) and **Mix from this track** (the waves icon, left of the thumb). With the side panel, **Mix from this track** is at the top of the Vibe tab when no show is running.
+- **During a show, YouTube Music's bar is guarded (2.61)**: Mood DJ adds its **End the show** flag right after ⏭. Previous, repeat and shuffle are greyed out and do nothing (also Shift+P, the previous media key, and the r and s keys); repeat is switched off when the show starts and restored at the end. The "…" menus lose **Start radio**, **Play next**, **Add to queue** and **Shuffle play**; the rest of the menu is unchanged. The bar's thumb down works like Mood DJ's. Everything goes back to normal when the show ends, or when Mood DJ pauses itself.
 
 **Built-in guide** (2.59): the **?** button at the top of the panel opens an illustrated guide: nine chapters, one per screen (Getting started, Vibe, Energy and length, Now playing, Hosts, Show, Sound, Automatic radio, Keys and backup). Each page draws the screen with numbered markers and what they do; **Try it** closes the guide on the right tab. Every tooltip has a **See in the guide** link. A three-step welcome shows once at first launch (once more after updating); replay it from the guide's contents or Settings › General › About.
 
@@ -143,11 +144,12 @@ During a show, the button at the bottom of the Vibe tab is called **New show** a
 
 ### Now playing tab
 
-- **Now playing**: cover, buttons (**Skip**, pause, **Stop**), energy curve, cycle length and **Timer** (the volume fades over the last minute).
-- **End the show** (under the buttons, since 2.55.3, in continuous mode as in a fixed selection): the current track plays to the end, then the hosts give the end-of-show recap and the music stops. If the next track is already being announced (voice over the fade, or a crossfade under way), that track still plays and becomes the last, so the announcement isn't cut. **Keep the show going** puts the removed tracks back, ready-made announcements included. **Stop** still stops at once, and the **Timer** still fades out without a recap.
+- **Now playing**: the vibe, an info line when there is something to say (fade in…, stopping in…, planned end, ad), energy curve, cycle length and **Timer** (the volume fades over the last minute). Since 2.61 the current track, ⏭ and ⏸ are in the player at the bottom only (no more cover card, **Skip**, **Pause** or **Stop** buttons in the tab).
+- **End the show** (since 2.55.3, in continuous mode as in a fixed selection; since 2.61 the flag right after ⏭ in the player at the bottom, and in the remote): the current track plays to the end, then the hosts give the end-of-show recap and the music stops. If the next track is already being announced (voice over the fade, or a crossfade under way), that track still plays and becomes the last, so the announcement isn't cut. A second click, or **Keep the show going** in the tab, puts the removed tracks back, ready-made announcements included. The **Timer** still fades out without a recap. **Stop Mood DJ** (remote only since 2.61) stops at once, with no recap, and lets YouTube Music carry on with its own queue. If the flag can't find its place in YouTube Music's bar, the **End the show** button comes back in the tab.
+- When Mood DJ pauses itself (you started another track), a card offers **Resume** or **End**.
 - **Up next**: the coming tracks. Remove one with its cross, or use **Regenerate the rest**. Locked tracks (already announced) show "· locked" and won't change.
 - It also shows when the next host segment comes, and whether a guest is announced, in the studio or leaving.
-- **Never play …** (under the buttons) adds the current artist to the blocklist.
+- **Never again …**, in the message after a thumb down, adds the artist to the blocklist (it replaces the **Never play …** button of the old cover card).
 - **Dedications** column: see section 5.
 
 ---
@@ -463,19 +465,19 @@ For the schedule to work, Chrome must be open and the computer on (not asleep). 
 ## 8. Likes, dislikes and blocklist
 
 - **Like** (heart) in the mini-player likes the track in YouTube Music.
-- **Dislike** (thumb down): the track is marked in YouTube Music, skipped right away, and never comes back in Mood DJ selections. A second click cancels. Settings › Playback and library › **Forget my Dislikes** clears them all.
+- **Dislike** (thumb down): the track is marked in YouTube Music, skipped right away, and never comes back in Mood DJ selections. The message offers **Never again …** for the artist. A second click cancels. Settings › Playback and library › **Forget my Dislikes** clears them all. Since 2.61, YouTube Music's own thumb down does the same during a show, and its likes and dislikes outside a show update Mood DJ's lists too.
 - **My Likes**: **Refresh my Likes**, and **Sort all** to have the AI sort them by style and energy (done once, kept in the browser). Unsorted Likes are also sorted in the background.
 - **My discoveries**: every track discovered and sorted joins your personal catalog (up to 20,000 tracks), also used by catalog selections. You can turn them off or clear them in Settings › Playback and library.
-- **Blocklist**: a blocked artist never plays again, whatever the source, even as a featured artist. Add one from Now playing (**Never play …**), from History (the no-entry sign next to a track) or in Settings › Playback and library › **Blocklist**. An artist added while playing is skipped immediately. The same card lists your Dislikes, which you can remove one by one.
+- **Blocklist**: a blocked artist never plays again, whatever the source, even as a featured artist. Add one from the thumb-down message (**Never again …**), from History (the no-entry sign next to a track) or in Settings › Playback and library › **Blocklist**. An artist added while playing is skipped immediately. The same card lists your Dislikes, which you can remove one by one.
 - Skipping a track tells Mood DJ something too: an artist you often skip comes back less.
 
 ### Playback settings
 
 Settings › Playback and library:
 
-- **Mood DJ takes priority** (on by default): during a selection, YouTube Music no longer switches tracks by itself. Its Next / Previous buttons, Shift+N, Shift+P and media keys control Mood DJ. If you click a track in YouTube Music yourself, it plays in the mix, then the selection resumes. YouTube Music's "Still there?" window is confirmed automatically. Turned off, Mood DJ pauses when you start another track, and **Resume** restarts the selection.
+- **Mood DJ takes priority** (on by default): during a selection, YouTube Music no longer switches tracks by itself. Its Next button, Shift+N and the next media key skip within Mood DJ; Previous is blocked (see below). If you click a track in YouTube Music yourself, it plays in the mix, then the selection resumes. YouTube Music's "Still there?" window is confirmed automatically. Turned off, Mood DJ pauses when you start another track, and **Resume** restarts the selection.
 - **No autoplay on load**: when the YouTube Music page reloads, Mood DJ keeps it paused for 45 seconds until you start something.
-- Previous goes back to the previous track of the selection, or to the start of the track after 4 seconds.
+- Previous does nothing during a show (since 2.61): it is greyed out, and a message says so. Outside a show it is YouTube Music's own.
 
 ---
 

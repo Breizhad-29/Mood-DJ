@@ -1,5 +1,82 @@
-MOOD DJ POUR YOUTUBE MUSIC — version 2.60.1
+MOOD DJ POUR YOUTUBE MUSIC — version 2.61.0
 ============================================
+
+2.61.0 : UN SEUL LECTEUR, ET LA BARRE DE YOUTUBE MUSIC GARDÉE PENDANT
+L'ÉMISSION
+Demandé par Luc (4 décembre au soir) : plus de lecteur en double, et les
+boutons de YouTube Music qui gênent l'émission bloqués.
+
+Un seul lecteur
+- Onglet En cours : la carte « En lecture » disparaît (pochette, titre,
+  barre de temps, Passer, Pause, Arrêter), dans les deux modes. Le lecteur
+  du bas faisait déjà tout cela.
+- Panneau sur le côté : le mini-lecteur de Mood DJ disparaît aussi. La
+  barre de YouTube Music, juste en dessous, est le seul lecteur.
+- Pleine page : rien ne change, la barre de YouTube Music est masquée et
+  le mini-lecteur de Mood DJ la remplace. Si tu gardes la barre de YouTube
+  Music (Réglages › Lecture et bibliothèque), c'est elle le lecteur, sans
+  mini-lecteur.
+- Ce qui était dans la carte et ne faisait pas doublon reste :
+  * la ligne d'infos (fondu dans…, arrêt dans…, fin prévue à…,
+    publicité), sous l'ambiance, seulement quand elle a quelque chose à
+    dire ;
+  * « Ne plus passer … » : dans le message du 👎, « Plus jamais … » met
+    l'artiste en liste noire (la liste noire reste aussi dans Réglages ›
+    Lecture et bibliothèque) ;
+  * quand Mood DJ se met en pause tout seul (tu as lancé un autre titre),
+    la carte « Reprendre / Terminer » ;
+  * après « Terminer l'émission », la carte « Dernier titre… » avec
+    « Continuer l'émission ».
+- « Mix de ce titre » : dans le mini-lecteur en pleine page ; sur le
+  côté, en haut de l'onglet Ambiance (« En écoute dans YouTube Music »),
+  quand aucune émission ne tourne.
+
+« Terminer l'émission » dans le lecteur
+- Un drapeau juste après ⏭ : dans la barre de YouTube Music (Mood DJ y
+  pose son propre bouton pendant une émission), dans le mini-lecteur en
+  pleine page, et dans la télécommande. Un clic : le titre en cours est le
+  dernier, puis le bilan et la pause ; le drapeau reste allumé. Un second
+  clic : l'émission continue.
+- Si YouTube change sa barre et que le drapeau ne trouve pas sa place, le
+  bouton « Terminer l'émission » revient dans l'onglet En cours.
+- « Arrêter » quitte le panneau. Il coupait Mood DJ tout de suite, sans
+  bilan, et laissait YouTube Music reprendre sa propre file. Il reste dans
+  la télécommande (« Arrêter Mood DJ »), au cas où.
+
+Pendant une émission, la barre de YouTube Music est gardée
+- Précédent : grisé, et il ne fait plus rien (bouton, Maj+P, touche
+  multimédia, mini-lecteur, télécommande). Un message le dit.
+- Lecture en boucle : grisée et bloquée. Si elle était allumée, Mood DJ la
+  coupe au début de l'émission et la remet à la fin (avec « répéter le
+  titre », YouTube Music pouvait relancer le même titre).
+- Lecture aléatoire : grisée et bloquée (elle mélange la file de YouTube
+  Music, que Mood DJ n'utilise pas).
+- Les touches r et s (boucle et aléatoire) sont gardées aussi.
+- Menus « … » : « Démarrer la radio », « Lire ensuite », « Ajouter à la
+  file d'attente » et « Lecture aléatoire » sont cachés ; le reste
+  (playlist, partager, artiste, album, crédits) ne bouge pas. Ils sont
+  reconnus à leurs données, pas à leur texte : si YouTube les change, ils
+  réapparaissent simplement. Le journal dit, une fois par émission, ce qui
+  a été caché.
+- 👎 de la barre : il fait comme celui de Mood DJ (noté dans YouTube
+  Music, titre passé, plus jamais proposé, « Plus jamais … » dans le
+  message).
+- 👍 de la barre, et 👍 / 👎 hors émission : YouTube Music les enregistre
+  comme avant, et Mood DJ met maintenant ses listes à jour (tes J'aime,
+  tes « Je n'aime pas »). Avant, il ne les voyait pas.
+- Tout redevient normal à la fin de l'émission, et quand Mood DJ se met en
+  pause tout seul.
+
+À vérifier sur ton YouTube Music
+- La boucle et les menus : la barre et les menus de poche de l'essai dans
+  Chrome ont les mêmes noms que ceux de YouTube Music, mais seul le vrai
+  YouTube Music dira si tout est reconnu. Le journal le note : « boucle de
+  YouTube Music coupée » (ou « état illisible »), « menu « … » : N choix
+  caché(s) » (ou « aucun choix à cacher reconnu »).
+
+Tests : tests/lecteur-unique.test.js (9 tests) ; l'essai dans Chrome
+(tools/smoke-chrome.js) garde une barre de YouTube Music de poche
+(précédent, boucle, aléatoire, 👎, 👍, menu « … »).
 
 2.60.1 : UN LOGO À MOOD DJ, LE SOURIRE AU CASQUE
 Luc a choisi le logo B parmi quatre propositions en pixel art noir et blanc.
@@ -3368,9 +3445,10 @@ UTILISATION
   * Sélection fixe : choisis une durée (ou une heure d'arrivée) ; la
     courbe d'énergie s'étale sur toute la durée. « Enregistrer en
     playlist » crée une playlist privée dans ta bibliothèque.
-- Onglet En cours : le titre en cours, la suite, la courbe d'énergie,
-  la minuterie (le volume baisse sur la dernière minute) et les boutons
-  Passer, Pause, Arrêter. Tu peux retirer un titre de la suite avec la croix.
+- Onglet En cours : l'ambiance, la suite, la courbe d'énergie et la
+  minuterie (le volume baisse sur la dernière minute). Tu peux retirer un
+  titre de la suite avec la croix. Le titre en cours, ⏭, ⏸ et le drapeau
+  « Terminer l'émission » sont dans le lecteur du bas.
 - Onglet Son : fondu entre les titres, égaliseur, boost voiture, réglage
   automatique selon l'ambiance, tempo, saut des silences.
 - Onglet Réglages : clé API, modèle Claude, tes J'aime (actualiser, tout

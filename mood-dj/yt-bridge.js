@@ -1807,23 +1807,167 @@
   // -------------------------------------------- bouton « suivant » de YTM
   let interceptNext = false;
   let lastNextAt = 0;
+  // 2.61.0 : pendant une émission (interceptNext), la barre de YouTube Music est gardée par Mood DJ :
+  //  - ⏭ et ⏮ passent par Mood DJ (⏮ ne fait plus rien pendant une émission : Mood DJ le dit) ;
+  //  - la boucle et la lecture aléatoire sont grisées et ne répondent plus (la boucle est coupée au début de
+  //    l'émission et remise à la fin, voir onAirChanged) ;
+  //  - le 👎 passe par Mood DJ : noté dans YouTube Music, titre passé, plus jamais proposé (comme le 👎 de Mood DJ) ;
+  //  - le 👍, et le 👍 / 👎 hors émission, sont laissés à YouTube Music : Mood DJ lit ensuite le résultat (like-status)
+  //    pour mettre ses listes à jour.
+  let selfClick = false;
+  function barPart(path) {
+    const inBar = (el) => el && el.closest && el.closest('ytmusic-player-bar');
+    const has = (cls) => path.some((el) => el && el.classList && el.classList.contains(cls) && inBar(el));
+    if (has('next-button')) return 'next';
+    if (has('previous-button')) return 'prev';
+    if (has('repeat')) return 'repeat';
+    if (has('shuffle')) return 'shuffle';
+    const rate = path.find((el) => el && el.tagName === 'YTMUSIC-LIKE-BUTTON-RENDERER' && inBar(el));
+    if (rate) {
+      const dis = path.some((el) => el && (el.id === 'button-shape-dislike' || (el.classList && el.classList.contains('dislike'))));
+      const like = path.some((el) => el && (el.id === 'button-shape-like' || (el.classList && el.classList.contains('like'))));
+      if (dis) return 'dislike';
+      if (like) return 'like';
+    }
+    return '';
+  }
+  function likeStatus() {
+    const r = document.querySelector('ytmusic-player-bar ytmusic-like-button-renderer');
+    if (!r) return '';
+    const v = r.getAttribute('like-status') || r.likeStatus || (r.data && r.data.likeStatus) || '';
+    return /^(LIKE|DISLIKE|INDIFFERENT)$/.test(String(v)) ? String(v) : '';
+  }
   document.addEventListener('click', (e) => {
-    if (!interceptNext) return;
+    if (selfClick) return;
     const path = e.composedPath ? e.composedPath() : [];
-    const inBar = (cls) => path.some((el) => el && el.classList && el.classList.contains(cls) &&
-      el.closest && el.closest('ytmusic-player-bar'));
-    const isNext = inBar('next-button');
-    const isPrev = !isNext && inBar('previous-button');
-    if (!isNext && !isPrev) return;
+    const part = barPart(path);
+    if (!part) return;
+    if (part === 'like' || (part === 'dislike' && !interceptNext)) {
+      const id = currentId();
+      setTimeout(() => {
+        const st = likeStatus();
+        if (st && id) send({ kind: 'evt', type: 'rated', videoId: id, status: st });
+      }, 600);
+      return;
+    }
+    if (!interceptNext) return;
     // Mood DJ est prioritaire : YouTube Music ne traite pas ce clic (sinon il lance
     // son propre titre en même temps que Mood DJ).
     e.preventDefault();
     e.stopImmediatePropagation();
+    if (part === 'repeat' || part === 'shuffle') { send({ kind: 'evt', type: 'blocked', what: part }); return; }
     const now = Date.now();
     if (now - lastNextAt < 400) return;
     lastNextAt = now;
-    if (isNext) fadeTo(0, 0);
-    send({ kind: 'evt', type: isNext ? 'next' : 'prev' });
+    if (part === 'dislike') { send({ kind: 'evt', type: 'dislike' }); return; }
+    if (part === 'next') fadeTo(0, 0);
+    send({ kind: 'evt', type: part });
+  }, true);
+
+  // La boucle de YouTube Music : NONE, ALL ou ONE (attribut de la barre ; '' si illisible : on n'y touche pas).
+  function repeatMode() {
+    const bar = document.querySelector('ytmusic-player-bar');
+    if (!bar) return '';
+    const v = bar.getAttribute('repeat-mode_') || bar.getAttribute('repeat-mode') || bar.repeatMode_ || bar.repeatMode || '';
+    return /^(NONE|ALL|ONE)$/.test(String(v)) ? String(v) : '';
+  }
+  // Le bouton de la boucle passe d'un mode au suivant à chaque clic : on clique jusqu'au mode voulu (trois au plus).
+  async function setRepeat(target) {
+    const btn = document.querySelector('ytmusic-player-bar .repeat');
+    for (let i = 0; i < 3 && btn && repeatMode() && repeatMode() !== target; i++) {
+      selfClick = true;
+      try { btn.click(); } catch (e) { /* ignore */ } finally { selfClick = false; }
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    return repeatMode() === target;
+  }
+  let repeatSaved = '';
+  let repeatUnreadable = false;
+  function onAirStyle() {
+    if (document.getElementById('mooddj-onair-style')) return;
+    const st = document.createElement('style');
+    st.id = 'mooddj-onair-style';
+    st.textContent = 'html.mooddj-onair ytmusic-player-bar .previous-button, html.mooddj-onair ytmusic-player-bar .repeat, ' +
+      'html.mooddj-onair ytmusic-player-bar .shuffle { opacity: .3 !important; cursor: not-allowed !important; }';
+    (document.head || document.documentElement).appendChild(st);
+  }
+  async function onAirChanged(on) {
+    onAirStyle();
+    document.documentElement.classList.toggle('mooddj-onair', on);
+    if (on) menuLogged = false;
+    filterMenus();
+    if (on) {
+      const m = repeatMode();
+      if (!m) {
+        if (!repeatUnreadable) blog('boucle de YouTube Music : état illisible, laissée telle quelle (bouton grisé quand même)');
+        repeatUnreadable = true;
+      } else if (m !== 'NONE') {
+        repeatSaved = m;
+        try { localStorage.setItem('mooddj-repeat', m); } catch (e) { /* ignore */ }
+        blog('boucle de YouTube Music coupée pendant l’émission', { avant: m, ok: await setRepeat('NONE') });
+      }
+    } else if (repeatSaved) {
+      const m = repeatSaved;
+      repeatSaved = '';
+      try { localStorage.removeItem('mooddj-repeat'); } catch (e) { /* ignore */ }
+      blog('boucle de YouTube Music remise', { mode: m, ok: await setRepeat(m) });
+    }
+  }
+  // La page rechargée pendant une émission : la boucle coupée n'a pas été remise. On la remet au chargement suivant,
+  // une fois la barre en place, si aucune émission n'a repris entre-temps.
+  setTimeout(async () => {
+    let m = '';
+    try { m = localStorage.getItem('mooddj-repeat') || ''; } catch (e) { m = ''; }
+    if (!/^(ALL|ONE)$/.test(m) || interceptNext || !repeatMode()) return;
+    try { localStorage.removeItem('mooddj-repeat'); } catch (e) { /* ignore */ }
+    blog('boucle de YouTube Music remise (page rechargée pendant une émission)', { mode: m, ok: await setRepeat(m) });
+  }, 6000);
+
+  // Menus « … » pendant une émission : les choix qui lancent ou rangent d'autres titres sont cachés (Démarrer la radio,
+  // Lire ensuite, Ajouter à la file d'attente, Lecture aléatoire). Ils sont reconnus à leurs données (le texte change
+  // avec la langue) ; si YouTube les change un jour, ils réapparaissent simplement. Le reste du menu ne bouge pas.
+  const HIDDEN_ICONS = ['MIX', 'QUEUE_PLAY_NEXT', 'ADD_TO_REMOTE_QUEUE', 'SHUFFLE'];
+  function menuItemGets(it) {
+    const d = it.data || null;
+    if (!d) return false;
+    const ep = d.serviceEndpoint || d.navigationEndpoint || {};
+    if (ep.queueAddEndpoint) return true;
+    const we = ep.watchEndpoint || ep.watchPlaylistEndpoint;
+    if (we && /^RD/.test(we.playlistId || '')) return true;
+    const ic = (d.icon && d.icon.iconType) || (d.defaultIcon && d.defaultIcon.iconType) || '';
+    return HIDDEN_ICONS.includes(ic);
+  }
+  // Pour le journal : une ligne par émission, au premier menu ouvert (ce qui a été caché, ou rien de reconnu).
+  let menuLogged = false;
+  function filterMenus(logIt) {
+    const items = document.querySelectorAll('ytmusic-menu-popup-renderer ytmusic-menu-navigation-item-renderer, ' +
+      'ytmusic-menu-popup-renderer ytmusic-menu-service-item-renderer, ytmusic-menu-popup-renderer ytmusic-toggle-menu-service-item-renderer');
+    let hidden = 0;
+    for (const it of items) {
+      let hide = false;
+      try { hide = interceptNext && menuItemGets(it); } catch (e) { hide = false; }
+      if (hide) {
+        hidden++;
+        if (it.style.display !== 'none') { it.style.display = 'none'; it.dataset.mooddjHidden = '1'; }
+      } else if (it.dataset.mooddjHidden) {
+        it.style.display = '';
+        delete it.dataset.mooddjHidden;
+      }
+    }
+    if (logIt && interceptNext && !menuLogged && items.length) {
+      menuLogged = true;
+      blog(hidden ? 'menu « … » : ' + hidden + ' choix caché(s) pendant l’émission (radio, file d’attente)'
+        : 'menu « … » ouvert : aucun choix à cacher reconnu (' + items.length + ' choix)');
+    }
+    return hidden;
+  }
+  // Le menu s'ouvre après le clic (et ses choix sont réutilisés d'un menu à l'autre) : on repasse juste après.
+  const menuSoon = () => { for (const ms of [0, 80, 250, 600]) setTimeout(() => filterMenus(ms === 600), ms); };
+  document.addEventListener('iron-overlay-opened', menuSoon, true);
+  document.addEventListener('click', (e) => {
+    if (!interceptNext) return;
+    const path = e.composedPath ? e.composedPath() : [];
+    if (path.some((el) => el && el.tagName === 'YTMUSIC-MENU-RENDERER')) menuSoon();
   }, true);
 
   document.addEventListener('pointerdown', () => { track.pageActionAt = Date.now(); }, true);
@@ -1835,6 +1979,13 @@
     const t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
     const k = e.key || '';
+    // 2.61.0 : les raccourcis de la boucle (r) et de la lecture aléatoire (s) de YouTube Music, gardés aussi.
+    if (!e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (k === 'r' || k === 's')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      send({ kind: 'evt', type: 'blocked', what: k === 'r' ? 'repeat' : 'shuffle' });
+      return;
+    }
     const isNext = k === 'MediaTrackNext' || (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (k === 'N' || k === 'n'));
     const isPrev = k === 'MediaTrackPrevious' || (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (k === 'P' || k === 'p'));
     if (!isNext && !isPrev) return;
@@ -2012,7 +2163,12 @@
       if (v) { v.preservesPitch = true; v.playbackRate = Math.max(0.5, Math.min(2, Number(r) || 1)); }
       return true;
     },
-    setInterceptNext: (on) => { interceptNext = !!on; return true; },
+    setInterceptNext: (on) => {
+      const was = interceptNext;
+      interceptNext = !!on;
+      if (was !== interceptNext) onAirChanged(interceptNext);
+      return true;
+    },
     createPlaylist: (title, description, ids) => createPlaylist(title, description, ids),
     browseTracks: (browseId, max, withAuth) => browseTracks(browseId, max, withAuth),
     rate: (videoId, action) => rate(videoId, action),

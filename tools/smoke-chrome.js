@@ -56,12 +56,57 @@ window.wav = (sec) => {
 };
 </script><script src="/mood-dj/yt-bridge.js"></script></body></html>`;
 
+// 2.61.0 : une barre de YouTube Music de poche (mêmes balises et classes que la vraie), un menu « … » ouvert, et le pont.
+// La boucle tourne NONE → ALL → ONE comme dans YouTube Music ; le 👍 et le 👎 changent like-status.
+const BAR_PAGE = `<!doctype html><html><head><meta charset="utf-8"></head><body>
+<ytmusic-player-bar repeat-mode_="ONE">
+  <div class="left-controls-buttons"><button class="previous-button">⏮</button><button class="next-button">⏭</button></div>
+  <div class="middle-controls-buttons"><ytmusic-like-button-renderer like-status="INDIFFERENT">
+    <div id="button-shape-dislike"><button>👎</button></div><div id="button-shape-like"><button>👍</button></div>
+  </ytmusic-like-button-renderer></div>
+  <div class="right-controls-buttons"><button class="repeat">🔁</button><button class="shuffle">🔀</button></div>
+</ytmusic-player-bar>
+<ytmusic-popup-container><ytmusic-menu-popup-renderer>
+  <ytmusic-menu-navigation-item-renderer id="radio">Démarrer la radio</ytmusic-menu-navigation-item-renderer>
+  <ytmusic-menu-service-item-renderer id="ensuite">Lire ensuite</ytmusic-menu-service-item-renderer>
+  <ytmusic-menu-service-item-renderer id="file">Ajouter à la file d'attente</ytmusic-menu-service-item-renderer>
+  <ytmusic-menu-navigation-item-renderer id="playlist">Ajouter à une playlist</ytmusic-menu-navigation-item-renderer>
+</ytmusic-menu-popup-renderer></ytmusic-popup-container>
+<div id="movie_player"></div>
+<script>
+const $ = (q) => document.querySelector(q);
+$('#movie_player').getVideoData = () => ({ video_id: 'vid1', title: 'Titre', author: 'Artiste' });
+$('#radio').data = { navigationEndpoint: { watchEndpoint: { videoId: 'x', playlistId: 'RDAMVMx' } }, icon: { iconType: 'MIX' } };
+$('#ensuite').data = { serviceEndpoint: { queueAddEndpoint: { queueInsertPosition: 'INSERT_AFTER_CURRENT_VIDEO' } }, icon: { iconType: 'QUEUE_PLAY_NEXT' } };
+$('#file').data = { serviceEndpoint: { queueAddEndpoint: { queueInsertPosition: 'INSERT_AT_END' } }, icon: { iconType: 'ADD_TO_REMOTE_QUEUE' } };
+$('#playlist').data = { navigationEndpoint: { addToPlaylistEndpoint: { videoId: 'x' } }, icon: { iconType: 'ADD_TO_PLAYLIST' } };
+window.__clicks = { prev: 0, repeat: 0, shuffle: 0, dislike: 0 };
+const bar = $('ytmusic-player-bar');
+const modes = ['NONE', 'ALL', 'ONE'];
+$('.repeat').addEventListener('click', () => { __clicks.repeat++; bar.setAttribute('repeat-mode_', modes[(modes.indexOf(bar.getAttribute('repeat-mode_')) + 1) % 3]); });
+$('.shuffle').addEventListener('click', () => { __clicks.shuffle++; });
+$('.previous-button').addEventListener('click', () => { __clicks.prev++; });
+const rate = $('ytmusic-like-button-renderer');
+$('#button-shape-dislike button').addEventListener('click', () => { __clicks.dislike++; rate.setAttribute('like-status', 'DISLIKE'); });
+$('#button-shape-like button').addEventListener('click', () => { rate.setAttribute('like-status', rate.getAttribute('like-status') === 'LIKE' ? 'INDIFFERENT' : 'LIKE'); });
+window.__evts = [];
+window.addEventListener('message', (e) => { const m = e.data; if (m && m.__mdj === 'bridge' && m.kind === 'evt' && m.type !== 'state' && m.type !== 'log') __evts.push(m.type + (m.what ? ':' + m.what : '') + (m.status ? ':' + m.status : '')); });
+let __id = 0;
+window.rpc = (method, ...args) => new Promise((res) => {
+  const id = 'b' + (++__id);
+  const h = (e) => { const m = e.data; if (m && m.__mdj === 'bridge' && m.kind === 'res' && m.id === id) { window.removeEventListener('message', h); res(m); } };
+  window.addEventListener('message', h);
+  window.postMessage({ __mdj: 'content', kind: 'req', id, method, args }, location.origin);
+});
+</script><script src="/mood-dj/yt-bridge.js"></script></body></html>`;
+
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.html': 'text/html; charset=utf-8', '.json': 'application/json' };
 function serve() {
   const root = path.join(__dirname, '..');
   const srv = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/panneau.html') { res.writeHead(200, { 'content-type': TYPES['.html'] }); res.end(PANEL_PAGE); return; }
+    if (u.pathname === '/barre.html') { res.writeHead(200, { 'content-type': TYPES['.html'] }); res.end(BAR_PAGE); return; }
     if (u.pathname === '/pont.html') { res.writeHead(200, { 'content-type': TYPES['.html'] }); res.end(BRIDGE_PAGE); return; }
     if (u.pathname === '/favicon.ico') { res.writeHead(204); res.end(); return; }
     const f = path.normalize(path.join(root, decodeURIComponent(u.pathname)));
@@ -158,6 +203,49 @@ async function main() {
     check(audio.arret && audio.arret.stopped === 1 && audio.voixArretee && audio.voixArretee.ok, 'son : l’arrêt d’une voix en cours');
     check(!errs.length, 'son : erreurs dans la console : ' + errs.slice(0, 3).join(' | '));
     await page.close();
+
+    // 3. La barre de YouTube Music pendant une émission (2.61.0).
+    const bp = await browser.newPage();
+    const berrs = [];
+    bp.on('pageerror', (e) => berrs.push(String(e)));
+    await bp.goto(base + '/barre.html');
+    await bp.waitForTimeout(300);
+    const barRes = await bp.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const shown = (id) => getComputedStyle(document.getElementById(id)).display !== 'none';
+      const out = {};
+      await rpc('setInterceptNext', true);
+      await wait(700);
+      out.boucleCoupee = document.querySelector('ytmusic-player-bar').getAttribute('repeat-mode_');
+      out.grise = getComputedStyle(document.querySelector('.previous-button')).opacity;
+      out.menu = ['radio', 'ensuite', 'file', 'playlist'].map(shown);
+      const before = Object.assign({}, __clicks);
+      __evts.length = 0;
+      for (const q of ['.previous-button', '.repeat', '.shuffle', '#button-shape-dislike button']) { document.querySelector(q).click(); await wait(450); }
+      out.clics = { prev: __clicks.prev - before.prev, repeat: __clicks.repeat - before.repeat, shuffle: __clicks.shuffle - before.shuffle, dislike: __clicks.dislike - before.dislike };
+      out.evts = __evts.slice();
+      await rpc('setInterceptNext', false);
+      await wait(700);
+      out.boucleRemise = document.querySelector('ytmusic-player-bar').getAttribute('repeat-mode_');
+      out.menuApres = ['radio', 'ensuite', 'file', 'playlist'].map(shown);
+      out.griseApres = getComputedStyle(document.querySelector('.previous-button')).opacity;
+      __evts.length = 0;
+      document.querySelector('#button-shape-like button').click();
+      await wait(800);
+      out.jaime = __evts.slice();
+      return out;
+    });
+    check(barRes.boucleCoupee === 'NONE', 'barre : la boucle devrait être coupée pendant l’émission (' + barRes.boucleCoupee + ')');
+    check(Number(barRes.grise) < 0.5, 'barre : le précédent devrait être grisé (' + barRes.grise + ')');
+    check(JSON.stringify(barRes.menu) === '[false,false,false,true]', 'barre : menu « … » pendant l’émission ' + JSON.stringify(barRes.menu));
+    check(JSON.stringify(barRes.clics) === '{"prev":0,"repeat":0,"shuffle":0,"dislike":0}', 'barre : YouTube Music a reçu des clics gardés ' + JSON.stringify(barRes.clics));
+    check(JSON.stringify(barRes.evts) === '["prev","blocked:repeat","blocked:shuffle","dislike"]', 'barre : événements ' + JSON.stringify(barRes.evts));
+    check(barRes.boucleRemise === 'ONE', 'barre : la boucle devrait revenir à la fin (' + barRes.boucleRemise + ')');
+    check(JSON.stringify(barRes.menuApres) === '[true,true,true,true]', 'barre : menu « … » après l’émission ' + JSON.stringify(barRes.menuApres));
+    check(Number(barRes.griseApres) === 1, 'barre : le précédent devrait redevenir normal (' + barRes.griseApres + ')');
+    check(JSON.stringify(barRes.jaime) === '["rated:LIKE"]', 'barre : 👍 hors émission ' + JSON.stringify(barRes.jaime));
+    check(!berrs.length, 'barre : erreurs dans la page : ' + berrs.slice(0, 3).join(' | '));
+    await bp.close();
   } finally {
     await browser.close();
     srv.close();
@@ -167,6 +255,6 @@ async function main() {
     console.log('✗ ' + fails.join('\n✗ '));
     process.exit(1);
   }
-  console.log('✅ Essai dans Chrome : ' + views + ' vues du panneau et du guide (français et anglais), voix et fonds sonores.');
+  console.log('✅ Essai dans Chrome : ' + views + ' vues du panneau et du guide (français et anglais), voix et fonds sonores, barre de YouTube Music.');
 }
 main().catch((e) => { console.error(e); process.exit(1); });

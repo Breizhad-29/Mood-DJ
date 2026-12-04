@@ -56,9 +56,10 @@ test('En cours, À suivre et mini-lecteur : titre, artiste et style ajouté tels
   const en = panel('en');
   const fr = panel('fr');
   for (const p of [en, fr]) {
-    // Titre en cours, puis la file ; l'artiste est le texte posé en tête de sa ligne.
-    assert.deepEqual(p.own("__cls(tabEnCours(), 'qt')"), ['Soirée', 'Fête', 'Route']);
-    assert.deepEqual(p.own("__cls(tabEnCours(), 'qa')"), ['Fête', 'Soirée', 'Sport']);
+    // La file (2.61.0 : le titre en cours n'est plus dans l'onglet, il est dans le lecteur du bas) ; l'artiste est le
+    // texte posé en tête de sa ligne.
+    assert.deepEqual(p.own("__cls(tabEnCours(), 'qt')"), ['Fête', 'Route']);
+    assert.deepEqual(p.own("__cls(tabEnCours(), 'qa')"), ['Soirée', 'Sport']);
     assert.deepEqual(p.own("__cls(miniPlayer(), 'qt').concat(__cls(miniPlayer(), 'qa'))"), ['Soirée', 'Fête']);
     // La raison d'un choix d'animateur, écrite par l'IA, au survol.
     assert.equal(p.run("__cls(tabEnCours(), 'qlock').map((el) => el.attrs.title).includes('Aucun')"), true);
@@ -76,12 +77,9 @@ test('En cours, À suivre et mini-lecteur : titre, artiste et style ajouté tels
   assert.equal(fr.run("styleTextUi(__sel({ style: 'u-route,rock', sub: 'u-route/fete,rock/soft' })) === styleText(__sel({ style: 'u-route,rock', sub: 'u-route/fete,rock/soft' }))"), true);
 
   // Les replis restent des textes de l'interface.
-  assert.deepEqual(en.own("(session = __session({ status: 'preparing', current: null, queue: [] }), __cls(tabEnCours(), 'qt'))"), ['Preparing…']);
-  assert.deepEqual(fr.own("(session = __session({ status: 'preparing', current: null, queue: [] }), __cls(tabEnCours(), 'qt'))"), ['Préparation…']);
-  assert.deepEqual(en.own("(session = __session({ status: 'suspended', current: null, queue: [] }), __cls(tabEnCours(), 'qt'))"), ['—']);
-  const pending = "(session = __session({ current: __t('v1', YT_PICK_TITLE, '', { guest: true }), queue: [] }), __cls(tabEnCours(), 'qt').concat(__cls(miniPlayer(), 'qt')))";
-  assert.deepEqual(en.own(pending), ['Track picked in YouTube Music', 'Track picked in YouTube Music']);
-  assert.deepEqual(fr.own(pending), ['Titre choisi dans YouTube Music', 'Titre choisi dans YouTube Music']);
+  const pending = "(session = __session({ current: __t('v1', YT_PICK_TITLE, '', { guest: true }), queue: [] }), __cls(miniPlayer(), 'qt'))";
+  assert.deepEqual(en.own(pending), ['Track picked in YouTube Music']);
+  assert.deepEqual(fr.own(pending), ['Titre choisi dans YouTube Music']);
   assert.deepEqual(en.own("(session = null, ps.title = '', ps.author = '', __cls(miniPlayer(), 'qt').concat(__cls(miniPlayer(), 'qa')))"), ['—', '']);
 
   // Dédicace : le prénom de l'auditeur sert d'exemple dans le champ « De la part de ».

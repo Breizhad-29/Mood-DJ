@@ -1702,34 +1702,14 @@ function onUserNext() {
   skip();
 }
 
-// Bouton « précédent » : au-delà de 4 s on revient au début du titre, sinon au titre d'avant.
+// Bouton « précédent » (mini-lecteur, barre de YouTube Music, Maj+P, touche multimédia, télécommande).
+// 2.61.0 : pendant une émission, il ne fait plus rien (choix de Luc) : revenir au titre d'avant défaisait les annonces
+// déjà faites et le fil de l'émission. Le bouton est grisé et un message le dit. Avant : au-delà de 4 s, retour au
+// début du titre, sinon au titre d'avant.
 function onUserPrev() {
   const s = session;
   if (!s || s.status !== 'playing') return;
-  s.lastUserNextAt = Date.now();
-  if ((ps.time || 0) > 4 || !s.played.length) {
-    callSafe('seek', 0);
-    return;
-  }
-  previous();
-}
-
-async function previous() {
-  const s = session;
-  if (!s || s.status !== 'playing' || s.advancing) return;
-  const prev = s.played.pop();
-  if (!prev) return;
-  s.advancing = true;
-  try {
-    s.lastUserNextAt = Date.now();
-    s.playedSec = Math.max(0, s.playedSec - (prev.countedSec || 0));
-    if (s.current) s.queue.unshift(s.current);
-    s.current = null;
-    await callSafe('fadeTo', 0, 0.3);
-    await playTrack(s, Object.assign({}, prev, { announceKind: null }));
-  } finally {
-    s.advancing = false;
-  }
+  barBlocked('prev');
 }
 
 async function endSession(reason, fadeSecs) {

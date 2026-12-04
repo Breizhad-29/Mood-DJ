@@ -61,8 +61,8 @@ test('le défaut : un nom pris dans une phrase passée entière à h() est tradu
 
 test('En cours et Historique : l’artiste, le titre et le prénom restent tels quels dans les phrases', () => {
   const t = panels();
-  // « Ne plus passer … » sous le titre en cours.
-  t.get("__tag(tabEnCours(), 'button').map(__own).filter((x) => x.includes('" + ARTIST + "'))", ['Ne plus passer ' + ARTIST], ['Never play ' + ARTIST]);
+  // 2.61.0 : « Plus jamais … », dans le message du « Je n'aime pas » (à la place du bouton sous le titre en cours).
+  t.get("ensureQueue = () => {}; noteDislike(nowPlaying()); __own(toastEl.kids[1])", 'Plus jamais ' + ARTIST, 'Never again ' + ARTIST);
   // À suivre : la mention « découverte » (au survol) et le choix d'un animateur.
   t.get("__cls(tabEnCours(), 'qlock').map((el) => el.attrs.title).filter((x) => /proche|similar/.test(x || ''))",
     ['Découverte : artiste proche de ' + ARTIST], ['Discovery: artist similar to ' + ARTIST]);

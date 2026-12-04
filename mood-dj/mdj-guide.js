@@ -37,6 +37,17 @@ const gKey = (name, btn) => h('div', { class: 'row' }, h('span', { class: 'label
 const gTrack = (title, artist, extra) => h('div', { class: 'row gtrack' },
   h('span', { class: 'gtitleline' }, rawText(title), h('span', { class: 'muted' }, rawText(' — ' + artist))), extra ? pill(extra) : null);
 
+// 2.61.0 : le lecteur du bas pendant une émission (barre de YouTube Music ou mini-lecteur) : précédent grisé, ⏭, le
+// drapeau « Terminer l'émission », le 👎.
+function gBarMock() {
+  const ib = (name, extra) => h('span', Object.assign({ class: 'iconbtn' }, extra || {}), icon(name, 20));
+  return h('div', { class: 'row gytbar' },
+    gMark(2, h('div', { class: 'transport' }, ib('prev', { 'aria-disabled': 'true' }), h('span', { class: 'playbtn' }, icon('pause', 20)), ib('next'))),
+    gMark(3, ib('flag')),
+    h('span', { class: 'grow' }),
+    gMark(4, ib('thumbDown')));
+}
+
 function gHeadMock() {
   const ib = (name) => h('span', { class: 'iconbtn' }, icon(name, 20));
   return h('div', { class: 'head ghead' },
@@ -136,24 +147,24 @@ const GUIDE = [
         gMark(2, section('Durée du cycle', chips(C.CYCLES.slice(0, 5), 'auto', gNoop))),
         gMark(3, section('Durée', chips(C.DURATIONS, '60', gNoop)))),
       items: [
-        ['En continu, l’émission ne s’arrête jamais d’elle-même. Pour finir : « Terminer l’émission » (avec le bilan des animateurs), la minuterie, ou « Arrêter ».', 'In continuous mode, the show never stops by itself. To end it: “End the show” (with the hosts’ wrap-up), the timer, or “Stop”.'],
+        ['En continu, l’émission ne s’arrête jamais d’elle-même. Pour finir : le drapeau « Terminer l’émission » du lecteur (avec le bilan des animateurs), ou la minuterie.', 'In continuous mode, the show never stops by itself. To end it: the player’s “End the show” flag (with the hosts’ wrap-up), or the timer.'],
         ['La durée du cycle règle la courbe d’énergie, qui recommence à chaque cycle. Ce n’est pas la durée de l’émission.', 'The cycle length shapes the energy curve, which starts over at each cycle. It is not the length of the show.'],
         ['En sélection fixe : une durée, ou « Jusqu’à une heure » pour un trajet. La fin tombe à la fin d’un titre, puis les animateurs font le bilan. « Enregistrer en playlist » la garde dans ta bibliothèque.', 'In a fixed selection: a length, or “Until a set time” for a trip. It ends at the end of a track, then the hosts wrap up. “Save as playlist” keeps it in your library.']],
       go: { tab: 'ambiance' } }] },
 
   { id: 'encours', t: ['En cours', 'Now playing'], sum: ['Le direct, la suite, les dédicaces et l’historique', 'Live, what’s next, dedications and history'], pages: [
     { t: ['Le direct', 'Live'],
-      intro: ['Pendant une émission, l’onglet En cours montre ce qui passe et ce qui vient.', 'During a show, the Now playing tab shows what’s on and what’s coming.'],
+      intro: ['Pendant une émission, l’onglet En cours montre l’ambiance et ce qui vient ; le titre qui passe est dans le lecteur du bas.', 'During a show, the Now playing tab shows the vibe and what’s coming; the track on air is in the player at the bottom.'],
       vis: () => gFrame(
         gMark(1, h('div', { class: 'section' }, h('div', { class: 'muted' }, 'Ambiance'), h('div', { class: 'big' }, rawText('Rock · Route')),
-          gTrack('Gimme All Your Lovin’', 'ZZ Top', null), energyBars(4))),
-        gMark(2, h('div', { class: 'btns' }, gBtn('Passer', 'grow'), gBtn('Pause', 'grow'), gBtn('Arrêter', 'grow'))),
-        gMark(3, h('div', { class: 'btns' }, gBtn('Terminer l’émission', 'grow'))),
-        gMark(4, section('Minuterie', chips(C.TIMERS, 'off', gNoop)))),
+          h('div', { class: 'stat' }, icon('mic', 16), h('span', null, G('Fondu dans 0:42', 'Fade in 0:42'))))),
+        gBarMock(),
+        gMark(5, section('Minuterie', chips(C.TIMERS, 'off', gNoop)))),
       items: [
-        ['L’ambiance, le titre en cours et son énergie. « Ne plus passer … » met l’artiste dans la liste noire.', 'The vibe, the current track and its energy. “Never play …” adds the artist to the blocklist.'],
-        ['Passer, Pause, Arrêter. « Arrêter » coupe tout de suite, sans bilan.', 'Skip, Pause, Stop. “Stop” cuts at once, with no wrap-up.'],
-        ['Terminer l’émission : le titre en cours va au bout, puis les animateurs font le bilan et la musique s’arrête. « Continuer l’émission » revient en arrière.', 'End the show: the current track plays to the end, then the hosts wrap up and the music stops. “Keep the show going” takes it back.'],
+        ['L’ambiance, et une ligne d’infos quand il y a quelque chose à dire : fondu, minuterie, fin prévue, publicité.', 'The vibe, and an info line when there is something to say: fade, timer, planned end, ad.'],
+        ['Le lecteur du bas : la barre de YouTube Music, ou en pleine page le mini-lecteur de Mood DJ. ⏭ passe au titre suivant, ⏸ met en pause. Pendant une émission, le précédent, la boucle et la lecture aléatoire sont grisés, et les menus « … » n’ont plus « Démarrer la radio », « Lire ensuite » ni « Ajouter à la file d’attente ».', 'The player at the bottom: the YouTube Music bar, or in full page the Mood DJ mini-player. ⏭ skips to the next track, ⏸ pauses. During a show, previous, repeat and shuffle are greyed out, and the “…” menus lose “Start radio”, “Play next” and “Add to queue”.'],
+        ['Le drapeau, juste après ⏭ : terminer l’émission. Le titre en cours va au bout, puis les animateurs font le bilan et la musique s’arrête. Un second clic : l’émission continue.', 'The flag, right after ⏭: end the show. The current track plays to the end, then the hosts wrap up and the music stops. A second click keeps the show going.'],
+        ['Je n’aime pas : le titre est passé et ne reviendra plus. Le message propose « Plus jamais … » pour mettre l’artiste en liste noire.', 'Dislike: the track is skipped and won’t come back. The message offers “Never again …” to blocklist the artist.'],
         ['Minuterie : la musique s’éteint en douceur au bout du temps choisi, ou à la fin du titre.', 'Timer: the music fades out gently after the chosen time, or at the end of the track.']],
       go: { tab: 'encours', live: 'direct' } },
     { t: ['La suite, la radio, l’historique', 'What’s next, the radio, history'],
@@ -290,7 +301,7 @@ const GUIDE = [
         gMark(2, h('div', { class: 'row' }, h('span', { class: 'label white' }, 'Liste noire'), gBtn('Ajouter'))),
         gMark(3, h('div', { class: 'row' }, h('span', { class: 'label white' }, "Mes J'aime"), gBtn("Actualiser mes J'aime")))),
       items: [
-        ['Mood DJ prioritaire : pendant une émission, YouTube Music ne change plus de titre tout seul, et ses boutons Suivant et Précédent pilotent Mood DJ.', 'Mood DJ in charge: during a show, YouTube Music no longer changes tracks on its own, and its Next and Previous buttons drive Mood DJ.'],
+        ['Mood DJ prioritaire : pendant une émission, YouTube Music ne change plus de titre tout seul, et son bouton Suivant pilote Mood DJ (le précédent est bloqué).', 'Mood DJ in charge: during a show, YouTube Music no longer changes tracks on its own, and its Next button drives Mood DJ (previous is blocked).'],
         ['Liste noire : un artiste qui ne passe plus jamais, quelle que soit la source. Tes pouces vers le bas y sont listés aussi.', 'Blocklist: an artist that never plays again, whatever the source. Your thumbs-down are listed there too.'],
         ['Tes J’aime de YouTube Music, classés par style par l’IA, servent de source et de point de départ.', 'Your YouTube Music likes, sorted by style by the AI, serve as a source and a starting point.']],
       go: { tab: 'reglages', reg: 'lecture' } },
