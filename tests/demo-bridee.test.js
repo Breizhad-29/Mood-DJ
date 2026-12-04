@@ -94,6 +94,33 @@ test('au chargement : clés saisies sans onglet YouTube Music, la proposition ar
   assert.equal(p.run('offerOnLoad()'), false, 'une seule fois');
 });
 
+test('onglet YouTube Music caché (page des clés ouverte) : la proposition attend le retour sur l’onglet (2.66.1)', () => {
+  const p = panel();
+  p.run("Object.assign(settings, { aiPower: 'eco', powerOffered: false, voiceEngine: 'systeme', voiceChosen: false, voiceOffered: false }); document.hidden = true;");
+  p.run("hasGemini = true; hasGemini1 = true; offerAfterKey({ firstGemini: true }); hasClaude = true; offerAfterKey({ paid: 'claude' });");
+  assert.equal(p.run('__toasts.length'), 0, 'rien sur un onglet caché');
+  assert.deepEqual(J(p.run('[settings.voiceOffered, settings.powerOffered]')), [false, false], 'pas encore compté comme proposé');
+  assert.deepEqual(J(p.run('pendingOffer')), { firstGemini: true, paid: 'claude' }, 'les deux clés réunies');
+  // Les minuteries du panneau de test ne tournent pas : celle-ci part tout de suite.
+  p.run('var __later = []; setTimeout = (f) => { __later.push(f); return 0; }; document.hidden = false; offerWhenVisible(); __later.forEach((f) => f());');
+  assert.equal(p.run('__toasts.length'), 1);
+  assert.equal(p.run('__toasts[0].a.label'), 'Tout débrider');
+  assert.deepEqual(J(p.run('[settings.voiceOffered, settings.powerOffered, pendingOffer]')), [true, true, null]);
+});
+
+test('page des clés : après l’enregistrement, elle dit de retourner sur l’onglet YouTube Music', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'mood-dj', 'options.js'), 'utf8');
+  const fn = src.slice(src.indexOf('function savedNote'), src.indexOf('\n}\n', src.indexOf('function savedNote')) + 3);
+  const savedNote = new Function(fn + '; return savedNote;')();
+  assert.match(savedNote('apiKey', { settings: { aiPower: 'eco' } }), /proposera la puissance Normale/);
+  assert.match(savedNote('apiKey', {}), /proposera la puissance Normale/, 'Mood DJ pas encore lancé : installation neuve');
+  assert.equal(savedNote('apiKey', { settings: { aiPower: 'normal' } }), 'Clé enregistrée.');
+  assert.match(savedNote('geminiKey', { settings: { aiPower: 'eco', voiceEngine: 'systeme' } }), /proposera les voix Gemini/);
+  assert.equal(savedNote('geminiKey', { geminiKey2: 'x', settings: { voiceEngine: 'systeme' } }), 'Clé enregistrée.', 'pas la première clé Gemini');
+  assert.match(savedNote('geminiKey2', { settings: { aiPower: 'eco', voiceEngine: 'systeme' } }), /tout débrider/);
+  assert.equal(savedNote('lastfmKey', { settings: { aiPower: 'eco' } }), 'Clé enregistrée.');
+});
+
 test('la page des clés le dit aussi, et ses plafonds suivent la puissance', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'mood-dj', 'options.html'), 'utf8');
   assert.match(html, /<section class="card note" id="demo">/);

@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.66.0';
+const VERSION = '2.66.1';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -412,10 +412,23 @@ const saveCache = debounce(() => {
 //  - paid ('claude' ou 'gemini') : une clé payante, en puissance Économe → la puissance Normale.
 // L'auditeur garde la main : rien ne change s'il ne touche pas au bouton, et tout reste dans les réglages. Les phrases
 // valent aussi au chargement (offerOnLoad), quand les clés ont été saisies sans onglet YouTube Music ouvert.
+// 2.66.1 : la page des clés s'ouvre dans un autre onglet. Le message partait sur l'onglet YouTube Music resté derrière,
+// s'effaçait avant qu'on y revienne, et ne revenait plus (déjà « proposé ») : Luc ne l'a jamais vu. Onglet caché, la
+// proposition attend (pendingOffer, les clés arrivées entre-temps réunies) et s'affiche au retour sur l'onglet ; elle
+// ne compte comme faite qu'une fois affichée.
+let pendingOffer = null;
+const OFFER_MS = 30000;
 function offerAfterKey(o) {
   const voice = !!o.firstGemini && settings.voiceEngine === 'systeme' && !settings.voiceChosen;
   const power = !!o.paid && aiPower() === 'eco' && !settings.powerOffered;
   if (!voice && !power) return false;
+  if (typeof document !== 'undefined' && document.hidden) {
+    const was = pendingOffer;
+    pendingOffer = { firstGemini: !!(o.firstGemini || (was && was.firstGemini)), paid: o.paid || (was && was.paid) || '' };
+    if (!was) dlog('session', 'clé d’IA : proposition gardée pour le retour sur l’onglet', { voix_gemini: voice, puissance_normale: power });
+    return false;
+  }
+  pendingOffer = null;
   if (voice) settings.voiceOffered = true;
   if (power) settings.powerOffered = true;
   saveSettings();
@@ -425,15 +438,15 @@ function offerAfterKey(o) {
   const done = (msg) => { saveSettings(); render(); toast(msg); };
   if (voice && power) {
     toast('Ta clé est payante, mais Mood DJ reste volontairement bridé : puissance Économe et voix de l’ordinateur, sans duo.',
-      { label: 'Tout débrider', fn: () => { toVoices(); toNormal(); done('Puissance Normale et voix Gemini activées.'); } }, 20000);
+      { label: 'Tout débrider', fn: () => { toVoices(); toNormal(); done('Puissance Normale et voix Gemini activées.'); } }, OFFER_MS);
   } else if (power) {
     toast('Ta clé est payante, mais Mood DJ reste volontairement bridé, en puissance Économe. Pour la version complète, passe en Normale ou en Pleine puissance.',
-      { label: 'Passer en Normale', fn: () => { toNormal(); done('Puissance Normale activée.'); } }, 20000);
+      { label: 'Passer en Normale', fn: () => { toNormal(); done('Puissance Normale activée.'); } }, OFFER_MS);
   } else {
     toast(hasGemini1
       ? 'Ta clé Gemini est là, mais la voix de l’ordinateur reste au micro, sans duo, pour ménager une clé gratuite : chaque voix Gemini compte une requête de plus.'
       : 'Ta clé Gemini est là, mais la voix de l’ordinateur reste au micro, sans duo : chaque voix Gemini est facturée par Google.',
-    { label: 'Passer aux voix Gemini', fn: () => { toVoices(); done('Voix Gemini activées.'); } }, 20000);
+    { label: 'Passer aux voix Gemini', fn: () => { toVoices(); done('Voix Gemini activées.'); } }, OFFER_MS);
   }
   return true;
 }
@@ -442,6 +455,13 @@ function offerAfterKey(o) {
 function offerOnLoad() {
   return offerAfterKey({ firstGemini: hasGemini && !settings.voiceOffered, paid: hasClaude ? 'claude' : hasGemini2 ? 'gemini' : '' });
 }
+// Retour sur l'onglet YouTube Music : la proposition gardée s'affiche, une seconde plus tard (le temps de voir la page).
+function offerWhenVisible() {
+  if (!pendingOffer || document.hidden) return;
+  const o = pendingOffer;
+  setTimeout(() => { if (!document.hidden && pendingOffer === o) offerAfterKey(o); }, 1000);
+}
+try { document.addEventListener('visibilitychange', offerWhenVisible); } catch (e) { /* ignore */ }
 try {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.apiKey) { const had = hasClaude; hasClaude = !!changes.apiKey.newValue; syncTextKey(); if (!had && hasClaude) offerAfterKey({ paid: 'claude' }); render(); }

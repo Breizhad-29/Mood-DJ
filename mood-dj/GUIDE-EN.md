@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.66.0.
+Up to date with version 2.66.1.
 
 ---
 
@@ -569,7 +569,7 @@ Settings › **API keys** › **Enter key…**, or the remote › **API keys**. 
 Settings › API keys › **AI power**, for the hosts' scripts:
 
 - **Economy** (default for a new install since 2.65.1, so a free key doesn't run out before you've tried Mood DJ): short scripts written by the lightest model (Claude Haiku 5.5 or Gemini 3.8 Flash), a duo of three lines at most, no host memory, no station universe, no tracks picked by the hosts. The cheapest.
-  With a free key, this is a demo of Mood DJ, held back on purpose to save the key; the full version needs a paid key (Claude, or Gemini with billing). Since 2.66, when a paid key arrives while you're on Economy, a message offers **Switch to Normal** (or **Unlock everything**, which also turns on the Gemini voices), once. Nothing changes unless you press it. The keys page says the same in a **Free key: a demo** box.
+  With a free key, this is a demo of Mood DJ, held back on purpose to save the key; the full version needs a paid key (Claude, or Gemini with billing). Since 2.66, when a paid key arrives while you're on Economy, a message offers **Switch to Normal** (or **Unlock everything**, which also turns on the Gemini voices), once. Nothing changes unless you press it. The keys page opens in another tab, so the message waits until you're back on the YouTube Music tab (2.66.1); after saving, the keys page tells you to go back there. The keys page also says it all in a **Free key: a demo** box.
 - **Normal** (the default before 2.65.1; an existing install keeps its setting): the model you chose writes the scripts, with personalities and memories.
 - **Full power**: the most powerful model (Claude Opus 5.5 or Gemini 4 Argon) writes longer, more polished dialogues (except over track intros). Livelier, but more expensive (with Claude, about twice the price of Sonnet) and a little slower; announcements are prepared in advance, so you don't hear the difference.
 

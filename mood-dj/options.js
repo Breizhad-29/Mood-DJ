@@ -44,6 +44,20 @@ function ask(action, payload) {
   });
 }
 
+// 2.66.1 : cette page s'ouvre dans un autre onglet ; Mood DJ propose ce qui débride sur l'onglet YouTube Music (voir
+// offerAfterKey dans mdj-etat.js). On le dit ici, pour qu'on y retourne. Réglages lus seulement, jamais écrits : c'est
+// le panneau qui les tient. Pas encore de réglages : Mood DJ n'a pas encore tourné, ce sera une installation neuve (Économe).
+function savedNote(name, before) {
+  const st = before.settings && typeof before.settings === 'object' ? before.settings : {};
+  const eco = st.aiPower ? st.aiPower === 'eco' : !Object.keys(st).length;
+  const power = (name === 'apiKey' || name === 'geminiKey2') && eco && !st.powerOffered;
+  const voice = (name === 'geminiKey' || name === 'geminiKey2') && !before.geminiKey && !before.geminiKey2 && st.voiceEngine !== 'gemini' && !st.voiceChosen;
+  if (power && voice) return 'Clé enregistrée. Retourne sur l’onglet YouTube Music : Mood DJ, encore volontairement bridé, t’y proposera de tout débrider.';
+  if (power) return 'Clé enregistrée. Retourne sur l’onglet YouTube Music : Mood DJ, encore en puissance Économe, t’y proposera la puissance Normale.';
+  if (voice) return 'Clé enregistrée. Retourne sur l’onglet YouTube Music : Mood DJ t’y proposera les voix Gemini.';
+  return 'Clé enregistrée.';
+}
+
 async function render() {
   const have = await chrome.storage.local.get(KEYS.map((k) => k.name));
   const box = document.getElementById('keys');
@@ -59,11 +73,12 @@ async function render() {
       const v = inp.value.trim();
       if (!v) { inp.focus(); return; }
       if (/\s/.test(v)) { msg.textContent = 'Cette clé contient un espace ou un retour à la ligne : vérifie le collage.'; return; }
+      const before = await chrome.storage.local.get(['geminiKey', 'geminiKey2', 'settings']);
       await chrome.storage.local.set({ [k.name]: v });
       inp.value = '';
       await render();
       const m = document.querySelector('#card-' + k.name + ' .msg');
-      if (m) m.textContent = 'Clé enregistrée.';
+      if (m) m.textContent = savedNote(k.name, before);
     };
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
     const card = el('section', { class: 'card', id: 'card-' + k.name },

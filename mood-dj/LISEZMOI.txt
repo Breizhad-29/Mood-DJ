@@ -1,6 +1,30 @@
-MOOD DJ — version 2.66.0
+MOOD DJ — version 2.66.1
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.66.1 : LA PROPOSITION ATTEND TON RETOUR SUR YOUTUBE MUSIC
+Signalé par Luc : après avoir enregistré ses clés, aucune proposition de
+passer en puissance Normale.
+
+- La cause : la page sécurisée des clés s'ouvre dans un autre onglet. Le
+  message partait sur l'onglet YouTube Music resté derrière, s'effaçait
+  au bout de 20 secondes, et ne revenait plus (il comptait comme déjà
+  proposé).
+- Maintenant, tant que l'onglet YouTube Music est caché, la proposition
+  attend. Elle s'affiche une seconde après ton retour sur l'onglet, et ne
+  compte comme faite qu'une fois affichée. Des clés enregistrées à la
+  suite sont réunies dans un seul message (« Tout débrider » s'il y a à la
+  fois la puissance et les voix à proposer). Le message reste 30 secondes
+  (avant : 20).
+- Page des clés : après l'enregistrement, elle dit de retourner sur
+  l'onglet YouTube Music, et ce que Mood DJ y proposera (puissance
+  Normale, voix Gemini, ou tout débrider).
+- Journal : « clé d'IA : proposition gardée pour le retour sur l'onglet »,
+  puis « clé d'IA : débridage proposé ».
+- Pour refaire l'essai dans ton profil de test : supprime Mood DJ de ce
+  profil, recharge-le (2.66.1), puis enregistre de nouveau les clés. La
+  proposition de la 2.66.0 y est déjà comptée comme faite.
+- Tests : tests/demo-bridee.test.js (9).
 
 2.66.0 : AVEC UNE CLÉ GRATUITE, UNE DÉMONSTRATION VOLONTAIREMENT BRIDÉE
 Demandé par Luc : l'utilisateur doit savoir dès le départ qu'avec une clé
