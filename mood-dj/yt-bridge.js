@@ -102,6 +102,9 @@
       if (!A.ctx) {
         A.ctx = new AudioContext({ latencyHint: 'playback' });
         buildGraph();
+        // 2.60.0 : un moteur audio suspendu ou interrompu par le navigateur se voit dans le journal.
+        const ctx = A.ctx;
+        ctx.onstatechange = () => blog('moteur audio : ' + ctx.state, { onglet_cache: document.hidden });
       }
       if (A.ctx.state !== 'running') {
         await Promise.race([A.ctx.resume(), sleep(1500)]);
@@ -196,7 +199,7 @@
   // envoyés au lecteur intégré avant son chargement). L'enchaînement habituel est resserré à la place (mdj-lecture.js).
 
   // -------------------------------------------------- voix, jingles, fond
-  const R = { voiceIn: null, bedGain: null, bedTimer: null, bedNodes: [], jingleGain: null };
+  const R = { voiceIn: null, bedGain: null, bedTimer: null, bedNodes: [], bedToken: 0, jingleGain: null };
 
   // ------------------------------------ son de la voix et distance au micro (2.54)
   // Son (réglage) : naturel (sans traitement), radio (le traitement d'avant, par défaut), fm (grain d'antenne
@@ -248,9 +251,9 @@
   }
   // 2.55.2 : la place de chaque morceau. Elle change dans le silence qui sépare deux morceaux ; une arrivée glisse
   // du loin vers sa place pendant son morceau, un départ glisse vers le loin jusqu'à la fin du sien.
-  function voiceSegs(set, t) {
-    const V = R.v;
-    const nyq = A.ctx.sampleRate / 2 - 200;
+  function voiceSegs(set, t, V) {
+    V = V || R.v;
+    const nyq = V.sr / 2 - 200;
     const place = (k) => (k === 'loin' ? MIC_FAR[set.far] : MIC_PLACES[k] || MIC_PLACES.normal);
     const params = (m) => [[V.prox.gain, m.prox], [V.top.gain, m.top], [V.dry.gain, m.dry], [V.wet.gain, m.wet], [V.farLp.frequency, Math.min(m.farLp, nyq)], [V.level.gain, m.level]];
     for (const sg of set.segs) {
@@ -277,8 +280,8 @@
   }
   // Réponse d'une petite pièce traitée (le studio) : un bruit qui s'éteint en un quart de seconde (2.54.1 : une demi-
   // seconde avant, ça sonnait comme un écho).
-  function roomImpulse(sec) {
-    const c = A.ctx;
+  function roomImpulse(sec, c) {
+    c = c || A.ctx;
     const n = Math.max(1, Math.floor(c.sampleRate * sec));
     const b = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
@@ -288,14 +291,14 @@
     return b;
   }
   // Règle la chaîne de la voix pour une intervention de « dur » secondes, à partir de l'instant t.
-  function voiceApply(set, t, dur) {
-    const V = R.v;
+  function voiceApply(set, t, dur, V) {
+    V = V || R.v;
     const s = set.s;
     const at = (p, v) => { p.cancelScheduledValues(t); p.setValueAtTime(v, t); };
     at(V.hp.frequency, s.hp); at(V.mud.gain, s.mud);
     at(V.warm.frequency, s.warmF); at(V.warm.gain, s.warm);
     at(V.pres.frequency, s.presF); at(V.pres.Q, s.presQ); at(V.pres.gain, s.pres);
-    at(V.air.gain, s.air); at(V.lp.frequency, Math.min(s.lp, A.ctx.sampleRate / 2 - 200));
+    at(V.air.gain, s.air); at(V.lp.frequency, Math.min(s.lp, V.sr / 2 - 200));
     V.shaper.curve = s.drive ? driveCurve(s.drive) : null;
     const k = s.comp || [0, 0, 1, 0.003, 0.25];
     at(V.comp.threshold, k[0]); at(V.comp.knee, k[1]); at(V.comp.ratio, k[2]); at(V.comp.attack, k[3]); at(V.comp.release, k[4]);
@@ -309,7 +312,7 @@
       V.noiseGain.gain.linearRampToValueAtTime(0, t + dur + 0.4);
     }
     const m = set.from;
-    const nyq = A.ctx.sampleRate / 2 - 200;
+    const nyq = V.sr / 2 - 200;
     const places = [[V.prox.gain, m.prox, 'prox'], [V.top.gain, m.top, 'top'], [V.dry.gain, m.dry, 'dry'], [V.wet.gain, m.wet, 'wet'],
       [V.farLp.frequency, Math.min(m.farLp, nyq), 'farLp'], [V.level.gain, m.level, 'level']];
     for (const [p, v] of places) at(p, v);
@@ -322,16 +325,16 @@
     }
   }
 
-  function radioChain() {
-    if (!A.ctx || R.voiceIn) return !!A.ctx;
-    const c = A.ctx;
+  // La chaîne de la voix (distance au micro, puis traitement d'antenne), construite dans un contexte audio : celui de
+  // la page (traitement en direct, secours) ou un contexte hors temps réel (2.60.0, voir renderVoice).
+  function buildVoiceChain(c) {
     const bq = (type, f, q) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q) b.Q.value = q; return b; };
     // 2.54 : la distance au micro d'abord (la pièce entre dans le micro), puis le traitement d'antenne :
     // coupe-bas, médiums, chaleur, présence, brillance, coupe-haut, saturation, compression, gain, limiteur.
-    const V = R.v = {};
+    const V = { sr: c.sampleRate };
     V.prox = bq('lowshelf', 200); V.top = bq('highshelf', 4500); V.farLp = bq('lowpass', 20000, 0.5);
     V.dry = c.createGain(); V.wet = c.createGain(); V.wet.gain.value = 0;
-    V.room = c.createConvolver(); V.room.buffer = roomImpulse(0.25);
+    V.room = c.createConvolver(); V.room.buffer = roomImpulse(0.25, c);
     V.mix = c.createGain();
     V.hp = bq('highpass', 90); V.mud = bq('peaking', 350, 1); V.warm = bq('lowshelf', 180);
     V.pres = bq('peaking', 3200, 0.9); V.air = bq('highshelf', 9500); V.lp = bq('lowpass', 20000, 0.7);
@@ -345,21 +348,38 @@
     // Souffle du transistor : un bruit filtré qui tourne en boucle, muet hors de la voix.
     V.noise = c.createBufferSource(); V.noise.buffer = noiseBuffer(2); V.noise.loop = true;
     V.noiseBand = bq('bandpass', 1800, 0.5); V.noiseGain = c.createGain(); V.noiseGain.gain.value = 0;
-    // Volume général de l'animateur (voix, jingles, fond) : il suit le volume de YouTube Music.
-    R.master = c.createGain(); R.master.gain.value = radioVolume(); R.master.connect(c.destination);
     V.prox.connect(V.top); V.top.connect(V.farLp); V.farLp.connect(V.dry); V.farLp.connect(V.room); V.room.connect(V.wet);
     V.dry.connect(V.mix); V.wet.connect(V.mix);
     let n = V.mix;
     for (const x of [V.hp, V.mud, V.warm, V.pres, V.air, V.lp, V.shaper, V.comp, V.makeup, V.limit, V.level, V.out]) { n.connect(x); n = x; }
-    V.out.connect(R.master);
     V.noise.connect(V.noiseBand); V.noiseBand.connect(V.noiseGain); V.noiseGain.connect(V.out);
-    try { V.noise.start(); } catch (e) { /* ignore */ }
-    R.voiceIn = V.prox;
-    voiceApply(voiceSetting(null), c.currentTime, 0);
+    return V;
+  }
+
+  // Les sorties de l'animateur : volume général, jingles, fond sonore, voix déjà traitée.
+  // 2.60.0 : la chaîne de la voix en direct n'est plus construite d'office (elle tournait en permanence, souffle compris) :
+  // la voix arrive déjà traitée (renderVoice) ; la chaîne en direct ne sert plus que de secours (liveVoiceChain).
+  function radioChain() {
+    if (!A.ctx) return false;
+    if (R.master) return true;
+    const c = A.ctx;
+    // Volume général de l'animateur (voix, jingles, fond) : il suit le volume de YouTube Music.
+    R.master = c.createGain(); R.master.gain.value = radioVolume(); R.master.connect(c.destination);
+    R.voiceOut = c.createGain(); R.voiceOut.connect(R.master);
     R.jingleGain = c.createGain(); R.jingleGain.gain.value = 0.5; R.jingleGain.connect(R.master);
     R.bedGain = c.createGain(); R.bedGain.gain.value = 0; R.bedGain.connect(R.master);
     return true;
   }
+  function liveVoiceChain() {
+    if (R.voiceIn || !radioChain()) return !!R.voiceIn;
+    const V = R.v = buildVoiceChain(A.ctx);
+    V.out.connect(R.master);
+    try { V.noise.start(); } catch (e) { blog('voix : souffle du transistor impossible à démarrer', { erreur: errText(e) }); }
+    R.voiceIn = V.prox;
+    voiceApply(voiceSetting(null), A.ctx.currentTime, 0, V);
+    return true;
+  }
+  const errText = (e) => String((e && e.message) || e);
 
   function radioVolume() {
     const p = player();
@@ -413,9 +433,46 @@
     });
   }
 
+  // 2.60.0 : la voix est traitée à l'avance, hors temps réel (OfflineAudioContext) : distance au micro, son Radio FM,
+  // pièce, compression et souffle sont calculés en une fois, puis la page ne joue plus qu'un son tout prêt. Avant,
+  // toute la chaîne tournait en direct pendant la voix ; le journal du 4 décembre montrait des voix d'interlude qui
+  // prenaient 1,4 à 1,8 s de retard (des trous dans le son), jamais quand la voix passe sur la musique.
+  const VOICE_TAIL = 0.6;
+  async function renderVoice(audio, set) {
+    if (typeof OfflineAudioContext !== 'function') return null;
+    const sr = A.ctx.sampleRate;
+    const off = new OfflineAudioContext(2, Math.ceil((audio.duration + VOICE_TAIL) * sr), sr);
+    const V = buildVoiceChain(off);
+    V.out.connect(off.destination);
+    const src = off.createBufferSource();
+    src.buffer = audio;
+    src.connect(V.prox);
+    voiceApply(set, 0, audio.duration, V);
+    if (set.segs) voiceSegs(set, 0, V);
+    V.noise.start(0);
+    src.start(0);
+    return off.startRendering();
+  }
+
+  // Ce que le navigateur dit de sa sortie son (Chrome récent : AudioContext.playbackStats), pour le journal.
+  function playStats() {
+    let st = null;
+    try { st = A.ctx.playbackStats || A.ctx.playoutStats || null; } catch (e) { st = null; }
+    if (!st) return null;
+    const out = {};
+    for (const k in st) { try { if (typeof st[k] === 'number') out[k] = st[k]; } catch (e) { /* propriété illisible */ } }
+    return out;
+  }
+  function statsDiff(a, b) {
+    if (!a || !b) return null;
+    const d = {};
+    for (const k of Object.keys(b)) if (typeof a[k] === 'number' && b[k] !== a[k] && !/latency/i.test(k)) d[k] = Math.round((b[k] - a[k]) * 1000) / 1000;
+    return Object.keys(d).length ? d : null;
+  }
+
   async function playVoice(buf, opts) {
     if (!buf || !buf.byteLength) return { ok: false, reason: 'empty' };
-    if (A.ctx && A.ctx.state !== 'running') { try { await Promise.race([A.ctx.resume(), sleep(800)]); } catch (e) { /* ignore */ } }
+    if (A.ctx && A.ctx.state !== 'running') { try { await Promise.race([A.ctx.resume(), sleep(800)]); } catch (e) { blog('voix : reprise du moteur audio refusée', { erreur: errText(e) }); } }
     if (!A.ctx || A.ctx.state !== 'running' || !radioChain()) return playVoiceElement(buf);
     syncRadioVolume(true);
     const head = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
@@ -425,27 +482,80 @@
       if (isWav) return { ok: false, reason: 'decode' };
       try { audio = pcmToBuffer(buf, 24000); } catch (e2) { return { ok: false, reason: 'decode' }; }
     }
-    const src = A.ctx.createBufferSource();
-    src.buffer = audio;
-    src.connect(R.voiceIn);
     // 2.54 : le son de la voix (réglage) et la distance au micro de cette intervention.
     const set = voiceSetting(opts);
-    try {
-      voiceApply(set, A.ctx.currentTime, audio.duration);
-      if (set.segs) voiceSegs(set, A.ctx.currentTime);
-    } catch (e) { /* le son par défaut reste */ }
+    const tr = performance.now();
+    let ready = null;
+    try { ready = await renderVoice(audio, set); } catch (e) { blog('voix : traitement à l’avance impossible, traitement en direct', { erreur: errText(e) }); }
+    const prepMs = Math.round(performance.now() - tr);
+    const c = A.ctx;
+    const src = c.createBufferSource();
+    if (ready) {
+      src.buffer = ready;
+      src.connect(R.voiceOut);
+    } else {
+      if (!liveVoiceChain()) return playVoiceElement(buf);
+      src.buffer = audio;
+      src.connect(R.voiceIn);
+      try {
+        voiceApply(set, c.currentTime, audio.duration);
+        if (set.segs) voiceSegs(set, c.currentTime);
+      } catch (e) { blog('voix : réglage du son en direct impossible (son par défaut)', { erreur: errText(e) }); }
+    }
+    const micro = set.segs ? set.segs.map((x) => x.mic).join(' + ') + ' (' + set.far + ')' : set.mic + (set.mic === 'normal' || set.mic === 'pres' ? '' : ' ' + set.far);
     return new Promise((resolve) => {
       let done = false;
       const stops = R.voiceStops || (R.voiceStops = new Set());
-      // Voix coupée avant la fin : le souffle du transistor s'arrête avec elle.
-      const hush = () => { try { const g = R.v.noiseGain.gain; g.cancelScheduledValues(A.ctx.currentTime); g.setTargetAtTime(0, A.ctx.currentTime, 0.05); } catch (e) { /* ignore */ } };
-      const stop = () => { try { src.stop(); } catch (e) { /* ignore */ } hush(); fin(); };
-      const fin = () => { if (!done) { done = true; stops.delete(stop); resolve({ ok: true, duration: audio.duration, son: set.sound,
-        micro: set.segs ? set.segs.map((x) => x.mic).join(' + ') + ' (' + set.far + ')' : set.mic + (set.mic === 'normal' || set.mic === 'pres' ? '' : ' ' + set.far) }); } };
+      // Mesure (2.60.0) : chaque seconde, l'horloge du son est comparée à la montre. Un son qui « décroche » avance
+      // moins vite que la montre : le journal dit où et de combien.
+      const t0 = c.currentTime + 0.03;
+      const w0 = performance.now() + 30;
+      const stats0 = playStats();
+      const drops = [];
+      let lastC = t0;
+      let lastW = w0;
+      const probe = setInterval(() => {
+        const nc = c.currentTime;
+        const nw = performance.now();
+        const lag = (nw - lastW) / 1000 - (nc - lastC);
+        if (nc > t0 && lag > 0.12 && drops.length < 12) drops.push({ a: Math.round((nc - t0) * 10) / 10, ms: Math.round(lag * 1000) });
+        lastC = nc; lastW = nw;
+      }, 1000);
+      // Voix coupée avant la fin : en direct, le souffle du transistor s'arrête avec elle.
+      const hush = () => {
+        if (ready || !R.v) return;
+        try { const g = R.v.noiseGain.gain; g.cancelScheduledValues(c.currentTime); g.setTargetAtTime(0, c.currentTime, 0.05); } catch (e) { /* plus de souffle à couper */ }
+      };
+      const fin = (stopped) => {
+        if (done) return;
+        done = true;
+        clearInterval(probe);
+        stops.delete(stop);
+        const late = Math.round(performance.now() - w0 - audio.duration * 1000);
+        const r = { ok: true, duration: audio.duration, son: set.sound, micro, pret: ready ? prepMs + ' ms' : 'en direct' };
+        if (!stopped && late > 250) {
+          r.retard_ms = late;
+          if (drops.length) r.decrochages = drops;
+          const sd = statsDiff(stats0, playStats());
+          if (sd) r.sortie_son = sd;
+          blog('voix : le son a pris ' + late + ' ms de retard (des trous dans la voix)', { decrochages: drops, sortie_son: sd, etat: c.state, onglet_cache: document.hidden });
+        }
+        resolve(r);
+      };
+      const stop = () => { try { src.stop(); } catch (e) { /* déjà arrêtée */ } hush(); fin(true); };
       stops.add(stop);
-      src.onended = fin;
-      setTimeout(fin, audio.duration * 1000 + 1500);
-      src.start();
+      // La fin de la voix se lit sur l'horloge du son (pas sur la montre) : la traîne de la pièce ne compte pas, et
+      // une voix qui a pris du retard finit vraiment avant que la musique remonte.
+      const mark = c.createConstantSource();
+      mark.offset.value = 0;
+      mark.connect(R.voiceOut);
+      mark.onended = () => { try { mark.disconnect(); } catch (e) { /* déjà débranché */ } fin(false); };
+      src.onended = () => fin(false);
+      // Secours si l'horloge du son s'arrêtait tout à fait.
+      setTimeout(() => fin(false), audio.duration * 1000 + 15000);
+      src.start(t0);
+      mark.start(t0);
+      mark.stop(t0 + audio.duration);
     });
   }
 
@@ -993,41 +1103,107 @@
     return { ok: true };
   }
 
-  // Fond sonore des interludes, dans le style de l'ambiance (opts.kit, opts.energy, opts.minor) :
-  // une boucle de 4 mesures, programmée un peu à l'avance pour rester en rythme.
-  function bedStart(level, opts) {
-    if (!A.ctx || A.ctx.state !== 'running' || !radioChain()) return { ok: false };
-    bedStop(0);
-    const c = A.ctx;
-    const K = kitConf(opts || { kit: 'pop', energy: 2 });
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = K.conf.cut; lp.Q.value = 0.5;
-    // Le fond reste sous la voix : un peu plus bas pour les familles chargées en percussions.
-    const trim = c.createGain(); trim.gain.value = { rock: 0.7, electro: 0.75, funk: 0.8, hiphop: 0.85 }[K.name] || 1;
-    lp.connect(trim); trim.connect(R.bedGain);
-    R.bedNodes = [lp, trim];
+  // Fond sonore des interludes, dans le style de l'ambiance (opts.kit, opts.energy, opts.minor) : une boucle de 4 mesures.
+  // 2.60.0 : la boucle est rendue à l'avance, hors temps réel, puis jouée en boucle (un seul son en direct). Avant,
+  // chaque mesure fabriquait en direct des dizaines de sons (guitares saturées, batterie, basse) pendant toute la voix.
+  // La traîne des dernières notes est repliée sur le début, les attaques anticipées de la première mesure sur la fin :
+  // la boucle se raccorde sans trou ni clic.
+  const BED_TRIM = { rock: 0.7, electro: 0.75, funk: 0.8, hiphop: 0.85 };
+  const BED_CACHE = [];
+  const BED_PREROLL = 0.25;
+  const BED_TAIL = 2.5;
+  async function bedLoop(K) {
+    const key = K.name + '|' + K.energy + '|' + (K.minor ? 'mineur' : 'majeur');
+    const hit = BED_CACHE.find((x) => x.key === key);
+    if (hit) return { buf: hit.buf, cache: true };
+    const real = A.ctx;
+    const sr = real.sampleRate;
     const beat = 60 / K.bpm;
     const bar = beat * 4;
-    let k = 0;
-    let next = c.currentTime + 0.1;
-    const pump = () => {
-      if (!R.bedNodes.length) return;
-      while (next < c.currentTime + 1.5) {
-        try { bedBar(K, next, beat, K.prog[k % K.prog.length], k, lp); } catch (e) { /* ignore */ }
-        next += bar;
-        k++;
+    const n = (K.prog && K.prog.length) || 4;
+    const bars = n % 4 === 0 ? Math.min(8, n) : n % 2 === 0 ? 4 : 4 * n > 8 ? 8 : 4 * n;
+    const L = Math.round(bars * bar * sr);
+    const P = Math.round(BED_PREROLL * sr);
+    const T = Math.round(BED_TAIL * sr);
+    const off = new OfflineAudioContext(2, P + L + T, sr);
+    const lp = off.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = K.conf.cut; lp.Q.value = 0.5;
+    const trim = off.createGain(); trim.gain.value = BED_TRIM[K.name] || 1;
+    lp.connect(trim); trim.connect(off.destination);
+    // Les instruments écrivent dans A.ctx : le temps d'écrire la boucle (sans attente), A.ctx est le contexte hors
+    // temps réel.
+    A.ctx = off;
+    try {
+      for (let k = 0; k < bars; k++) {
+        try { bedBar(K, BED_PREROLL + k * bar, beat, K.prog[k % n], k, lp); } catch (e) { blog('fond sonore : une mesure n’a pas pu être écrite', { kit: K.name, mesure: k, erreur: errText(e) }); }
       }
-    };
-    pump();
-    R.bedTimer = setInterval(pump, 250);
+    } finally { A.ctx = real; }
+    const out = await off.startRendering();
+    const buf = real.createBuffer(2, L, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const from = out.getChannelData(ch);
+      const to = buf.getChannelData(ch);
+      to.set(from.subarray(P, P + L));
+      for (let i = 0; i < T && i < L; i++) to[i] += from[P + L + i];
+      // Ce qu'une mesure joue juste avant son premier temps (attaques anticipées) : pour la première, c'est la fin
+      // de la boucle qui le porte.
+      for (let i = 0; i < P && i < L; i++) to[L - P + i] += from[i];
+    }
+    BED_CACHE.unshift({ key, buf });
+    if (BED_CACHE.length > 3) BED_CACHE.length = 3;
+    return { buf, cache: false, mesures: bars };
+  }
+
+  async function bedStart(level, opts) {
+    if (!A.ctx || A.ctx.state !== 'running' || !radioChain()) return { ok: false };
+    bedStop(0);
+    const token = ++R.bedToken;
+    const c = A.ctx;
+    const K = kitConf(opts || { kit: 'pop', energy: 2 });
+    const t0 = performance.now();
+    let loop = null;
+    if (typeof OfflineAudioContext === 'function') {
+      try { loop = await bedLoop(K); } catch (e) { blog('fond sonore : rendu à l’avance impossible, joué en direct', { kit: K.name, erreur: errText(e) }); }
+    }
+    // Arrêté (ou relancé) pendant le rendu : ce fond-ci ne démarre pas.
+    if (token !== R.bedToken) return { ok: false, reason: 'arrêté pendant la préparation' };
+    if (loop) {
+      const src = c.createBufferSource();
+      src.buffer = loop.buf;
+      src.loop = true;
+      src.connect(R.bedGain);
+      src.start(c.currentTime + 0.02);
+      R.bedNodes = [src];
+    } else {
+      // Secours : comme avant la 2.60.0, les mesures sont écrites en direct, un peu à l'avance.
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = K.conf.cut; lp.Q.value = 0.5;
+      const trim = c.createGain(); trim.gain.value = BED_TRIM[K.name] || 1;
+      lp.connect(trim); trim.connect(R.bedGain);
+      R.bedNodes = [lp, trim];
+      const beat = 60 / K.bpm;
+      const bar = beat * 4;
+      let k = 0;
+      let next = c.currentTime + 0.1;
+      const pump = () => {
+        if (!R.bedNodes.length) return;
+        while (next < c.currentTime + 1.5) {
+          try { bedBar(K, next, beat, K.prog[k % K.prog.length], k, lp); } catch (e) { blog('fond sonore : mesure ratée', { kit: K.name, erreur: errText(e) }); }
+          next += bar;
+          k++;
+        }
+      };
+      pump();
+      R.bedTimer = setInterval(pump, 250);
+    }
     R.bedKit = K.name;
     const g = R.bedGain.gain;
     g.cancelScheduledValues(c.currentTime);
     g.setValueAtTime(g.value, c.currentTime);
     g.linearRampToValueAtTime(Math.max(0, Math.min(1, Number(level) || 0.5)), c.currentTime + 1.2);
-    return { ok: true };
+    return { ok: true, pret: loop ? (loop.cache ? 'déjà prêt' : Math.round(performance.now() - t0) + ' ms') : 'en direct' };
   }
 
   function bedStop(fadeSec) {
+    R.bedToken++;
     if (R.bedTimer) { clearInterval(R.bedTimer); R.bedTimer = null; }
     const nodes = R.bedNodes;
     R.bedNodes = [];
@@ -1038,7 +1214,8 @@
     g.cancelScheduledValues(c.currentTime);
     g.setValueAtTime(g.value, c.currentTime);
     g.linearRampToValueAtTime(0, c.currentTime + f);
-    setTimeout(() => { for (const n of nodes) { try { n.disconnect(); } catch (e) { /* ignore */ } } }, f * 1000 + 3000);
+    for (const n of nodes) { if (n.stop) { try { n.stop(c.currentTime + f + 0.05); } catch (e) { /* déjà arrêté */ } } }
+    setTimeout(() => { for (const n of nodes) { try { n.disconnect(); } catch (e) { /* déjà débranché */ } } }, f * 1000 + 3000);
     return { ok: true };
   }
 
@@ -1854,6 +2031,11 @@
     playSting: (variant) => playSting(variant),
     playSfx: (name) => playSfx(name),
     bedStart: (level, opts) => bedStart(level, opts),
+    // 2.60.0 : la boucle du fond sonore est rendue d'avance pendant le titre qui précède l'interlude.
+    bedWarm: async (opts) => {
+      if (!A.ctx || typeof OfflineAudioContext !== 'function') return { ok: false };
+      try { const r = await bedLoop(kitConf(opts)); return { ok: true, pret: r.cache ? 'déjà prêt' : 'préparé' }; } catch (e) { return { ok: false, reason: errText(e) }; }
+    },
     bedStop: (fade) => bedStop(fade),
     ytPrev: () => { const p = player(); if (p && p.previousVideo) p.previousVideo(); return true; },
     searchPlaylists: (q) => searchPlaylists(q),

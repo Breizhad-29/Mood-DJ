@@ -233,6 +233,8 @@ function engineTick(s) {
     if (k) {
       dlog('annonce', 'préparation' + (late ? " (refaite : l'heure annoncée aurait été fausse)" : stale ? ' (file ou réglage changé)' : ''), { kind: k, role: pf.role || '', pour: nx.title, a_t: t, reste: remaining });
       pf.promise = prepareAnnouncement(s, k, cur, nx, now + remaining * 1000, { voice: 'later' }).catch((e) => { dlog('annonce', 'préparation ratée : ' + e.message); return null; });
+      // 2.60.0 : le fond sonore de l'interlude est rendu d'avance (voir yt-bridge.js, bedLoop).
+      if (k === 'interlude' && settings.radioBed) callSafe('bedWarm', kitOpts());
       pf.promise.then((r) => {
         pf.ready = r;
         dlog('annonce', 'texte prêt en ' + (Date.now() - now) + ' ms', r ? { kind: r.kind, info: r.info } : null);
