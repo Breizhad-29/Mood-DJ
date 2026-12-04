@@ -10,6 +10,8 @@
   const ORIGIN = location.origin;
   // Filtre « Titres » de la recherche YouTube Music.
   const SONGS_PARAMS = 'EgWKAQIIAWoMEA4QChADEAQQCRAF';
+  // 2.63.0 : le même filtre, sur les vidéos (le champ 2 au lieu du champ 1) : pour trouver le clip d'un titre.
+  const VIDEOS_PARAMS = 'EgWKAQIQAWoMEA4QChADEAQQCRAF';
 
   const send = (msg) => window.postMessage(Object.assign({ __mdj: 'bridge' }, msg), ORIGIN);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1341,7 +1343,8 @@
     const context = cfg('INNERTUBE_CONTEXT');
     if (!context) throw new Error('Configuration YouTube Music introuvable (recharge la page).');
     const body = { context, query: String(query || '') };
-    if (songsOnly !== false) body.params = SONGS_PARAMS;
+    if (songsOnly === 'videos') body.params = VIDEOS_PARAMS;
+    else if (songsOnly !== false) body.params = SONGS_PARAMS;
     const res = await fetch(apiUrl('search'), {
       method: 'POST', credentials: 'omit', headers: baseHeaders(), body: JSON.stringify(body)
     });

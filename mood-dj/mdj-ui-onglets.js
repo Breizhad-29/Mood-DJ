@@ -69,6 +69,143 @@ async function completeStyle(cs) {
     render();
   }
 }
+// 2.63.0 : créer un sous-style dans n'importe quel style (de base ou ajouté) : un nom, des précisions, et l'IA trouve
+// de vrais titres de ce sous-style, gardés dans ce navigateur comme ceux des styles ajoutés (customSubs).
+function uniqueSubId(styleId, label) {
+  const st = C.styleById(styleId);
+  const base = 'u-' + (C.slugId(label) || 'sous-style');
+  let id = base;
+  for (let i = 2; st.subs.some((x) => x[0] === id) || customSubs.some((x) => x.style === styleId && x.id === id); i++) id = base + '-' + i;
+  return id;
+}
+const subStyleChoices = () => C.STYLES.filter((s) => s.id !== 'all');
+const subLine = (cs) => { const st = C.STYLES.find((x) => x.id === cs.style); return (st ? (st.custom ? st.label : tr(st.label)) : cs.style) + ' › ' + cs.label; };
+async function generateSub() {
+  const v = stylesView;
+  const name = (v.subName || '').trim();
+  const st = C.STYLES.find((x) => x.id === v.subStyle);
+  if (!st || st.id === 'all') { v.subError = 'Choisis le style.'; render(); return; }
+  if (!name) { v.subError = 'Donne un nom au sous-style.'; render(); return; }
+  if (st.subs.some((x) => String(x[1]).toLowerCase() === name.toLowerCase())) { v.subError = 'Ce sous-style existe déjà dans ce style.'; render(); return; }
+  v.subBusy = true; v.subError = ''; v.subDraft = null; v.subBusyAt = Date.now(); render();
+  const tick = setInterval(() => { if (v.subBusy && stylesView === v) render(); }, 1000);
+  const id = uniqueSubId(st.id, name);
+  try {
+    const r = await claude('newstyle', { name: st.label, subs: st.subs.map((x) => [x[0], x[1]]), subOnly: { id, name }, details: (v.subDetails || '').trim(), count: Number(v.subCount) || 40 });
+    if (!r || !r.tracks || r.tracks.length < 8) throw new Error("L'IA n'a trouvé que " + ((r && r.tracks && r.tracks.length) || 0) + ' titres : précise le sous-style et réessaie.');
+    v.subDraft = { style: st.id, id, name, tracks: r.tracks };
+  } catch (e) {
+    v.subError = e.message;
+  } finally {
+    v.subBusy = false;
+    clearInterval(tick);
+    render();
+  }
+}
+function chooseSub(styleId, subId) {
+  sel.style = styleId;
+  sel.sub = styleId + '/' + subId;
+  stylesView = null;
+  selChanged();
+}
+function acceptSub() {
+  const v = stylesView;
+  const d = v.subDraft;
+  customSubs.push({ id: d.id, style: d.style, label: d.name, details: (v.subDetails || '').trim(),
+    tracks: draftLines(d.style, d.tracks.map((t) => Object.assign({}, t, { sub: d.id }))), at: Date.now() });
+  store({ customSubs });
+  applyStyleSet();
+  dlog('session', 'sous-style ajouté', { style: d.style, id: d.id, nom: d.name, titres: d.tracks.length });
+  v.subDraft = null;
+  v.subName = '';
+  v.subDetails = '';
+  toast(rawText(inLang('Sous-style « ' + d.name + ' » ajouté : ' + d.tracks.length + ' titres.', 'Sub-style “' + d.name + '” added: ' + d.tracks.length + ' tracks.')),
+    { label: 'Le choisir', fn: () => chooseSub(d.style, d.id) }, 9000);
+  render();
+}
+async function completeSub(cs) {
+  stylesView.subBusyId = cs.id + '@' + cs.style; render();
+  try {
+    const st = C.styleById(cs.style);
+    const r = await claude('newstyle', { name: st.label, subs: st.subs.map((x) => [x[0], x[1]]), subOnly: { id: cs.id, name: cs.label }, details: cs.details || '', count: 40,
+      avoid: (cs.tracks || []).map((l) => { const p = l.split('|'); return p[0] + ' – ' + p[1]; }) });
+    const have = new Set((cs.tracks || []).map(trackKeyOfLine));
+    const fresh = (r.tracks || []).filter((t) => !have.has(C.keyOf(t.artist, t.title)));
+    cs.tracks = (cs.tracks || []).concat(draftLines(cs.style, fresh.map((t) => Object.assign({}, t, { sub: cs.id }))));
+    store({ customSubs });
+    applyStyleSet();
+    toast(rawText(inLang('« ' + cs.label + ' » : ' + fresh.length + ' titres de plus (' + cs.tracks.length + ' en tout).', '“' + cs.label + '”: ' + fresh.length + ' more tracks (' + cs.tracks.length + ' in total).')), null, 6000);
+  } catch (e) {
+    toast(rawText(cs.label + inLang(' : ', ': ') + tr(e.message)), null, 8000);
+  } finally {
+    if (stylesView) stylesView.subBusyId = '';
+    render();
+  }
+}
+function deleteSub(cs) {
+  // Choisi dans l'ambiance : retiré d'abord (le style reste, en entier ou avec ses autres sous-styles).
+  if (C.subsOf(sel, cs.style).includes(cs.id)) sel.sub = C.toggleSub(sel, cs.style, cs.id);
+  customSubs = customSubs.filter((x) => x !== cs);
+  store({ customSubs });
+  applyStyleSet();
+  sel.sub = C.cleanSubs(sel);
+  saveSel();
+  dlog('session', 'sous-style supprimé', { style: cs.style, id: cs.id, nom: cs.label });
+  toast(rawText(inLang('Sous-style « ' + cs.label + ' » supprimé.', 'Sub-style “' + cs.label + '” deleted.')), null, 4000);
+}
+function subStyleCard(v) {
+  const choices = subStyleChoices();
+  if (!v.subStyle || !choices.some((s) => s.id === v.subStyle)) v.subStyle = (C.styleList(sel.style)[0]) || (choices[0] || {}).id || '';
+  const st = C.STYLES.find((x) => x.id === v.subStyle);
+  return h('div', { class: 'card' },
+    h('h2', { class: 'label white' }, 'Ajouter un sous-style'),
+    h('div', { class: 'muted tiphint' }, "Dans un style de base ou ajouté : donne un nom (et, si tu veux, des précisions), l'IA trouve de vrais titres de ce sous-style. Il rejoint les sous-styles du style ; ses titres restent dans ce navigateur."),
+    h('label', { class: 'label', for: 'mdj-substyle-st' }, 'Dans le style'),
+    h('select', { class: 'select', id: 'mdj-substyle-st', disabled: v.subBusy, onchange: (e) => { v.subStyle = e.target.value; v.subDraft = null; render(); } },
+      choices.map((s) => h('option', { value: s.id, selected: s.id === v.subStyle }, styleShown(s)))),
+    st && st.subs.length ? h('div', { class: 'muted' }, rawText(tr('Déjà : ') + st.subs.map((x) => subName(st, x[1])).join(', ') + '.')) : null,
+    h('label', { class: 'label', for: 'mdj-substyle' }, 'Nom du sous-style'),
+    h('input', { class: 'input', id: 'mdj-substyle', type: 'text', maxlength: '30', value: v.subName || '', placeholder: 'ex. Rock breton, Stoner, Chanson réaliste…', disabled: v.subBusy, oninput: (e) => { v.subName = e.target.value; } }),
+    h('label', { class: 'label', for: 'mdj-substyle-d' }, 'Précisions (facultatif)'),
+    h('input', { class: 'input', id: 'mdj-substyle-d', type: 'text', maxlength: '200', value: v.subDetails || '', placeholder: 'ex. des groupes bretons, des années 70 à aujourd’hui', disabled: v.subBusy, oninput: (e) => { v.subDetails = e.target.value; } }),
+    h('div', { class: 'label' }, 'Nombre de titres'),
+    seg([['40', '40'], ['60', '60']], String(v.subCount || 40), (id) => { v.subCount = Number(id); render(); }, 'Nombre de titres'),
+    !hasKey ? h('div', { class: 'muted' }, 'Il faut une clé Claude ou Gemini (Réglages › Clés API).') : null,
+    h('div', { class: 'btns' }, h('button', { class: 'btn primary small', type: 'button', disabled: v.subBusy || !hasKey, onclick: generateSub },
+      v.subBusy ? "L'IA cherche… " + Math.round((Date.now() - (v.subBusyAt || Date.now())) / 1000) + ' s' : "Créer avec l'IA")),
+    v.subBusy ? h('div', { class: 'muted' }, 'Ça peut prendre une minute : l’IA cherche de vrais titres de ce sous-style.') : null,
+    v.subError ? h('div', { class: 'muted', role: 'alert' }, v.subError) : null,
+    v.subDraft ? h('div', { class: 'card pendingamb' },
+      // Le nom du sous-style, les artistes et les titres : des données, posées telles quelles.
+      h('div', { class: 'label white' }, rawText(subLine({ style: v.subDraft.style, label: v.subDraft.name }) + inLang(' : ', ': ') + tracksText(v.subDraft.tracks.length))),
+      h('div', { class: 'muted' }, rawText(tr('Par exemple : ') + v.subDraft.tracks.slice(0, 5).map((t) => t.artist + ' – ' + t.title).join(' · ') + '…')),
+      h('div', { class: 'btns' },
+        h('button', { class: 'btn primary small', type: 'button', onclick: acceptSub }, 'Ajouter ce sous-style'),
+        h('button', { class: 'btn small', type: 'button', onclick: generateSub }, 'Recommencer'),
+        h('button', { class: 'btn small', type: 'button', onclick: () => { v.subDraft = null; render(); } }, 'Annuler'))) : null,
+    h('div', { class: 'label white' }, 'Mes sous-styles ajoutés'),
+    customSubs.length ? null : h('div', { class: 'muted' }, 'Aucun pour le moment.'),
+    customSubs.map((cs) => {
+      const live = C.STYLES.some((x) => x.id === cs.style);
+      const busy = v.subBusyId === cs.id + '@' + cs.style;
+      const delKey = cs.id + '@' + cs.style;
+      return h('div', { class: 'section', style: { gap: '4px' } },
+        h('div', { class: 'row' }, h('span', { class: 'label white' }, rawText(subLine(cs))), pill(tracksText((cs.tracks || []).length))),
+        live ? null : h('div', { class: 'muted' }, 'Son style est retiré : remets-le pour entendre ce sous-style.'),
+        h('div', { class: 'btns' },
+          h('button', { class: 'btn small', type: 'button', disabled: !hasKey || !!v.subBusyId || !live, onclick: () => completeSub(cs) }, busy ? 'Recherche…' : '+ 40 titres'),
+          h('button', { class: 'btn small', type: 'button', disabled: !live, onclick: () => chooseSub(cs.style, cs.id) }, 'Le choisir'),
+          h('button', {
+            class: 'btn small', type: 'button',
+            onclick: () => {
+              if (v.confirmSubDel !== delKey) { v.confirmSubDel = delKey; render(); return; }
+              v.confirmSubDel = '';
+              deleteSub(cs);
+              render();
+            }
+          }, v.confirmSubDel === delKey ? 'Confirmer la suppression' : 'Supprimer')));
+    }));
+}
 function toggleBuiltinStyle(id, on) {
   const hidden = new Set(settings.hiddenStyles || []);
   if (on) hidden.delete(id); else hidden.add(id);
@@ -125,7 +262,8 @@ function tabStyles() {
           onclick: () => {
             if (v.confirmDel !== cs.id) { v.confirmDel = cs.id; render(); return; }
             customStyles = customStyles.filter((x) => x.id !== cs.id);
-            store({ customStyles });
+            customSubs = customSubs.filter((x) => x.style !== cs.id);
+            store({ customStyles, customSubs });
             applyStyleSet();
             sel.sub = C.cleanSubs(sel); saveSel();
             v.confirmDel = '';
@@ -146,7 +284,8 @@ function tabStyles() {
       if (row._desc) row._desc.classList.remove('tiphint');
       return row;
     }));
-  append(body, isFull() ? cols(addCard, [mine, base]) : [addCard, mine, base]);
+  const subCard = subStyleCard(v);
+  append(body, isFull() ? cols([addCard, subCard], [mine, base]) : [addCard, subCard, mine, base]);
   const foot = h('div', { class: 'foot' },
     h('div', { class: 'btns' }, h('button', { class: 'btn', type: 'button', onclick: () => { stylesView = null; render(); } }, "Retour à l'ambiance")));
   return [body, foot];
@@ -171,6 +310,21 @@ function mixCard() {
         class: 'btn small', type: 'button', onclick: ctl.mix,
         title: 'Mix de ce titre : une sélection dans le même esprit (artistes proches, même style et même énergie)'
       }, 'Mix de ce titre')));
+}
+
+// Les clips pendant une émission : tout de suite, sans « Mettre à jour l'ambiance » (la musique ne change pas de
+// style) ; la suite non verrouillée est refaite avec le nouveau choix, comme « Regénérer la suite ».
+function applyClipsNow() {
+  const s = session;
+  if (!s || !(s.status === 'playing' || s.status === 'suspended') || clipMode(s.sel) === clipMode(sel)) return;
+  s.sel.clips = clipMode(sel);
+  const n = lockedCount(s);
+  const cut = s.queue.splice(n);
+  for (const t of cut) s.usedKeys.delete(t.key);
+  autoDrop(s, cut);
+  ensureQueue();
+  dlog('session', 'clips vidéo changés pendant l’émission', { choix: s.sel.clips, titres_refaits: cut.length });
+  toast('Clips vidéo : dès les prochains titres (la suite non verrouillée est refaite).', null, 5000);
 }
 
 function tabAmbiance() {
@@ -240,6 +394,15 @@ function tabAmbiance() {
     sel.source === 'similar' ? h('div', { class: 'muted tiphint' }, settings.similarDepth === 'loin'
       ? 'Plus loin : les similaires des similaires, pour sortir des sentiers battus.'
       : 'Artistes proches : les similaires directs des artistes de départ.') : null));
+  // 2.63.0 : clips vidéo, pour toutes les sources (radio automatique comprise).
+  const clipNow = clipMode(sel);
+  const clipSec = h('div', { class: 'section' },
+    h('h2', { class: 'label' }, 'Clips vidéo'),
+    seg(CLIP_MODES, clipNow, (id) => { sel.clips = id; saveSel(); applyClipsNow(); render(); }, 'Clips vidéo'),
+    h('div', { class: 'muted tiphint' }, clipNow === 'only'
+      ? 'Seulement des titres qui ont un clip officiel, lancés en version vidéo. La sélection est plus courte : beaucoup de titres anciens ou rares n’ont pas de clip. Repère « clip » dans À suivre.'
+      : clipNow === 'prefer' ? 'Quand un titre a un clip officiel, Mood DJ lance le clip (version vidéo) ; sinon la version titre. Repère « clip » dans À suivre.'
+        : 'Mood DJ lance la version titre (le son de l’album). Le bouton Titre / Vidéo de YouTube Music permet toujours de passer au clip.'));
   const live = showLive();
   const input = h('input', {
     class: 'input', id: 'mdj-prompt', type: 'text', placeholder: 'ex. rock pour rouler la nuit sous la pluie', value: sel.prompt,
@@ -281,6 +444,7 @@ function tabAmbiance() {
     styles.length > 1 ? h('div', { class: 'muted tiphint' }, styles.length + ' styles mélangés. Touche un style pour le retirer, « Tous les styles » pour tout effacer.') : null,
     h('div', { class: 'btns' },
       h('button', { class: 'btn small', type: 'button', onclick: () => { stylesView = { add: true }; render(); } }, '+ Ajouter un style'),
+      h('button', { class: 'btn small', type: 'button', onclick: () => { stylesView = { add: false, subStyle: styles.length === 1 ? styles[0] : '' }; render(); } }, '+ Ajouter un sous-style'),
       h('button', { class: 'btn small', type: 'button', onclick: () => { stylesView = { add: false }; render(); } }, 'Gérer les styles'))]);
   const subSec = styles.filter((id) => C.styleById(id).subs.length).map((id) => {
     const st = C.styleById(id);
@@ -376,12 +540,12 @@ function tabAmbiance() {
     // reste le moment.
     const autoPicker = auto ? h('div', { class: 'picker' }, pcol(formatSec), pcol(subFmtSec), pcol(momentSec)) : null;
     append(body, h('div', { class: 'ambgrid' },
-      h('div', { class: 'col aleft' }, colTitle('Point de départ'), mixCard(), autoCard, auto ? null : promptSec, card(ambianceSection()), auto ? null : srcSec, card(showSec)),
+      h('div', { class: 'col aleft' }, colTitle('Point de départ'), mixCard(), autoCard, auto ? null : promptSec, card(ambianceSection()), auto ? null : srcSec, card(clipSec), card(showSec)),
       h('div', { class: 'col amid' }, colTitle(auto ? 'Compose ta radio' : 'Compose ton ambiance'), auto ? autoPicker : picker),
       h('div', { class: 'col aright' }, colTitle('Énergie et durée'), energySec, curve, cycleSec, modeSec, timing)));
   } else {
-    append(body, auto ? [mixCard(), autoCard, formatSec, subFmtSec, ambianceSection(), momentSec, energySec, curve, cycleSec, modeSec, timing, showSec]
-      : [mixCard(), autoCard, promptSec, ambianceSection(), srcSec, divider, styleSec, subSec, momentSec, energySec, curve, cycleSec, moodSec, eraSec, modeSec, timing, showSec]);
+    append(body, auto ? [mixCard(), autoCard, formatSec, subFmtSec, ambianceSection(), momentSec, energySec, curve, cycleSec, modeSec, timing, clipSec, showSec]
+      : [mixCard(), autoCard, promptSec, ambianceSection(), srcSec, clipSec, divider, styleSec, subSec, momentSec, energySec, curve, cycleSec, moodSec, eraSec, modeSec, timing, showSec]);
   }
 
   const foot = h('div', { class: 'foot' });
@@ -519,7 +683,8 @@ function tabEnCours() {
       pill(C.momentById(s.sel.moment).label),
       pill(inLang('Énergie ', 'Energy ') + s.sel.energy),
       s.sel.mood ? pill(moodLabel(s.sel.mood)) : null,
-      pill(s.mode === 'fixe' ? 'Sélection fixe · ' + C.fmtDuration(s.targetSec / 60) : 'En continu'))));
+      pill(s.mode === 'fixe' ? 'Sélection fixe · ' + C.fmtDuration(s.targetSec / 60) : 'En continu'),
+      clipMode(s.sel) === 'any' ? null : pill(clipMode(s.sel) === 'only' ? 'Clips uniquement' : 'Clips de préférence'))));
   // 2.61.0 : plus de carte « En lecture » (pochette, titre, Passer, Pause, Arrêter). Le lecteur du bas fait déjà tout
   // cela : la barre de YouTube Music (avec « Terminer l'émission » ajouté après ⏭), ou en pleine page le mini-lecteur de
   // Mood DJ. Restent ici la ligne d'infos (fondu, minuterie, fin prévue, publicité), masquée quand elle est vide, la carte
@@ -614,7 +779,8 @@ function tabEnCours() {
           s.mix && t.simFrom ? h('span', { class: 'qlock', title: rawText(tr('Découverte : artiste proche de ') + t.simFrom) }, ' · découverte') : null,
           t.dedic && !t.dedic.done ? h('span', { class: 'qlock', title: t.dedic.to ? rawText(inLang('Pour ', 'For ') + t.dedic.to) : '' }, t.request ? ' · demande' : ' · dédicace') : null,
           // La raison du choix est écrite par l'IA : au survol, telle quelle.
-          t.pick ? h('span', { class: 'qlock', title: rawText(t.pick.why) }, rawText(tr(' · choix de ') + t.pick.name)) : null)),
+          t.pick ? h('span', { class: 'qlock', title: rawText(t.pick.why) }, rawText(tr(' · choix de ') + t.pick.name)) : null,
+          t.clip ? h('span', { class: 'qlock', title: 'Clip officiel : il passe en version vidéo' }, ' · clip') : null)),
       energyBars(t.energy),
       s.status === 'ended' ? null : h('button', {
         class: 'x', type: 'button', 'aria-label': rawText(inLang('Retirer ', 'Remove ') + t.title),

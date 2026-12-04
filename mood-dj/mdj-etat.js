@@ -12,12 +12,14 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.62.0';
+const VERSION = '2.63.0';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
 const CAT_BY_KEY = new Map(CATALOG.map((t) => [t.key, t]));
 let customStyles = [];
+// 2.63.0 : sous-styles créés par l'auditeur (avec l'IA), dans n'importe quel style : { id, style, label, details, tracks, at }.
+let customSubs = [];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -63,6 +65,8 @@ const DEFAULT_SETTINGS = {
 const DEFAULT_SEL = {
   style: 'rock', sub: 'all', moment: 'route', energy: 3, mood: null, era: 'all', prompt: '',
   mode: 'continu', duration: '90', until: '18:30', source: 'all', cycle: 'auto', likesMix: 'off', curve: null, seed: null,
+  // 2.63.0 : clips vidéo (« any » peu importe, « prefer » de préférence, « only » uniquement).
+  clips: 'any',
   // Radio automatique (2.48) : source « auto », avec son format et la liberté laissée aux animateurs.
   // 2.49 : subformat, le sous-format du format (null : celui d'office).
   format: 'generaliste', subformat: null, liberty: 50,
@@ -206,7 +210,7 @@ function markProblem() {
 // Exporter : un fichier avec les réglages, les J'aime classés, les découvertes et les mémoires des
 // animateurs (jamais les clés API ni le journal). Importer : le même fichier, par exemple sur un autre
 // ordinateur.
-const BACKUP_KEYS = ['settings', 'sel', 'savedAmbiances', 'showHistory', 'learn', 'resolveCache', 'likes', 'trackMeta', 'learnedCat', 'artistCache', 'wikiCache', 'toldCache', 'airJournal', 'dataVersion', 'customStyles', 'hostMemory', 'hostTeams', 'showFormulas', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'themeStore'];
+const BACKUP_KEYS = ['settings', 'sel', 'savedAmbiances', 'showHistory', 'learn', 'resolveCache', 'likes', 'trackMeta', 'learnedCat', 'artistCache', 'wikiCache', 'toldCache', 'airJournal', 'dataVersion', 'customStyles', 'customSubs', 'hostMemory', 'hostTeams', 'showFormulas', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'themeStore'];
 async function exportData() {
   try {
     const all = await chrome.storage.local.get(BACKUP_KEYS);
@@ -262,7 +266,7 @@ function backupCard() {
 }
 
 async function loadAll() {
-  const d = await chrome.storage.local.get(['lastfmPause', 'settings', 'sel', 'learn', 'resolveCache', 'apiKey', 'likes', 'trackMeta', 'elevenKey', 'geminiKey', 'geminiKey2', 'debugLog', 'learnedCat', 'artistCache', 'wikiCache', 'dataVersion', 'toldCache', 'airJournal', 'savedAmbiances', 'lastfmKey', 'discogsToken', 'setlistfmKey', 'ticketmasterKey', 'hostTeams', 'showFormulas', 'showHistory', 'customStyles', 'hostMemory', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'aiUsage', 'themeStore']);
+  const d = await chrome.storage.local.get(['lastfmPause', 'settings', 'sel', 'learn', 'resolveCache', 'apiKey', 'likes', 'trackMeta', 'elevenKey', 'geminiKey', 'geminiKey2', 'debugLog', 'learnedCat', 'artistCache', 'wikiCache', 'dataVersion', 'toldCache', 'airJournal', 'savedAmbiances', 'lastfmKey', 'discogsToken', 'setlistfmKey', 'ticketmasterKey', 'hostTeams', 'showFormulas', 'showHistory', 'customStyles', 'customSubs', 'hostMemory', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'aiUsage', 'themeStore']);
   showHistory = Array.isArray(d.showHistory) ? d.showHistory.filter((x) => x && x.id && Array.isArray(x.tracks)) : [];
   hasSetlist = !!d.setlistfmKey;
   // 2.43 : Ticketmaster est retiré. Sa clé ne sert plus à rien : elle est effacée de ce navigateur.
@@ -350,17 +354,18 @@ async function loadAll() {
   }
   indexLikes();
   customStyles = Array.isArray(d.customStyles) ? d.customStyles.filter((x) => x && x.id && x.label) : [];
+  customSubs = Array.isArray(d.customSubs) ? d.customSubs.filter((x) => x && x.id && x.style && x.label) : [];
   applyStyleSet();
 }
 let dataMigration = null;
 
 // Liste des styles (retirés, ajoutés) et catalogue qui va avec.
 function applyStyleSet() {
-  C.setStyleSet(settings.hiddenStyles || [], customStyles);
+  C.setStyleSet(settings.hiddenStyles || [], customStyles, customSubs);
   const ok = new Set(C.STYLES.map((s) => s.id));
   CATALOG.length = 0;
   for (const t of BASE_CATALOG) if (ok.has(t.style)) CATALOG.push(t);
-  const extra = C.parseCatalog(customStyles.map((cs) => (cs.tracks || []).join('\n')).join('\n'));
+  const extra = C.parseCatalog(customStyles.concat(customSubs).map((cs) => (cs.tracks || []).join('\n')).join('\n'));
   for (const t of extra) if (ok.has(t.style)) CATALOG.push(t);
   CAT_BY_KEY.clear();
   for (const t of CATALOG) if (!CAT_BY_KEY.has(t.key)) CAT_BY_KEY.set(t.key, t);

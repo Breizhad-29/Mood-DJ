@@ -385,7 +385,7 @@ function changeAmbianceNow() {
 // Pendant une émission, les réglages de l'onglet Ambiance restent en attente : rien ne bouge tant
 // que tu n'as pas cliqué sur « Mettre à jour l'ambiance » (ou « Annuler les modifications »). Une fois
 // appliquée, la nouvelle ambiance peut encore être annulée tant qu'elle n'a pas commencé.
-const AMB_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'prompt', 'format', 'subformat', 'liberty', 'consigne'];
+const AMB_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'prompt', 'format', 'subformat', 'liberty', 'consigne', 'clips'];
 // Le format d'une radio automatique (et son sous-format, 2.49) compte comme la musique ; la liberté des animateurs
 // s'applique tout de suite.
 const MUSIC_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'source', 'cycle', 'subformat', 'format'];

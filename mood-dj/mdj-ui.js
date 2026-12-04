@@ -114,9 +114,11 @@ const momentName = (id) => tr(C.momentById(id).label);
 // libellés du dictionnaire. styleName() et subName() : le nom dans la langue de l'interface, à insérer dans un texte.
 // styleShown() et subShown() : le même nom, à passer à h() (qui traduit lui-même un style de base).
 const styleName = (st) => (st.custom ? st.label : tr(st.label));
-const subName = (st, label) => (st.custom ? label : tr(label));
+// 2.63.0 : un sous-style créé par l'auditeur (marqué « user ») garde son nom tel quel, comme un style ajouté.
+const userSub = (st, label) => st.subs.some((x) => x[2] === 'user' && x[1] === label);
+const subName = (st, label) => (st.custom || userSub(st, label) ? label : tr(label));
 const styleShown = (st) => (st.custom ? rawText(st.label) : st.label);
-const subShown = (st, label) => (st.custom ? rawText(label) : label);
+const subShown = (st, label) => (st.custom || userSub(st, label) ? rawText(label) : label);
 // « Rock, jazz et électro », « Rock soft et hard » / « Rock, Jazz and Electro », « Rock (Soft, Hard) ».
 function styleTextUi(s) {
   if (!uiIsEnglish()) return styleText(s);

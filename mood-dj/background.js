@@ -617,7 +617,19 @@ async function newStyle(p) {
   if (!name) throw new Error('Donne un nom au style.');
   const count = Math.max(20, Math.min(120, Number(p.count) || 100));
   const complete = Array.isArray(p.subs) && p.subs.length > 0;
-  const lines = [
+  // 2.63.0 : un sous-style à créer dans un style existant (de base ou ajouté) : tous les morceaux vont dans ce sous-style.
+  const only = p.subOnly && typeof p.subOnly === 'object' && slug(p.subOnly.id) ? { id: slug(p.subOnly.id), name: cleanField(p.subOnly.name, 40) } : null;
+  const lines = (only ? [
+    'Style : « ' + name + ' »' + (complete ? ' (ses sous-styles actuels : ' + p.subs.map((s) => cleanField(s[1], 30)).join(', ') + ')' : '') + '.',
+    'Sous-style demandé : « ' + only.name + ' »' + (p.details ? '. Précisions : ' + cleanField(p.details, 300) : '') + '.',
+    'Dans l\'outil, mets un seul sous-style, identifiant « ' + only.id + ' », nom « ' + only.name + ' », et range tous les morceaux dedans.',
+    'Donne ' + count + ' morceaux RÉELS et connus de ce sous-style précisément (pas du reste du style), faciles à trouver sur YouTube Music, avec le titre exact tel qu\'il est publié. ' +
+      "Varie les artistes (au plus 3 morceaux par artiste), les époques et l'énergie (de 1 très calme à 5 à fond). " +
+      "Année de sortie réelle ; humeurs en lettres. N'invente jamais un morceau ni un artiste : si tu manques de titres sûrs, donnes-en moins.",
+    Array.isArray(p.avoid) && p.avoid.length ? 'Déjà dans la liste (ne les redonne pas) : ' + p.avoid.slice(0, 400).map((x) => cleanField(x, 90)).join(' ; ') + '.' : '',
+    'Choisis aussi la famille sonore la plus proche pour les jingles, et une requête de recherche de nouveautés.',
+    'Utilise l\'outil creer_style pour répondre.'
+  ] : [
     'Style demandé : « ' + name + ' »' + (p.details ? '. Précisions : ' + cleanField(p.details, 300) : '') + '.',
     complete
       ? 'Ce style existe déjà avec ces sous-styles (garde ces identifiants, tu peux en ajouter un ou deux si ça manque vraiment) : ' + p.subs.map((s) => s[0] + ' (' + s[1] + ')').join(', ') + '.'
@@ -628,7 +640,7 @@ async function newStyle(p) {
     complete && Array.isArray(p.avoid) && p.avoid.length ? 'Déjà dans la liste (ne les redonne pas) : ' + p.avoid.slice(0, 400).map((x) => cleanField(x, 90)).join(' ; ') + '.' : '',
     'Choisis aussi la famille sonore la plus proche pour les jingles, et une requête de recherche de nouveautés.',
     'Utilise l\'outil creer_style pour répondre.'
-  ].filter(Boolean);
+  ]).filter(Boolean);
   const data = await callText({
     max_tokens: 16000,
     system: "Tu es programmateur musical pour une radio personnelle diffusée sur YouTube Music. Tu connais très bien les répertoires du monde entier et tu ne cites que des morceaux qui existent vraiment.",
@@ -659,7 +671,7 @@ async function newStyle(p) {
     seen.add(key);
     const sub = slug(t.sous_style);
     tracks.push({
-      artist, title, sub: subIds.has(sub) ? sub : '',
+      artist, title, sub: only ? only.id : subIds.has(sub) ? sub : '',
       energy: Math.max(1, Math.min(5, Math.round(Number(t.energie) || 3))),
       year: Number(t.annee) > 1900 && Number(t.annee) <= new Date().getFullYear() ? Math.round(Number(t.annee)) : 0,
       flags: String(t.humeurs || '').replace(/[^jrmnid]/g, '').slice(0, 4)

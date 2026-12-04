@@ -367,7 +367,7 @@ function ensureQueue() {
         }
         if (!cand) break;
         s.usedKeys.add(cand.key);
-        let res = cand.videoId ? { videoId: cand.videoId, duration: cand.duration || 0, type: cand.type || '' } : await resolveTrack(cand);
+        let res = await resolveFor(s, cand);
         if (session !== s) return;
         // Radio automatique : le titre a quitté la réserve pendant sa recherche (une envie de virage, une nouvelle
         // ambiance) : il ne passe pas.

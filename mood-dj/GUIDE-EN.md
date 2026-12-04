@@ -4,7 +4,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.62.0.
+Up to date with version 2.63.0.
 
 ---
 
@@ -83,6 +83,16 @@ The panel has five tabs: **Vibe**, **Now playing**, **Hosts**, **Show** and **Se
 - **Similar**: starts from artists that fit the vibe (first from your Likes), explores their "You might also like" on YouTube Music and picks their most-played tracks (no live versions or remixes). **Close artists** or **Further out** (similar artists of similar artists). A discovered artist plays at most twice an hour.
 - My Likes and Discovery need you to be signed in to YouTube Music.
 
+### Music videos (2.63)
+
+Vibe › **Music videos**, for every source (the Automatic radio too):
+
+- **Don't mind** (default): Mood DJ plays the song version (the album sound). YouTube Music's Song / Video switch still lets you switch to the video.
+- **Preferably**: when a track has an official music video, Mood DJ plays the video; otherwise the song version.
+- **Only**: only tracks that have an official music video, played as videos. The selection is shorter: many old or rare tracks have no video, and they are skipped.
+- Videos are looked up among YouTube Music's videos (official music videos and videos from the artist's official channel; fan uploads and covers are left out), and remembered for a week. Tracks found as videos are marked "video" in Up next, and the Now playing tab shows "Music videos preferred" or "Music videos only".
+- During a show, the change applies at once: the unlocked part of Up next is rebuilt (like **Regenerate the rest**), no **Update vibe** needed.
+
 ### Describe your vibe in words
 
 Type something like "rock for driving at night in the rain" in **Describe your vibe**. The AI builds the selection. This needs a Claude or Gemini key. Since 2.55, a filled-in description also takes over from **My Likes** and **Similar**: the show follows what you wrote, a message says so at launch, and a small cross in the field clears it in one click (handy when an old description was left there). Only the Automatic radio ignores it: it has its own field, **Instructions for the radio** (2.56). During a show, **Enter** or the ✨ button in either field applies the change like **Update vibe** (2.56.1): the current track plays to the end and nothing is cut. Before, they started a new show. With no show on, they start one as before. Without an AI key, the description isn't used at all, not even by the hosts.
@@ -125,6 +135,7 @@ Vibe › Style › **Manage styles**:
 - Built-in styles can be removed (they disappear from the choices and their tracks never play, even with All styles) or put back.
 - **+ Add a style**: give a name (and details if you like). The AI suggests 3 to 6 sub-styles, the closest sound branding and 60 to 120 real tracks (at most 4 per artist). You see a preview, then **Add this style**, **Start over** or **Undo**.
 - An added style works like the others, can be extended (+60 tracks, no duplicates) or deleted. Tracks the AI may have invented simply aren't found on YouTube Music and are skipped.
+- **+ Add a sub-style** (2.63, also under the Style chips): pick a style, built-in or added, give the sub-style a name (and details if you like) and 40 or 60 tracks. The AI finds real tracks of that sub-style precisely; you see a preview, then **Add this sub-style**. It joins the style's sub-styles in the Vibe tab, keeps its name as you wrote it (in English too), and its tracks stay in this browser (saved in the backup). **My added sub-styles**: **+ 40 tracks** (no duplicates), **Select it**, **Delete** (it is also removed from the vibe if it was picked). Deleting an added style deletes its sub-styles; a removed built-in style keeps them, unheard until you put it back.
 
 ### Mix from this track
 

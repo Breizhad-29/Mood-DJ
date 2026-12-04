@@ -132,7 +132,10 @@ var MDJ_CORE = (function () {
   function slugId(label) {
     return String(label || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24);
   }
-  function setStyleSet(hidden, custom) {
+  // 2.63.0 : userSubs, les sous-styles créés par l'auditeur ({ id, style, label }) : ajoutés à la fin des sous-styles de
+  // leur style (de base ou ajouté), marqués « user » (leur nom ne se traduit pas). Les styles de base ne sont pas
+  // modifiés : le style reçoit une copie avec ses sous-styles en plus.
+  function setStyleSet(hidden, custom, userSubs) {
     const off = new Set((hidden || []).filter((id) => id !== 'all'));
     const list = BUILTIN_STYLES.filter((s) => !off.has(s.id));
     for (const c of custom || []) {
@@ -140,6 +143,11 @@ var MDJ_CORE = (function () {
       const subs = (Array.isArray(c.subs) ? c.subs : []).filter((x) => Array.isArray(x) && x[0] && x[1]).slice(0, 8);
       list.push({ id: c.id, label: String(c.label).slice(0, 40), subs, live: c.live || c.label, custom: true });
       KIT_OF_STYLE[c.id] = KIT_IDS.includes(c.kit) ? c.kit : 'pop';
+    }
+    for (let i = 0; i < list.length; i++) {
+      const st = list[i];
+      const mine = (userSubs || []).filter((u) => u && u.style === st.id && u.id && u.label && !st.subs.some((x) => x[0] === u.id));
+      if (mine.length) list[i] = Object.assign({}, st, { subs: st.subs.concat(mine.slice(0, 12).map((u) => [u.id, String(u.label).slice(0, 30), 'user'])) });
     }
     STYLES.length = 0;
     for (const s of list) STYLES.push(s);

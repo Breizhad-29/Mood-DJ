@@ -124,7 +124,7 @@ const GUIDE = [
         gMark(3, section('Moment', chips([['reveil', 'Réveil'], ['route', 'Route'], ['apero', 'Apéro'], ['fete', 'Fête']], 'route', gNoop))),
         gMark(4, section(['Époque ', h('span', { class: 'light' }, '(facultatif)')], chips([['all', 'Toutes'], ['70', 'Années 70'], ['80', 'Années 80'], ['90', 'Années 90']], '80', gNoop)))),
       items: [
-        ['Style : allumes-en un ou plusieurs. « + Ajouter un style » en crée un nouveau, que l’IA décrit.', 'Style: switch on one or several. “+ Add a style” creates a new one, described by the AI.'],
+        ['Style : allumes-en un ou plusieurs. « + Ajouter un style » en crée un nouveau, que l’IA décrit ; « + Ajouter un sous-style » en ajoute un dans un style existant (l’IA trouve ses titres).', 'Style: switch on one or several. “+ Add a style” creates a new one, described by the AI; “+ Add a sub-style” adds one inside an existing style (the AI finds its tracks).'],
         ['Sous-style : affine le style (Hard, Indé, Punk…). Sans sous-style choisi, le style est pris en entier.', 'Sub-style: narrows the style (Hard, Indie, Punk…). With none chosen, the whole style is used.'],
         ['Moment : il règle l’énergie de départ et la courbe d’énergie (Route : avec des relances ; Coucher : de plus en plus doux).', 'Moment: sets the starting energy and the energy curve (Drive: with boosts; Bedtime: softer and softer).'],
         ['Humeur et époque, facultatives. Plusieurs décennies peuvent être allumées à la fois.', 'Mood and era are optional. Several decades can be switched on at once.']],

@@ -1,5 +1,50 @@
-MOOD DJ POUR YOUTUBE MUSIC — version 2.62.0
+MOOD DJ POUR YOUTUBE MUSIC — version 2.63.0
 ============================================
+
+2.63.0 : LES CLIPS VIDÉO, ET TES PROPRES SOUS-STYLES
+Demandé par Luc (4 décembre, 22 h) : les trois choix pour les clips, et la
+création de sous-styles. (La 2.63.0 contient aussi tout ce qui est dans la
+2.62.0, ci-dessous.)
+
+Clips vidéo (onglet Ambiance, pour toutes les sources, radio automatique
+comprise)
+- « Peu importe » (comme avant) : Mood DJ lance la version titre (le son de
+  l'album). Le bouton Titre / Vidéo de YouTube Music permet toujours de
+  passer au clip.
+- « De préférence » : quand un titre a un clip officiel, Mood DJ lance le
+  clip (en version vidéo) ; sinon la version titre.
+- « Uniquement » : seulement des titres qui ont un clip officiel, lancés en
+  version vidéo. La sélection est plus courte : beaucoup de titres anciens
+  ou rares n'ont pas de clip, ils sont écartés.
+- Le clip est cherché dans les vidéos de YouTube Music : clip officiel, ou
+  vidéo de la chaîne officielle de l'artiste. Les vidéos de fans et les
+  reprises sont écartées. La réponse est gardée une semaine (comme pour les
+  titres).
+- Repère « clip » dans À suivre ; pastille « Clips de préférence » ou
+  « Clips uniquement » dans l'onglet En cours.
+- Pendant une émission, le choix s'applique tout de suite (pas besoin de
+  « Mettre à jour l'ambiance ») : la suite non verrouillée est refaite,
+  comme avec « Regénérer la suite ».
+- À vérifier sur ton YouTube Music : le repère « clip » doit apparaître dans
+  À suivre avec « De préférence ».
+
+Tes propres sous-styles
+- « + Ajouter un sous-style » : sous les styles de l'onglet Ambiance, ou
+  dans « Gérer les styles ». Choisis le style (de base ou ajouté), donne un
+  nom (« Rock breton », « Stoner »…) et, si tu veux, des précisions, puis
+  40 ou 60 titres. L'IA cherche de vrais titres de ce sous-style
+  précisément. Aperçu, puis « Ajouter ce sous-style ».
+- Il rejoint les sous-styles du style dans l'onglet Ambiance, avec son nom
+  tel que tu l'as écrit (en anglais aussi). Ses titres restent dans ce
+  navigateur, et partent dans la sauvegarde.
+- « Mes sous-styles ajoutés » : « + 40 titres » (sans doublon), « Le
+  choisir », « Supprimer » (il est aussi retiré de l'ambiance s'il y était
+  choisi).
+- Supprimer un style ajouté supprime aussi ses sous-styles. Un style de base
+  retiré garde les siens : ils reviennent quand tu le remets.
+- Il faut une clé Claude ou Gemini, comme pour ajouter un style.
+
+Tests : tests/clips-sous-styles.test.js (9 tests).
 
 2.62.0 : LE PANNEAU ENGLOBE LA COLONNE DE YOUTUBE MUSIC, ET LE MODE VIDÉO
 Demandé par Luc (4 décembre, 22 h).
