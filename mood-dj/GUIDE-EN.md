@@ -4,7 +4,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.59.0.
+Up to date with version 2.60.0.
 
 ---
 
@@ -159,16 +159,11 @@ During a show, the button at the bottom of the Vibe tab is called **New show** a
 - **Fade between tracks**, **Skip silences** and **Tempo**.
 - The equalizer, car boost and smooth fades kick in when a selection starts (Chrome needs a click before it lets a page process sound).
 
-### True crossfade
+### Tight segue (2.60)
 
-Sound › **True crossfade** (on by default): the two tracks overlap like a DJ mix — the end of the outgoing track fades down while the next one rises.
+Sound › **Tight segue** (on by default). When nobody talks between two tracks, YouTube Music needs about two seconds to load the next one: the log of 4 December measured up to 2 s of silence after the fade, then a 2.5 s rise from zero. Now the next track is requested before the end of the fade (the end of the outgoing track fades out in 0.4 s while it loads), then it comes up in under a second. When a host talks over the transition, or before an interlude, the fade runs to the end as before.
 
-- YouTube Music only plays one track at a time, so Mood DJ opens a second, embedded YouTube player on the same track 30 s before the end. As YouTube's rules require, this small player (344 × 200 px, with its controls and YouTube logo) is **visible** at the bottom left during the last 30 seconds, then disappears.
-- **Close** on that window: usual fade for that track.
-- Needs a fade of 3 s or more. No overlap before an interlude, at the end of a selection or timer, or during an ad. When a host talks over the transition, the end fades faster to make room.
-- If a track can't be embedded outside YouTube Music, the player isn't in sync in time, or Chrome blocks sound until you've clicked the page, Mood DJ uses the usual fade (the log says "crossfade not possible").
-- After three failures in a row, the second player isn't opened again for half an hour (usual fade). Since 2.55, a track whose label forbids playing it outside YouTube Music (error 150 or 101) no longer counts as a failure: only that track uses the usual fade. When Chrome refuses the sound, the technical log says what the page knows: whether it was clicked, whether it lets the embedded player play with sound, and whether YouTube reported the block.
-- The second player doesn't go through Mood DJ's equalizer or car boost: for those last seconds the sound may differ slightly.
+Until 2.59 there was a **True crossfade** with a second, embedded YouTube player. It is gone in 2.60: on Luc's computer it never worked (0 out of 33 tries in the log of 4 December: blocked by Chrome whenever the tab was hidden, sound refused or track not embeddable otherwise), and it left errors on Chrome's extensions page.
 
 ### Equalizer
 
@@ -183,6 +178,7 @@ Show tab › **Sound branding**:
 - **Classic Mood DJ**: always the same jingle and bed, whatever the music.
 - **Listen to the sound branding**: the jingle, then 9 s of bed.
 - Voices, jingles and beds follow YouTube Music's volume (and mute).
+- **Prepared in advance (2.60)**: the host's voice, with its sound (Radio FM…) and its distance from the mic, is processed before it goes on air, and the interlude bed is rendered once as a seamless loop (prepared during the previous track). Before, both were made live, sound by sound, during the voice: in the log of 4 December, interlude voices took 1.4 to 1.8 s longer than their length (gaps in the voice). If a voice still lags, the technical log now says where and by how much ("the sound fell behind").
 
 ---
 
@@ -302,7 +298,7 @@ Show tab › **What they talk about**: five kinds of content share the hosts' se
 - **Introducing the tracks**: they announce what's coming, the lineup when it opens and a simple intro elsewhere.
 - **Trivia**: a true story about the artist or the track, taken from the fact sheets.
 - **Music talk**: a conversation about the music (teasing, a disagreement, a riddle, a dare, a mark out of ten).
-- **Games**: true or false, with a bet and a running score.
+- **Games**: seven games about the next track (true or false, guess the year, who sings?, three answers, odd one out, the duel, where are they from?), with bets and a running score.
 - **Off-topic chit-chat**: studio life, an absurd debate, a "would you rather", a mini-game.
 
 The ready-made mixes that sat above the sliders until 2.46 are now the show formulas (see below).
@@ -390,9 +386,21 @@ From time to time, a specialist of the style playing drops by (rock specialist, 
 - Needs an AI key for the texts and the Gemini voices. Guests use the same sources as the hosts and never claim to have met an artist.
 - **Team characters** (Hosts tab, 2.50): regulars of the station who sometimes come on air in the guest slot, in place of a host. Each team has its own, kept with the team (and with **Save as a new team**); ready-made teams come with none. **Add a character**, then fill in their card, as for the hosts: a name and whether they are a woman or a man; who they are in a few words ("the barmaid from the bar across the street"); a profile (personality, how they talk, what they keep to themselves); how often they drop by (**Often**: about one guest slot in two; **Sometimes**: never twice within six hours; **Rarely**: never twice within twenty hours); how long they stay (**A while**: one or two segments; **Briefly**: they come in and leave); and, with Gemini voices, their voice (**Test** plays them coming on air) and its direction. One card is open at a time; **Remove this character** can be undone for a few seconds. Up to six per team. When the team has characters, they take about six guest slots in ten, each once per show at most; the other slots stay with the specialists. The hosts also know them between visits. They are not music experts: they chat in their own way, no fact sheet is looked up for them, and the AI is told not to invent anything about their lives beyond their profile; a character with no description is introduced as a regular of the station. **They come on air** switches them all off. In **Past guests**, forgetting one of them only resets their visit count.
 
-### True or false
+### Games
 
-The **Games** share of the mix (Show tab › What they talk about; 5 % by default, never at 0 %). The game needs a reliable fact sheet about the track; without one, its share goes to the other content.
+The **Games** share of the mix (Show tab › What they talk about; 5 % by default, never at 0 %). Since 2.60, seven games, ticked under the share (all by default, at least one):
+
+- **True or false** (below).
+- **Guess the year**: one host makes the other guess the release year of the next track, answering only "earlier" or "later". The year is read by Mood DJ from the MusicBrainz sheet.
+- **Who sings?**: three clues from the sheets, hardest first, never the name; the answer is the track they play.
+- **Three answers**: a question about the next track with three choices.
+- **Odd one out**: four musicians, one never played in the next band (a real musician from the track just played, or a famous one).
+- **The duel**: the track just played against the next one, which is longer? Durations are exact.
+- **Where are they from?**: three places, one is right (read from the sheet).
+
+Mood DJ decides the outcome (who wins, at which clue, where the right answer is), keeps the score and the forfeits; the same game never comes back before two others. Alone on the mic, the games are put to the listeners with a short pause before the answer. Without a reliable sheet, only the duel can be played.
+
+### True or false
 
 - **Two-step bet** (on Every track, when a lineup opens): a true-or-false about the second announced track. The co-host bets (you can too, in your head) and the answer comes just before that track.
 - Sometimes it's an open question ("do you know why this song almost never came out?") answered at the same moment.

@@ -1806,14 +1806,19 @@ function extCached(k, action, payload, ms, onErr) {
 // 2.55 : Last.fm refuse maintenant certaines clés sans abonnement Pro (« Pro Required » : 24 refus en deux soirées
 // dans le journal du 2 décembre). Au premier refus, Mood DJ ne le sollicite plus pendant 24 heures, et le dit dans
 // Réglages › Clés API. Une nouvelle clé remet le compteur à zéro.
+// 2.60.0 : le refus ne passe pas tout seul (le journal du 4 décembre le montrait chaque jour, trois fois de suite au
+// lancement) : Last.fm reste coupé jusqu'à ce que la clé change (ou que « Tester » la trouve bonne). Les appels déjà
+// partis au moment du refus ne sont notés qu'une fois.
+const LASTFM_PRO_PAUSE = 3650 * 24 * 3600e3;
 let lastfmPause = { until: 0 };
 const lastfmOn = () => hasLastfm && Date.now() >= (Number(lastfmPause.until) || 0);
 function noteLastfmError(e) {
   const m = String((e && e.message) || e || '');
   if (!/abonnement Pro|Pro Required/i.test(m)) return;
-  lastfmPause = { until: Date.now() + 24 * 3600e3, at: Date.now() };
+  if (!lastfmOn()) return;
+  lastfmPause = { until: Date.now() + LASTFM_PRO_PAUSE, at: Date.now(), pro: true };
   store({ lastfmPause });
-  dlog('api', 'Last.fm en pause pour 24 h : la clé demande un abonnement Pro');
+  dlog('api', 'Last.fm coupé : la clé demande un abonnement Pro (il revient avec une nouvelle clé)');
 }
 const artistK = (name) => C.artistKey(mainArtist(name));
 // Prochains concerts de l'artiste, dans le pays choisi, sur les 9 prochains mois : une recherche Google faite par
@@ -2028,7 +2033,7 @@ function localHint(facts) {
 // Nom de la rubrique (et son petit jingle) pour la chronique et la culture courte.
 function rubriqueFor(role, angle, o) {
   if (o.hookAnswer) return { name: o.hookAnswer.type === 'pari' ? 'Vrai ou faux, la réponse' : 'La réponse', sting: 'pari' };
-  if (o.express) return { name: 'Vrai ou faux', sting: 'pari' };
+  if (o.express) return { name: gameById(o.express.game).rub, sting: 'pari' };
   if (o.eph) return { name: "Ça s'est passé un " + o.eph.date, sting: 'ephemeride' };
   if (o.episode) return { name: 'Le feuilleton de la soirée', sting: 'feuilleton' };
   const id = angle && angle.id;

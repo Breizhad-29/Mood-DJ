@@ -1,5 +1,81 @@
-MOOD DJ POUR YOUTUBE MUSIC — version 2.59.0
+MOOD DJ POUR YOUTUBE MUSIC — version 2.60.0
 ============================================
+
+2.60.0 : LA VOIX SANS TROUS, L'ENCHAÎNEMENT SERRÉ, SEPT JEUX
+D'après le journal du 4 décembre (2.58.1, 16 h 54 à 17 h 42) et une
+relecture du code. Luc a donné carte blanche.
+
+Les coupures de voix (les deux « Signaler un souci » de 17 h 20 et 17 h 42)
+- Constat : elles tombaient juste après les deux interludes. La voix a
+  mis 1,7 s puis 1,4 s de plus que sa durée à passer : des trous dans le
+  son. Sur tout le journal, même chose dans les interludes et les
+  longues intros (voix sur le fond sonore), presque jamais quand la voix
+  passe sur la musique.
+- Désormais, la voix est traitée à l'avance : distance au micro, son
+  Radio FM, pièce, compression et souffle sont calculés en une fois
+  avant de passer à l'antenne. La page ne joue plus qu'un son tout prêt.
+- Le fond sonore des interludes est rendu une fois en boucle de quatre
+  mesures, sans clic au raccord, préparé pendant le titre d'avant. Avant,
+  chaque mesure fabriquait en direct des dizaines de sons (le fond rock
+  demandait à lui seul plus d'une seconde de calcul pour huit secondes).
+- La fin de la voix se lit sur l'horloge du son : une voix en retard
+  finit vraiment avant que la musique remonte.
+- Si une voix prend encore du retard, le journal dit où et de combien
+  (« voix : le son a pris … ms de retard »). Un moteur audio suspendu
+  par Chrome y est noté aussi.
+
+L'enchaînement entre deux titres
+- Le fondu enchaîné à deux lecteurs est retiré. Chez toi, il n'a jamais
+  marché : 0 réussite sur 33 essais dans le journal (bloqué par Chrome
+  dès que l'onglet est caché ; ailleurs, son refusé ou titre non
+  intégrable). C'est aussi lui qui laissait l'erreur dans
+  chrome://extensions (la ligne « postMessage … listening », envoyée au
+  lecteur intégré avant qu'il soit chargé).
+- À la place : « Enchaînement serré » (Réglages › Son, activé). Quand
+  personne ne parle entre deux titres, le suivant est demandé avant la
+  fin du fondu (la fin du titre s'efface en 0,4 s pendant qu'il se
+  charge), puis il monte en 0,9 s au lieu de 2,5 s. Avant : jusqu'à 2 s
+  de silence, puis une montée lente depuis zéro, près de 3 s de creux.
+- Avec une voix sur le passage, avant un interlude, en fin d'émission ou
+  de minuterie : le fondu va au bout, comme avant.
+
+Les jeux des animateurs
+- Sept jeux au lieu du seul vrai ou faux : Vrai ou faux, Devine l'année
+  (« plus tôt, plus tard »), Qui chante ? (trois indices), Trois réponses,
+  L'intrus (quatre musiciens, un n'a jamais joué dans le groupe), Le duel
+  (lequel des deux titres est le plus long), D'où ils viennent ?
+- Mood DJ décide de l'issue (qui gagne, à quel indice, où est la bonne
+  réponse) et lit lui-même dans les fiches ce qui peut l'être : l'année,
+  l'origine, les membres, les durées. Le score et les gages continuent.
+- Un jeu ne revient pas avant que deux autres soient passés. Seul au
+  micro, les jeux sont posés aux auditeurs.
+- Les jeux se cochent dans Émission › De quoi ils parlent, sous « Jeux »
+  (tous au départ, au moins un).
+
+Petits correctifs
+- Last.fm : avec une clé qui demande l'abonnement Pro, il reste coupé
+  jusqu'à ce que la clé change (avant : 24 h, puis trois refus de plus
+  chaque jour au lancement).
+- « ResizeObserver loop… » n'est plus noté comme erreur (un message sans
+  gravité du navigateur).
+- Lignes d'état du journal : toutes les 60 s au lieu de 30 (on garde plus
+  d'heures utiles dans les 4 000 lignes).
+- Deux refus de lecture de YouTube Music, jusqu'ici silencieux, sont
+  notés dans le journal.
+
+Contrôles automatiques (dans GitHub, à chaque envoi)
+- tools/check-names.js : vérifie les noms du code (un nom inconnu, ou
+  déclaré deux fois entre les scripts du panneau). Il a trouvé une clé
+  en double dans les consignes envoyées à l'IA (« show ») : la seconde
+  écrasait la première ; la première est retirée, rien ne change.
+- tools/smoke-chrome.js : ouvre le panneau dans un vrai Chrome, chaque
+  onglet, chaque page du guide et l'accueil, en français et en anglais,
+  sans erreur ; et essaie la voix et trois fonds sonores.
+- Ces deux outils demandent « npm install » (package.json). L'extension
+  elle-même n'a toujours besoin de rien.
+- Tests : 15 nouveaux (tests/enchainement.test.js, tests/jeux.test.js,
+  tests/voix-son.test.js), 7 retirés avec le second lecteur ; 328 au
+  total.
 
 2.59.0 : LES SILENCES CORRIGÉS, ET UN GUIDE ILLUSTRÉ
 Les silences (journal du 2 décembre)
