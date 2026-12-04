@@ -1,4 +1,4 @@
-// Mood DJ — dictionnaire français → anglais de l'interface (généré, 1896 entrées).
+// Mood DJ — dictionnaire français → anglais de l'interface (généré, 1893 entrées).
 /* exported MDJ_I18N_EN */
 var MDJ_I18N_EN = {
 "sur cet ordinateur":"on this computer",
@@ -388,10 +388,7 @@ var MDJ_I18N_EN = {
 "prête en ":"ready in ",
 "voix sur le fondu":"voice over the fade",
 " · sur le fondu":" · over the fade",
-"plus de fondu enchaîné pour ce titre":"no more crossfade for this track",
 "enchaînement annulé":"transition cancelled",
-"fondu enchaîné réel":"real crossfade",
-"fondu enchaîné impossible, fondu habituel":"crossfade not possible, using the usual fade",
 "changement d'ambiance immédiat":"immediate vibe change",
 "Nouvelle ambiance dès le ":"New vibe starting with the ",
 "titre d'après le prochain":"track after the next one",
@@ -792,7 +789,6 @@ var MDJ_I18N_EN = {
 "Fondu entre les titres":"Fade between tracks",
 "Coupure sèche":"Hard cut",
 "Fondu enchaîné réel":"True crossfade",
-"Les deux titres se chevauchent, comme un DJ (fondu de 3 s ou plus, pas avant un interlude). Une petite fenêtre YouTube montre la fin du titre pendant ses 30 dernières secondes. Si un titre ne s'y prête pas, fondu habituel.":"The two tracks overlap, like a DJ would (fade of 3 s or more, not before an interlude). A small YouTube window shows the end of the track during its last 30 seconds. If a track doesn’t lend itself to it, a regular fade is used.",
 "Le titre descend, puis le suivant monte.":"The track fades out, then the next one fades in.",
 "réglage coupé":"setting turned off",
 "Adapter à l'ambiance":"Adapt to the vibe",
@@ -1896,5 +1892,6 @@ var MDJ_I18N_EN = {
 "D’où ils viennent ?":"Where are they from?",
 "Les jeux au programme":"Games on the show",
 "Garde au moins un jeu (ou mets la part « Jeux » à 0 %).":"Keep at least one game (or set the “Games” share to 0%).",
-"Des jeux sur le titre suivant, tirés des fiches, avec pari et score entre les animateurs (ou posés aux auditeurs). Coche ceux que tu veux entendre.":"Games about the next track, drawn from the fact sheets, with bets and a score between the hosts (or put to the listeners). Tick the ones you want to hear."
+"Des jeux sur le titre suivant, tirés des fiches, avec pari et score entre les animateurs (ou posés aux auditeurs). Coche ceux que tu veux entendre.":"Games about the next track, drawn from the fact sheets, with bets and a score between the hosts (or put to the listeners). Tick the ones you want to hear.",
+"Last.fm refuse cette clé sans abonnement Pro : Mood DJ ne la sollicite plus, jusqu’à ce que tu en mettes une autre (ou que « Tester » la trouve bonne). Les animateurs ont leurs autres sources.":"Last.fm refuses this key without a Pro subscription: Mood DJ no longer calls it, until you enter another one (or “Test” finds it valid). The hosts have their other sources."
 };
