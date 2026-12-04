@@ -97,7 +97,7 @@ function settingsParts() {
     }),
     keyBlock({
       id: 'mdj-gemini', title: 'Gemini (Google) · clé gratuite', storeKey: 'geminiKey', has: hasGemini1, placeholder: 'Colle ta clé Google AI Studio ici',
-      use: 'Les voix Gemini des animateurs, et le duo à deux voix. Utilisée en premier.',
+      use: 'Les voix Gemini des animateurs et le duo à deux voix, à choisir dans l’onglet Animateurs › Voix (la voix de l’ordinateur reste au micro tant que tu ne les choisis pas : chaque voix Gemini compte une requête). Utilisée en premier.',
       help: 'Crée une clé sur aistudio.google.com (bouton « Get API key »), dans un projet sans facturation, puis colle-la ici.',
       removed: () => { hasGemini1 = false; hasGemini = hasGemini2; syncTextKey(); toast('Clé Gemini supprimée.'); }
     }),
@@ -206,7 +206,8 @@ function settingsParts() {
         }
       }, 'Tester'))) : null);
   const POWER_NOTES = {
-    eco: 'Textes courts, écrits par le modèle le plus léger (Claude Haiku 5.5 ou Gemini 3.8 Flash), duo à trois répliques au plus, sans mémoire des animateurs. Le moins cher.',
+    // 2.66.0 : Économe est le réglage de départ, une démonstration bridée exprès (Luc) : l'infobulle le dit.
+    eco: 'Le réglage de départ : une démonstration, volontairement bridée pour ménager une clé gratuite. Textes courts, écrits par le modèle le plus léger (Claude Haiku 5.5 ou Gemini 3.8 Flash), duo à trois répliques au plus, sans mémoire des animateurs. Le moins cher. Avec une clé payante, passe en Normale ou en Pleine puissance pour la version complète.',
     normal: 'Le modèle choisi plus haut écrit les textes. Les animateurs ont leur personnalité et se souviennent de ce qu’ils racontent d’une émission à l’autre.',
     max: 'Le modèle le plus puissant (Claude Opus 5.5 ou Gemini 4 Argon) écrit des dialogues plus longs et plus travaillés, sauf par-dessus les intros. Plus vivant, mais plus cher (avec Claude, environ deux fois le prix de Sonnet) et un peu plus lent : l’annonce est préparée à l’avance.'
   };
@@ -269,8 +270,8 @@ function settingsParts() {
     h('div', { class: 'muted tiphint' }, 'Qui fait parler les animateurs ?'),
     seg([['systeme', 'Ordinateur'], ['gemini', 'Gemini']], engine, (id) => { settings.voiceEngine = id; settings.voiceChosen = true; saveSettings(); render(); }, 'Moteur de voix'),
     h('div', { class: 'muted tiphint' }, engine === 'gemini'
-      ? 'Voix naturelles de Google, avec le duo à deux voix. Le ton suit le style de chaque animateur, avec de petits rires ou des pauses quand Claude écrit les annonces.'
-      : "Les voix installées sur ton ordinateur : gratuites et immédiates, mais plus robotiques. Pas de duo."),
+      ? 'Voix naturelles de Google, avec le duo à deux voix. Le ton suit le style de chaque animateur, avec de petits rires ou des pauses quand Claude écrit les annonces. Chaque intervention compte une requête de plus sur ta clé Gemini : avec une clé gratuite, la limite du jour arrive bien plus vite.'
+      : "Les voix installées sur ton ordinateur : gratuites et immédiates, mais plus robotiques. Pas de duo. C'est la voix de départ, pour ménager une clé gratuite : les voix Gemini font la version complète."),
     missing ? h('div', { class: 'muted warn' }, 'Ajoute ta clé ' + missing + ' dans Réglages › Clés API.' + " En attendant, c'est la voix de l'ordinateur qui parle.") : null);
   if (engine === 'gemini') {
     append(voiceCard, [

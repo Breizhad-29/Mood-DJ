@@ -112,7 +112,7 @@ test('« Essayer » ferme le guide sur le bon écran (onglet, sous-onglet des r�
   assert.deepEqual(J(p.run('[guide, tab]')), [null, 'animateurs']);
 });
 
-test('l’accueil du premier lancement : trois étapes, une seule fois', () => {
+test('l’accueil du premier lancement : quatre étapes, une seule fois', () => {
   const p = panel();
   p.run('settings.welcomeSeen = false; welcomeStep = -1; render();');
   assert.equal(p.run('welcomeStep'), 0);
@@ -122,7 +122,8 @@ test('l’accueil du premier lancement : trois étapes, une seule fois', () => {
   assert.deepEqual(J(p.run(btns + '.map(__own)')), ['Passer', 'Suivant']);
   p.run(btns + '[1].on.click();');
   p.run(btns + '[1].on.click();');
-  assert.equal(p.run('welcomeStep'), 2);
+  p.run(btns + '[1].on.click();');
+  assert.equal(p.run('welcomeStep'), 3);
   // Avec une clé, pas de bouton « Ajouter une clé ».
   assert.deepEqual(J(p.run(btns + '.map(__own)')), ['Ouvrir le guide', 'C’est parti']);
   p.run(btns + '[1].on.click();');
@@ -135,7 +136,7 @@ test('l’accueil du premier lancement : trois étapes, une seule fois', () => {
 
 test('l’accueil sans clé propose d’en ajouter une, et « Ouvrir le guide » ouvre le sommaire', () => {
   const p = panel();
-  p.run("hasKey = false; settings.welcomeSeen = false; welcomeStep = 2; render();");
+  p.run("hasKey = false; settings.welcomeSeen = false; welcomeStep = 3; render();");
   const btns = "__cls(__cls(panelEl, 'wcard')[0], 'btns')[0].kids.filter(Boolean)";
   assert.deepEqual(J(p.run(btns + '.map(__own)')), ['Ouvrir le guide', 'Ajouter une clé', 'C’est parti']);
   p.run(btns + '[1].on.click();');
@@ -143,7 +144,7 @@ test('l’accueil sans clé propose d’en ajouter une, et « Ouvrir le guide »
   // « Revoir l'accueil » (Réglages › Général, ou le sommaire du guide) le remet, sans toucher au réglage.
   p.run("openGuide(); __cls(panelEl, 'gtoc')[0]; __walk(panelEl, (el) => __own(el) === 'Revoir l’accueil', [])[0].on.click();");
   assert.deepEqual(J(p.run('[welcomeStep, guide]')), [0, null]);
-  p.run("welcomeStep = 2; render(); " + btns + '[0].on.click();');
+  p.run("welcomeStep = 3; render(); " + btns + '[0].on.click();');
   assert.deepEqual(J(p.run('guide')), { toc: true });
 });
 
@@ -194,7 +195,7 @@ test('en anglais, le guide et l’accueil sont entièrement traduits', () => {
     const look = (x) => { const t = __text(x); const m = t.match(/[^\\s]*[éèàùâêîôûçœ«»][^\\s]*/g); if (m) out.push(...m); };
     guide = { toc: true }; look(guideView());
     GUIDE.forEach((c, ci) => c.pages.forEach((pg, gi) => { guide = { ch: ci, pg: gi }; look(guideView()); }));
-    hasKey = false; for (let w = 0; w < 3; w++) { welcomeStep = w; look(welcomeView()); }
+    hasKey = false; for (let w = 0; w < WELCOME.length; w++) { welcomeStep = w; look(welcomeView()); }
     return out;
   })()`));
   assert.deepEqual(fr, []);

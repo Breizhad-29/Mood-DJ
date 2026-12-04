@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.65.1.
+Up to date with version 2.66.0.
 
 ---
 
@@ -48,7 +48,7 @@ Good to know:
 - The mini-player shows the track, time bar, previous / play-pause / next, the **End the show** flag, volume, **Like** (heart), **Dislike** (thumb down) and **Mix from this track** (the waves icon, left of the thumb). With the side panel, **Mix from this track** is at the top of the Vibe tab when no show is running.
 - **During a show, YouTube Music's bar is guarded (2.61)**: Mood DJ adds its **End the show** flag right after ⏭. Previous, repeat and shuffle are greyed out and do nothing (also Shift+P, the previous media key, and the r and s keys); repeat is switched off when the show starts and restored at the end. The "…" menus lose **Start radio**, **Play next**, **Add to queue** and **Shuffle play**; the rest of the menu is unchanged. The bar's thumb down works like Mood DJ's. Everything goes back to normal when the show ends, or when Mood DJ pauses itself.
 
-**Built-in guide** (2.59): the **?** button at the top of the panel opens an illustrated guide: nine chapters, one per screen (Getting started, Vibe, Energy and length, Now playing, Hosts, Show, Sound, Automatic radio, Keys and backup). Each page draws the screen with numbered markers and what they do; **Try it** closes the guide on the right tab. Every tooltip has a **See in the guide** link. A three-step welcome shows once at first launch (once more after updating); replay it from the guide's contents or Settings › General › About.
+**Built-in guide** (2.59): the **?** button at the top of the panel opens an illustrated guide: nine chapters, one per screen (Getting started, Vibe, Energy and length, Now playing, Hosts, Show, Sound, Automatic radio, Keys and backup). Each page draws the screen with numbered markers and what they do; **Try it** closes the guide on the right tab. Every tooltip has a **See in the guide** link. A four-step welcome shows once at first launch (once more after updating); its last step (2.66) says that with a free key Mood DJ is only a demo, held back on purpose so the key lasts, and how a paid key unlocks everything. Replay it from the guide's contents or Settings › General › About.
 
 **Tooltips** (2.55): explanations no longer sit under every setting. A small **i** next to a setting's title shows them in a bubble when you hover it, reach it with Tab, or click it (a click keeps it open; Esc or a click elsewhere closes it). What changes during a show (what the AI understood, the programming, the host log, counters) and warnings stay on screen.
 
@@ -210,7 +210,7 @@ Radio mode adds a host (or two) who talk between tracks. Most of it is in the **
 - **Host styles**: Warm, Quirky, Late-night voice, Pro FM, General-interest radio, Sports commentator, TV presenter, Rock'n'roll, Learned music buff, Hyped morning show, Nostalgic storyteller, Deadpan, Zen. The style changes how the AI writes and, with Gemini, the voice's tone and default voice. With the computer voice, only the text changes.
 - **What makes the hosts talk?**:
   - **Computer**: voices installed on your computer — free and instant, but more robotic, no duo. To add voices: Windows, Settings › Time & language › Speech; Mac, System Settings › Accessibility › Spoken Content › System voice.
-  - **Gemini**: 30 natural Google voices, male or female, solo or duo. If Gemini doesn't answer or your credits run out, the computer voice takes over: the radio never goes silent. When you save your first Gemini key, the hosts switch to the Gemini voices by themselves (a button in the message keeps the computer voice).
+  - **Gemini**: 30 natural Google voices, male or female, solo or duo. If Gemini doesn't answer or your credits run out, the computer voice takes over: the radio never goes silent. Since 2.66, saving your first Gemini key no longer switches the voices by itself: each spoken segment is one more request, which is what drains a free key fastest. A message offers it instead, with a **Switch to the Gemini voices** button.
 
 ### Personality and memories
 
@@ -569,6 +569,7 @@ Settings › **API keys** › **Enter key…**, or the remote › **API keys**. 
 Settings › API keys › **AI power**, for the hosts' scripts:
 
 - **Economy** (default for a new install since 2.65.1, so a free key doesn't run out before you've tried Mood DJ): short scripts written by the lightest model (Claude Haiku 5.5 or Gemini 3.8 Flash), a duo of three lines at most, no host memory, no station universe, no tracks picked by the hosts. The cheapest.
+  With a free key, this is a demo of Mood DJ, held back on purpose to save the key; the full version needs a paid key (Claude, or Gemini with billing). Since 2.66, when a paid key arrives while you're on Economy, a message offers **Switch to Normal** (or **Unlock everything**, which also turns on the Gemini voices), once. Nothing changes unless you press it. The keys page says the same in a **Free key: a demo** box.
 - **Normal** (the default before 2.65.1; an existing install keeps its setting): the model you chose writes the scripts, with personalities and memories.
 - **Full power**: the most powerful model (Claude Opus 5.5 or Gemini 4 Argon) writes longer, more polished dialogues (except over track intros). Livelier, but more expensive (with Claude, about twice the price of Sonnet) and a little slower; announcements are prepared in advance, so you don't hear the difference.
 

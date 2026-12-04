@@ -1,6 +1,41 @@
-MOOD DJ — version 2.65.1
+MOOD DJ — version 2.66.0
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.66.0 : AVEC UNE CLÉ GRATUITE, UNE DÉMONSTRATION VOLONTAIREMENT BRIDÉE
+Demandé par Luc : l'utilisateur doit savoir dès le départ qu'avec une clé
+gratuite, Mood DJ n'est qu'une démonstration de ce qu'il fait avec une clé
+payante (Claude, ou Gemini avec facturation), bridée exprès pour réduire la
+consommation.
+
+- Accueil du premier lancement : une quatrième étape, « Une démonstration,
+  volontairement bridée ». Au départ, Mood DJ ménage l'IA pour qu'une clé
+  gratuite tienne : puissance Économe (modèle léger, textes courts,
+  animateurs sans mémoire), voix de l'ordinateur sans duo, paroles,
+  concerts et radio automatique éteints. Avec une clé payante, on débride
+  tout : puissance Normale ou Pleine (Réglages › Clés API), voix Gemini et
+  duo (onglet Animateurs › Voix). « Revoir l'accueil » la montre aussi.
+- Les voix Gemini ne s'allument plus toutes seules à la première clé
+  Gemini (c'était le cas depuis la 2.36). Chaque intervention parlée
+  compte une requête de plus : c'est ce qui use le plus une clé gratuite.
+  Un message les propose, avec le bouton « Passer aux voix Gemini ».
+- Clé payante (Claude, ou Gemini payante) en puissance Économe : un
+  message rappelle que Mood DJ reste volontairement bridé, avec le bouton
+  « Passer en Normale » (ou « Tout débrider » s'il faut aussi les voix
+  Gemini). Rien ne change sans toucher au bouton. Chaque proposition ne
+  vient qu'une fois ; si les clés ont été saisies sans onglet YouTube Music
+  ouvert, elle arrive au chargement suivant.
+- Page des clés : un encadré « Clé gratuite : une démonstration », et les
+  plafonds d'appels par heure corrigés (40 textes et 60 voix en Économe,
+  150 et 150 en Normale, 300 et 300 en Pleine puissance ; la page disait
+  encore 150 et 150 pour tous).
+- Infobulles : puissance Économe (« le réglage de départ : une
+  démonstration »), voix de l'ordinateur et voix Gemini (ce qu'elles
+  coûtent à une clé gratuite), clé Gemini gratuite.
+- Rien ne change pour une installation qui a déjà ses voix et sa
+  puissance.
+- Tests : tests/demo-bridee.test.js (7) ; tests/guide.test.js et
+  tests/animateurs.test.js revus.
 
 2.65.1 : UN NOUVEL UTILISATEUR DÉMARRE EN « ÉCONOME »
 Demandé par Luc : ce qui consomme le plus de crédit d'IA est éteint au

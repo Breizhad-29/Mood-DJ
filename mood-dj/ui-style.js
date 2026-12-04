@@ -448,6 +448,7 @@ textarea.input { color: var(--text); }
 .welcome { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.6); }
 .wcard { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 14px; padding: 22px 20px; border-radius: 14px; background: var(--card);
   color: var(--text); box-shadow: 0 10px 32px var(--shadow); }
+.wlist { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--text-2); line-height: 1.45; }
 .wdots { display: flex; gap: 6px; }
 .wdots span { width: 8px; height: 8px; border-radius: 4px; background: var(--line-2); }
 .wdots span.on { width: 22px; background: var(--red); }

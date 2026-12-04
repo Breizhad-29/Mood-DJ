@@ -30,8 +30,9 @@ async function init() {
     dlog('session', 'Ticketmaster retiré de Mood DJ : clé effacée');
     setTimeout(() => { try { toast('Ticketmaster est retiré de Mood DJ et sa clé a été effacée. Les prochains concerts passent par la recherche Google de Gemini : à allumer dans Réglages › Clés API › Concerts.', null, 16000); } catch (e) { /* ignore */ } }, 6000);
   }
-  // 2.36 : clé Gemini présente mais voix de l'ordinateur : la bascule est proposée une fois.
-  setTimeout(() => { try { offerGeminiVoices(); } catch (e) { /* ignore */ } }, 4000);
+  // 2.36 : clé Gemini présente mais voix de l'ordinateur : la bascule est proposée une fois. 2.66.0 : de même, une clé
+  // payante en puissance Économe se voit proposer la puissance Normale (voir offerAfterKey).
+  setTimeout(() => { try { offerOnLoad(); } catch (e) { /* ignore */ } }, 4000);
   setTimeout(() => checkGridPending(), 1500);
   if (elevenRemoved) dlog('session', 'ElevenLabs retiré de Mood DJ', elevenRemoved);
   if (dataMigration) {

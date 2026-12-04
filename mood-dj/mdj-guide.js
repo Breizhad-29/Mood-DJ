@@ -2,14 +2,14 @@
 // Le bouton « ? » de l'en-tête ouvre le guide dans le panneau : un sommaire de neuf chapitres, une page par écran du
 // panneau. Chaque page montre une maquette faite des vrais éléments du panneau (puces, interrupteurs, menus, boutons,
 // avec leurs styles), inerte, avec des repères numérotés, et la légende de chaque repère en dessous. « Essayer » ferme
-// le guide et ouvre le bon onglet. Au premier lancement, un accueil en trois étapes. Dans une infobulle, « Voir dans le
-// guide » ouvre la page de l'écran où l'on se trouve.
+// le guide et ouvre le bon onglet. Au premier lancement, un accueil en quatre étapes (trois avant la 2.66.0). Dans une
+// infobulle, « Voir dans le guide » ouvre la page de l'écran où l'on se trouve.
 // Les textes du guide sont écrits dans les deux langues (G) : ils ne passent pas par le dictionnaire.
 'use strict';
 
 // null : guide fermé ; { toc: true } : le sommaire ; { ch, pg } : un chapitre et une page.
 let guide = null;
-// Étape de l'accueil affichée (0 à 2), ou -1.
+// Étape de l'accueil affichée (0 à 3), ou -1.
 let welcomeStep = -1;
 const G = (fr, en) => rawText(inLang(fr, en));
 const gNoop = () => {};
@@ -290,8 +290,8 @@ const GUIDE = [
         gMark(4, h('div', { class: 'section' }, h('span', { class: 'label' }, 'Plafond d’appels par heure'), gSelect([['auto', aiPower() === 'eco' ? 'Automatique : 40 textes et 60 voix par heure' : aiPower() === 'max' ? 'Automatique : 300 textes et 300 voix par heure' : 'Automatique : 150 textes et 150 voix par heure']], 'auto')))),
       items: [
         ['Claude écrit les annonces et choisit les titres : Sonnet est conseillé, Opus est le plus vivant, Haiku le plus économique.', 'Claude writes the announcements and picks tracks: Sonnet is recommended, Opus is the liveliest, Haiku the cheapest.'],
-        ['Gemini donne les voix, et peut écrire aussi. Une clé gratuite suffit pour commencer ; une clé payante prend le relais quand la gratuite est épuisée.', 'Gemini provides the voices, and can write too. A free key is enough to start; a paid key takes over when the free one runs out.'],
-        ['Puissance de l’IA : économe (au départ, pour ne pas épuiser une clé gratuite), normale ou pleine puissance (des textes plus riches, plus chers).', 'AI power: economy (at first, so a free key doesn’t run out), normal or full power (richer texts, more expensive).'],
+        ['Gemini donne les voix (à choisir dans l’onglet Animateurs › Voix), et peut écrire aussi. Une clé gratuite suffit pour essayer ; une clé payante prend le relais quand la gratuite est épuisée.', 'Gemini provides the voices (to pick in the Hosts tab › Voices), and can write too. A free key is enough to try it; a paid key takes over when the free one runs out.'],
+        ['Puissance de l’IA : économe au départ (une démonstration, bridée exprès pour ménager une clé gratuite), normale ou pleine puissance avec une clé payante (la version complète : des textes plus riches, plus chers).', 'AI power: economy at first (a demo, held back on purpose so a free key lasts), normal or full power with a paid key (the full version: richer texts, more expensive).'],
         ['Plafond d’appels et consommation du jour : un garde-fou contre les mauvaises surprises.', 'Call cap and today’s usage: a safeguard against bad surprises.']],
       go: { tab: 'reglages', reg: 'cles' } },
     { t: ['Lecture et bibliothèque', 'Playback and library'],
@@ -412,8 +412,18 @@ const WELCOME = [
     x: ['Dans l’onglet Ambiance, décris ce que tu veux écouter ou compose-le (style, moment, énergie), puis « Lancer ». L’onglet En cours suit le direct.',
       'In the Vibe tab, describe what you want to hear or build it (style, moment, energy), then “Start”. The Now playing tab follows the show live.'] },
   { t: ['Donne-leur de la voix', 'Give them a voice'],
-    x: ['Sans clé, Mood DJ marche avec le catalogue intégré et la voix de l’ordinateur. Avec une clé Claude ou Gemini (Réglages › Clés API), l’IA choisit les titres et les animateurs écrivent chaque annonce, avec de vraies voix. Le guide « ? » montre tout, écran par écran.',
-      'Without a key, Mood DJ uses the built-in catalog and the computer voice. With a Claude or Gemini key (Settings › API keys), the AI picks tracks and the hosts write every announcement, with real voices. The “?” guide shows everything, screen by screen.'] }
+    x: ['Sans clé, Mood DJ marche avec le catalogue intégré et la voix de l’ordinateur. Avec une clé Claude ou Gemini (Réglages › Clés API), l’IA choisit les titres et les animateurs écrivent chaque annonce. Le guide « ? » montre tout, écran par écran.',
+      'Without a key, Mood DJ uses the built-in catalog and the computer voice. With a Claude or Gemini key (Settings › API keys), the AI picks tracks and the hosts write every announcement. The “?” guide shows everything, screen by screen.'] },
+  // 2.66.0 : Luc veut qu'on sache dès le départ qu'avec une clé gratuite, Mood DJ n'est qu'une démonstration, bridée
+  // exprès pour ménager la clé ; la version complète demande une clé payante (Claude, ou Gemini avec facturation).
+  { t: ['Une démonstration, volontairement bridée', 'A demo, held back on purpose'],
+    x: ['Au départ, Mood DJ ménage l’IA pour qu’une clé gratuite tienne. Ce que tu entends alors n’est qu’une démonstration :',
+      'At first, Mood DJ goes easy on the AI so a free key lasts. What you hear then is only a demo:'],
+    l: [['puissance Économe : modèle léger, textes courts, animateurs sans mémoire ;', 'Economy power: a light model, short texts, hosts without memory;'],
+      ['voix de l’ordinateur, sans duo ;', 'the computer voice, no duo;'],
+      ['paroles, concerts et radio automatique éteints.', 'lyrics, concerts and automatic radio off.']],
+    y: ['Avec une clé payante, Claude ou Gemini, débride tout : puissance Normale ou Pleine (Réglages › Clés API), voix Gemini et duo (onglet Animateurs › Voix).',
+      'With a paid key, Claude or Gemini, unlock everything: Normal or Full power (Settings › API keys), Gemini voices and the duo (Hosts tab › Voices).'] }
 ];
 function closeWelcome(then) {
   welcomeStep = -1;
@@ -431,6 +441,8 @@ function welcomeView() {
       h('div', { class: 'wdots', 'aria-hidden': 'true' }, WELCOME.map((x, k) => h('span', { class: k === i ? 'on' : '' }))),
       h('div', { class: 'gtitle' }, G(w.t[0], w.t[1])),
       h('div', { class: 'gintro' }, G(w.x[0], w.x[1])),
+      w.l ? h('ul', { class: 'wlist' }, w.l.map((it) => h('li', null, G(it[0], it[1])))) : null,
+      w.y ? h('div', { class: 'gintro' }, G(w.y[0], w.y[1])) : null,
       h('div', { class: 'btns' },
         lastStep
           ? [h('button', { class: 'btn small', type: 'button', onclick: () => closeWelcome('guide') }, G('Ouvrir le guide', 'Open the guide')),

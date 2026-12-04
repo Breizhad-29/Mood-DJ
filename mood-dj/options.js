@@ -6,7 +6,7 @@ const KEYS = [
     use: 'Écrit les annonces, compose les sélections décrites en toutes lettres et classe tes titres.',
     help: 'Clé à créer dans la console Anthropic, rubrique API Keys.' },
   { name: 'geminiKey', title: 'Gemini (Google) · clé gratuite', site: 'aistudio.google.com',
-    use: 'Les voix Gemini des animateurs, et le duo à deux voix. Peut aussi écrire les textes à la place de Claude (Réglages › Clés API › « Qui écrit les textes ? »). Utilisée en premier.',
+    use: 'Les voix Gemini des animateurs et le duo à deux voix, une fois choisies dans Animateurs › Voix (Mood DJ te le propose à l’arrivée de la clé). Peut aussi écrire les textes à la place de Claude (Réglages › Clés API › « Qui écrit les textes ? »). Utilisée en premier.',
     help: 'Sur aistudio.google.com, bouton « Get API key », dans un projet sans facturation.' },
   { name: 'geminiKey2', title: 'Gemini (Google) · clé payante, en relais', site: 'aistudio.google.com',
     use: 'Prend le relais seulement quand la clé gratuite atteint sa limite. Chaque voix passée par elle est facturée par Google.',

@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.65.1';
+const VERSION = '2.66.0';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -56,7 +56,8 @@ const DEFAULT_SETTINGS = {
   // livrée dont venaient les personnages avant la 2.50, lue seulement pour les recopier (migrateCast).
   cast: [],
   // voiceChosen : l'auditeur a choisi lui-même son moteur de voix ; voiceOffered : la bascule lui a déjà été proposée.
-  voiceChosen: false, voiceOffered: false,
+  // powerOffered (2.66.0) : la puissance Normale a déjà été proposée, à l'arrivée d'une clé payante en mode Économe.
+  voiceChosen: false, voiceOffered: false, powerOffered: false,
   // 2.52 : ce que l'IA peut créer en carte blanche (familles de thèmes, sujets, valeurs de cases) : 'off', 'review'
   // (les familles attendent l'accord de l'auditeur) ou 'free'. Voir mdj-themes.js.
   themeCreate: 'review',
@@ -403,33 +404,53 @@ const saveCache = debounce(() => {
   store({ resolveCache: cache });
 }, 2000);
 
-// 2.36 : une première clé Gemini vient d'être enregistrée. Tant que l'auditeur n'a pas choisi lui-même son moteur
-// de voix, Mood DJ passe aux voix Gemini : sinon la voix de l'ordinateur restait, sans duo, et il fallait trouver le réglage.
-function geminiVoicesByDefault() {
-  if (settings.voiceEngine !== 'systeme' || settings.voiceChosen) return;
-  settings.voiceEngine = 'gemini';
-  settings.voiceOffered = true;
+// 2.66.0 : une clé vient d'être enregistrée. Plus rien ne s'allume d'office (Luc : avec une clé gratuite, Mood DJ n'est
+// qu'une démonstration, volontairement bridée pour ménager la clé ; la version complète demande une clé payante). Avant,
+// la première clé Gemini faisait passer aux voix Gemini : c'est ce qui use le plus une clé gratuite (une voix par
+// intervention). Un seul message propose ce qui débride, une fois :
+//  - firstGemini : première clé Gemini, et la voix de l'ordinateur n'a pas été choisie exprès → les voix Gemini et le duo ;
+//  - paid ('claude' ou 'gemini') : une clé payante, en puissance Économe → la puissance Normale.
+// L'auditeur garde la main : rien ne change s'il ne touche pas au bouton, et tout reste dans les réglages. Les phrases
+// valent aussi au chargement (offerOnLoad), quand les clés ont été saisies sans onglet YouTube Music ouvert.
+function offerAfterKey(o) {
+  const voice = !!o.firstGemini && settings.voiceEngine === 'systeme' && !settings.voiceChosen;
+  const power = !!o.paid && aiPower() === 'eco' && !settings.powerOffered;
+  if (!voice && !power) return false;
+  if (voice) settings.voiceOffered = true;
+  if (power) settings.powerOffered = true;
   saveSettings();
-  dlog('session', 'voix Gemini activées (première clé Gemini enregistrée)');
-  toast('Clé Gemini enregistrée : les animateurs passent aux voix Gemini, avec le duo.', { label: 'Garder la voix de l’ordinateur', fn: () => { settings.voiceEngine = 'systeme'; settings.voiceChosen = true; saveSettings(); render(); } }, 14000);
+  dlog('session', 'clé d’IA : débridage proposé', { cle_payante: o.paid || 'non', voix_gemini: voice, puissance_normale: power });
+  const toVoices = () => { settings.voiceEngine = 'gemini'; settings.voiceChosen = true; };
+  const toNormal = () => { settings.aiPower = 'normal'; };
+  const done = (msg) => { saveSettings(); render(); toast(msg); };
+  if (voice && power) {
+    toast('Ta clé est payante, mais Mood DJ reste volontairement bridé : puissance Économe et voix de l’ordinateur, sans duo.',
+      { label: 'Tout débrider', fn: () => { toVoices(); toNormal(); done('Puissance Normale et voix Gemini activées.'); } }, 20000);
+  } else if (power) {
+    toast('Ta clé est payante, mais Mood DJ reste volontairement bridé, en puissance Économe. Pour la version complète, passe en Normale ou en Pleine puissance.',
+      { label: 'Passer en Normale', fn: () => { toNormal(); done('Puissance Normale activée.'); } }, 20000);
+  } else {
+    toast(hasGemini1
+      ? 'Ta clé Gemini est là, mais la voix de l’ordinateur reste au micro, sans duo, pour ménager une clé gratuite : chaque voix Gemini compte une requête de plus.'
+      : 'Ta clé Gemini est là, mais la voix de l’ordinateur reste au micro, sans duo : chaque voix Gemini est facturée par Google.',
+    { label: 'Passer aux voix Gemini', fn: () => { toVoices(); done('Voix Gemini activées.'); } }, 20000);
+  }
+  return true;
 }
-// Clé Gemini déjà là avant la 2.36, voix de l'ordinateur : on ne change rien d'office (c'est peut-être un choix),
-// mais on le propose une fois.
-function offerGeminiVoices() {
-  if (!hasGemini || settings.voiceEngine !== 'systeme' || settings.voiceChosen || settings.voiceOffered) return;
-  settings.voiceOffered = true;
-  saveSettings();
-  toast('Tu as une clé Gemini, mais c’est la voix de l’ordinateur qui parle : pas de duo.', { label: 'Passer aux voix Gemini', fn: () => { settings.voiceEngine = 'gemini'; settings.voiceChosen = true; saveSettings(); render(); toast('Voix Gemini activées.'); } }, 20000);
+// Au chargement : les clés ont pu être saisies sans onglet YouTube Music ouvert (ou avant la 2.36, pour Gemini). Même
+// proposition, une seule fois.
+function offerOnLoad() {
+  return offerAfterKey({ firstGemini: hasGemini && !settings.voiceOffered, paid: hasClaude ? 'claude' : hasGemini2 ? 'gemini' : '' });
 }
 try {
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.apiKey) { hasClaude = !!changes.apiKey.newValue; syncTextKey(); render(); }
+    if (area === 'local' && changes.apiKey) { const had = hasClaude; hasClaude = !!changes.apiKey.newValue; syncTextKey(); if (!had && hasClaude) offerAfterKey({ paid: 'claude' }); render(); }
     // Consommation du jour, tenue par le service : affichée au prochain affichage des Réglages.
     if (area === 'local' && changes.aiUsage) aiUsage = changes.aiUsage.newValue || null;
-    if (area === 'local' && changes.geminiKey) { const had = hasGemini; hasGemini1 = !!changes.geminiKey.newValue; hasGemini = hasGemini1 || hasGemini2; syncTextKey(); if (!had && hasGemini) geminiVoicesByDefault(); render(); }
+    if (area === 'local' && changes.geminiKey) { const had = hasGemini; hasGemini1 = !!changes.geminiKey.newValue; hasGemini = hasGemini1 || hasGemini2; syncTextKey(); if (!had && hasGemini) offerAfterKey({ firstGemini: true }); render(); }
     if (area === 'local' && changes.lastfmKey) { hasLastfm = !!changes.lastfmKey.newValue; lastfmPause = { until: 0 }; store({ lastfmPause }); render(); }
     if (area === 'local' && changes.setlistfmKey) { hasSetlist = !!changes.setlistfmKey.newValue; render(); }
     if (area === 'local' && changes.discogsToken) { hasDiscogs = !!changes.discogsToken.newValue; render(); }
-    if (area === 'local' && changes.geminiKey2) { const had = hasGemini; hasGemini2 = !!changes.geminiKey2.newValue; hasGemini = hasGemini1 || hasGemini2; syncTextKey(); if (!had && hasGemini) geminiVoicesByDefault(); render(); }
+    if (area === 'local' && changes.geminiKey2) { const had = hasGemini; const hadPaid = hasGemini2; hasGemini2 = !!changes.geminiKey2.newValue; hasGemini = hasGemini1 || hasGemini2; syncTextKey(); offerAfterKey({ firstGemini: !had && hasGemini, paid: !hadPaid && hasGemini2 ? 'gemini' : '' }); render(); }
   });
 } catch (e) { /* ignore */ }
