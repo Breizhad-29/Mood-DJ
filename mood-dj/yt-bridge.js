@@ -1748,12 +1748,27 @@
     }, 8000);
   }
 
+  // 2.62.0 : le bouton Titre / Vidéo de la page du lecteur. Le changement d'identifiant qui suit est le même morceau
+  // dans son autre version (même position) : ni coupure du son, ni « titre lancé hors de Mood DJ ».
+  let avClickAt = 0;
+  document.addEventListener('click', (e) => {
+    const path = e.composedPath ? e.composedPath() : [];
+    if (path.some((el) => el && el.tagName === 'YTMUSIC-AV-TOGGLE')) {
+      avClickAt = Date.now();
+      send({ kind: 'evt', type: 'avswitch' });
+    }
+  }, true);
   function checkForeign() {
     const id = currentId();
     if (!id || id === track.lastSeenId) return;
     const prev = track.lastSeenId;
     track.lastSeenId = id;
     if (!interceptNext || !prev || id === track.expectId || Date.now() - (track.playAt || 0) < 3000) return;
+    if (Date.now() - avClickAt < 8000) {
+      track.expectId = id;
+      blog('titre ↔ vidéo : même morceau, autre version, le son continue', { de: prev, vers: id });
+      return;
+    }
     const p = player();
     if (p && p.classList && p.classList.contains('ad-showing')) return;
     fadeTo(0, 0.03);

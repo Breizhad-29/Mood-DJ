@@ -223,6 +223,34 @@ async function main() {
       await mp.close();
     }
 
+    // 2.62.0 : page du lecteur ouverte, panneau sur le côté : il s'élargit pour englober la colonne de YouTube Music
+    // (À suivre, Paroles…), et reprend sa place quand la page du lecteur se ferme.
+    {
+      const sp = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+      await sp.goto(base + '/panneau.html?welcome=1');
+      await sp.waitForFunction(() => typeof panelEl !== 'undefined' && panelEl && panelEl.childElementCount > 0, null, { timeout: 15000 });
+      const boxes = await sp.evaluate(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        if (typeof closeWelcome === 'function') closeWelcome();
+        const pg = document.createElement('ytmusic-player-page');
+        const col = document.createElement('div');
+        col.id = 'side-panel';
+        col.style.cssText = 'position:fixed;left:900px;top:64px;width:420px;bottom:72px;background:#222';
+        pg.appendChild(col);
+        document.body.appendChild(pg);
+        render();
+        await wait(700);
+        const box = () => { const r = panelEl.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; };
+        const open = box();
+        col.style.top = '1000px';
+        await wait(700);
+        return { open, closed: box() };
+      });
+      check(JSON.stringify(boxes.open) === '[900,1600]', 'côté : le panneau devrait englober la colonne de la page du lecteur ' + JSON.stringify(boxes.open));
+      check(JSON.stringify(boxes.closed) === '[1220,1600]', 'côté : le panneau devrait reprendre sa place ' + JSON.stringify(boxes.closed));
+      await sp.close();
+    }
+
     // 3. La barre de YouTube Music pendant une émission (2.61.0).
     const bp = await browser.newPage();
     const berrs = [];

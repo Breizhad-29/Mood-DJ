@@ -503,6 +503,18 @@ function popupsAbove() {
     'tp-yt-iron-dropdown, tp-yt-paper-dialog, tp-yt-paper-toast { z-index: 2147483101 !important; }';
   (document.head || document.documentElement).appendChild(st);
 }
+// 2.62.0 : sur le côté, quand la page du lecteur de YouTube Music est ouverte, le panneau couvre sa colonne de droite
+// (À suivre, Paroles, Contenus similaires) jusqu'au bord de la fenêtre, au lieu de se poser à côté (demande de Luc :
+// pendant une émission, la file de YouTube Music ne sert à rien, c'est celle de Mood DJ qui compte). Rien si la colonne
+// est introuvable ou trop étroite : le panneau garde sa place habituelle (380 px à droite).
+const SIDE_MIN = 380;
+function playerSideLeft() {
+  if (typeof document.querySelectorAll !== 'function') return 0;
+  const r = visibleRect('ytmusic-player-page #side-panel, ytmusic-player-page .side-panel');
+  if (!r || r.width < 150 || r.height < 150 || r.top > innerHeight / 2 || r.bottom < innerHeight / 2) return 0;
+  const left = Math.round(Math.min(r.left, innerWidth - SIDE_MIN));
+  return left > 0 && innerWidth - left > SIDE_MIN + 10 ? left : 0;
+}
 let fullTimer = null;
 let lastBox = '';
 function placePanel() {
@@ -515,10 +527,23 @@ function placePanel() {
   popupsAbove();
   host.style.zIndex = full ? '2100' : '2147483000';
   if (!full) {
-    if (lastBox) { panelEl.style.left = panelEl.style.top = panelEl.style.bottom = ''; lastBox = ''; }
-    if (fullTimer) { clearInterval(fullTimer); fullTimer = null; }
+    const side = panelEl.hidden ? 0 : playerSideLeft();
+    const key = side ? 'side:' + side : '';
+    if (key !== lastBox) {
+      lastBox = key;
+      panelEl.style.top = panelEl.style.bottom = '';
+      panelEl.style.left = side ? side + 'px' : '';
+      panelEl.style.width = side ? 'auto' : '';
+      // Le message en bas passe à gauche du panneau, quelle que soit sa largeur.
+      toastEl.style.right = side ? (innerWidth - side + 20) + 'px' : '';
+      if (side) dlog('interface', 'panneau posé sur la colonne de la page du lecteur', { gauche: side, largeur: innerWidth - side });
+    }
+    // La page du lecteur s'ouvre et se ferme sans prévenir : on regarde trois fois par seconde, panneau ouvert.
+    if (panelEl.hidden) { if (fullTimer) { clearInterval(fullTimer); fullTimer = null; } }
+    else if (!fullTimer) fullTimer = setInterval(placePanel, 300);
     return;
   }
+  if (lastBox.startsWith('side:')) { panelEl.style.width = ''; toastEl.style.right = ''; }
   const b = contentBox();
   const key = b.top + ',' + b.left + ',' + b.bottom;
   if (key !== lastBox) {

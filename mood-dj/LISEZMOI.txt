@@ -1,5 +1,40 @@
-MOOD DJ POUR YOUTUBE MUSIC — version 2.61.2
+MOOD DJ POUR YOUTUBE MUSIC — version 2.62.0
 ============================================
+
+2.62.0 : LE PANNEAU ENGLOBE LA COLONNE DE YOUTUBE MUSIC, ET LE MODE VIDÉO
+Demandé par Luc (4 décembre, 22 h).
+
+Le panneau sur le côté englobe la colonne « À suivre »
+- Quand la page du lecteur de YouTube Music est ouverte (la grande
+  pochette ou la vidéo), le panneau sur le côté s'élargit vers la gauche :
+  il garde sa place et couvre en plus la colonne de droite de YouTube Music
+  (À suivre, Paroles, Contenus similaires). Les titres proposés par YouTube
+  Music sont cachés : pendant une émission, c'est la file de Mood DJ qui
+  compte.
+- Quand la page du lecteur se ferme, le panneau reprend sa largeur
+  habituelle. Pour voir les paroles : ferme le panneau.
+- Fenêtre étroite où le panneau couvre déjà la colonne : rien ne change.
+- Le message en bas de l'écran passe à gauche du panneau élargi.
+- Le journal le note : « panneau posé sur la colonne de la page du
+  lecteur ».
+
+Le mode Vidéo (bouton Titre / Vidéo de la page du lecteur)
+- Avant : passer en Vidéo changeait l'identifiant du morceau. Mood DJ y
+  voyait un autre titre : il le prenait pour un titre choisi dans YouTube
+  Music, ou reprenait la main en passant au titre suivant, et le son
+  pouvait être coupé un instant.
+- Maintenant : Mood DJ reconnaît le même morceau dans son autre version
+  (le bouton vient d'être cliqué, ou le titre du clip contient celui du
+  morceau, et la position continue). Il suit le clip comme le même titre,
+  sans couper le son, et prend la durée du clip pour son fondu de sortie
+  (un clip a souvent une intro ou une fin en plus). Le retour en Titre
+  marche pareil.
+- Un autre titre, lui, reste un autre titre : il repart de zéro.
+- Le journal le note : « titre ↔ vidéo : même morceau, autre version ».
+
+Tests : tests/video-et-colonne.test.js (4 tests) ; l'essai dans Chrome
+pose une page du lecteur de poche et vérifie que le panneau englobe sa
+colonne, puis reprend sa place.
 
 2.61.2 : LE MENU « … » DE YOUTUBE MUSIC PASSE DEVANT MOOD DJ
 Luc : en pleine page, le menu « … » de la barre de YouTube Music s'ouvrait

@@ -38,6 +38,41 @@ function onSeek(s, cur, remaining, fade) {
   }
 }
 
+// Le même morceau sous un autre identifiant (Titre ↔ Vidéo) : le bouton de la page du lecteur vient d'être cliqué, ou
+// le titre affiché contient celui du morceau ; et la position continue (un autre titre repartirait de zéro).
+const plainWords = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[([][^)\]]*[)\]]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+function sameSongName(cur, title, author) {
+  const want = plainWords(cur.title);
+  if (!want || !title) return false;
+  return (' ' + plainWords(title + ' ' + (author || '')) + ' ').includes(' ' + want + ' ');
+}
+function sameSongOtherCut(s, cur, now) {
+  if (!ps.videoId || ps.ad) return false;
+  const clicked = now - (s.avSwitchAt || 0) < 8000;
+  const named = !cur.guest && sameSongName(cur, ps.title, ps.author);
+  if (!clicked && !named) return false;
+  const expected = cur.lastTickAt ? cur.lastTime + (ps.paused ? 0 : (now - cur.lastTickAt) / 1000) : (now - (cur.playAt || now)) / 1000;
+  const goesOn = Math.abs((ps.time || 0) - expected) < 8;
+  return named ? goesOn || clicked : goesOn;
+}
+function switchCut(s, cur, now) {
+  const from = cur.videoId;
+  cur.videoId = ps.videoId;
+  cur.cutSwitches = (cur.cutSwitches || 0) + 1;
+  // Le clip n'a pas la durée du titre (intro, fin) : les repères de durée repartent de la nouvelle version.
+  cur.lockDur = 0;
+  cur.listedDur = 0;
+  cur.prevRawDur = 0;
+  cur.durWarned = false;
+  cur.duration = ps.duration || 0;
+  cur.lastTime = ps.time || 0;
+  cur.lastTickAt = now;
+  s.avSwitchAt = 0;
+  s.expecting = null;
+  dlog('piste', 'titre ↔ vidéo : même morceau, autre version', { titre: cur.title, avant: from, apres: ps.videoId, t: Math.round(ps.time || 0), duree: Math.round(ps.duration || 0) });
+}
+
 function engineTick(s) {
   const now = Date.now();
   const cur = s.current;
@@ -54,6 +89,9 @@ function engineTick(s) {
     else s.expecting = null;
   }
   if (ps.videoId && ps.videoId !== cur.videoId) {
+    // 2.62.0 : Titre ↔ Vidéo. Le même morceau dans son autre version (le clip, ou l'inverse) : YouTube Music change
+    // d'identifiant mais garde la position. Mood DJ suit la nouvelle version au lieu d'y voir un autre titre.
+    if (sameSongOtherCut(s, cur, now)) { switchCut(s, cur, now); return; }
     if (now - s.lastUserNextAt < 5000) return;
     // Fin naturelle ou curseur amené au bout : YouTube Music a enchaîné tout seul.
     const ended = ps.lastEnded && ps.lastEnded.id === cur.videoId && now - ps.lastEnded.at < 10000;

@@ -54,6 +54,10 @@ window.addEventListener('message', (e) => {
       onUserNext();
     } else if (m.type === 'prev') {
       onUserPrev();
+    } else if (m.type === 'avswitch') {
+      // 2.62.0 : bouton Titre / Vidéo de la page du lecteur : le changement d'identifiant qui suit est le même morceau.
+      if (session) session.avSwitchAt = Date.now();
+      dlog('piste', 'bouton Titre / Vidéo de YouTube Music');
     } else if (m.type === 'blocked') {
       barBlocked(m.what);
     } else if (m.type === 'dislike') {
