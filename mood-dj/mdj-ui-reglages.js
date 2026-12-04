@@ -148,9 +148,9 @@ function settingsParts() {
     // 2.64.0 : les paroles des chansons, lues sur YouTube Music pour les animateurs. Éteint d'office (choix de Luc : une
     // clé gratuite s'épuiserait avant d'avoir pu essayer l'extension).
     h('div', { class: 'section', style: { gap: '8px' } },
-      switchRow('Paroles des chansons', "Quand YouTube Music a les paroles du titre, les animateurs les lisent pour savoir de quoi parle la chanson : intros, désannonces, commentaires plus justes. Ils ne les citent jamais à l'antenne : Mood DJ vérifie, et fait réécrire une intervention qui en recopierait.",
+      switchRow('Paroles des chansons', "Quand YouTube Music a les paroles du titre, les animateurs les lisent pour savoir de quoi parle la chanson : intros, désannonces, commentaires plus justes. Ils ne les citent jamais à l'antenne : Mood DJ vérifie, et fait réécrire une intervention qui en recopierait. Éteint d'office, car chaque annonce coûte plus cher à l'IA (le début des paroles, environ 1 800 signes par titre) : une clé gratuite s'épuise bien plus vite. Une fois allumé, il le reste. Pas d'autre clé à créer.",
         settings.lyrics === true, (v) => { settings.lyrics = v; saveSettings(); render(); }),
-      h('div', { class: settings.lyrics === true ? 'muted warn' : 'muted tiphint' }, "Éteint d'office : chaque annonce coûte plus cher à l'IA (le début des paroles, environ 1 800 signes par titre). Avec une clé gratuite, elle s'épuise bien plus vite. Pas d'autre clé à créer."),
+      // 2.64.1 : la mise en garde sur le coût est dans l'infobulle, plus en orange sous l'interrupteur (choix de Luc).
       h('div', { class: 'btns' }, h('button', {
         class: 'btn small', type: 'button', disabled: !ps.videoId,
         title: 'Cherche les paroles du titre qui passe, sans rien envoyer à l’IA',

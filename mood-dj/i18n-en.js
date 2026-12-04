@@ -1931,13 +1931,12 @@ var MDJ_I18N_EN = {
 "Mood DJ lance la version titre (le son de l’album). Le bouton Titre / Vidéo de YouTube Music permet toujours de passer au clip.":"Mood DJ plays the song version (the album sound). YouTube Music’s Song / Video switch still lets you switch to the video.",
 " titres : précise le sous-style et réessaie.":" tracks: describe the sub-style more precisely and try again.",
 "Clips vidéo : dès les prochains titres (la suite non verrouillée est refaite).":"Music videos: from the next tracks (the unlocked queue is rebuilt).",
-"Éteint d'office : chaque annonce coûte plus cher à l'IA (le début des paroles, environ 1 800 signes par titre). Avec une clé gratuite, elle s'épuise bien plus vite. Pas d'autre clé à créer.":"Off by default: each announcement costs the AI more (the start of the lyrics, about 1,800 characters per track). A free key runs out much faster. No other key to create.",
 "Cherche les paroles du titre qui passe, sans rien envoyer à l’IA":"Looks for the lyrics of the track playing, without sending anything to the AI",
 "Recherche des paroles du titre en cours…":"Looking for the lyrics of the current track…",
 "Paroles des chansons":"Song lyrics",
-"Quand YouTube Music a les paroles du titre, les animateurs les lisent pour savoir de quoi parle la chanson : intros, désannonces, commentaires plus justes. Ils ne les citent jamais à l'antenne : Mood DJ vérifie, et fait réécrire une intervention qui en recopierait.":"When YouTube Music has the track’s lyrics, the hosts read them to know what the song is about: intros, back-announcements, sharper comments. They never quote them on air: Mood DJ checks, and has a segment rewritten if it copies any.",
 "Tester sur le titre en cours":"Test on the current track",
 "Paroles : ":"Lyrics: ",
 "Paroles : page du titre illisible (HTTP ":"Lyrics: track page unreadable (HTTP ",
-"Paroles illisibles (HTTP ":"Lyrics unreadable (HTTP "
+"Paroles illisibles (HTTP ":"Lyrics unreadable (HTTP ",
+"Quand YouTube Music a les paroles du titre, les animateurs les lisent pour savoir de quoi parle la chanson : intros, désannonces, commentaires plus justes. Ils ne les citent jamais à l'antenne : Mood DJ vérifie, et fait réécrire une intervention qui en recopierait. Éteint d'office, car chaque annonce coûte plus cher à l'IA (le début des paroles, environ 1 800 signes par titre) : une clé gratuite s'épuise bien plus vite. Une fois allumé, il le reste. Pas d'autre clé à créer.":"When YouTube Music has the track’s lyrics, the hosts read them to know what the song is about: intros, back-announcements, sharper comments. They never quote them on air: Mood DJ checks, and has a segment rewritten if it copies any. Off by default, because each announcement costs the AI more (the start of the lyrics, about 1,800 characters per track): a free key runs out much faster. Once switched on, it stays on. No other key to create."
 };

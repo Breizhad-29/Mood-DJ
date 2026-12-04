@@ -1,5 +1,12 @@
-MOOD DJ POUR YOUTUBE MUSIC — version 2.64.0
+MOOD DJ POUR YOUTUBE MUSIC — version 2.64.1
 ============================================
+
+2.64.1 : LA MISE EN GARDE DES PAROLES DANS L'INFOBULLE
+- « Paroles des chansons » : plus de message orange sous l'interrupteur
+  quand il est allumé. La mise en garde sur le coût est dans l'infobulle
+  du réglage (le petit « i »), avec le reste de l'explication.
+- Rappel : « éteint d'office » veut dire éteint au départ. Une fois allumé,
+  le réglage est enregistré avec les autres et le reste à chaque démarrage.
 
 2.64.0 : LES PAROLES DES CHANSONS POUR LES ANIMATEURS
 Demandé par Luc (4 décembre, 23 h) : que les animateurs sachent de quoi
