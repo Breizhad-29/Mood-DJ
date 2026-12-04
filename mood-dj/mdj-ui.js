@@ -420,6 +420,7 @@ function contentBox() {
 const hideBar = () => !!settings.panelFull && settings.hideYtBar !== false && panelEl && !panelEl.hidden;
 // 2.61.0 : un seul lecteur à l'écran. Le mini-lecteur de Mood DJ n'est là que quand la barre de YouTube Music est
 // masquée (pleine page) ; sinon, c'est elle le lecteur (panneau sur le côté, ou pleine page avec la barre gardée).
+// 2.61.1 : la barre n'est plus masquée par défaut : le mini-lecteur ne revient que si on le choisit dans les réglages.
 const miniShown = () => hideBar();
 
 // 2.61.0 : « Terminer l'émission » dans la barre de YouTube Music, juste après ⏭, pendant une émission. C'est un bouton

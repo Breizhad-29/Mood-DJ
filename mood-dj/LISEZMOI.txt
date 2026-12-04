@@ -1,5 +1,21 @@
-MOOD DJ POUR YOUTUBE MUSIC — version 2.61.0
+MOOD DJ POUR YOUTUBE MUSIC — version 2.61.1
 ============================================
+
+2.61.1 : UN SEUL LECTEUR EN PLEINE PAGE AUSSI
+Luc voyait encore le lecteur de Mood DJ en pleine page.
+- En pleine page, la barre de YouTube Music n'est plus masquée : c'est
+  elle le lecteur, comme sur le côté (avec le drapeau « Terminer
+  l'émission » après ⏭, et les boutons gardés pendant l'émission). Le
+  mini-lecteur de Mood DJ n'apparaît plus.
+- En passant à la 2.61.1, la barre revient une fois, même si elle était
+  masquée (c'était le réglage par défaut).
+- Qui préfère le mini-lecteur de Mood DJ en pleine page le retrouve :
+  Réglages › Lecture et bibliothèque › « Masquer le lecteur de YouTube
+  Music en pleine page ».
+- « Mix de ce titre » est alors en haut de l'onglet Ambiance (quand
+  aucune émission ne tourne), comme sur le côté.
+- Test : tests/lecteur-unique.test.js (la barre revient une fois, et le
+  choix du mini-lecteur est gardé ensuite).
 
 2.61.0 : UN SEUL LECTEUR, ET LA BARRE DE YOUTUBE MUSIC GARDÉE PENDANT
 L'ÉMISSION

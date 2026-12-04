@@ -4,7 +4,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.61.0.
+Up to date with version 2.61.1.
 
 ---
 
@@ -40,7 +40,7 @@ Good to know:
 - A round white Mood DJ button (the smiling face with headphones) appears at the bottom right of YouTube Music: it opens the panel. During a show, the little face nods along.
 - The extension icon in Chrome's toolbar opens the **remote**: the same playback controls from any tab, plus **Show panel** and **API keys**.
 - The four-corner button at the top of the panel (next to the cross) switches to **Full page**: Mood DJ fills YouTube Music's content area, and its tabs spread out in columns. The same button takes you **Back to side panel**. Your choice is remembered.
-- **One player on screen (2.61)**: with the side panel, YouTube Music's own player bar is the player. In full page, YouTube Music's bar is hidden and Mood DJ's mini-player takes its place. To keep YouTube Music's bar in full page: Settings › Playback and library › **Hide the YouTube Music player on full pages** (then it stays the only player).
+- **One player on screen (2.61.1)**: YouTube Music's own player bar is the player, with the side panel and in full page. If you prefer Mood DJ's mini-player in full page: Settings › Playback and library › **Hide the YouTube Music player on full pages** (the mini-player then takes the bar's place). Until 2.61.0 the bar was hidden in full page by default; updating to 2.61.1 shows it again, once.
 - The mini-player shows the track, time bar, previous / play-pause / next, the **End the show** flag, volume, **Like** (heart), **Dislike** (thumb down) and **Mix from this track** (the waves icon, left of the thumb). With the side panel, **Mix from this track** is at the top of the Vibe tab when no show is running.
 - **During a show, YouTube Music's bar is guarded (2.61)**: Mood DJ adds its **End the show** flag right after ⏭. Previous, repeat and shuffle are greyed out and do nothing (also Shift+P, the previous media key, and the r and s keys); repeat is switched off when the show starts and restored at the end. The "…" menus lose **Start radio**, **Play next**, **Add to queue** and **Shuffle play**; the rest of the menu is unchanged. The bar's thumb down works like Mood DJ's. Everything goes back to normal when the show ends, or when Mood DJ pauses itself.
 

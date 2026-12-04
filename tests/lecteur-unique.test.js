@@ -163,3 +163,24 @@ test('télécommande : « Terminer l’émission » puis « Continuer l’émiss
   assert.equal(p.run('session.finishAsked'), true);
   assert.equal(p.run('remoteState().session.finish'), 'asked');
 });
+
+test('2.61.1 : en pleine page aussi, la barre de YouTube Music est le lecteur ; la barre masquée revient une fois', async () => {
+  const load = async (stored) => {
+    const p = loadPanel();
+    p.run(`var __saved = []; chrome = { runtime: { id: 'x', lastError: null }, storage: { local: {
+      get: async () => (${JSON.stringify(stored)}), set: async (o) => { __saved.push(o); }, remove: () => {} } } };`);
+    await p.run('loadAll()');
+    return p;
+  };
+  // Nouvelle installation : la barre n'est pas masquée.
+  let p = await load({});
+  assert.equal(p.run('settings.hideYtBar'), false);
+  // Installation d'avant (barre masquée, l'ancien défaut) : la barre revient, une fois.
+  p = await load({ settings: { panelFull: true, hideYtBar: true } });
+  assert.equal(p.run('settings.hideYtBar'), false);
+  assert.equal(p.run('settings.oneBar'), true);
+  assert.ok(p.run('__saved.some((o) => o.settings && o.settings.oneBar === true && o.settings.hideYtBar === false)'), 'enregistré');
+  // Ensuite, le choix du mini-lecteur est gardé.
+  p = await load({ settings: { panelFull: true, hideYtBar: true, oneBar: true } });
+  assert.equal(p.run('settings.hideYtBar'), true);
+});

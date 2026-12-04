@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.61.0';
+const VERSION = '2.61.1';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -37,7 +37,7 @@ function withTimeout(promise, ms) {
 // ============================================================ état
 const DEFAULT_SETTINGS = {
   fade: 6, eq: { bass: 0, mid: 0, treble: 0 }, boost: false, autoSound: true, tempo: 100, skipSilence: true,
-  welcomeSeen: false, gameList: null, radio: true, radioFreq: 'third', announceAt: 'fondu', voiceURI: '', voiceGender: 'auto', claudeAnnounce: true, model: 'claude-sonnet-5-5', panelOpen: false, panelFull: false, hideYtBar: true, blockAutoplay: true, curveBrush: 'moyen', concerts: false, concertCountry: 'FR', teamCast: '', theme: 'auto', guestFreq: 60, sfx: true, sing: false, voiceSound: 'radio', micDistance: 'auto', micFar: 2, schedule: [], showRecap: true, tight: true, soundKit: 'auto', emotion: 'auto', radioLang: 'fr', uiLang: 'auto', textEngine: 'claude', geminiTextModel: 'gemini-3.8-flash', rhythm: 'naturel',
+  welcomeSeen: false, gameList: null, radio: true, radioFreq: 'third', announceAt: 'fondu', voiceURI: '', voiceGender: 'auto', claudeAnnounce: true, model: 'claude-sonnet-5-5', panelOpen: false, panelFull: false, hideYtBar: false, oneBar: true, blockAutoplay: true, curveBrush: 'moyen', concerts: false, concertCountry: 'FR', teamCast: '', theme: 'auto', guestFreq: 60, sfx: true, sing: false, voiceSound: 'radio', micDistance: 'auto', micFar: 2, schedule: [], showRecap: true, tight: true, soundKit: 'auto', emotion: 'auto', radioLang: 'fr', uiLang: 'auto', textEngine: 'claude', geminiTextModel: 'gemini-3.8-flash', rhythm: 'naturel',
   hostName: 'Alex', hostStyle: 'chaleureux', listenerName: '', weatherCity: '', interludes: 25, jingles: true, radioBed: true,
   voiceEngine: 'systeme',
   geminiVoice: '', geminiVoiceB: '', geminiModel: 'gemini-3.8-flash-tts', duo: true, priority: true, debugLog: true, similarDepth: 'proche', useLearned: true, cohostName: 'Sam', cohostStyle: 'decale', cohostGender: 'auto',
@@ -294,6 +294,14 @@ async function loadAll() {
   const hadSettings = !!(d.settings && typeof d.settings === 'object' && Object.keys(d.settings).length);
   const oldMix = hadSettings ? { bavardage: settings.chat, curseur: settings.chatMix, anecdotes: settings.anecdotes, jeux: settings.games } : null;
   settingsExisted = hadSettings;
+  // 2.61.1 : un seul lecteur partout, celui de YouTube Music (choix de Luc) : sa barre n'est plus masquée en pleine
+  // page par défaut. Une installation qui la masquait (l'ancien défaut) la retrouve, une fois (oneBar). Le réglage reste
+  // (Réglages › Lecture et bibliothèque) pour qui préfère le mini-lecteur de Mood DJ en pleine page.
+  if (hadSettings && d.settings.oneBar !== true) {
+    settings.hideYtBar = false;
+    settings.oneBar = true;
+    store({ settings });
+  }
   if (migrateMix(hadSettings)) {
     if (hadSettings) mixMigrated = { avant: oldMix, apres: mixLine() };
     store({ settings });
