@@ -1,4 +1,4 @@
-// Mood DJ — dictionnaire français → anglais de l'interface (généré, 1887 entrées).
+// Mood DJ — dictionnaire français → anglais de l'interface (généré, 1896 entrées).
 /* exported MDJ_I18N_EN */
 var MDJ_I18N_EN = {
 "sur cet ordinateur":"on this computer",
@@ -1887,5 +1887,14 @@ var MDJ_I18N_EN = {
 "Bilan de fin : préparé pendant le dernier titre…":"Wrap-up: prepared during the last track…",
 "Enchaînement serré":"Tight segue",
 "Quand personne ne parle entre deux titres, le suivant se charge pendant la fin du fondu et monte vite : presque plus de blanc.":"When nobody talks between two tracks, the next one loads during the end of the fade and comes up fast: almost no gap.",
-"Le titre descend jusqu'au bout, puis le suivant se charge et monte doucement.":"The track fades all the way out, then the next one loads and comes up gently."
+"Le titre descend jusqu'au bout, puis le suivant se charge et monte doucement.":"The track fades all the way out, then the next one loads and comes up gently.",
+"Devine l’année":"Guess the year",
+"Qui chante ?":"Who sings?",
+"Trois réponses":"Three answers",
+"L’intrus":"Odd one out",
+"Le duel":"The duel",
+"D’où ils viennent ?":"Where are they from?",
+"Les jeux au programme":"Games on the show",
+"Garde au moins un jeu (ou mets la part « Jeux » à 0 %).":"Keep at least one game (or set the “Games” share to 0%).",
+"Des jeux sur le titre suivant, tirés des fiches, avec pari et score entre les animateurs (ou posés aux auditeurs). Coche ceux que tu veux entendre.":"Games about the next track, drawn from the fact sheets, with bets and a score between the hosts (or put to the listeners). Tick the ones you want to hear."
 };

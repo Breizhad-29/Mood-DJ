@@ -219,7 +219,7 @@ const GUIDE = [
         gMark(3, gDose('Spécialiste invité', 'Environ toutes les heures', 50)),
         gMark(4, gDose('Part des titres', '15 % des titres', 15))),
       items: [
-        ['De quoi ils parlent : présentations des titres, anecdotes vraies tirées de fiches, discussions, jeux et bavardage ; les parts font 100 %.', 'What they talk about: track intros, true stories from fact sheets, music talk, games and chit-chat; the shares add up to 100%.'],
+        ['De quoi ils parlent : présentations des titres, anecdotes vraies tirées de fiches, discussions, jeux et bavardage ; les parts font 100 %. Sous « Jeux », coche les jeux que tu veux entendre (vrai ou faux, devine l’année, qui chante ?, l’intrus…).', 'What they talk about: track intros, true stories from fact sheets, music talk, games and chit-chat; the shares add up to 100%. Under “Games”, tick the games you want to hear (true or false, guess the year, who sings?, odd one out…).'],
         ['Créations de l’IA : des sujets et des façons de jouer qu’elle invente, à valider par toi, ou libres.', 'AI creations: topics and ways of playing it invents, for you to approve, or free.'],
         ['Spécialiste invité : de temps en temps, un invité passe au studio et parle des titres.', 'Guest specialist: now and then, a guest drops by the studio and talks about the tracks.'],
         ['Le choix des animateurs : une part des titres choisis par eux, amenés par un souvenir ou un coup de cœur.', 'The hosts’ picks: a share of tracks chosen by them, brought in with a memory or a favourite.']],

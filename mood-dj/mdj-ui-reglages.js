@@ -505,7 +505,7 @@ function settingsParts() {
     titres: ['Présentation des titres', 'Ils annoncent ce qui arrive : le programme à son ouverture, une annonce simple ailleurs.', ''],
     anecdotes: ['Anecdotes', 'Une histoire vraie sur l’artiste ou le morceau, tirée de sa page YouTube Music et de Wikipédia.', 'anecdote'],
     discussions: ['Discussions sur la musique', 'Un chambrage, un désaccord, une devinette, un défi, une note sur dix.', ''],
-    jeux: ['Jeux', 'Le vrai ou faux, avec pari et score entre les animateurs.', ''],
+    jeux: ['Jeux', 'Des jeux sur le titre suivant, tirés des fiches, avec pari et score entre les animateurs (ou posés aux auditeurs). Coche ceux que tu veux entendre.', ''],
     bavardage: ['Bavardage hors musique', 'La vie du studio, un débat absurde, un « tu préfères », un mini-jeu.', 'bavardage']
   };
   // « Sur 20 interventions » : avec des parts par pas de 5 %, chaque contenu tombe sur un nombre entier.
@@ -541,7 +541,9 @@ function settingsParts() {
         h('div', { class: 'row' }, h('label', { class: 'label', for: 'mdj-mix-' + k }, label),
           h('span', { class: 'doseend' }, test ? h('button', { class: 'btn small', type: 'button', title: tip, 'aria-label': tip, onclick: () => demoAnnouncement(test) }, 'Tester') : null, val)),
         input,
-        h('div', { class: 'muted tiphint' }, desc));
+        h('div', { class: 'muted tiphint' }, desc),
+        // 2.60.0 : les jeux au programme (mdj-jeux.js).
+        k === 'jeux' ? gameChips() : null);
     });
     // 2.47 : les répartitions toutes prêtes sont devenues les formules d'émission (en haut de l'onglet).
     return card(h('h2', { class: 'label white' }, 'De quoi ils parlent'),

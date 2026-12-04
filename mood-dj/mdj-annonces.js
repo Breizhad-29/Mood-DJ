@@ -417,7 +417,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   if (plan.angle && plan.angle.id === 'jeu') {
     const gameOn = live && !s.hook && !hookAnswer && !eph && !ch;
     // Pas de question en suspens quand un invité est annoncé : sa réponse tomberait pendant sa visite.
-    if (gameOn && !guest && upcoming && settings.radioFreq === 'every') {
+    // 2.60.0 : le jeu en deux temps est un vrai ou faux : seulement si le vrai ou faux est coché.
+    if (gameOn && !guest && upcoming && settings.radioFreq === 'every' && gamesOn().includes('vraifaux')) {
       const t2 = upcoming[1];
       const f = await factsFor(t2, { concerts: false });
       if (f.text) {
@@ -435,13 +436,18 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         plan.angle = Object.assign({}, plan.angle, { txt: duo ? GAME_ANGLE.hook.duo : GAME_ANGLE.hook.solo });
       }
     }
-    if (!hook && gameOn && facts && facts !== 'AUCUNE FICHE') {
-      const truth = flip();
-      const b = drawBet(truth);
-      express = { truth, bet: b.bet, won: b.won, score: duo ? scoreAfter(s, b.won) : null, gage: duo && !b.won && Math.random() < 0.35 ? pick(GAGES) : '' };
+    // 2.60.0 : sept jeux (voir mdj-jeux.js). Le duel n'a besoin que des durées : il se joue même sans fiche.
+    if (!hook && gameOn) {
+      express = await buildGame(s, prev, next, facts && facts !== 'AUCUNE FICHE' ? facts : '', duo);
+      if (express) {
+        noteGame(s, express.game);
+        const g = gameById(express.game);
+        plan.angle = Object.assign({}, plan.angle, { txt: duo ? g.duo : g.solo });
+      }
     }
     if (hook || express) {
-      if (duo) plan.turns = Math.max(plan.turns, 4);
+      // 2.60.0 : un jeu en plusieurs essais (l'année, les indices) demande plus de répliques.
+      if (duo) plan.turns = Math.max(plan.turns, Math.min(7, (express && express.turns) || 4));
     } else {
       dlog('annonce', 'jeu impossible cette fois (pas de fiche fiable, ou un autre jeu en cours) : ' + noFacts() + ' à la place', { pour: next ? next.title : '' });
       facts = '';
@@ -695,7 +701,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const toldNote = fromClaude && subjects.length ? { subjects: subjects.slice(), text: express ? hidden.answer || '' : plain } : null;
   if (plan.angle) dlog('annonce', 'angle : ' + plan.angle.id + (plan.cat ? ' (' + plan.cat + ')' : '') + (plan.role ? ' [' + plan.role + ']' : '') + (duo ? ' (duo, ' + plan.turns + ' répliques, ' + plan.opener + ' ouvre)' : ''),
     { heure: plan.sayTime, meteo: plan.sayWeather, station: plan.sayStation, moment: plan.momentOk, annee: plan.yearOk, fiche: factSrc || false, deja_raconte: told.length, nom_de_plus: withFacts ? nameOk : undefined,
-      rubrique: rub ? rub.name : '', jeu: hook ? hook.type + ' (' + hook.truth + ')' : express ? 'express (' + express.truth + ')' : hookAnswer ? 'réponse' : '', feuilleton: episode ? episode.n : 0,
+      rubrique: rub ? rub.name : '', jeu: hook ? hook.type + ' (' + hook.truth + ')' : express ? (express.game === 'vraifaux' ? 'express (' + express.truth + ')' : express.name + (express.won ? ' (gagné)' : ' (perdu)')) : hookAnswer ? 'réponse' : '', feuilleton: episode ? episode.n : 0,
       clin_oeil: [stats ? 'stats' : '', local ? 'local' : ''].filter(Boolean).join('+'), eviter: plan.avoid.join(', ') });
   // La voix : fabriquée une seule fois, tout de suite ou plus tard selon l'appelant.
   const synth = async () => {

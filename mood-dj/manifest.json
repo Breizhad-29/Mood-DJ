@@ -72,6 +72,7 @@
         "mdj-auto.js",
         "mdj-moteur.js",
         "mdj-radio.js",
+        "mdj-jeux.js",
         "mdj-themes.js",
         "mdj-annonces.js",
         "mdj-lecture.js",

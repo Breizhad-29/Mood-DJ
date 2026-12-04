@@ -2028,7 +2028,7 @@ function localHint(facts) {
 // Nom de la rubrique (et son petit jingle) pour la chronique et la culture courte.
 function rubriqueFor(role, angle, o) {
   if (o.hookAnswer) return { name: o.hookAnswer.type === 'pari' ? 'Vrai ou faux, la réponse' : 'La réponse', sting: 'pari' };
-  if (o.express) return { name: 'Vrai ou faux', sting: 'pari' };
+  if (o.express) return { name: gameById(o.express.game).rub, sting: 'pari' };
   if (o.eph) return { name: "Ça s'est passé un " + o.eph.date, sting: 'ephemeride' };
   if (o.episode) return { name: 'Le feuilleton de la soirée', sting: 'feuilleton' };
   const id = angle && angle.id;

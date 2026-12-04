@@ -1055,7 +1055,8 @@ async function writeAnnouncement(p) {
     interlude: ' Pour ce bavardage et le rappel des titres, tu as droit à quatre ou cinq phrases, ' + (70 + recallWords) + ' mots au plus.' };
   const hookWords = p.hook ? 20 : 0;
   const answerWords = p.hookAnswer ? 25 : 0;
-  const expressWords = p.express ? 15 : 0;
+  // 2.60.0 : les jeux en plusieurs essais (année, indices, quatre noms) ont un peu plus de place.
+  const expressWords = p.express ? ({ annee: 30, quichante: 35, qcm: 25, intrus: 25, duel: 20, origine: 20 }[p.express.game] || 15) : 0;
   const stripLen = (r) => r.replace(/ : (deux phrases|une ou deux phrases courtes|trois ou quatre phrases), \d+ mots au plus\./i, '.').replace(/\. Deux phrases, \d+ mots au plus\./, '.');
   const longRule = p.role === 'chronique' && p.kind === 'interlude' ? LONG.chronique : LONG[p.kind] || '';
   const extra = hookWords + answerWords + expressWords;
@@ -1443,11 +1444,13 @@ async function writeAnnouncement(p) {
     }
   }
   const ex = p.express;
-  if (ex) {
+  if (ex && (!ex.game || ex.game === 'vraifaux')) {
     lines.push('VRAI OU FAUX EXPRESS : ' + A + ' pose un vrai ou faux tiré de la fiche. Tirage au sort : l\'affirmation doit être ' + truthRule(ex.truth) +
       (p.duo ? ' B parie « ' + ex.bet + ' » et il ' + (ex.won ? 'a raison' : 'se trompe') + '. Score de la soirée après ce jeu : A ' + ex.score.A + ', B ' + ex.score.B + '.' + (ex.gage ? ' Gage pour B, à faire tout de suite : ' + ex.gage + '.' : '')
         : " Laisse une toute petite pause aux auditeurs (<short pause>) avant la réponse.") +
       " Donne la réponse dans la foulée en rétablissant le vrai fait si c'était faux, puis relance le titre. Tout à la fin, sur une ligne à part qui ne sera pas lue : « RÉPONSE : » suivi du vrai fait, en une phrase.");
+  } else if (ex) {
+    lines.push(gameLine(ex, p.duo, A));
   }
   if (p.ephemeride && p.ephemeride.items && p.ephemeride.items.length) {
     lines.push('ÉPHÉMÉRIDE : choisis UN fait musical de cette liste du ' + String(p.ephemeride.date || '').slice(0, 30) + ", de préférence en lien avec le style ou les artistes de ce soir, raconte-le en deux ou trois phrases avec l'année, puis relance le titre.\n- " +
@@ -1515,6 +1518,51 @@ async function writeAnnouncement(p) {
   return out + (hidden.question || hidden.answer || hidden.souvenirs || hidden.suivi || hidden.lore || hidden.cache || hidden.carnet || hidden.cap || hidden.themes || hidden.motifs || hidden.sujet || hidden.famNew || hidden.cases || hidden.dyn || hidden.twist || hidden.pivot ? '\n@@MDJ@@' + JSON.stringify(hidden) : '');
 }
 // Lignes « QUESTION : » et « RÉPONSE : » du jeu : retirées du texte lu, gardées pour la suite.
+// 2.60.0 : les autres jeux des animateurs (mdj-jeux.js). L'issue est tirée par Mood DJ ; l'IA joue la scène.
+function gameLine(ex, duo, A) {
+  const S = (x, n) => String(x || '').slice(0, n || 120);
+  const score = duo && ex.score ? ' Score de la soirée après ce jeu : A ' + ex.score.A + ', B ' + ex.score.B + ' (dis-le naturellement).' : '';
+  const gage = duo && ex.gage ? ' Gage pour B, à faire tout de suite : ' + S(ex.gage, 160) + '.' : '';
+  const pause = ' Laisse une toute petite pause aux auditeurs (<short pause>) avant la réponse.';
+  const end = ' Tout à la fin, sur une ligne à part qui ne sera pas lue : « RÉPONSE : » suivi de la bonne réponse, en une phrase.';
+  const ord = (n) => ['', 'la première', 'la deuxième', 'la troisième', 'la quatrième'][n] || 'la première';
+  switch (ex.game) {
+    case 'annee':
+      return 'JEU « DEVINE L\'ANNÉE » : ' + A + ' fait deviner l\'année de sortie du titre suivant. La bonne année est ' + ex.year + ' (fiche, MusicBrainz). ' +
+        (duo ? 'B propose, A répond seulement « plus tôt » ou « plus tard », sans autre indice. Les propositions de B, dans cet ordre : ' + ex.guesses.join(', ') + '. ' +
+          (ex.won ? 'B trouve à la dernière.' : 'B ne trouve pas : A donne l\'année.') + score + gage
+          : 'Donne un indice honnête (la décennie, ou un événement de la fiche), puis la réponse.' + pause) +
+        " Rien d'autre que l'année n'est en jeu : n'invente pas de date précise." + end;
+    case 'quichante':
+      return 'JEU « QUI CHANTE ? » : ' + A + " fait deviner l'artiste du titre suivant en trois indices tirés de la fiche, du plus difficile au plus facile" +
+        (ex.origin || ex.year ? ' (par exemple ' + [ex.origin ? 'son origine : ' + S(ex.origin, 80) : '', ex.year ? 'une année de la fiche : ' + ex.year : ''].filter(Boolean).join(', ') + ')' : '') +
+        ". Jamais le nom de l'artiste, d'un membre ou du titre avant la réponse. " +
+        (duo ? (ex.at ? 'B trouve au ' + ['', 'premier', 'deuxième', 'troisième'][ex.at] + ' indice (les indices suivants ne sont pas dits).' : 'B ne trouve pas après les trois indices : il donne sa langue au chat.') + score + gage
+          : 'Laisse une petite pause aux auditeurs après le dernier indice (<short pause>).') +
+        " La réponse, c'est le nom de l'artiste, dit en lançant le titre." + end;
+    case 'qcm':
+      return 'JEU « LA QUESTION À TROIS RÉPONSES » : ' + A + ' pose une question précise sur le titre suivant ou son artiste, tirée de la fiche, avec trois réponses au choix. La bonne réponse est ' + ord(ex.right) +
+        ' des trois ; les deux autres sont plausibles mais fausses (pas de piège sur un détail douteux de la fiche). ' +
+        (duo ? 'B choisit ' + ord(ex.chosen) + (ex.won ? ' : il a raison.' : ' : il se trompe, A donne la bonne.') + score + gage : pause) + end;
+    case 'intrus':
+      return 'JEU « L\'INTRUS » : ' + A + " cite quatre musiciens, dans cet ordre : " + ex.names.map((n) => S(n, 40)).join(', ') + '. Trois ont joué dans le groupe du titre suivant (fiche) ; l\'intrus est ' + S(ex.intrus.name, 40) +
+        ', qui joue dans ' + S(ex.intrus.band, 60) + ' et n\'a jamais fait partie de ce groupe. ' +
+        (duo ? 'B désigne ' + ord(ex.chosen) + (ex.won ? ' : il a trouvé.' : ' : raté, A donne l\'intrus.') + score + gage : pause) +
+        " Ne dis rien d'autre sur ces musiciens que ce que la fiche en dit." + end;
+    case 'duel':
+      return 'JEU « LE DUEL » : ' + A + ' demande lequel est le plus long : « ' + S(ex.prev.title) + ' » (' + S(ex.prev.artist, 60) + "), qu'on vient d'écouter, ou « " + S(ex.next.title) + ' » (' + S(ex.next.artist, 60) + '), qui arrive. Durées exactes : ' +
+        ex.prev.dur + ' contre ' + ex.next.dur + '. ' +
+        (duo ? 'B choisit ' + (ex.chosen === 'avant' ? 'celui qu\'on vient d\'écouter' : 'celui qui arrive') + (ex.won ? ' : il a raison.' : ' : il se trompe.') + score + gage : pause) +
+        ' Donne les deux durées dans la réponse, puis lance le titre.' + end;
+    case 'origine':
+      return "JEU « D'OÙ ILS VIENNENT ? » : " + A + " demande d'où vient l'artiste du titre suivant, avec trois lieux au choix. Le bon : " + S(ex.place, 80) + ' (fiche), proposé en ' + ord(ex.right) +
+        ' ; les deux autres sont des lieux plausibles mais faux (même continent ou même genre de ville). ' +
+        (duo ? 'B choisit ' + ord(ex.chosen) + (ex.won ? ' : il a raison.' : ' : il se trompe, A donne la bonne.') + score + gage : pause) + end;
+    default:
+      return '';
+  }
+}
+
 function splitHidden(raw) {
   const hidden = {};
   // Majuscules seulement : « B: Réponse : c'était faux ! » est une vraie réplique, à lire.
