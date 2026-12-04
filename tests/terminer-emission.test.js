@@ -85,9 +85,9 @@ test('annonce du titre suivant déjà à l’antenne : ce titre passe encore, et
   assert.ok(J(p.run('__log')).includes('bilan'));
 });
 
-test('fondu enchaîné déjà lancé vers le titre suivant : même chose', () => {
+test('enchaînement serré déjà lancé vers le titre suivant (2.60.0) : même chose', () => {
   const p = panel();
-  p.run('session.current.xfPending = true; finishShow();');
+  p.run('session.current.tightGo = true; finishShow();');
   assert.deepEqual(queue(p), ['B']);
   assert.equal(p.run('session.finishAfter'), 'B');
 });
@@ -171,7 +171,7 @@ test('heure d’arrivée d’une sélection fixe atteinte : pas de bouton, la fi
 });
 
 test('dernier titre : rien n’est préparé pour un titre arrivé dans la file après la demande', () => {
-  const tick = (p) => p.run(`ps = { videoId: 'vA', time: 150, duration: 200, paused: false, rate: 1 }; settings.crossfade = false; settings.skipSilence = false;
+  const tick = (p) => p.run(`ps = { videoId: 'vA', time: 150, duration: 200, paused: false, rate: 1 }; settings.tight = false; settings.skipSilence = false;
     Object.assign(session.current, { fadedIn: true, fadeInAt: Date.now() - 150000, lastTime: 149.5, lastTickAt: Date.now() - 500 });
     engineTick(session); session.prefetch ? session.prefetch.key : ''`);
   // Sans demande : l'annonce du titre suivant se prépare, comme d'habitude.

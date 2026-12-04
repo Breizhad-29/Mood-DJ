@@ -243,12 +243,12 @@ const GUIDE = [
       intro: ['Dans Réglages › Son : comment les titres s’enchaînent et sonnent.', 'In Settings › Sound: how tracks flow and sound.'],
       vis: () => gFrame(
         gMark(1, h('div', { class: 'section' }, gLabelRow('Fondu entre les titres', '6 s'), gRange(40, 100))),
-        gMark(2, h('div', { class: 'card' }, switchRow('Fondu enchaîné réel', null, true, gNoop), switchRow('Sauter les silences', null, true, gNoop))),
+        gMark(2, h('div', { class: 'card' }, switchRow('Enchaînement serré', null, true, gNoop), switchRow('Sauter les silences', null, true, gNoop))),
         gMark(3, h('div', { class: 'section' }, gLabelRow('Tempo', '100 %'), gRange(50, 100))),
         gMark(4, h('div', { class: 'card' }, gLabelRow('Basses', '+2 dB'), gRange(60, 100), switchRow('Boost voiture', null, false, gNoop)))),
       items: [
         ['Fondu : la durée du passage d’un titre à l’autre.', 'Fade: how long the switch from one track to the next takes.'],
-        ['Fondu enchaîné réel : les deux titres se superposent, comme à la radio. « Sauter les silences » coupe les blancs au début et à la fin des titres.', 'Real crossfade: the two tracks overlap, like on the radio. “Skip silences” trims the gaps at the start and end of tracks.'],
+        ['Enchaînement serré : quand personne ne parle, le titre suivant se charge pendant la fin du fondu, sans blanc. « Sauter les silences » coupe les blancs au début et à la fin des titres.', 'Tight segue: when nobody talks, the next track loads during the end of the fade, with no gap. “Skip silences” trims the gaps at the start and end of tracks.'],
         ['Tempo : accélère ou ralentit légèrement la musique.', 'Tempo: speeds the music up or slows it down slightly.'],
         ['Égaliseur : basses, médiums, aigus. « Boost voiture » pour la route ; « Adapter à l’ambiance » règle le son selon le style.', 'Equalizer: bass, mids, treble. “Car boost” for the road; “Match the vibe” tunes the sound to the style.']],
       go: { tab: 'reglages', reg: 'son' } }] },

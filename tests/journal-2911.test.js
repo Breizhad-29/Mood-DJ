@@ -1,121 +1,14 @@
 'use strict';
 // 2.48.1 : trois constats du journal du 29/11 (radio automatique, 13 h 28 à 14 h 27).
-//  1. Le fondu enchaîné réel a échoué à chaque titre (14 sur 14), et la pause après trois échecs n'est jamais venue :
-//     juste après l'ouverture du son, le second lecteur disait encore « lecture », ce qui remettait le compteur à zéro.
-//     Le journal supposait aussi « aucun clic sur la page », alors que l'émission venait d'être lancée d'un clic.
+//  1. (Le fondu enchaîné réel : le second lecteur est retiré en 2.60.0, ses tests aussi.)
 //  2. Un choix d'animateur (« Nightcall ») est tombé au milieu d'un virage bossa nova.
 //  3. Un titre introuvable disparaissait sans trace ; le journal ne disait ni la raison des titres, ni où finit le virage.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPanel, loadBackground, loadCrossfade } = require('./helpers');
+const { loadPanel, loadBackground } = require('./helpers');
 
 const J = (x) => JSON.parse(JSON.stringify(x));
-const failLog = (c) => c.logs.filter((l) => /^fondu enchaîné impossible/.test(l.msg)).pop();
 
-// Un essai comme dans le journal : le lecteur joue en muet, le son s'ouvre, l'état reçu dit encore « lecture » un
-// instant, puis le lecteur revient à « pas démarré » (-1), sans changement d'état annoncé.
-function refusedLikeJournal(c, vid) {
-  c.vid = vid;
-  c.now += 200e3;
-  if (!c.api.xfadePrep(vid, 100).ok) return null;
-  c.say('initialDelivery', { playerState: 1, currentTime: 102, muted: true, volume: 100 });
-  c.tick();
-  c.say('infoDelivery', { muted: false, volume: 5 });
-  c.tick();
-  c.say('infoDelivery', { playerState: -1 });
-  for (let k = 0; k < 30 && !c.api.X.err; k++) c.tick();
-  c.tick();
-  const log = failLog(c);
-  c.api.xfadeDrop();
-  return log;
-}
-
-test('fondu enchaîné refusé comme le 29/11 : le compteur monte, et la pause d’une demi-heure arrive au troisième échec', () => {
-  const c = loadCrossfade();
-  const logs = ['v1', 'v2', 'v3'].map((v) => refusedLikeJournal(c, v));
-  assert.deepEqual(logs.map((l) => l.data.echecs_de_suite), [1, 2, 3]);
-  assert.ok(logs.every((l) => !/son accepté/.test(l.data.suite)));
-  // Quatrième titre : plus de second lecteur (fondu habituel), et c'est dit une seule fois.
-  c.vid = 'v4';
-  assert.equal(c.api.xfadePrep('v4', 50).ok, false);
-  assert.equal(c.api.X.frame, null);
-  c.vid = 'v5';
-  c.api.xfadePrep('v5', 50);
-  assert.equal(c.logs.filter((l) => /trois échecs de suite, plus de second lecteur pendant 30 minutes/.test(l.msg)).length, 1);
-});
-
-test('fondu enchaîné : abonnement aux évènements du lecteur intégré, une fois, dès sa première réponse', () => {
-  const c = loadCrossfade();
-  const subs = () => c.sent.filter((m) => m.event === 'command' && m.func === 'addEventListener').map((m) => m.args[0]);
-  c.vid = 'v1';
-  c.api.xfadePrep('v1', 100);
-  assert.deepEqual(subs(), [], 'pas avant que le lecteur réponde');
-  c.say('initialDelivery', { playerState: 3 });
-  c.say('infoDelivery', { playerState: 1, currentTime: 102 });
-  c.say('onStateChange', 1);
-  assert.deepEqual(subs(), ['onStateChange', 'onError', 'onAutoplayBlocked']);
-  // Les changements d'état entrent dans le détail du journal.
-  assert.match(c.api.X.states.join(' · '), /état 1/);
-  // Le second lecteur du titre suivant est un nouveau lecteur : il faut s'y abonner aussi.
-  c.api.xfadeDrop();
-  c.vid = 'v2';
-  c.api.xfadePrep('v2', 100);
-  c.say('initialDelivery', { playerState: 1, currentTime: 102 });
-  assert.equal(subs().length, 6);
-});
-
-test('fondu enchaîné : un blocage signalé par le lecteur arrête l’essai tout de suite, et le journal dit pourquoi', () => {
-  // La page a reçu un clic (l'émission a été lancée depuis le panneau) et l'iframe a le droit de jouer :
-  // le refus vient d'ailleurs, et le journal ne doit plus supposer « aucun clic ».
-  const c = loadCrossfade({ navigator: { userActivation: { hasBeenActive: true } }, policy: true });
-  c.vid = 'v1';
-  c.api.xfadePrep('v1', 100);
-  c.say('initialDelivery', { playerState: 1, currentTime: 102, muted: true });
-  c.tick();
-  c.say('onAutoplayBlocked', null);
-  c.tick();
-  c.tick();
-  const log = failLog(c);
-  assert.equal(log.msg, 'fondu enchaîné impossible : lecture avec le son refusée par le navigateur (alors que la page a bien reçu un clic), blocage signalé par le lecteur YouTube');
-  assert.equal(log.data.essais, 1, 'pas de relance inutile');
-  assert.deepEqual([log.data.clic_sur_la_page, log.data.lecture_auto_permise, log.data.bloque_signale, log.data.onglet_cache], [true, true, true, false]);
-  assert.match(log.data.suite, /son ouvert · [0-9.]+s:lecture bloquée par le navigateur$/);
-  assert.match(c.api.xfadeGo(3).reason, /alors que la page a bien reçu un clic/);
-  // Les autres causes : aucun clic sur la page ; un droit de jouer que la page ne transmet pas ; rien de connu.
-  const cause = (opts) => refusedLikeJournal(loadCrossfade(opts), 'x').msg;
-  assert.match(cause({ navigator: { userActivation: { hasBeenActive: false } } }), /refusée par le navigateur \(aucun clic sur la page depuis son ouverture\)$/);
-  assert.match(cause({ navigator: { userActivation: { hasBeenActive: true } }, policy: false }), /\(la page YouTube Music ne transmet pas au lecteur intégré le droit de jouer avec le son\)$/);
-  assert.equal(cause({}), 'fondu enchaîné impossible : lecture avec le son refusée par le navigateur');
-  // Bloqué avant même l'ouverture du son : pas d'attente de quinze secondes.
-  const d = loadCrossfade();
-  d.vid = 'v2';
-  d.api.xfadePrep('v2', 100);
-  d.say('initialDelivery', { playerState: -1 });
-  d.say('onAutoplayBlocked', null);
-  d.tick();
-  d.tick();
-  assert.equal(failLog(d).msg, 'fondu enchaîné impossible : lecture bloquée par le navigateur avant même l’ouverture du son');
-});
-
-test('fondu enchaîné : un second lecteur resté muet n’est jamais pris pour bon ; le son lui est redemandé', () => {
-  const c = loadCrossfade();
-  c.vid = 'v1';
-  c.api.xfadePrep('v1', 100);
-  c.say('initialDelivery', { playerState: 1, currentTime: 102, muted: true });
-  c.tick();
-  const unmutes = () => c.sent.filter((m) => m.func === 'unMute').length;
-  assert.equal(unmutes(), 1);
-  for (let k = 0; k < 8; k++) c.tick();
-  assert.notEqual(c.api.X.phase, 'ready');
-  assert.equal(c.api.X.soundOk, false);
-  assert.ok(unmutes() >= 2, 'le son est redemandé à la relance');
-  for (let k = 0; k < 20 && !c.api.X.err; k++) c.tick();
-  c.tick();
-  assert.match(failLog(c).msg, /lecture avec le son refusée par le navigateur/);
-  assert.equal(failLog(c).data.muet, true);
-});
-
-// Une radio automatique de test, avec un virage en route.
 const PICKS = "Object.assign(settings, PRESET_JEFF_LAETI, { radio: true, claudeAnnounce: true, voiceEngine: 'gemini', duo: true, hostPicks: 30, aiPower: 'normal', programme: false });" +
   "hasKey = true; hasGemini = true; hasGemini1 = true; learn = { skips: {}, banned: {}, recent: [], disliked: {} }; bannedCache = null; showHistory = [];" +
   "var __logs = []; dlog = (cat, msg, data) => { __logs.push({ cat, msg, data: JSON.parse(JSON.stringify(data === undefined ? null : data)) }); };" +

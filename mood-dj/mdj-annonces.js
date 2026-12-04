@@ -1514,7 +1514,7 @@ function speak(text) {
 async function onTrackStarted(s, track) {
   if (s.timerFading) return;
   const fade = effectiveFade();
-  // Après un fondu enchaîné réel, le titre monte plus lentement pendant que l'autre descend.
+  // 2.60.0 : après un enchaînement serré, le titre monte vite (voir mdj-lecture.js).
   const fadeIn = track.xfadeIn || (fade > 0 ? Math.min(2.5, fade * 0.5) : 0);
   track.xfadeIn = 0;
   track.fadeInAt = Date.now();
@@ -1684,7 +1684,6 @@ async function skip() {
     saveLearn();
   }
   s.lastUserNextAt = Date.now();
-  callSafe('xfadeDrop', 'titre passé');
   await callSafe('fadeTo', 0, 0.5);
   await sleep(450);
   advance('skip');
@@ -1738,7 +1737,6 @@ async function endSession(reason, fadeSecs) {
   s.skipInterlude = true;
   if (s.abortInterlude) s.abortInterlude();
   if (s.fadeVoice) { s.fadeVoice = null; s.announcing = false; }
-  callSafe('xfadeDrop', 'fin de session');
   if (fadeSecs > 0) {
     await callSafe('fadeTo', 0, fadeSecs);
     await sleep(fadeSecs * 1000 + 150);
@@ -1788,7 +1786,7 @@ function finishShow() {
   const s = session;
   if (!s || s.status !== 'playing' || s.finishAsked || s.finishing) return;
   const cur = s.current;
-  const keepNext = !!(s.queue[0] && cur && (s.fadeVoice || cur.xfPending));
+  const keepNext = !!(s.queue[0] && cur && (s.fadeVoice || cur.tightGo));
   s.finishCut = s.queue.splice(keepNext ? 1 : 0);
   s.finishAsked = true;
   if (keepNext) s.finishAfter = s.queue[0].key;
@@ -1859,7 +1857,6 @@ async function suspend(message) {
   s.skipInterlude = true;
   if (s.abortInterlude) s.abortInterlude();
   if (s.fadeVoice) { s.fadeVoice = null; s.announcing = false; }
-  callSafe('xfadeDrop', 'Mood DJ en pause');
   if (s.current) { s.queue.unshift(s.current); s.current = null; }
   await callSafe('fadeTo', 1, 0.5);
   await callSafe('setRate', 1);
