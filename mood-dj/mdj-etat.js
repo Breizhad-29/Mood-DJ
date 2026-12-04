@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.59.0';
+const VERSION = '2.60.0';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -37,7 +37,7 @@ function withTimeout(promise, ms) {
 // ============================================================ état
 const DEFAULT_SETTINGS = {
   fade: 6, eq: { bass: 0, mid: 0, treble: 0 }, boost: false, autoSound: true, tempo: 100, skipSilence: true,
-  welcomeSeen: false, radio: true, radioFreq: 'third', announceAt: 'fondu', voiceURI: '', voiceGender: 'auto', claudeAnnounce: true, model: 'claude-sonnet-5-5', panelOpen: false, panelFull: false, hideYtBar: true, blockAutoplay: true, curveBrush: 'moyen', concerts: false, concertCountry: 'FR', teamCast: '', theme: 'auto', guestFreq: 60, sfx: true, sing: false, voiceSound: 'radio', micDistance: 'auto', micFar: 2, schedule: [], showRecap: true, crossfade: true, soundKit: 'auto', emotion: 'auto', radioLang: 'fr', uiLang: 'auto', textEngine: 'claude', geminiTextModel: 'gemini-3.8-flash', rhythm: 'naturel',
+  welcomeSeen: false, gameList: null, radio: true, radioFreq: 'third', announceAt: 'fondu', voiceURI: '', voiceGender: 'auto', claudeAnnounce: true, model: 'claude-sonnet-5-5', panelOpen: false, panelFull: false, hideYtBar: true, blockAutoplay: true, curveBrush: 'moyen', concerts: false, concertCountry: 'FR', teamCast: '', theme: 'auto', guestFreq: 60, sfx: true, sing: false, voiceSound: 'radio', micDistance: 'auto', micFar: 2, schedule: [], showRecap: true, tight: true, soundKit: 'auto', emotion: 'auto', radioLang: 'fr', uiLang: 'auto', textEngine: 'claude', geminiTextModel: 'gemini-3.8-flash', rhythm: 'naturel',
   hostName: 'Alex', hostStyle: 'chaleureux', listenerName: '', weatherCity: '', interludes: 25, jingles: true, radioBed: true,
   voiceEngine: 'systeme',
   geminiVoice: '', geminiVoiceB: '', geminiModel: 'gemini-3.8-flash-tts', duo: true, priority: true, debugLog: true, similarDepth: 'proche', useLearned: true, cohostName: 'Sam', cohostStyle: 'decale', cohostGender: 'auto',
@@ -152,7 +152,10 @@ function dlog(cat, msg, data) {
 setInterval(() => { if (dbgDirty) { dbgDirty = false; store({ debugLog: dbgBuf.slice(-DEBUG_MAX) }); } }, 30000);
 window.addEventListener('pagehide', () => { if (dbgDirty) store({ debugLog: dbgBuf.slice(-DEBUG_MAX) }); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && dbgDirty) { dbgDirty = false; store({ debugLog: dbgBuf.slice(-DEBUG_MAX) }); } });
-window.addEventListener('error', (e) => dlog('erreur', (e.message || 'erreur') + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')));
+// 2.60.0 : « ResizeObserver loop… » est un avertissement sans gravité du navigateur (une mise en page qui se reprend),
+// pas une erreur de Mood DJ : il n'encombre plus le journal.
+const HARMLESS_ERRORS = /ResizeObserver loop/i;
+window.addEventListener('error', (e) => { if (!HARMLESS_ERRORS.test(String(e.message || ''))) dlog('erreur', (e.message || 'erreur') + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); });
 window.addEventListener('unhandledrejection', (e) => dlog('erreur', 'promesse rejetée : ' + ((e.reason && e.reason.message) || String(e.reason))));
 function snapshot() {
   const s = session;

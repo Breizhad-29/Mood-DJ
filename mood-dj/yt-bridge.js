@@ -83,7 +83,7 @@
     const v = videoEl();
     if (!A.ctx || !v || v === A.video) return !!A.video;
     try {
-      if (A.src) { try { A.src.disconnect(); } catch (e) { /* ignore */ } }
+      if (A.src) { try { A.src.disconnect(); } catch (e) { /* déjà débranché */ } }
       A.src = A.ctx.createMediaElementSource(v);
       A.src.connect(A.low);
       A.src.connect(A.analyser);
@@ -102,6 +102,9 @@
       if (!A.ctx) {
         A.ctx = new AudioContext({ latencyHint: 'playback' });
         buildGraph();
+        // 2.60.0 : un moteur audio suspendu ou interrompu par le navigateur se voit dans le journal.
+        const ctx = A.ctx;
+        ctx.onstatechange = () => blog('moteur audio : ' + ctx.state, { onglet_cache: document.hidden });
       }
       if (A.ctx.state !== 'running') {
         await Promise.race([A.ctx.resume(), sleep(1500)]);
@@ -190,302 +193,13 @@
     if (!dur) step(); else F.timer = setInterval(step, 100);
   }
 
-  // ------------------------------------------------- fondu enchaîné réel
-  // YouTube Music ne lit qu'un titre à la fois. Pour que deux titres se chevauchent, la fin du
-  // titre en cours est rejouée dans un second lecteur YouTube, visible (iframe), calé à la même seconde et
-  // muet. Au moment du fondu, le son passe du lecteur principal au second lecteur (en 0,15 s), le
-  // lecteur principal lance le titre suivant qui monte, et la fin du titre caché descend.
-  // Si quoi que ce soit cloche (titre non intégrable, pub, lecture refusée, décalage), on garde le
-  // fondu habituel.
-  const X = { frame: null, vid: '', info: {}, timeAt: 0, phase: 'idle', err: '', timer: null, ramp: null,
-    seeks: 0, lastSeekAt: 0, lead: 0.25, drift: null, unmuteAt: 0, plays: 0, listenTries: 0, created: 0, got: false,
-    // 2.43.1 : ce que le second lecteur a fait (états, à combien de ms), les échecs de suite, la pause après trois.
-    states: [], fails: 0, restUntil: 0, restSaid: false,
-    // 2.48.1 : abonné aux évènements du lecteur intégré ; blocage signalé par lui ; son vraiment accepté.
-    subscribed: false, blocked: false, soundOk: false };
-  // États du lecteur intégré de YouTube : -1 pas démarré, 0 fini, 1 lecture, 2 pause, 3 chargement, 5 prêt.
-  function xNote(what) {
-    if (X.states.length < 40) X.states.push(Math.round((Date.now() - X.created) / 100) / 10 + 's:' + what);
-  }
-  const X_ORIGIN = 'https://www.youtube.com';
-  // 2.48.1 : le son du second lecteur est tenu pour accepté quand il joue, non muet, deux secondes après son
-  // ouverture (le navigateur qui refuse coupe la lecture juste après).
-  const X_SOUND_OK = 2000;
-
-  function xCmd(func, args) {
-    try { X.frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: args || [], id: 1, channel: 'widget' }), X_ORIGIN); } catch (e) { /* ignore */ }
-  }
-
-  // 2.48.1 : le lecteur intégré n'envoie ses changements d'état, ses erreurs et ses blocages qu'à la page qui s'y
-  // abonne, comme le fait l'API officielle de YouTube. Sans cet abonnement, le journal n'en voyait passer aucun.
-  const X_EVENTS = ['onStateChange', 'onError', 'onAutoplayBlocked'];
-  function xSubscribe() {
-    if (X.subscribed || !X.frame) return;
-    X.subscribed = true;
-    for (const ev of X_EVENTS) xCmd('addEventListener', [ev]);
-  }
-
-  window.addEventListener('message', (e) => {
-    if (!X.frame || e.source !== X.frame.contentWindow) return;
-    let m = null;
-    try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (err) { return; }
-    if (!m) return;
-    // La première réponse du lecteur intégré : il écoute, on s'abonne à ses évènements.
-    if (!X.got) { X.got = true; xSubscribe(); }
-    if ((m.event === 'infoDelivery' || m.event === 'initialDelivery') && m.info) {
-      Object.assign(X.info, m.info);
-      if (typeof m.info.currentTime === 'number') X.timeAt = Date.now();
-    } else if (m.event === 'onStateChange') {
-      X.info.playerState = m.info;
-      xNote('état ' + m.info);
-    } else if (m.event === 'onError') {
-      xNote('erreur ' + m.info);
-      X.err = 'erreur ' + m.info + (m.info === 101 || m.info === 150 ? ' (titre non intégrable)' : '');
-      // 2.55 : 101 et 150, c'est le titre que sa maison de disques interdit hors de YouTube Music : pas une panne du
-      // second lecteur. Le titre suivant peut se fondre normalement.
-      X.trackOnly = m.info === 101 || m.info === 150;
-    } else if (m.event === 'onAutoplayBlocked') {
-      // Le navigateur a refusé une lecture demandée par script : il la refusera encore.
-      xNote('lecture bloquée par le navigateur');
-      X.blocked = true;
-    }
-  });
-
-  // 2.48.1 : ce que la page sait au moment d'un refus. Avant, le journal supposait « aucun clic sur la page », même
-  // quand l'émission venait d'être lancée d'un clic dans le panneau.
-  function xDiag() {
-    let clic = null;
-    let permis = null;
-    try { if (navigator.userActivation) clic = !!navigator.userActivation.hasBeenActive; } catch (e) { clic = null; }
-    try {
-      const pol = X.frame && (X.frame.permissionsPolicy || X.frame.featurePolicy);
-      if (pol && typeof pol.allowsFeature === 'function') permis = !!pol.allowsFeature('autoplay');
-    } catch (e) { permis = null; }
-    return { clic_sur_la_page: clic, lecture_auto_permise: permis, bloque_signale: !!X.blocked, onglet_cache: !!document.hidden };
-  }
-  function xRefused() {
-    const d = xDiag();
-    const cause = d.clic_sur_la_page === false ? 'aucun clic sur la page depuis son ouverture'
-      : d.lecture_auto_permise === false ? 'la page YouTube Music ne transmet pas au lecteur intégré le droit de jouer avec le son'
-        : d.clic_sur_la_page === true ? 'alors que la page a bien reçu un clic' : '';
-    return 'lecture avec le son refusée par le navigateur' + (cause ? ' (' + cause + ')' : '') + (d.bloque_signale ? ', blocage signalé par le lecteur YouTube' : '');
-  }
-
-  function xTime() {
-    const i = X.info;
-    if (typeof i.currentTime !== 'number') return null;
-    const playing = i.playerState === 1;
-    return i.currentTime + (playing ? ((Date.now() - X.timeAt) / 1000) * (i.playbackRate || 1) : 0);
-  }
-
-  function mainTime() {
-    const p = player();
-    try { return p && p.getCurrentTime ? p.getCurrentTime() : (videoEl() ? videoEl().currentTime : 0); } catch (e) { return 0; }
-  }
-
-  function xfadeDrop(why) {
-    if (X.timer) { clearInterval(X.timer); X.timer = null; }
-    if (X.ramp) { clearInterval(X.ramp); X.ramp = null; }
-    if (X.frame) {
-      if (why) blog('fondu enchaîné : second lecteur retiré (' + why + ')');
-      try { (X.box || X.frame).remove(); } catch (e) { /* ignore */ }
-    }
-    X.box = null;
-    X.frame = null; X.vid = ''; X.info = {}; X.phase = 'idle'; X.err = ''; X.drift = null; X.trackOnly = false;
-    return true;
-  }
-
-  // Suivi du second lecteur pendant la préparation : le son s'ouvre (volume 0), puis il se cale sur
-  // le lecteur principal à quelques centièmes près.
-  function xSync() {
-    if (!X.frame) return;
-    if (X.err) {
-      if (X.phase !== 'failed') {
-        // Le détail sert à comprendre : chez certains, le fondu enchaîné échoue à chaque titre.
-        blog('fondu enchaîné impossible : ' + X.err, Object.assign({ suite: X.states.join(' · '), etat: X.info.playerState, muet: X.info.muted, volume: X.info.volume, essais: X.plays, a_repondu: X.got, echecs_de_suite: X.trackOnly ? X.fails : X.fails + 1 }, X.trackOnly ? { ce_titre_seulement: true } : {}, xDiag()));
-        X.phase = 'failed';
-        if (!X.trackOnly) X.fails++;
-        // Trois échecs de suite : inutile de recharger le titre dans un second lecteur à chaque fin de morceau.
-        if (X.fails >= 3) { X.restUntil = Date.now() + 30 * 60e3; X.restSaid = false; }
-      }
-      return;
-    }
-    if (currentId() !== X.vid) { xfadeDrop('le titre a changé'); return; }
-    if (!X.got && X.listenTries < 20) {
-      X.listenTries++;
-      try { X.frame.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), X_ORIGIN); } catch (e) { /* ignore */ }
-      return;
-    }
-    const v = videoEl();
-    const p = player();
-    const mainPaused = !v || v.paused || (p && p.classList && p.classList.contains('ad-showing'));
-    const st = X.info.playerState;
-    if (mainPaused) { if (st === 1) xCmd('pauseVideo'); X.drift = null; return; }
-    if (X.phase === 'muted') {
-      if (X.blocked) {
-        X.err = 'lecture bloquée par le navigateur avant même l’ouverture du son';
-      } else if (st === 1 && typeof X.info.currentTime === 'number') {
-        // Le son s'ouvre à volume nul : la lecture avec le son doit être acceptée maintenant, pas au
-        // moment du fondu.
-        xCmd('setVolume', [0]); xCmd('unMute'); xCmd('playVideo');
-        X.phase = 'unmuting'; X.unmuteAt = Date.now(); X.plays = 1;
-        xNote('son ouvert');
-      } else if (Date.now() - X.created > 15000) {
-        X.err = 'le second lecteur ne démarre pas';
-      }
-      return;
-    }
-    if (X.phase === 'unmuting' || X.phase === 'sync' || X.phase === 'ready') {
-      // 2.48.1 : blocage signalé par le lecteur intégré : le relancer n'y changerait rien.
-      if (X.blocked) { X.err = xRefused(); return; }
-      // Le son tient quand le lecteur joue et ne se dit plus muet.
-      if (st !== 1 || X.info.muted === true) {
-        if (Date.now() - X.unmuteAt > 1800 * X.plays) {
-          if (X.plays >= 3) { X.err = xRefused(); return; }
-          X.plays++;
-          if (X.info.muted === true) xCmd('unMute');
-          xCmd('playVideo');
-          xNote('relance');
-        }
-        return;
-      }
-      if (X.phase === 'unmuting') X.phase = 'sync';
-      // 2.48.1 : le compteur d'échecs ne repart à zéro que quand le son a tenu deux secondes. Juste après
-      // l'ouverture du son, le lecteur dit encore « lecture » ; le navigateur qui refuse ne coupe qu'ensuite.
-      // Avant, ce premier instant remettait le compteur à zéro à chaque essai : la pause après trois échecs
-      // n'arrivait jamais, et le second lecteur s'ouvrait à chaque titre (journal du 29/11).
-      if (!X.soundOk) {
-        if (Date.now() - X.unmuteAt < X_SOUND_OK) return;
-        X.soundOk = true;
-        X.fails = 0;
-        xNote('son accepté');
-      }
-      const rate = v.playbackRate || 1;
-      if (Math.abs((X.info.playbackRate || 1) - rate) > 0.01) xCmd('setPlaybackRate', [rate]);
-      const it = xTime();
-      const mt = mainTime();
-      if (it === null) return;
-      const d = it - mt;
-      X.drift = Math.round(d * 1000) / 1000;
-      const tol = X.seeks >= 5 ? 0.25 : 0.12;
-      if (Math.abs(d) <= tol) { if (X.phase !== 'ready') X.phase = 'ready'; return; }
-      X.phase = 'sync';
-      if (Date.now() - X.lastSeekAt < 1600 || X.seeks >= 8) return;
-      // Le saut arrive avec un temps de chargement : on vise un peu plus loin, et on ajuste cette
-      // avance d'après l'écart mesuré au saut précédent.
-      if (X.seeks > 0 && X.lastSeekAt) X.lead = Math.max(0, Math.min(1.5, X.lead - d));
-      X.seeks++; X.lastSeekAt = Date.now();
-      xCmd('seekTo', [mt + X.lead, true]);
-    }
-  }
-
-  function xfadePrep(videoId, t) {
-    if (!videoId) return { ok: false };
-    if (X.frame && X.vid === videoId) return xfadeStatus();
-    // Après trois échecs de suite, le second lecteur n'est plus ouvert pendant une demi-heure : fondu habituel.
-    if (Date.now() < X.restUntil) {
-      if (!X.restSaid) { X.restSaid = true; blog('fondu enchaîné : trois échecs de suite, plus de second lecteur pendant 30 minutes (fondu habituel)'); }
-      return { ok: false, reason: 'en pause après trois échecs' };
-    }
-    if (X.restUntil) { X.restUntil = 0; X.fails = 0; }
-    xfadeDrop();
-    const at = Math.max(0, Math.floor(Number(t) || mainTime()) + 2);
-    // Le second lecteur reste visible pendant qu'il joue (règles de YouTube pour les lecteurs
-    // intégrés : au moins 200 × 200 px, à l'écran, non recouvert, commandes et logo intacts).
-    // Une petite « deuxième platine » en bas à gauche, au-dessus de la barre de lecture.
-    const box = document.createElement('div');
-    box.id = 'mooddj-deck';
-    box.setAttribute('role', 'region');
-    box.setAttribute('aria-label', 'Mood DJ : fin du titre pour le fondu enchaîné');
-    box.style.cssText = 'position:fixed;left:16px;bottom:88px;z-index:2147483600;width:356px;padding:6px;border-radius:10px;' +
-      'background:#181818;border:1px solid #3a3a3a;box-shadow:0 6px 24px rgba(0,0,0,.6);font:12px Roboto,Arial,sans-serif;color:#ccc;' +
-      'opacity:1;visibility:visible;display:block;transform:none';
-    const head = document.createElement('div');
-    head.style.cssText = 'display:flex;align-items:center;gap:8px;padding:0 2px 6px';
-    const lab = document.createElement('span');
-    lab.style.cssText = 'flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
-    let title = '';
-    try { title = (player().getVideoData() || {}).title || ''; } catch (e) { title = ''; }
-    lab.textContent = 'Mood DJ · fondu enchaîné' + (title ? ' · ' + title : '');
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.textContent = 'Fermer';
-    close.title = 'Fermer ce lecteur : fondu habituel pour ce titre';
-    close.style.cssText = 'border:1px solid #4a4a4a;background:#2a2a2a;color:#fff;border-radius:12px;padding:2px 10px;font:inherit;cursor:pointer';
-    close.addEventListener('click', () => xfadeDrop('fermé à la main'));
-    head.append(lab, close);
-    const f = document.createElement('iframe');
-    f.title = 'Lecteur YouTube : fin du titre en cours';
-    f.allow = 'autoplay; encrypted-media';
-    f.width = '344';
-    f.height = '200';
-    f.style.cssText = 'display:block;width:344px;height:200px;border:0;border-radius:6px;background:#000';
-    box.append(head, f);
-    f.src = X_ORIGIN + '/embed/' + encodeURIComponent(videoId) + '?enablejsapi=1&autoplay=1&mute=1&controls=1&fs=0&rel=0&iv_load_policy=3&playsinline=1&start=' + at +
-      '&origin=' + encodeURIComponent(location.origin);
-    Object.assign(X, { frame: f, box, vid: videoId, info: {}, timeAt: 0, phase: 'muted', err: '', seeks: 0, lastSeekAt: 0, lead: 0.25, drift: null, unmuteAt: 0, plays: 0, listenTries: 0, created: Date.now(), got: false, states: [],
-      subscribed: false, blocked: false, soundOk: false });
-    f.addEventListener('load', () => {
-      try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), X_ORIGIN); } catch (e) { /* ignore */ }
-    });
-    document.body.appendChild(box);
-    X.timer = setInterval(xSync, 350);
-    blog('fondu enchaîné : second lecteur en préparation', { id: videoId, depuis: at });
-    return { ok: true };
-  }
-
-  function xfadeStatus() {
-    return { vid: X.vid, phase: X.phase, err: X.err, drift: X.drift, seeks: X.seeks };
-  }
-
-  // Le passage de relais : le second lecteur prend le son, puis descend sur « secs » secondes.
-  function xfadeGo(secs) {
-    const v = videoEl();
-    const p = player();
-    if (!X.frame && Date.now() < X.restUntil) return { ok: false, reason: 'en pause après trois échecs de suite' };
-    if (!X.frame || X.vid !== currentId()) return { ok: false, reason: 'pas de second lecteur pour ce titre' };
-    if (X.err) return { ok: false, reason: X.err };
-    if (X.phase !== 'ready') return { ok: false, reason: 'second lecteur pas encore calé (' + X.phase + (X.drift !== null ? ', écart ' + X.drift + ' s' : '') + ')' };
-    if (!v || v.paused) return { ok: false, reason: 'musique en pause' };
-    const it = xTime();
-    if (it === null || Math.abs(it - mainTime()) > 0.35) return { ok: false, reason: 'écart trop grand' };
-    let base = 100;
-    try {
-      base = A.volFallback.base !== null ? A.volFallback.base : (p && p.getVolume ? p.getVolume() : 100);
-      if (p && p.isMuted && p.isMuted()) base = 0;
-    } catch (e) { base = 100; }
-    let g = 1;
-    try { g = currentGain(); } catch (e) { g = 1; }
-    const top = Math.max(0, Math.min(100, base * g));
-    if (X.timer) { clearInterval(X.timer); X.timer = null; }
-    X.phase = 'out';
-    // Bascule : 150 ms, le lecteur principal descend pendant que le caché monte.
-    fadeTo(0, 0.15);
-    const swap = 150;
-    const hold = 700;
-    const out = Math.max(1, Number(secs) || 6) * 1000;
-    const t0 = Date.now();
-    let last = -1;
-    X.ramp = setInterval(() => {
-      const e = Date.now() - t0;
-      let lv;
-      if (e < swap) lv = top * (e / swap);
-      else if (e < swap + hold) lv = top;
-      else {
-        const x = Math.min(1, (e - swap - hold) / out);
-        lv = top * Math.cos(x * Math.PI / 2);
-        if (x >= 1) { xfadeDrop(); return; }
-      }
-      const r = Math.round(lv);
-      if (r !== last) { last = r; xCmd('setVolume', [r]); }
-      if (X.info.playerState === 0) xfadeDrop();
-    }, 40);
-    blog('fondu enchaîné : relais au second lecteur', { volume: Math.round(top), descente_s: out / 1000, ecart: X.drift });
-    return { ok: true, level: top };
-  }
+  // 2.60.0 : le fondu enchaîné à deux lecteurs (un second lecteur YouTube intégré, 2.15 à 2.59) est retiré. Chez
+  // Luc, il n'a jamais réussi (0 sur 33 dans le journal du 4 décembre) : bloqué par le navigateur dès que l'onglet est
+  // caché, son refusé ou titre non intégrable sinon. C'est aussi lui qui laissait des erreurs dans Chrome (messages
+  // envoyés au lecteur intégré avant son chargement). L'enchaînement habituel est resserré à la place (mdj-lecture.js).
 
   // -------------------------------------------------- voix, jingles, fond
-  const R = { voiceIn: null, bedGain: null, bedTimer: null, bedNodes: [], jingleGain: null };
+  const R = { voiceIn: null, bedGain: null, bedTimer: null, bedNodes: [], bedToken: 0, jingleGain: null };
 
   // ------------------------------------ son de la voix et distance au micro (2.54)
   // Son (réglage) : naturel (sans traitement), radio (le traitement d'avant, par défaut), fm (grain d'antenne
@@ -537,9 +251,9 @@
   }
   // 2.55.2 : la place de chaque morceau. Elle change dans le silence qui sépare deux morceaux ; une arrivée glisse
   // du loin vers sa place pendant son morceau, un départ glisse vers le loin jusqu'à la fin du sien.
-  function voiceSegs(set, t) {
-    const V = R.v;
-    const nyq = A.ctx.sampleRate / 2 - 200;
+  function voiceSegs(set, t, V) {
+    V = V || R.v;
+    const nyq = V.sr / 2 - 200;
     const place = (k) => (k === 'loin' ? MIC_FAR[set.far] : MIC_PLACES[k] || MIC_PLACES.normal);
     const params = (m) => [[V.prox.gain, m.prox], [V.top.gain, m.top], [V.dry.gain, m.dry], [V.wet.gain, m.wet], [V.farLp.frequency, Math.min(m.farLp, nyq)], [V.level.gain, m.level]];
     for (const sg of set.segs) {
@@ -566,8 +280,8 @@
   }
   // Réponse d'une petite pièce traitée (le studio) : un bruit qui s'éteint en un quart de seconde (2.54.1 : une demi-
   // seconde avant, ça sonnait comme un écho).
-  function roomImpulse(sec) {
-    const c = A.ctx;
+  function roomImpulse(sec, c) {
+    c = c || A.ctx;
     const n = Math.max(1, Math.floor(c.sampleRate * sec));
     const b = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
@@ -577,14 +291,14 @@
     return b;
   }
   // Règle la chaîne de la voix pour une intervention de « dur » secondes, à partir de l'instant t.
-  function voiceApply(set, t, dur) {
-    const V = R.v;
+  function voiceApply(set, t, dur, V) {
+    V = V || R.v;
     const s = set.s;
     const at = (p, v) => { p.cancelScheduledValues(t); p.setValueAtTime(v, t); };
     at(V.hp.frequency, s.hp); at(V.mud.gain, s.mud);
     at(V.warm.frequency, s.warmF); at(V.warm.gain, s.warm);
     at(V.pres.frequency, s.presF); at(V.pres.Q, s.presQ); at(V.pres.gain, s.pres);
-    at(V.air.gain, s.air); at(V.lp.frequency, Math.min(s.lp, A.ctx.sampleRate / 2 - 200));
+    at(V.air.gain, s.air); at(V.lp.frequency, Math.min(s.lp, V.sr / 2 - 200));
     V.shaper.curve = s.drive ? driveCurve(s.drive) : null;
     const k = s.comp || [0, 0, 1, 0.003, 0.25];
     at(V.comp.threshold, k[0]); at(V.comp.knee, k[1]); at(V.comp.ratio, k[2]); at(V.comp.attack, k[3]); at(V.comp.release, k[4]);
@@ -598,7 +312,7 @@
       V.noiseGain.gain.linearRampToValueAtTime(0, t + dur + 0.4);
     }
     const m = set.from;
-    const nyq = A.ctx.sampleRate / 2 - 200;
+    const nyq = V.sr / 2 - 200;
     const places = [[V.prox.gain, m.prox, 'prox'], [V.top.gain, m.top, 'top'], [V.dry.gain, m.dry, 'dry'], [V.wet.gain, m.wet, 'wet'],
       [V.farLp.frequency, Math.min(m.farLp, nyq), 'farLp'], [V.level.gain, m.level, 'level']];
     for (const [p, v] of places) at(p, v);
@@ -611,16 +325,16 @@
     }
   }
 
-  function radioChain() {
-    if (!A.ctx || R.voiceIn) return !!A.ctx;
-    const c = A.ctx;
+  // La chaîne de la voix (distance au micro, puis traitement d'antenne), construite dans un contexte audio : celui de
+  // la page (traitement en direct, secours) ou un contexte hors temps réel (2.60.0, voir renderVoice).
+  function buildVoiceChain(c) {
     const bq = (type, f, q) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q) b.Q.value = q; return b; };
     // 2.54 : la distance au micro d'abord (la pièce entre dans le micro), puis le traitement d'antenne :
     // coupe-bas, médiums, chaleur, présence, brillance, coupe-haut, saturation, compression, gain, limiteur.
-    const V = R.v = {};
+    const V = { sr: c.sampleRate };
     V.prox = bq('lowshelf', 200); V.top = bq('highshelf', 4500); V.farLp = bq('lowpass', 20000, 0.5);
     V.dry = c.createGain(); V.wet = c.createGain(); V.wet.gain.value = 0;
-    V.room = c.createConvolver(); V.room.buffer = roomImpulse(0.25);
+    V.room = c.createConvolver(); V.room.buffer = roomImpulse(0.25, c);
     V.mix = c.createGain();
     V.hp = bq('highpass', 90); V.mud = bq('peaking', 350, 1); V.warm = bq('lowshelf', 180);
     V.pres = bq('peaking', 3200, 0.9); V.air = bq('highshelf', 9500); V.lp = bq('lowpass', 20000, 0.7);
@@ -634,21 +348,38 @@
     // Souffle du transistor : un bruit filtré qui tourne en boucle, muet hors de la voix.
     V.noise = c.createBufferSource(); V.noise.buffer = noiseBuffer(2); V.noise.loop = true;
     V.noiseBand = bq('bandpass', 1800, 0.5); V.noiseGain = c.createGain(); V.noiseGain.gain.value = 0;
-    // Volume général de l'animateur (voix, jingles, fond) : il suit le volume de YouTube Music.
-    R.master = c.createGain(); R.master.gain.value = radioVolume(); R.master.connect(c.destination);
     V.prox.connect(V.top); V.top.connect(V.farLp); V.farLp.connect(V.dry); V.farLp.connect(V.room); V.room.connect(V.wet);
     V.dry.connect(V.mix); V.wet.connect(V.mix);
     let n = V.mix;
     for (const x of [V.hp, V.mud, V.warm, V.pres, V.air, V.lp, V.shaper, V.comp, V.makeup, V.limit, V.level, V.out]) { n.connect(x); n = x; }
-    V.out.connect(R.master);
     V.noise.connect(V.noiseBand); V.noiseBand.connect(V.noiseGain); V.noiseGain.connect(V.out);
-    try { V.noise.start(); } catch (e) { /* ignore */ }
-    R.voiceIn = V.prox;
-    voiceApply(voiceSetting(null), c.currentTime, 0);
+    return V;
+  }
+
+  // Les sorties de l'animateur : volume général, jingles, fond sonore, voix déjà traitée.
+  // 2.60.0 : la chaîne de la voix en direct n'est plus construite d'office (elle tournait en permanence, souffle compris) :
+  // la voix arrive déjà traitée (renderVoice) ; la chaîne en direct ne sert plus que de secours (liveVoiceChain).
+  function radioChain() {
+    if (!A.ctx) return false;
+    if (R.master) return true;
+    const c = A.ctx;
+    // Volume général de l'animateur (voix, jingles, fond) : il suit le volume de YouTube Music.
+    R.master = c.createGain(); R.master.gain.value = radioVolume(); R.master.connect(c.destination);
+    R.voiceOut = c.createGain(); R.voiceOut.connect(R.master);
     R.jingleGain = c.createGain(); R.jingleGain.gain.value = 0.5; R.jingleGain.connect(R.master);
     R.bedGain = c.createGain(); R.bedGain.gain.value = 0; R.bedGain.connect(R.master);
     return true;
   }
+  function liveVoiceChain() {
+    if (R.voiceIn || !radioChain()) return !!R.voiceIn;
+    const V = R.v = buildVoiceChain(A.ctx);
+    V.out.connect(R.master);
+    try { V.noise.start(); } catch (e) { blog('voix : souffle du transistor impossible à démarrer', { erreur: errText(e) }); }
+    R.voiceIn = V.prox;
+    voiceApply(voiceSetting(null), A.ctx.currentTime, 0, V);
+    return true;
+  }
+  const errText = (e) => String((e && e.message) || e);
 
   function radioVolume() {
     const p = player();
@@ -702,9 +433,46 @@
     });
   }
 
+  // 2.60.0 : la voix est traitée à l'avance, hors temps réel (OfflineAudioContext) : distance au micro, son Radio FM,
+  // pièce, compression et souffle sont calculés en une fois, puis la page ne joue plus qu'un son tout prêt. Avant,
+  // toute la chaîne tournait en direct pendant la voix ; le journal du 4 décembre montrait des voix d'interlude qui
+  // prenaient 1,4 à 1,8 s de retard (des trous dans le son), jamais quand la voix passe sur la musique.
+  const VOICE_TAIL = 0.6;
+  async function renderVoice(audio, set) {
+    if (typeof OfflineAudioContext !== 'function') return null;
+    const sr = A.ctx.sampleRate;
+    const off = new OfflineAudioContext(2, Math.ceil((audio.duration + VOICE_TAIL) * sr), sr);
+    const V = buildVoiceChain(off);
+    V.out.connect(off.destination);
+    const src = off.createBufferSource();
+    src.buffer = audio;
+    src.connect(V.prox);
+    voiceApply(set, 0, audio.duration, V);
+    if (set.segs) voiceSegs(set, 0, V);
+    V.noise.start(0);
+    src.start(0);
+    return off.startRendering();
+  }
+
+  // Ce que le navigateur dit de sa sortie son (Chrome récent : AudioContext.playbackStats), pour le journal.
+  function playStats() {
+    let st = null;
+    try { st = A.ctx.playbackStats || A.ctx.playoutStats || null; } catch (e) { st = null; }
+    if (!st) return null;
+    const out = {};
+    for (const k in st) { try { if (typeof st[k] === 'number') out[k] = st[k]; } catch (e) { /* propriété illisible */ } }
+    return out;
+  }
+  function statsDiff(a, b) {
+    if (!a || !b) return null;
+    const d = {};
+    for (const k of Object.keys(b)) if (typeof a[k] === 'number' && b[k] !== a[k] && !/latency/i.test(k)) d[k] = Math.round((b[k] - a[k]) * 1000) / 1000;
+    return Object.keys(d).length ? d : null;
+  }
+
   async function playVoice(buf, opts) {
     if (!buf || !buf.byteLength) return { ok: false, reason: 'empty' };
-    if (A.ctx && A.ctx.state !== 'running') { try { await Promise.race([A.ctx.resume(), sleep(800)]); } catch (e) { /* ignore */ } }
+    if (A.ctx && A.ctx.state !== 'running') { try { await Promise.race([A.ctx.resume(), sleep(800)]); } catch (e) { blog('voix : reprise du moteur audio refusée', { erreur: errText(e) }); } }
     if (!A.ctx || A.ctx.state !== 'running' || !radioChain()) return playVoiceElement(buf);
     syncRadioVolume(true);
     const head = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
@@ -714,27 +482,80 @@
       if (isWav) return { ok: false, reason: 'decode' };
       try { audio = pcmToBuffer(buf, 24000); } catch (e2) { return { ok: false, reason: 'decode' }; }
     }
-    const src = A.ctx.createBufferSource();
-    src.buffer = audio;
-    src.connect(R.voiceIn);
     // 2.54 : le son de la voix (réglage) et la distance au micro de cette intervention.
     const set = voiceSetting(opts);
-    try {
-      voiceApply(set, A.ctx.currentTime, audio.duration);
-      if (set.segs) voiceSegs(set, A.ctx.currentTime);
-    } catch (e) { /* le son par défaut reste */ }
+    const tr = performance.now();
+    let ready = null;
+    try { ready = await renderVoice(audio, set); } catch (e) { blog('voix : traitement à l’avance impossible, traitement en direct', { erreur: errText(e) }); }
+    const prepMs = Math.round(performance.now() - tr);
+    const c = A.ctx;
+    const src = c.createBufferSource();
+    if (ready) {
+      src.buffer = ready;
+      src.connect(R.voiceOut);
+    } else {
+      if (!liveVoiceChain()) return playVoiceElement(buf);
+      src.buffer = audio;
+      src.connect(R.voiceIn);
+      try {
+        voiceApply(set, c.currentTime, audio.duration);
+        if (set.segs) voiceSegs(set, c.currentTime);
+      } catch (e) { blog('voix : réglage du son en direct impossible (son par défaut)', { erreur: errText(e) }); }
+    }
+    const micro = set.segs ? set.segs.map((x) => x.mic).join(' + ') + ' (' + set.far + ')' : set.mic + (set.mic === 'normal' || set.mic === 'pres' ? '' : ' ' + set.far);
     return new Promise((resolve) => {
       let done = false;
       const stops = R.voiceStops || (R.voiceStops = new Set());
-      // Voix coupée avant la fin : le souffle du transistor s'arrête avec elle.
-      const hush = () => { try { const g = R.v.noiseGain.gain; g.cancelScheduledValues(A.ctx.currentTime); g.setTargetAtTime(0, A.ctx.currentTime, 0.05); } catch (e) { /* ignore */ } };
-      const stop = () => { try { src.stop(); } catch (e) { /* ignore */ } hush(); fin(); };
-      const fin = () => { if (!done) { done = true; stops.delete(stop); resolve({ ok: true, duration: audio.duration, son: set.sound,
-        micro: set.segs ? set.segs.map((x) => x.mic).join(' + ') + ' (' + set.far + ')' : set.mic + (set.mic === 'normal' || set.mic === 'pres' ? '' : ' ' + set.far) }); } };
+      // Mesure (2.60.0) : chaque seconde, l'horloge du son est comparée à la montre. Un son qui « décroche » avance
+      // moins vite que la montre : le journal dit où et de combien.
+      const t0 = c.currentTime + 0.03;
+      const w0 = performance.now() + 30;
+      const stats0 = playStats();
+      const drops = [];
+      let lastC = t0;
+      let lastW = w0;
+      const probe = setInterval(() => {
+        const nc = c.currentTime;
+        const nw = performance.now();
+        const lag = (nw - lastW) / 1000 - (nc - lastC);
+        if (nc > t0 && lag > 0.12 && drops.length < 12) drops.push({ a: Math.round((nc - t0) * 10) / 10, ms: Math.round(lag * 1000) });
+        lastC = nc; lastW = nw;
+      }, 1000);
+      // Voix coupée avant la fin : en direct, le souffle du transistor s'arrête avec elle.
+      const hush = () => {
+        if (ready || !R.v) return;
+        try { const g = R.v.noiseGain.gain; g.cancelScheduledValues(c.currentTime); g.setTargetAtTime(0, c.currentTime, 0.05); } catch (e) { /* plus de souffle à couper */ }
+      };
+      const fin = (stopped) => {
+        if (done) return;
+        done = true;
+        clearInterval(probe);
+        stops.delete(stop);
+        const late = Math.round(performance.now() - w0 - audio.duration * 1000);
+        const r = { ok: true, duration: audio.duration, son: set.sound, micro, pret: ready ? prepMs + ' ms' : 'en direct' };
+        if (!stopped && late > 250) {
+          r.retard_ms = late;
+          if (drops.length) r.decrochages = drops;
+          const sd = statsDiff(stats0, playStats());
+          if (sd) r.sortie_son = sd;
+          blog('voix : le son a pris ' + late + ' ms de retard (des trous dans la voix)', { decrochages: drops, sortie_son: sd, etat: c.state, onglet_cache: document.hidden });
+        }
+        resolve(r);
+      };
+      const stop = () => { try { src.stop(); } catch (e) { /* déjà arrêtée */ } hush(); fin(true); };
       stops.add(stop);
-      src.onended = fin;
-      setTimeout(fin, audio.duration * 1000 + 1500);
-      src.start();
+      // La fin de la voix se lit sur l'horloge du son (pas sur la montre) : la traîne de la pièce ne compte pas, et
+      // une voix qui a pris du retard finit vraiment avant que la musique remonte.
+      const mark = c.createConstantSource();
+      mark.offset.value = 0;
+      mark.connect(R.voiceOut);
+      mark.onended = () => { try { mark.disconnect(); } catch (e) { /* déjà débranché */ } fin(false); };
+      src.onended = () => fin(false);
+      // Secours si l'horloge du son s'arrêtait tout à fait.
+      setTimeout(() => fin(false), audio.duration * 1000 + 15000);
+      src.start(t0);
+      mark.start(t0);
+      mark.stop(t0 + audio.duration);
     });
   }
 
@@ -1282,41 +1103,107 @@
     return { ok: true };
   }
 
-  // Fond sonore des interludes, dans le style de l'ambiance (opts.kit, opts.energy, opts.minor) :
-  // une boucle de 4 mesures, programmée un peu à l'avance pour rester en rythme.
-  function bedStart(level, opts) {
-    if (!A.ctx || A.ctx.state !== 'running' || !radioChain()) return { ok: false };
-    bedStop(0);
-    const c = A.ctx;
-    const K = kitConf(opts || { kit: 'pop', energy: 2 });
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = K.conf.cut; lp.Q.value = 0.5;
-    // Le fond reste sous la voix : un peu plus bas pour les familles chargées en percussions.
-    const trim = c.createGain(); trim.gain.value = { rock: 0.7, electro: 0.75, funk: 0.8, hiphop: 0.85 }[K.name] || 1;
-    lp.connect(trim); trim.connect(R.bedGain);
-    R.bedNodes = [lp, trim];
+  // Fond sonore des interludes, dans le style de l'ambiance (opts.kit, opts.energy, opts.minor) : une boucle de 4 mesures.
+  // 2.60.0 : la boucle est rendue à l'avance, hors temps réel, puis jouée en boucle (un seul son en direct). Avant,
+  // chaque mesure fabriquait en direct des dizaines de sons (guitares saturées, batterie, basse) pendant toute la voix.
+  // La traîne des dernières notes est repliée sur le début, les attaques anticipées de la première mesure sur la fin :
+  // la boucle se raccorde sans trou ni clic.
+  const BED_TRIM = { rock: 0.7, electro: 0.75, funk: 0.8, hiphop: 0.85 };
+  const BED_CACHE = [];
+  const BED_PREROLL = 0.25;
+  const BED_TAIL = 2.5;
+  async function bedLoop(K) {
+    const key = K.name + '|' + K.energy + '|' + (K.minor ? 'mineur' : 'majeur');
+    const hit = BED_CACHE.find((x) => x.key === key);
+    if (hit) return { buf: hit.buf, cache: true };
+    const real = A.ctx;
+    const sr = real.sampleRate;
     const beat = 60 / K.bpm;
     const bar = beat * 4;
-    let k = 0;
-    let next = c.currentTime + 0.1;
-    const pump = () => {
-      if (!R.bedNodes.length) return;
-      while (next < c.currentTime + 1.5) {
-        try { bedBar(K, next, beat, K.prog[k % K.prog.length], k, lp); } catch (e) { /* ignore */ }
-        next += bar;
-        k++;
+    const n = (K.prog && K.prog.length) || 4;
+    const bars = n % 4 === 0 ? Math.min(8, n) : n % 2 === 0 ? 4 : 4 * n > 8 ? 8 : 4 * n;
+    const L = Math.round(bars * bar * sr);
+    const P = Math.round(BED_PREROLL * sr);
+    const T = Math.round(BED_TAIL * sr);
+    const off = new OfflineAudioContext(2, P + L + T, sr);
+    const lp = off.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = K.conf.cut; lp.Q.value = 0.5;
+    const trim = off.createGain(); trim.gain.value = BED_TRIM[K.name] || 1;
+    lp.connect(trim); trim.connect(off.destination);
+    // Les instruments écrivent dans A.ctx : le temps d'écrire la boucle (sans attente), A.ctx est le contexte hors
+    // temps réel.
+    A.ctx = off;
+    try {
+      for (let k = 0; k < bars; k++) {
+        try { bedBar(K, BED_PREROLL + k * bar, beat, K.prog[k % n], k, lp); } catch (e) { blog('fond sonore : une mesure n’a pas pu être écrite', { kit: K.name, mesure: k, erreur: errText(e) }); }
       }
-    };
-    pump();
-    R.bedTimer = setInterval(pump, 250);
+    } finally { A.ctx = real; }
+    const out = await off.startRendering();
+    const buf = real.createBuffer(2, L, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const from = out.getChannelData(ch);
+      const to = buf.getChannelData(ch);
+      to.set(from.subarray(P, P + L));
+      for (let i = 0; i < T && i < L; i++) to[i] += from[P + L + i];
+      // Ce qu'une mesure joue juste avant son premier temps (attaques anticipées) : pour la première, c'est la fin
+      // de la boucle qui le porte.
+      for (let i = 0; i < P && i < L; i++) to[L - P + i] += from[i];
+    }
+    BED_CACHE.unshift({ key, buf });
+    if (BED_CACHE.length > 3) BED_CACHE.length = 3;
+    return { buf, cache: false, mesures: bars };
+  }
+
+  async function bedStart(level, opts) {
+    if (!A.ctx || A.ctx.state !== 'running' || !radioChain()) return { ok: false };
+    bedStop(0);
+    const token = ++R.bedToken;
+    const c = A.ctx;
+    const K = kitConf(opts || { kit: 'pop', energy: 2 });
+    const t0 = performance.now();
+    let loop = null;
+    if (typeof OfflineAudioContext === 'function') {
+      try { loop = await bedLoop(K); } catch (e) { blog('fond sonore : rendu à l’avance impossible, joué en direct', { kit: K.name, erreur: errText(e) }); }
+    }
+    // Arrêté (ou relancé) pendant le rendu : ce fond-ci ne démarre pas.
+    if (token !== R.bedToken) return { ok: false, reason: 'arrêté pendant la préparation' };
+    if (loop) {
+      const src = c.createBufferSource();
+      src.buffer = loop.buf;
+      src.loop = true;
+      src.connect(R.bedGain);
+      src.start(c.currentTime + 0.02);
+      R.bedNodes = [src];
+    } else {
+      // Secours : comme avant la 2.60.0, les mesures sont écrites en direct, un peu à l'avance.
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = K.conf.cut; lp.Q.value = 0.5;
+      const trim = c.createGain(); trim.gain.value = BED_TRIM[K.name] || 1;
+      lp.connect(trim); trim.connect(R.bedGain);
+      R.bedNodes = [lp, trim];
+      const beat = 60 / K.bpm;
+      const bar = beat * 4;
+      let k = 0;
+      let next = c.currentTime + 0.1;
+      const pump = () => {
+        if (!R.bedNodes.length) return;
+        while (next < c.currentTime + 1.5) {
+          try { bedBar(K, next, beat, K.prog[k % K.prog.length], k, lp); } catch (e) { blog('fond sonore : mesure ratée', { kit: K.name, erreur: errText(e) }); }
+          next += bar;
+          k++;
+        }
+      };
+      pump();
+      R.bedTimer = setInterval(pump, 250);
+    }
     R.bedKit = K.name;
     const g = R.bedGain.gain;
     g.cancelScheduledValues(c.currentTime);
     g.setValueAtTime(g.value, c.currentTime);
     g.linearRampToValueAtTime(Math.max(0, Math.min(1, Number(level) || 0.5)), c.currentTime + 1.2);
-    return { ok: true };
+    return { ok: true, pret: loop ? (loop.cache ? 'déjà prêt' : Math.round(performance.now() - t0) + ' ms') : 'en direct' };
   }
 
   function bedStop(fadeSec) {
+    R.bedToken++;
     if (R.bedTimer) { clearInterval(R.bedTimer); R.bedTimer = null; }
     const nodes = R.bedNodes;
     R.bedNodes = [];
@@ -1327,7 +1214,8 @@
     g.cancelScheduledValues(c.currentTime);
     g.setValueAtTime(g.value, c.currentTime);
     g.linearRampToValueAtTime(0, c.currentTime + f);
-    setTimeout(() => { for (const n of nodes) { try { n.disconnect(); } catch (e) { /* ignore */ } } }, f * 1000 + 3000);
+    for (const n of nodes) { if (n.stop) { try { n.stop(c.currentTime + f + 0.05); } catch (e) { /* déjà arrêté */ } } }
+    setTimeout(() => { for (const n of nodes) { try { n.disconnect(); } catch (e) { /* déjà débranché */ } } }, f * 1000 + 3000);
     return { ok: true };
   }
 
@@ -1739,11 +1627,11 @@
       try {
         a.dispatchEvent(new CustomEvent('yt-navigate', { bubbles: true, composed: true, detail: { endpoint: ep } }));
         method = 'navigate';
-      } catch (e) { /* ignore */ }
+      } catch (e) { blog('lecture : la navigation de YouTube Music a refusé le titre, autre méthode', { id: videoId, erreur: errText(e) }); }
       ok = await waitFor(() => currentId() === videoId, 5000);
     }
     if (!ok && p && typeof p.loadVideoById === 'function') {
-      try { p.loadVideoById(videoId); method = 'load'; } catch (e) { /* ignore */ }
+      try { p.loadVideoById(videoId); method = 'load'; } catch (e) { blog('lecture : le lecteur a refusé le titre', { id: videoId, erreur: errText(e) }); }
       ok = await waitFor(() => currentId() === videoId, 5000);
     }
     let kids = false;
@@ -2091,7 +1979,6 @@
     play: (videoId, opts) => play(videoId, opts),
     pause: () => {
       track.ourPauseAt = Date.now();
-      if (X.frame) xfadeDrop('pause');
       const p = player();
       // Pause demandée par Mood DJ sur une fin retenue (interlude) : la retenue tient jusqu'au titre
       // suivant de Mood DJ, avec un garde-fou de 2 minutes s'il ne venait jamais.
@@ -2118,10 +2005,6 @@
       return true;
     },
     fadeTo: (target, secs) => { fadeTo(target, secs); return true; },
-    xfadePrep: (id, t) => xfadePrep(id, t),
-    xfadeStatus: () => xfadeStatus(),
-    xfadeGo: (secs) => xfadeGo(secs),
-    xfadeDrop: (why) => xfadeDrop(why),
     setEq: (eq) => { A.eq = Object.assign({ bass: 0, mid: 0, treble: 0 }, eq || {}); applyEq(); return true; },
     setBoost: (on) => { A.boost = !!on; applyBoost(); return true; },
     setRate: (r) => {
@@ -2148,6 +2031,11 @@
     playSting: (variant) => playSting(variant),
     playSfx: (name) => playSfx(name),
     bedStart: (level, opts) => bedStart(level, opts),
+    // 2.60.0 : la boucle du fond sonore est rendue d'avance pendant le titre qui précède l'interlude.
+    bedWarm: async (opts) => {
+      if (!A.ctx || typeof OfflineAudioContext !== 'function') return { ok: false };
+      try { const r = await bedLoop(kitConf(opts)); return { ok: true, pret: r.cache ? 'déjà prêt' : 'préparé' }; } catch (e) { return { ok: false, reason: errText(e) }; }
+    },
     bedStop: (fade) => bedStop(fade),
     ytPrev: () => { const p = player(); if (p && p.previousVideo) p.previousVideo(); return true; },
     searchPlaylists: (q) => searchPlaylists(q),

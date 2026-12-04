@@ -187,7 +187,7 @@ test('2.55 : la description l’emporte sur Mes J’aime et Similaires, et seule
 });
 
 // 2.55 (journal du 2 décembre) : Last.fm refusait toutes les demandes (« Pro Required »), 24 fois en deux soirées.
-test('Last.fm « Pro Required » : en pause 24 heures au premier refus, signalé dans les clés, levé par une nouvelle clé', async () => {
+test('Last.fm « Pro Required » : coupé au premier refus (2.60.0 : jusqu’à une nouvelle clé), signalé dans les clés', async () => {
   const bg = loadBackground({ fetch: async () => ({ ok: true, json: async () => ({ error: 30, message: 'Pro Required - The owner of this API key must have an active Pro subscription to call this method' }) }) });
   bg.store.lastfmKey = 'k';
   await assert.rejects(bg.run("lastfmGet('artist.getInfo', { artist: 'Daft Punk' })"), /abonnement Pro au propriétaire de cette clé/);
@@ -199,14 +199,19 @@ test('Last.fm « Pro Required » : en pause 24 heures au premier refus, signalé
   p.run("noteLastfmError(new Error('Last.fm demande un abonnement Pro au propriétaire de cette clé (« Pro Required »)'))");
   assert.equal(p.run('lastfmOn()'), false);
   const until = p.run('lastfmPause.until');
-  assert.ok(until - Date.now() > 23.9 * 3600e3 && until - Date.now() <= 24 * 3600e3);
+  assert.ok(until - Date.now() > 3000 * 24 * 3600e3, 'plus de reprise le lendemain : la clé ne change pas toute seule');
+  assert.equal(p.run('lastfmPause.pro'), true);
+  // Les appels déjà partis échouent à leur tour : une seule pause, notée une fois.
+  const n = J(p.run('__saved')).length;
+  p.run("noteLastfmError(new Error('Last.fm demande un abonnement Pro au propriétaire de cette clé (« Pro Required »)'))");
+  assert.equal(J(p.run('__saved')).length, n);
   assert.ok(J(p.run('__saved')).some((o) => o.lastfmPause && o.lastfmPause.until === until));
   // Pendant la pause, les anecdotes ne demandent rien à Last.fm.
   p.run("var __asked = []; claude = async (a) => { __asked.push(a); return {}; };");
   p.run("extCached = (k, action) => { __asked.push(action); return Promise.resolve({}); };");
   await p.run("Promise.resolve(lastfmOn() ? extCached('lfm:x', 'lastfm', {}) : null)");
   assert.deepEqual(J(p.run('__asked')), []);
-  // Le lendemain, Last.fm est de nouveau sollicité.
-  p.run('lastfmPause.until = Date.now() - 1;');
+  // Une nouvelle clé (ou un test réussi) remet la pause à zéro : Last.fm est de nouveau sollicité.
+  p.run('lastfmPause = { until: 0 };');
   assert.equal(p.run('lastfmOn()'), true);
 });

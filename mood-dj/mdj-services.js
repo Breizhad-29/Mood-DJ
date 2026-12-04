@@ -27,7 +27,7 @@ function call(method) {
     window.postMessage({ __mdj: 'content', kind: 'req', id, method, args }, location.origin);
   });
 }
-const LOGGED_RPC = { play: 1, pause: 1, resume: 1, fadeTo: 1, xfadePrep: 1, xfadeGo: 1, playVoice: 1, playJingle: 1, bedStart: 1, bedStop: 1, stopVoice: 1, seek: 1, initAudio: 1, setInterceptNext: 1, setRate: 1 };
+const LOGGED_RPC = { play: 1, pause: 1, resume: 1, fadeTo: 1, playVoice: 1, playJingle: 1, bedStart: 1, bedStop: 1, stopVoice: 1, seek: 1, initAudio: 1, setInterceptNext: 1, setRate: 1 };
 function callSafe() {
   return call.apply(null, arguments).catch(() => null);
 }

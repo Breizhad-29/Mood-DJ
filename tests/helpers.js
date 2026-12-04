@@ -110,37 +110,4 @@ var __own = (el) => el.kids.filter((k) => k.text !== undefined).map((k) => k.tex
 var __chips = (x, title) => { const s = __cls(x, 'section').find((el) => el.kids[0] && el.kids[0].tag === 'h2' && __own(el.kids[0]) === title); return s ? __cls(s, 'chip').map(__own) : null; };
 `;
 
-// Le fondu enchaîné de yt-bridge.js, isolé : un faux lecteur intégré à qui l'on fait dire ce qu'on veut.
-// c.say(évènement, info) : un message du second lecteur ; c.tick(ms) : le suivi avance ; c.sent : les commandes envoyées.
-// 2.48.1 : o.navigator, le navigator de la page (a-t-elle reçu un clic ?) ; o.policy, ce que la règle de l'iframe
-// répond pour « autoplay » ; o.hidden, l'onglet caché.
-function loadCrossfade(o) {
-  const opt = o || {};
-  const src = fs.readFileSync(path.join(DIR, 'yt-bridge.js'), 'utf8');
-  const i = src.indexOf('  const X = { frame: null');
-  const j = src.indexOf('  // -------------------------------------------------- voix, jingles, fond');
-  if (!(i > 0 && j > i)) throw new Error('repères du fondu enchaîné introuvables');
-  const ctx = { logs: [], now: 1e12, sent: [], onMessage: null, ticks: [], main: { paused: false, playbackRate: 1, currentTime: 100 } };
-  const el = () => {
-    const e = { style: {}, setAttribute() {}, addEventListener() {}, append() {}, remove() {}, contentWindow: { postMessage: (m) => ctx.sent.push(JSON.parse(m)) } };
-    if (typeof opt.policy === 'boolean') e.featurePolicy = { allowsFeature: (f) => (f === 'autoplay' ? opt.policy : true) };
-    return e;
-  };
-  const sandbox = {
-    Date: { now: () => ctx.now }, Math, JSON, Number, Object, encodeURIComponent,
-    window: { addEventListener: (t, fn) => { if (t === 'message') ctx.onMessage = fn; } },
-    document: { createElement: el, body: { appendChild() {} }, hidden: !!opt.hidden }, location: { origin: 'https://music.youtube.com' },
-    setInterval: (fn) => { ctx.ticks.push(fn); return ctx.ticks.length; }, clearInterval: () => {},
-    blog: (msg, data) => ctx.logs.push({ msg, data }), player: () => ({ getCurrentTime: () => ctx.main.currentTime, getVideoData: () => ({ title: 'Titre' }), classList: { contains: () => false } }),
-    videoEl: () => ctx.main, currentId: () => ctx.vid, A: { volFallback: { base: null } }, currentGain: () => 1, fadeTo: () => {}
-  };
-  if (opt.navigator) sandbox.navigator = opt.navigator;
-  vm.createContext(sandbox);
-  vm.runInContext('(function () {\n' + src.slice(i, j) + '\n  this.api = { X, xfadePrep, xfadeGo, xSync, xfadeDrop };\n}).call(this);', sandbox);
-  ctx.api = sandbox.api;
-  ctx.say = (event, info) => ctx.onMessage({ source: ctx.api.X.frame.contentWindow, data: JSON.stringify({ event, info }) });
-  ctx.tick = (ms) => { ctx.now += ms || 350; ctx.api.xSync(); };
-  return ctx;
-}
-
-module.exports = { DIR, loadBackground, loadPanel, loadCrossfade, FAKE_DOM, contentSlice, contentFiles, core: () => require(path.join(DIR, 'core.js')) };
+module.exports = { DIR, loadBackground, loadPanel, FAKE_DOM, contentSlice, contentFiles, core: () => require(path.join(DIR, 'core.js')) };

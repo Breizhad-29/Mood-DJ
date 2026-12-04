@@ -618,9 +618,7 @@ async function playTrack(s, track, opts) {
   track.durJumpLogged = false;
   track.fadedIn = false;
   track.fadingOut = false;
-  track.xfPrep = 0;
-  track.xfTried = false;
-  track.xfPending = false;
+  track.tightGo = false;
   track.silenceSkipped = 0;
   track.lastTime = 0;
   track.lastTickAt = 0;

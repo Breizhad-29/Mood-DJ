@@ -970,11 +970,12 @@ function soundParts() {
     }),
     h('div', { class: 'scale' }, h('span', null, 'Coupure sèche'), h('span', null, '12 s')),
     fadeNote,
-    switchRow('Fondu enchaîné réel',
-      settings.crossfade !== false
-        ? "Les deux titres se chevauchent, comme un DJ (fondu de 3 s ou plus, pas avant un interlude). Une petite fenêtre YouTube montre la fin du titre pendant ses 30 dernières secondes. Si un titre ne s'y prête pas, fondu habituel."
-        : "Le titre descend, puis le suivant monte.",
-      settings.crossfade !== false, (v) => { settings.crossfade = v; saveSettings(); if (!v) callSafe('xfadeDrop', 'réglage coupé'); render(); })));
+    // 2.60.0 : remplace le « Fondu enchaîné réel » (second lecteur, retiré).
+    switchRow('Enchaînement serré',
+      settings.tight !== false
+        ? "Quand personne ne parle entre deux titres, le suivant se charge pendant la fin du fondu et monte vite : presque plus de blanc."
+        : "Le titre descend jusqu'au bout, puis le suivant se charge et monte doucement.",
+      settings.tight !== false, (v) => { settings.tight = v; saveSettings(); render(); })));
 
   const eq = effectiveEq();
   const db = (v) => (v > 0 ? '+' : '') + v + ' dB';
