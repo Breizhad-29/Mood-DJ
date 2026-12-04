@@ -1,5 +1,36 @@
-MOOD DJ POUR YOUTUBE MUSIC — version 2.63.0
+MOOD DJ POUR YOUTUBE MUSIC — version 2.64.0
 ============================================
+
+2.64.0 : LES PAROLES DES CHANSONS POUR LES ANIMATEURS
+Demandé par Luc (4 décembre, 23 h) : que les animateurs sachent de quoi
+parlent les chansons, pour leurs intros, leurs désannonces, et ainsi de
+suite. Éteint d'office, à sa demande.
+
+- Réglages › Clés API › « Paroles des chansons » (éteint d'office) : quand
+  YouTube Music a les paroles d'un titre (son onglet « Paroles »), Mood DJ
+  les lit et en donne le début (environ 1 800 signes) à l'IA, pour le titre
+  d'avant et le suivant. Les animateurs savent alors de quoi parle la
+  chanson (son histoire, son thème, à qui elle s'adresse).
+- Ils ne les citent jamais à l'antenne : pas un vers, pas une expression,
+  ni en version originale ni traduite mot pour mot ; ils ne les chantent
+  pas. La consigne le dit, et Mood DJ vérifie : si une intervention recopie
+  six mots d'affilée des paroles (les mots du titre ne comptent pas), elle
+  est réécrite une fois sans les paroles. Le journal le note : « paroles
+  recopiées dans le texte : réécrit sans les paroles ».
+- Pourquoi éteint d'office : chaque annonce coûte plus cher à l'IA. Avec
+  une clé gratuite, elle s'épuiserait vite, avant même d'avoir pu essayer
+  l'extension.
+- Pas d'autre clé à créer : les paroles viennent de YouTube Music, qui les
+  affiche lui-même grâce à une licence (LyricFind, Musixmatch…). Une demande
+  par titre, gardée le temps de la page ; celles du prochain titre sont
+  lues à l'avance.
+- « Tester sur le titre en cours » : cherche les paroles du titre qui passe,
+  sans rien envoyer à l'IA (« Paroles trouvées… (N signes, source :
+  LyricFind) » ou « Pas de paroles sur YouTube Music »).
+- Le journal note « paroles trouvées » ou « pas de paroles sur YouTube
+  Music » pour chaque titre.
+- Tests : tests/paroles.test.js (5 tests) ; l'essai dans Chrome lit les
+  paroles d'un YouTube Music de poche (onglet cliquable, onglet grisé).
 
 2.63.0 : LES CLIPS VIDÉO, ET TES PROPRES SOUS-STYLES
 Demandé par Luc (4 décembre, 22 h) : les trois choix pour les clips, et la

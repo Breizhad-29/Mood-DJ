@@ -1405,6 +1405,15 @@ async function writeAnnouncement(p) {
   if (p.previous) lines.push('Titre précédent : ' + p.previous);
   if (p.next) lines.push('Titre suivant : ' + p.next);
   if (p.trend) lines.push("Énergie : elle " + p.trend + ' avec le titre suivant.');
+  // 2.64.0 : les paroles, pour comprendre de quoi parlent les chansons. Jamais citées : Mood DJ vérifie et fait réécrire.
+  if (p.lyrics && (p.lyrics.previous || p.lyrics.next)) {
+    const ly = (x, which) => (x && x.text ? '— ' + which + ' « ' + cleanField(x.title, 80) + ' » (' + cleanField(x.artist, 60) + ') :\n' + String(x.text).slice(0, 1800) : '');
+    lines.push("PAROLES, pour toi seulement : elles te disent de quoi parle la chanson (son histoire, son thème, son ton, à qui elle s'adresse), pour une intro, une désannonce ou un commentaire plus juste. " +
+      "Ne les cite JAMAIS, ni en entier ni en partie : pas un vers, pas une phrase, pas une expression du refrain, ni en version originale ni traduites mot pour mot ; ne les chante pas, ne les récite pas. " +
+      "Dis le thème avec tes propres mots (« une chanson sur la route qui ne finit pas », « une lettre à un ami parti »), au plus une idée, sans en faire une explication de texte. " +
+      "Si elles ne t'apprennent rien d'utile, ignore-les ; n'invente jamais ce qu'elles ne disent pas, et ne dis pas que tu les as lues.\n" +
+      [ly(p.lyrics.previous, 'Titre précédent'), ly(p.lyrics.next, 'Titre suivant')].filter(Boolean).join('\n'));
+  }
   if (p.facts === 'AUCUNE FICHE') {
     // Ne devrait plus arriver (le panneau remplace l'anecdote par une conversation) : au cas où, rien à inventer.
     lines.push("Pas de fiche sur ce titre : ne raconte pas d'anecdote et n'affirme aucun fait sur le morceau ou l'artiste. Fais une annonce simple et vivante, sans dire que tu manques d'informations.");

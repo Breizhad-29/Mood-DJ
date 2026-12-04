@@ -1919,6 +1919,60 @@ async function concertsLine(t) {
   concertNote = { artist: t.artist, at: Date.now(), suggest: c.suggest || '', sources: c.sources || [] };
   return 'Concerts à venir de ' + t.artist + " (d'après une recherche en ligne, à présenter comme annoncés ; nous sommes le " + dayLabel(new Date()) + ' ' + new Date().getFullYear() + ') : ' + items.join(' ; ') + '.';
 }
+// 2.64.0 : les paroles (choix de Luc : pour les intros, les désannonces, et ainsi de suite ; réglage « lyrics », éteint
+// d'office : chaque annonce coûte plus cher, une clé gratuite s'épuiserait vite). Lues sur YouTube Music quand il les a,
+// gardées le temps de la page (une demande
+// par titre), envoyées à l'IA en partie (LYRICS_MAX signes) pour qu'elle sache de quoi parle la chanson. Jamais lues à
+// l'antenne : la consigne l'interdit, et quotesLyrics() fait réécrire l'intervention sans les paroles si six mots
+// d'affilée en sont recopiés.
+const LYRICS_MAX = 1800;
+const LYRIC_RUN = 6;
+const lyricsCache = new Map();
+const lyricsOn = () => settings.lyrics === true;
+async function lyricsFor(t) {
+  if (!t || !t.videoId) return null;
+  if (lyricsCache.has(t.videoId)) return lyricsCache.get(t.videoId);
+  let r = null;
+  try {
+    r = await call('lyrics', t.videoId);
+  } catch (e) {
+    dlog('annonce', 'paroles indisponibles : ' + e.message, { titre: t.title });
+    return null;
+  }
+  const v = r && r.text ? { title: t.title, artist: t.artist, text: String(r.text), source: String(r.source || '').slice(0, 40) } : null;
+  if (lyricsCache.size >= 120) lyricsCache.delete(lyricsCache.keys().next().value);
+  lyricsCache.set(t.videoId, v);
+  dlog('annonce', v ? 'paroles trouvées' : 'pas de paroles sur YouTube Music', { titre: t.title, signes: v ? v.text.length : 0, source: v ? v.source : '' });
+  return v;
+}
+// Ce qui part à l'IA : le titre, l'artiste et le début des paroles, pour le titre d'avant et le suivant.
+async function lyricsPair(prev, next) {
+  const [a, b] = await Promise.all([prev ? lyricsFor(prev) : null, next ? lyricsFor(next) : null]);
+  if (!a && !b) return null;
+  const view = (x) => (x ? { title: x.title, artist: x.artist, text: x.text.slice(0, LYRICS_MAX) } : null);
+  return { previous: view(a), next: view(b) };
+}
+// Six mots d'affilée des paroles dans le texte écrit (sans compter ceux qui ne sont que les mots du titre) : recopié.
+function lyricGrams(x) {
+  const titleW = new Set(plainWords(x.title).split(' '));
+  const w = plainWords(x.text).split(' ').filter(Boolean);
+  const out = new Set();
+  for (let i = 0; i + LYRIC_RUN <= w.length; i++) {
+    const g = w.slice(i, i + LYRIC_RUN);
+    if (!g.every((y) => titleW.has(y))) out.add(g.join(' '));
+  }
+  return out;
+}
+function quotesLyrics(text, list) {
+  const w = plainWords(text).split(' ').filter(Boolean);
+  for (const x of list || []) {
+    if (!x) continue;
+    const grams = lyricGrams(x);
+    for (let i = 0; i + LYRIC_RUN <= w.length; i++) if (grams.has(w.slice(i, i + LYRIC_RUN).join(' '))) return w.slice(i, i + LYRIC_RUN).join(' ');
+  }
+  return '';
+}
+
 // Toutes les fiches d'un titre : page YouTube Music de l'artiste, son article Wikipédia, l'article du morceau,
 // puis les faits MusicBrainz, Wikidata et Deezer.
 // opts.concerts === false : sans les prochains concerts (fiches préparées d'avance, jeux). Leur recherche peut

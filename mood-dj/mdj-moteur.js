@@ -574,6 +574,8 @@ async function startSession(snap, opts) {
   }
   // Fiches des premiers titres cherchées tout de suite : l'intro et les premières annonces les trouvent prêtes.
   if (settings.radio && settings.claudeAnnounce && hasKey) for (const t of s.queue.slice(0, 3)) factsFor(t, { concerts: false }).catch(() => null);
+  // 2.64.0 : les paroles du prochain titre, prêtes avant son annonce.
+  if (settings.radio && settings.claudeAnnounce && hasKey && lyricsOn() && s.queue[0]) lyricsFor(s.queue[0]).catch(() => null);
   s.status = 'playing';
   s.note = '';
   await callSafe('setInterceptNext', true);

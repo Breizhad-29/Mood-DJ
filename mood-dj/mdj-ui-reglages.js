@@ -145,6 +145,28 @@ function settingsParts() {
       removed: () => { hasSetlist = false; toast('Clé Setlist.fm supprimée.'); },
       extra: testSource('setlistfm', hasSetlist, 'Setlist.fm')
     }),
+    // 2.64.0 : les paroles des chansons, lues sur YouTube Music pour les animateurs. Éteint d'office (choix de Luc : une
+    // clé gratuite s'épuiserait avant d'avoir pu essayer l'extension).
+    h('div', { class: 'section', style: { gap: '8px' } },
+      switchRow('Paroles des chansons', "Quand YouTube Music a les paroles du titre, les animateurs les lisent pour savoir de quoi parle la chanson : intros, désannonces, commentaires plus justes. Ils ne les citent jamais à l'antenne : Mood DJ vérifie, et fait réécrire une intervention qui en recopierait.",
+        settings.lyrics === true, (v) => { settings.lyrics = v; saveSettings(); render(); }),
+      h('div', { class: settings.lyrics === true ? 'muted warn' : 'muted tiphint' }, "Éteint d'office : chaque annonce coûte plus cher à l'IA (le début des paroles, environ 1 800 signes par titre). Avec une clé gratuite, elle s'épuise bien plus vite. Pas d'autre clé à créer."),
+      h('div', { class: 'btns' }, h('button', {
+        class: 'btn small', type: 'button', disabled: !ps.videoId,
+        title: 'Cherche les paroles du titre qui passe, sans rien envoyer à l’IA',
+        onclick: async () => {
+          const np = nowPlaying();
+          toast('Recherche des paroles du titre en cours…', null, 3000);
+          try {
+            const r = await call('lyrics', np.videoId);
+            toast(r && r.text ? rawText(inLang('Paroles trouvées pour « ' + np.title + ' » (' + r.text.length + ' signes' + (r.source ? ', source : ' + r.source : '') + ').',
+              'Lyrics found for “' + np.title + '” (' + r.text.length + ' characters' + (r.source ? ', source: ' + r.source : '') + ').'))
+              : rawText(inLang('Pas de paroles sur YouTube Music pour « ' + np.title + ' ».', 'No lyrics on YouTube Music for “' + np.title + '”.')), null, 6000);
+          } catch (e) {
+            toast(rawText(tr('Paroles : ') + tr(e.message)), null, 8000);
+          }
+        }
+      }, 'Tester sur le titre en cours'))),
     // 2.43 : les prochaines dates passent par la recherche Google de Gemini (Ticketmaster est retiré). Pas de clé
     // à créer : celle de Gemini sert. Éteint d'office, car Google peut facturer ces recherches.
     h('div', { class: 'section', style: { gap: '8px' } },

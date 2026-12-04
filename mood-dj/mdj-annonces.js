@@ -544,6 +544,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       pivot: pivotCb ? madeExamples('p', '', !duo) : null,
       twist: !!twistCb
     };
+    // 2.64.0 : les paroles du titre d'avant et du suivant, quand YouTube Music les a.
+    const lyr = live && !s.demo && lyricsOn() ? await withTimeout(lyricsPair(prev, next), 3500).catch(() => null) : null;
     const payload = {
         kind, host: me.name, style: me.style, solo: duo ? '' : soloB ? 'B' : 'A', sparse: settings.radioFreq === 'change', time: tp.time, partOfDay: tp.part, lang: radioLang(),
         ambiance: oldAmb || (plan.momentOk || promptUsed(s.sel) ? c.ambiance : isAuto(s.sel) ? autoLabel(s.sel) : styleText(s.sel)),
@@ -576,6 +578,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         invent: inventView,
         // 2.58 : au choix de l'IA, en carte blanche : l'intention de son conducteur pour ce moment.
         conducteur: iaIdea,
+        lyrics: lyr,
         ...(picks ? picks.view : {})
       };
     // Lignes cachées (jeu, mémoire, carnet) : jamais lues à l'antenne.
@@ -588,6 +591,13 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     };
     try {
       let out = readOut(await withTimeout(claude('announce', payload), aiTimeout(12000)));
+      // 2.64.0 : des paroles recopiées (six mots d'affilée) : réécrit une fois, sans les paroles.
+      const copied = lyr && out.text ? quotesLyrics(out.text, [prev, next].map((t) => (t && lyricsCache.get(t.videoId)) || null)) : '';
+      if (copied) {
+        dlog('annonce', 'paroles recopiées dans le texte : réécrit sans les paroles', { extrait: copied.split(' ').slice(0, 3).join(' ') + '…' });
+        payload.lyrics = null;
+        out = readOut(await withTimeout(claude('announce', payload), aiTimeout(12000)));
+      }
       // Contrôle après écriture (2.46) : trop proche de ce qui vient d'être dit ? Une seule réécriture, s'il reste le
       // temps avant l'antenne ; sinon, ou si elle échoue, la première version passe.
       if (out.text && !s.demo && kind !== 'intro') {

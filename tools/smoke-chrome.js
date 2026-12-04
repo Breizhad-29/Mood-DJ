@@ -76,6 +76,21 @@ const BAR_PAGE = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <script>
 const $ = (q) => document.querySelector(q);
 $('#movie_player').getVideoData = () => ({ video_id: 'vid1', title: 'Titre', author: 'Artiste' });
+// 2.64.0 : les paroles. Une configuration et des réponses de YouTube Music de poche : la page « suivant » d'un titre
+// (onglet Paroles cliquable pour vid1, grisé pour vid2), puis la page de l'onglet.
+window.ytcfg = { get: (k) => ({ INNERTUBE_CONTEXT: { client: { clientName: 'WEB_REMIX', clientVersion: '1.0' } }, INNERTUBE_API_KEY: 'cle' })[k] };
+const __tabs = (id, off) => ({ contents: { singleColumnMusicWatchNextResultsRenderer: { tabbedRenderer: { watchNextTabbedResultsRenderer: { tabs: [
+  { tabRenderer: { title: 'À suivre' } },
+  { tabRenderer: { title: 'Paroles', unselectable: off, endpoint: { browseEndpoint: { browseId: 'MPLYt_' + id } } } },
+  { tabRenderer: { title: 'Similaires', endpoint: { browseEndpoint: { browseId: 'MPTRt_' + id } } } }] } } } } });
+const __lyr = { contents: { sectionListRenderer: { contents: [{ musicDescriptionShelfRenderer: {
+  description: { runs: [{ text: 'Première ligne\\nDeuxième ligne' }] }, footer: { runs: [{ text: 'Source : LyricFind' }] } } }] } } };
+window.fetch = async (url, opts) => {
+  const body = opts && opts.body ? JSON.parse(opts.body) : {};
+  if (/\\/next\\?/.test(url)) return { ok: true, json: async () => __tabs(body.videoId, body.videoId !== 'vid1') };
+  if (/\\/browse\\?/.test(url) && /^MPLYt_/.test(body.browseId || '')) return { ok: true, json: async () => __lyr };
+  return { ok: false, status: 404, json: async () => ({}) };
+};
 $('#radio').data = { navigationEndpoint: { watchEndpoint: { videoId: 'x', playlistId: 'RDAMVMx' } }, icon: { iconType: 'MIX' } };
 $('#ensuite').data = { serviceEndpoint: { queueAddEndpoint: { queueInsertPosition: 'INSERT_AFTER_CURRENT_VIDEO' } }, icon: { iconType: 'QUEUE_PLAY_NEXT' } };
 $('#file').data = { serviceEndpoint: { queueAddEndpoint: { queueInsertPosition: 'INSERT_AT_END' } }, icon: { iconType: 'ADD_TO_REMOTE_QUEUE' } };
@@ -280,6 +295,8 @@ async function main() {
       document.querySelector('#button-shape-like button').click();
       await wait(800);
       out.jaime = __evts.slice();
+      out.paroles = (await rpc('lyrics', 'vid1')).result;
+      out.sansParoles = (await rpc('lyrics', 'vid2')).result;
       return out;
     });
     check(barRes.boucleCoupee === 'NONE', 'barre : la boucle devrait être coupée pendant l’émission (' + barRes.boucleCoupee + ')');
@@ -291,6 +308,8 @@ async function main() {
     check(JSON.stringify(barRes.menuApres) === '[true,true,true,true]', 'barre : menu « … » après l’émission ' + JSON.stringify(barRes.menuApres));
     check(Number(barRes.griseApres) === 1, 'barre : le précédent devrait redevenir normal (' + barRes.griseApres + ')');
     check(JSON.stringify(barRes.jaime) === '["rated:LIKE"]', 'barre : 👍 hors émission ' + JSON.stringify(barRes.jaime));
+    check(JSON.stringify(barRes.paroles) === JSON.stringify({ text: 'Première ligne\nDeuxième ligne', source: 'LyricFind' }), 'paroles : ' + JSON.stringify(barRes.paroles));
+    check(barRes.sansParoles === null, 'paroles : onglet grisé, il ne devrait rien y avoir ' + JSON.stringify(barRes.sansParoles));
     check(!berrs.length, 'barre : erreurs dans la page : ' + berrs.slice(0, 3).join(' | '));
     await bp.close();
   } finally {

@@ -1545,6 +1545,37 @@
     return t;
   }
 
+  // 2.64.0 : les paroles d'un titre, quand YouTube Music les a (son onglet « Paroles ») : la page « suivant » du titre
+  // donne l'identifiant de l'onglet (MPLY…), puis la page de cet onglet donne le texte et sa source (LyricFind,
+  // Musixmatch…). null : pas de paroles (instrumental, titre rare, onglet grisé).
+  async function lyrics(videoId) {
+    const context = cfg('INNERTUBE_CONTEXT');
+    if (!context || !videoId) return null;
+    const res = await fetch(apiUrl('next'), {
+      method: 'POST', credentials: 'omit', headers: baseHeaders(),
+      body: JSON.stringify({ context, videoId: String(videoId), isAudioOnly: true })
+    });
+    if (!res.ok) throw new Error('Paroles : page du titre illisible (HTTP ' + res.status + ')');
+    const tabs = findKey(await res.json(), 'watchNextTabbedResultsRenderer');
+    let browseId = '';
+    for (const tab of (tabs && tabs.tabs) || []) {
+      const tr = tab && tab.tabRenderer;
+      const id = tr && !tr.unselectable && dig(tr, ['endpoint', 'browseEndpoint', 'browseId']);
+      if (id && /^MPLY/.test(id)) browseId = id;
+    }
+    if (!browseId) return null;
+    const res2 = await fetch(apiUrl('browse'), {
+      method: 'POST', credentials: 'omit', headers: baseHeaders(),
+      body: JSON.stringify({ context, browseId })
+    });
+    if (!res2.ok) throw new Error('Paroles illisibles (HTTP ' + res2.status + ')');
+    const shelf = findKey(await res2.json(), 'musicDescriptionShelfRenderer');
+    const runs = (x) => (x && x.runs ? x.runs.map((r) => r.text || '').join('') : '');
+    const text = shelf ? runs(shelf.description).trim() : '';
+    if (!text) return null;
+    return { text, source: runs(shelf.footer).replace(/^\s*(Source|Fuente|Quelle)\s*:\s*/i, '').trim() };
+  }
+
   async function artistPage(browseId, nSongs) {
     const context = cfg('INNERTUBE_CONTEXT');
     if (!context) throw new Error('Configuration YouTube Music introuvable (recharge la page).');
@@ -2145,6 +2176,7 @@
     stopVoice: () => stopVoice(),
     state: () => state(),
     search: (q, songsOnly) => search(q, songsOnly),
+    lyrics: (videoId) => lyrics(videoId),
     play: (videoId, opts) => play(videoId, opts),
     pause: () => {
       track.ourPauseAt = Date.now();

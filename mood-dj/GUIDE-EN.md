@@ -4,7 +4,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.63.0.
+Up to date with version 2.64.0.
 
 ---
 
@@ -518,6 +518,7 @@ With a free key (Settings › API keys › **Trivia sources** and **Concerts**; 
 - **Last.fm**: listener counts, listener tags, album, artist bio. With Mix from this track, Last.fm's close artists are added to YouTube Music's.
 - **Discogs**: original release (label, country, format), precise styles, detailed credits (producer, musicians, engineers).
 - **Setlist.fm**: the artist's last concert and the song's place on stage (played at almost every show, often as opener or encore… or never).
+- **Song lyrics** (2.64, Settings › API keys, **off by default**): when YouTube Music has the lyrics of a track (its Lyrics tab), the hosts read the start of them (about 1,800 characters) for the previous and the next track, to know what the song is about: sharper intros, back-announcements and comments. They never quote them on air, not a line, not even translated word for word: if a segment copies six words in a row from the lyrics, Mood DJ has it rewritten once without them (the debug log says so). No other key to create, but each announcement costs the AI more: with a free key it runs out much faster, hence off by default. **Test on the current track** looks for the lyrics of the track playing without sending anything to the AI.
 - **Upcoming concerts** (Settings › API keys › Concerts, off by default): when the artist has dates announced in the next 9 months, the hosts slip in a short concert flash (date, city, venue or festival), at most once every 3 days per artist — "near you" if it's in your weather city. The dates come from a Google search run by Gemini with your Gemini key: no other key to create (Ticketmaster has been removed). Google may bill these searches at its own rates; Mood DJ runs at most twelve a day and keeps each answer for five days. The hosts present the dates as announced, and give the month rather than the day for a long run in the same venue. The Now playing tab shows where the dates of the last flash came from, with Google's search suggestions. **Announced concerts** chooses the country (France by default, Belgium, Switzerland, Canada, Luxembourg or worldwide). Never prices or ticket links on air.
 
 Fact sheets are kept for 60 days.
