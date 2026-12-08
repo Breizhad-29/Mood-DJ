@@ -152,7 +152,9 @@ const PLAYLIST_TOOL = {
             artiste: { type: 'string', description: 'Artiste principal, tel qu\'il apparaît sur les plateformes de streaming' },
             titre: { type: 'string', description: 'Titre exact du morceau, sans mention de version' },
             energie: { type: 'integer', minimum: 1, maximum: 5, description: '1 très calme, 5 à fond' },
-            annee: { type: 'integer' }
+            annee: { type: 'integer' },
+            // 2.67.0 : plusieurs styles choisis : celui que ce titre représente, pour glisser de l'un à l'autre.
+            style: { type: 'string', description: 'Quand plusieurs styles sont proposés : l\'identifiant de celui que ce morceau représente. Vide sinon.' }
           },
           required: ['artiste', 'titre', 'energie']
         }
@@ -242,6 +244,13 @@ function buildPlaylistPrompt(p) {
   if (p.era) panel.push('Époque : ' + p.era);
   if (panel.length) lines.push((p.prompt ? 'Réglages du panneau, seulement pour ce que la description ne précise pas :' : 'Réglages du panneau :') + '\n- ' + panel.join('\n- '));
   if (p.instrumental) lines.push('Privilégie des morceaux instrumentaux ou avec peu de paroles.');
+  // 2.67.0 : plusieurs styles au panneau : chaque titre dit lequel il représente (Mood DJ glisse ensuite de l'un à
+  // l'autre, sans croiser les styles à chaque titre), et les styles se partagent la sélection.
+  const choices = styleChoicesOf(p);
+  if (choices.length >= 2) {
+    lines.push('Styles du panneau : ' + choices.map((c) => c.id + ' (' + c.label + ')').join(', ') + '. Pour chaque morceau, mets dans « style » l\'identifiant de celui qu\'il représente (vide s\'il n\'en représente aucun)' +
+      (p.prompt ? ', et si la description ne dit pas autre chose, ' : ', et ') + 'répartis les morceaux à parts à peu près égales entre ces styles. L\'ordre de la liste n\'a pas d\'importance : Mood DJ fait lui-même les enchaînements.');
+  }
   lines.push('Nombre de morceaux demandés : ' + p.count);
   if (p.exclude && p.exclude.length) lines.push('Liste d\'exclusion (déjà joués ou prévus) :\n- ' + p.exclude.join('\n- '));
   const isImposed = (a) => imposed.some((x) => x.toLowerCase() === String(a).toLowerCase());
@@ -258,6 +267,13 @@ function buildPlaylistPrompt(p) {
   return lines.join('\n');
 }
 
+// 2.67.0 : les styles du panneau envoyés avec la demande de titres ({ id, label }), nettoyés.
+function styleChoicesOf(p) {
+  const list = Array.isArray(p && p.styleChoices) ? p.styleChoices : [];
+  return list.filter((c) => c && /^[a-z0-9_-]{1,40}$/i.test(String(c.id || ''))).slice(0, 12)
+    .map((c) => ({ id: String(c.id), label: String(c.label || c.id).slice(0, 40) }));
+}
+
 async function proposeTracks(p) {
   const data = await callText({
     max_tokens: 4000,
@@ -269,6 +285,7 @@ async function proposeTracks(p) {
   const block = (data.content || []).find((b) => b.type === 'tool_use');
   if (!block) throw new Error("L'IA n'a pas renvoyé de liste de titres" + (data.stop_reason === 'max_tokens' ? ' (réponse coupée)' : '') + '.');
   const list = block && block.input && Array.isArray(block.input.titres) ? block.input.titres : [];
+  const allowed = styleChoicesOf(p).map((c) => c.id);
   // 2.53 : les titres et la lecture de la description.
   return {
     tracks: list
@@ -277,7 +294,8 @@ async function proposeTracks(p) {
         artist: String(t.artiste).trim(),
         title: String(t.titre).trim(),
         energy: Math.max(1, Math.min(5, Math.round(Number(t.energie) || 3))),
-        year: Number(t.annee) || 0
+        year: Number(t.annee) || 0,
+        style: allowed.includes(String(t.style || '').trim()) ? String(t.style).trim() : ''
       })),
     focus: p.prompt ? cleanFocus(block.input.lecture) : null
   };
@@ -1385,6 +1403,12 @@ async function writeAnnouncement(p) {
     lines.push("CHANGEMENT À VENIR : la programmation de la station va changer, de « " + String(soon.from || '').slice(0, 120) + ' » à « ' + String(soon.to).slice(0, 120) + ' », ' +
       (n === 1 ? 'juste après ce titre' : n === 2 ? 'après ce titre et le suivant' : 'après ce titre et les ' + (n - 1) + ' suivants') + '. ' +
       "Glisse-le en une ou deux phrases : annonce-le comme un programme (ce qui arrive, et quand), ou amène-le doucement (un lien entre ce qui passe et ce qui vient). Ne présente encore aucun titre de la nouvelle ambiance, et lance normalement le titre prévu.");
+  }
+  // 2.67.0 : plusieurs styles choisis, et ce titre fait glisser la station de l'un à l'autre.
+  const shift = p.styleShift;
+  if (shift && shift.to && shift.from && !(p.change && p.change.to)) {
+    lines.push('GLISSEMENT DE STYLE : avec ce titre, la station passe de « ' + String(shift.from).slice(0, 40) + ' » à « ' + String(shift.to).slice(0, 40) + ' ». ' +
+      "Tu peux le dire en passant, en quelques mots (une transition, pas une rubrique ni un changement d'ambiance), puis lance le titre.");
   }
   const nots = [];
   if (p.time && p.sayTime !== false) lines.push('Heure : ' + p.time + (p.partOfDay ? ' (' + p.partOfDay + ')' : '') + ', donne-la.');

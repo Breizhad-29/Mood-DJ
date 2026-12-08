@@ -1,6 +1,40 @@
-MOOD DJ — version 2.66.1
+MOOD DJ — version 2.67.0
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.67.0 : PLUSIEURS STYLES, UN GLISSEMENT DE L'UN À L'AUTRE
+Demandé par Luc : avec rock, électro et hip-hop choisis, ne pas passer
+d'un hip-hop à un électro puis à un rock ; il faut une continuité, et
+« quelque chose de plus naturel » que des blocs fixes.
+
+- Avant : le style changeait au hasard environ un titre sur deux (13 à
+  15 changements sur 30 titres en simulation), et chaque style passait
+  selon sa taille dans le catalogue (679 titres rock, 474 électro, 132
+  hip-hop : le hip-hop n'avait que 2 à 5 titres sur 30).
+- Maintenant, Mood DJ reste sur un style quelques titres, puis glisse
+  vers un autre. Pas de nombre fixe : changer coûte cher juste après une
+  arrivée (un style reste au moins deux titres), de moins en moins à
+  mesure qu'il dure ; l'envie de changer varie d'un titre à l'autre ; le
+  changement vient plus volontiers quand la courbe d'énergie tourne ; au
+  bout de sept titres, rester coûte de plus en plus.
+- Parts égales : un style en retard sur sa part (sur les 24 derniers
+  titres) devient plus attirant, quelle que soit sa taille dans le
+  catalogue.
+- Simulation sur 60 titres (4 ambiances, 3 tirages) : passages de 2 à 7
+  titres, 4 à 5 en moyenne, 11 à 14 changements au lieu de 25 à 48 ;
+  rock 20, électro 22, hip-hop 18 (avant : 41, 13 et 6). L'ordre des
+  styles varie (pas un tourniquet).
+- Descriptions (titres choisis par l'IA) : avec plusieurs styles au
+  panneau, l'IA indique le style de chaque titre et répartit la sélection
+  à parts égales ; Mood DJ fait lui-même les enchaînements. Nouveautés :
+  chaque titre garde le style de sa playlist. Un seul style, Mes J'aime,
+  Similaires, radio automatique : rien ne change.
+- Annonces : quand une annonce tombe sur un glissement, l'animateur peut
+  le dire en passant (« on passe au hip-hop »). Aucun appel d'IA en plus.
+  Un changement d'ambiance passe devant.
+- Journal : « glissement de style » (de, vers, après combien de titres).
+- Infobulle des styles et guide (page Ambiance) mis à jour.
+- Tests : tests/glissement-styles.test.js (7).
 
 2.66.1 : LA PROPOSITION ATTEND TON RETOUR SUR YOUTUBE MUSIC
 Signalé par Luc : après avoir enregistré ses clés, aucune proposition de

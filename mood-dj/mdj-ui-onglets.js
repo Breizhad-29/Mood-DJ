@@ -441,7 +441,8 @@ function tabAmbiance() {
       sel.sub = C.cleanSubs(sel);
       selChanged();
     }),
-    styles.length > 1 ? h('div', { class: 'muted tiphint' }, styles.length + ' styles mélangés. Touche un style pour le retirer, « Tous les styles » pour tout effacer.') : null,
+    // 2.67.0 : plusieurs styles ne se croisent plus à chaque titre : ils glissent de l'un à l'autre (C.flowCost).
+    styles.length > 1 ? h('div', { class: 'muted tiphint' }, styles.length + ' styles, enchaînés en douceur : quelques titres d’un style, puis on glisse vers un autre, chacun à parts égales. Touche un style pour le retirer, « Tous les styles » pour tout effacer.') : null,
     h('div', { class: 'btns' },
       h('button', { class: 'btn small', type: 'button', onclick: () => { stylesView = { add: true }; render(); } }, '+ Ajouter un style'),
       h('button', { class: 'btn small', type: 'button', onclick: () => { stylesView = { add: false, subStyle: styles.length === 1 ? styles[0] : '' }; render(); } }, '+ Ajouter un sous-style'),

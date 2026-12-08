@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.66.1.
+Up to date with version 2.67.0.
 
 ---
 
@@ -58,7 +58,7 @@ The panel has five tabs: **Vibe**, **Now playing**, **Hosts**, **Show** and **Se
 
 ### Choosing a mood (Vibe tab)
 
-- **Style**: tap one or several styles to mix them (tap again to remove). Each chosen style has its own row of sub-styles; you can light up several. A style with no sub-style selected is taken whole. **All styles** is also available.
+- **Style**: tap one or several styles to mix them (tap again to remove). Each chosen style has its own row of sub-styles; you can light up several. A style with no sub-style selected is taken whole. **All styles** is also available. With several styles (2.67), Mood DJ doesn't switch style every track: it plays a few tracks of one style, then glides to another, with passages of varying length (usually 3 to 6 tracks) and preferably when the energy curve turns. Each style gets an equal share, whatever its size in the catalog; when the AI picks the tracks from your description, it tags each one with its style. The host may mention the glide in passing ("on to hip-hop") when an announcement falls there.
 - **Moment**: Wake-up, Quiet morning, Focus, Work, Housework, Road trip, Workout, Meal, Happy hour, Evening party, Party, Stroll / walk, Relaxation, Meditation, Bedtime. Each moment has its own energy curve and typical length.
 - **Mood** (optional): Joyful, Romantic, Melancholic, Nostalgic, Danceable, Motivating, Angry, Dreamy, Sensual, Epic, Sunny / summery, Comforting, Dark / mysterious, Quirky.
 - **Era** (optional): tap several decades to mix them. **All** clears the choice. **Current** stays on its own: it pulls from YouTube Music's new-release playlists.

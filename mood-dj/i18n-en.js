@@ -617,7 +617,7 @@ var MDJ_I18N_EN = {
 "Envoyé à ":"Sent to ",
 "Ajoute une clé Claude ou Gemini dans Réglages pour utiliser ce champ.":"Add a Claude or Gemini key in Settings to use this field.",
 "ou compose-la":"or build it yourself",
-" styles mélangés. Touche un style pour le retirer, « Tous les styles » pour tout effacer.":" styles mixed. Tap a style to remove it, “All styles” to clear everything.",
+" styles, enchaînés en douceur : quelques titres d’un style, puis on glisse vers un autre, chacun à parts égales. Touche un style pour le retirer, « Tous les styles » pour tout effacer.":" styles, blended smoothly: a few tracks of one style, then a glide to another, each with an equal share. Tap a style to remove it, “All styles” to clear everything.",
 "+ Ajouter un style":"+ Add a style",
 "Gérer les styles":"Manage styles",
 "Sous-style · ":"Sub-style · ",

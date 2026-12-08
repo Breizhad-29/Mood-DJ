@@ -546,6 +546,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     };
     // 2.64.0 : les paroles du titre d'avant et du suivant, quand YouTube Music les a.
     const lyr = live && !s.demo && lyricsOn() ? await withTimeout(lyricsPair(prev, next), 3500).catch(() => null) : null;
+    // 2.67.0 : plusieurs styles : le titre suivant fait glisser la station d'un style à l'autre.
+    const shift = ch || soon ? null : styleShiftOf(s, prev, next);
     const payload = {
         kind, host: me.name, style: me.style, solo: duo ? '' : soloB ? 'B' : 'A', sparse: settings.radioFreq === 'change', time: tp.time, partOfDay: tp.part, lang: radioLang(),
         ambiance: oldAmb || (plan.momentOk || promptUsed(s.sel) ? c.ambiance : isAuto(s.sel) ? autoLabel(s.sel) : styleText(s.sel)),
@@ -579,6 +581,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         // 2.58 : au choix de l'IA, en carte blanche : l'intention de son conducteur pour ce moment.
         conducteur: iaIdea,
         lyrics: lyr,
+        styleShift: shift,
         ...(picks ? picks.view : {})
       };
     // Lignes cachées (jeu, mémoire, carnet) : jamais lues à l'antenne.
@@ -1894,4 +1897,14 @@ function setTimer(kind) {
     setSpan(s, min ? contentTime(s) / 60 + min : C.cycleMinutes(s.sel));
   }
   render();
+}
+
+// 2.67.0 : glissement d'un style à l'autre entre deux titres (plusieurs styles choisis). L'animateur peut le glisser
+// dans son annonce (Luc : « on passe au hip-hop ») ; aucun appel d'IA en plus. Null sinon.
+function styleShiftOf(s, a, b) {
+  const styles = C.styleList(s && s.sel && s.sel.style);
+  if (styles.length < 2 || !a || !b || !a.style || !b.style || a.style === b.style) return null;
+  if (!styles.includes(a.style) || !styles.includes(b.style)) return null;
+  const name = (id) => (C.styleById(id) || {}).label || id;
+  return { from: name(a.style), to: name(b.style) };
 }

@@ -165,7 +165,9 @@ function pickCtx(s, target) {
     lastArtists: seq.slice(-3).map((t) => C.artistKey(t.artist)),
     skips: learn.skips, recent: recentSet(), sel: s.sel,
     excluded: s.discover ? discoverExcluded() : null,
-    focus: focusSet(s)
+    focus: focusSet(s),
+    // 2.67.0 : plusieurs styles choisis : glissement de l'un à l'autre (C.styleFlow, C.flowCost).
+    flow: C.styleFlow(seq, s.sel)
   };
 }
 
@@ -243,6 +245,8 @@ async function fetchClaudePool(s, count) {
     const res = await claude('tracks', {
       prompt: (s.sel.prompt || '').trim(),
       styleHint: C.styleList(s.sel.style).length ? styleText(s.sel) : '',
+      // 2.67.0 : plusieurs styles : l'IA dit lequel chaque titre représente, pour le glissement de l'un à l'autre.
+      styleChoices: C.styleList(s.sel.style).length >= 2 ? C.styleList(s.sel.style).map((id) => ({ id, label: (C.styleById(id) || {}).label || id })) : [],
       moment: C.momentById(s.sel.moment).label,
       energy: s.sel.energy,
       mood: moodLabel(s.sel.mood),
@@ -264,7 +268,7 @@ async function fetchClaudePool(s, count) {
       const key = C.keyOf(t.artist, t.title);
       if (s.poolKeys.has(key) || s.usedKeys.has(key) || C.isBanned(bannedSet(), t.artist)) continue;
       s.poolKeys.add(key);
-      s.pool.push({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: '', style: '', sub: '', key });
+      s.pool.push({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: '', style: t.style || '', sub: '', key });
     }
   } finally {
     s.fetchingPool = false;
@@ -304,6 +308,14 @@ function pickFor(s, target) {
     t = C.pickTrack(s.levels, pickCtx(s, target));
   }
   return t;
+}
+
+// 2.67.0 : un glissement d'un style à l'autre, noté au journal (combien de titres le style d'avant a duré).
+function noteStyleShift(s, t) {
+  const f = C.styleFlow(s.played.concat(s.current ? [s.current] : [], s.queue), s.sel);
+  if (!f || !f.last || !t.style || !f.styles.includes(t.style) || t.style === f.last) return;
+  const name = (id) => (C.styleById(id) || {}).label || id;
+  dlog('piste', 'glissement de style', { de: name(f.last), vers: name(t.style), apres: f.run + ' titres', titre: t.artist + ' – ' + t.title });
 }
 
 // Sélection fixe : la durée est une cible, pas un compte à la seconde. On ajoute un titre tant
@@ -385,6 +397,7 @@ function ensureQueue() {
           continue;
         }
         misses = 0;
+        noteStyleShift(s, cand);
         s.queue.push(Object.assign({}, cand, res, { id: uid() }));
         if (s.saveOnly || s.status === 'preparing') {
           s.note = s.saveOnly ? 'Préparation de la playlist : ' + s.queue.length + ' titres trouvés…' : s.note;
