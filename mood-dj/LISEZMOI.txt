@@ -1,6 +1,33 @@
-MOOD DJ — version 2.69.1
+MOOD DJ — version 2.69.2
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.69.2 : LA BASCULE SUR FLASH-LITE TTS
+D'après le journal de Luc du 9 décembre (23 h 41) : la clé gratuite était
+à sa limite du jour pour Flash TTS, et avec la clé payante Flash TTS ne
+répondait plus (demandes coupées à 45 s), alors que la même clé répondait
+pour la recherche de concerts, et que Flash-Lite TTS marchait. Demande de
+Luc : que la bascule se fasse si Flash TTS ne répond pas.
+
+- Flash TTS a 22 s pour répondre (il répond d'habitude en 4 à 12 s ; 11,9 s
+  au plus sur les 50 voix du journal). Sans réponse, ou surchargé (code
+  503, « high demand »), Mood DJ passe sur Flash-Lite TTS pendant trente
+  minutes, et refait tout de suite la même voix avec lui (pour l'intro,
+  s'il reste le temps). Ensuite, Flash TTS est réessayé.
+- Le modèle choisi dans les Réglages ne change pas. Avec Flash-Lite TTS
+  choisi, rien ne bascule.
+- Une erreur ordinaire (clé refusée, quota) ne fait pas basculer.
+- Si Flash-Lite ne répond pas non plus : la voix de l'ordinateur, et la
+  pause de cinq minutes de la 2.69.1.
+- Les limites de Google se comptent par modèle : la clé gratuite à sa
+  limite du jour avec Flash TTS sert encore pour Flash-Lite TTS (avant,
+  elle se reposait une heure pour tous les modèles, et la clé payante
+  payait).
+- Le bouton « Tester » et le bilan de fin d'émission suivent la bascule.
+- Message à l'écran, infobulle du modèle de voix, journal « voix : Flash
+  TTS ne répond pas, bascule sur Flash-Lite TTS ». L'info d'une annonce
+  dit « Gemini Flash-Lite » quand c'est lui qui a parlé.
+- Tests : tests/bascule-flash-lite.test.js (4) ; panne-gemini revu.
 
 2.69.1 : QUAND LA VOIX GEMINI NE RÉPOND PLUS
 D'après le journal de Luc du 9 décembre (« problème sur la dernière

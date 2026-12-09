@@ -90,7 +90,8 @@ test('des morceaux sans réponse : pas de seconde demande, la voix de l’ordina
   p.run("settings.micDistance = 'varie'; micRuns = () => [{ turns: [{ speaker: 'A', text: 'x' }], mic: 'loin' }, { turns: [{ speaker: 'B', text: 'y' }], mic: 'normal' }]; __ttsFail = 'délai dépassé';");
   const ann = await p.run("prepareAnnouncement(__s, 'interlude', __t(1), __t(2), Date.now() + 6e4)");
   assert.equal(ann.audio, null);
-  assert.equal(p.run('__tts'), 2, 'les deux morceaux, et pas de demande entière ensuite');
+  // 2.69.2 : les deux morceaux avec Flash TTS, puis les deux avec Flash-Lite TTS ; jamais de demande entière ensuite.
+  assert.equal(p.run('__tts'), 4, 'deux morceaux par modèle, et pas de demande entière');
   assert.ok(!J(p.run('__logs')).includes('voix en morceaux impossible : voix d’un seul tenant'));
   assert.equal(p.run('geminiPaused()'), true);
 });

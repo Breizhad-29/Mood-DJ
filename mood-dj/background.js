@@ -2605,33 +2605,50 @@ let freeKeyRestKind = '';
 // relais). Tant qu'une des deux répond, rien n'est dit. Quand aucune ne répond, le message dit laquelle est dans
 // quel état, sans jamais présenter la limite de la gratuite comme une fin.
 const FREE_BACK = { jour: 'elle se recharge sous 24 heures', minute: 'elle revient dans une minute' };
-function explainKeys(e, has, used) {
+// 2.69.2 : les limites de Google se comptent modèle par modèle. Pour les voix, le repos de la clé gratuite est noté par
+// modèle (scope) : à sa limite du jour avec Flash TTS, elle sert encore pour Flash-Lite TTS. Les textes gardent le repos
+// d'avant (freeKeyRestUntil, freeKeyRestKind).
+const freeRest = {};
+const restOf = (scope) => (scope ? freeRest[scope] || { until: 0, kind: '' } : { until: freeKeyRestUntil, kind: freeKeyRestKind });
+function setRest(scope, until, kind) {
+  if (scope) freeRest[scope] = { until, kind };
+  else { freeKeyRestUntil = until; freeKeyRestKind = kind; }
+}
+function explainKeys(e, has, used, scope) {
   if (!e || e.explained) return e;
+  const rest = restOf(scope);
   const free = FREE_BACK[e.limit] ? e.limit : '';
   // Seule la clé gratuite, à sa limite.
   if (used === 'gratuite' && free && !has.paid) {
     e.message = 'La clé Gemini gratuite a atteint sa limite ' + (free === 'jour' ? 'du jour' : 'par minute') + ' : ' + FREE_BACK[free] + '.' +
       (free === 'jour' ? ' Une clé payante peut prendre le relais entre-temps (Réglages › Clés API).' : '');
-  } else if (used === 'payante' && has.free && Date.now() < freeKeyRestUntil && FREE_BACK[freeKeyRestKind]) {
+  } else if (used === 'payante' && has.free && Date.now() < rest.until && FREE_BACK[rest.kind]) {
     // La gratuite se repose et la payante ne répond pas non plus : les deux sont à sec.
-    e.message = 'Les deux clés Gemini sont à sec. La gratuite a atteint sa limite ' + (freeKeyRestKind === 'jour' ? 'du jour' : 'par minute') + ' (' + FREE_BACK[freeKeyRestKind] +
+    e.message = 'Les deux clés Gemini sont à sec. La gratuite a atteint sa limite ' + (rest.kind === 'jour' ? 'du jour' : 'par minute') + ' (' + FREE_BACK[rest.kind] +
       '). La payante : ' + String(e.message || 'ne répond pas').replace(/\.$/, '') + '. Les voix Gemini reviendront toutes seules.';
   }
   e.explained = true;
   return e;
 }
+// 2.69.2 : le modèle de voix vient de la demande (le panneau bascule sur Flash-Lite quand Flash TTS ne répond pas),
+// sinon des Réglages.
+const TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
+const ttsModelOf = (p, settings) => (TTS_MODELS.includes(p && p.model) ? p.model : (settings && settings.geminiModel) || TTS_MODELS[0]);
 async function speakGemini(p) {
   const { settings } = await chrome.storage.local.get(['settings']);
-  return withGeminiKeys((key) => speakGeminiWith(key, p, settings));
+  const model = ttsModelOf(p, settings);
+  const r = await withGeminiKeys((key) => speakGeminiWith(key, Object.assign({}, p, { model }), settings), model);
+  if (r && typeof r === 'object') r.model = model;
+  return r;
 }
 
 // Essaie la clé gratuite, puis la payante en relais (limite atteinte, clé refusée). Sert aux voix et
 // aux textes. Le résultat (objet) reçoit « cle » : quelle clé a servi.
-async function withGeminiKeys(fn) {
+async function withGeminiKeys(fn, scope) {
   const { geminiKey, geminiKey2 } = await chrome.storage.local.get(['geminiKey', 'geminiKey2']);
   const keys = [];
   const freeDead = geminiKey && geminiKey === refusedFreeKey && geminiKey2;
-  if (geminiKey && !freeDead && (Date.now() >= freeKeyRestUntil || !geminiKey2)) keys.push({ id: 'gratuite', key: geminiKey });
+  if (geminiKey && !freeDead && (Date.now() >= restOf(scope).until || !geminiKey2)) keys.push({ id: 'gratuite', key: geminiKey });
   if (geminiKey2) keys.push({ id: 'payante', key: geminiKey2 });
   if (!keys.length) throw new Error('Aucune clé Gemini enregistrée.');
   const has = { free: !!geminiKey, paid: !!geminiKey2 };
@@ -2645,8 +2662,7 @@ async function withGeminiKeys(fn) {
     } catch (e) {
       last = e;
       if (e.limit && keys[i].id === 'gratuite' && geminiKey2) {
-        freeKeyRestUntil = Date.now() + (e.limit === 'jour' ? 3600000 : 60000);
-        freeKeyRestKind = e.limit;
+        setRest(scope, Date.now() + (e.limit === 'jour' ? 3600000 : 60000), e.limit);
         continue;
       }
       // On précise quelle clé est refusée ; si c'est la gratuite et qu'une payante existe, elle prend le relais.
@@ -2654,10 +2670,10 @@ async function withGeminiKeys(fn) {
         e.message = e.message.replace('Clé Gemini refusée', 'Clé Gemini ' + keys[i].id + ' refusée');
         if (i + 1 < keys.length) { if (keys[i].id === 'gratuite') refusedFreeKey = keys[i].key; continue; }
       }
-      throw explainKeys(e, has, keys[i].id);
+      throw explainKeys(e, has, keys[i].id, scope);
     }
   }
-  throw explainKeys(last, has, keys[keys.length - 1].id);
+  throw explainKeys(last, has, keys[keys.length - 1].id, scope);
 }
 
 // Découpe un texte à dire en morceaux de 700 caractères au plus, aux fins de phrase (sinon aux espaces).
@@ -2701,7 +2717,7 @@ async function speakGeminiWith(apiKey, p, settings) {
       signal: ctl.signal,
       headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: s.geminiModel || 'gemini-3.8-flash-tts',
+        model: ttsModelOf(p, s),
         input: [{ type: 'user_input', content }],
         response_format: { type: 'audio' },
         generation_config: { speech_config: speechConfig }
