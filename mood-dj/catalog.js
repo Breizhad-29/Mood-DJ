@@ -3,6 +3,8 @@
 // Drapeaux : j = joyeux, r = romantique, m = mélancolique, n = nostalgique,
 //            i = instrumental, d = dansant.
 // Pour ajouter un titre, il suffit d'ajouter une ligne au même format.
+// 2.69 : les titres des groupes de rock japonais (ONE OK ROCK, L'Arc-en-Ciel, FLOW, UVERworld…) passent dans le
+// sous-style « Rock asiatique » (asie|rock), y compris leurs génériques d'anime.
 /* eslint-disable */
 var MDJ_CATALOG_RAW = String.raw`
 Fleetwood Mac|Dreams|rock|soft|2|1977|m
@@ -784,7 +786,7 @@ Linked Horizon|Guren no Yumiya|asie|anime|5|2013|
 Eve|Kaikai Kitan|asie|anime|5|2020|
 Yoko Takahashi|A Cruel Angel's Thesis|asie|anime|4|1995|n
 Hiroshi Kitadani|We Are!|asie|anime|4|1999|jn
-FLOW|GO!!!|asie|anime|5|2004|n
+FLOW|GO!!!|asie|rock|5|2004|n
 Ikimonogakari|Blue Bird|asie|anime|4|2008|n
 Aimer|Zankyosanka|asie|anime|5|2022|
 Mariya Takeuchi|Plastic Love|asie|citypop|3|1984|n
@@ -2105,10 +2107,10 @@ Vaundy|Kaiju no Hanauta|asie|jpop|4|2020|
 Utada Hikaru|One Last Kiss|asie|anime|3|2021|m
 Aimer|Kataomoi|asie|jpop|1|2016|m
 LiSA|Homura|asie|anime|4|2020|m
-RADWIMPS|Zenzenzense|asie|anime|5|2016|
-RADWIMPS|Sparkle|asie|anime|3|2016|r
+RADWIMPS|Zenzenzense|asie|rock|5|2016|
+RADWIMPS|Sparkle|asie|rock|3|2016|r
 Mrs. GREEN APPLE|Ao to Natsu|asie|jpop|5|2018|j
-ONE OK ROCK|The Beginning|asie|jpop|5|2012|
+ONE OK ROCK|The Beginning|asie|rock|5|2012|
 Hikaru Utada & Skrillex|Face My Fears|asie|anime|4|2019|
 Tatsuro Yamashita|Sparkle|asie|citypop|4|1982|j
 Junko Yagami|Bay City|asie|citypop|4|1983|
@@ -2473,8 +2475,8 @@ ATEEZ|BOUNCY (K-HOT CHILLI PEPPERS)|asie|kpop|5|2023|
 Taeyang|Eyes, Nose, Lips|asie|kpop|2|2014|m
 Akdong Musician|Love Lee|asie|kpop|3|2023|j
 Hikaru Utada|Hikari|asie|jpop|3|2002|
-Kana-Boon|Silhouette|asie|anime|5|2014|
-Asian Kung-Fu Generation|Haruka Kanata|asie|anime|5|2003|
+Kana-Boon|Silhouette|asie|rock|5|2014|
+Asian Kung-Fu Generation|Haruka Kanata|asie|rock|5|2003|
 Yuki Kajiura|Swordland|asie|anime|5|2012|i
 Hiroyuki Sawano|Vogel im Käfig|asie|anime|4|2013|
 Aimyon|Marigold|asie|jpop|3|2018|n
@@ -2482,7 +2484,7 @@ back number|Christmas Song|asie|jpop|2|2015|r
 Spitz|Robinson|asie|jpop|3|1995|n
 Perfume|Polyrhythm|asie|jpop|5|2007|d
 Kyary Pamyu Pamyu|PonPonPon|asie|jpop|5|2011|j
-Number Girl|Omoide in My Head|asie|jpop|5|1999|
+Number Girl|Omoide in My Head|asie|rock|5|1999|
 Masayoshi Takanaka|Ready to Fly|asie|citypop|4|1980|i
 Casiopea|Asayake|asie|citypop|4|1979|i
 Hiroshi Sato|Say Goodbye|asie|citypop|3|1982|
@@ -4623,11 +4625,11 @@ Mr.Children|Tomorrow never knows|asie|jpop|3|1994|mn
 Mr.Children|innocent world|asie|jpop|3|1994|n
 Mr.Children|Shirushi|asie|jpop|2|2006|r
 SMAP|Sekai ni Hitotsu Dake no Hana|asie|jpop|3|2003|jn
-B'z|ultra soul|asie|jpop|5|2001|
+B'z|ultra soul|asie|rock|5|2001|
 DREAMS COME TRUE|LOVE LOVE LOVE|asie|jpop|2|1995|rn
 Southern All Stars|TSUNAMI|asie|jpop|2|2000|rm
 Southern All Stars|Itoshi no Ellie|asie|jpop|2|1979|rn
-L'Arc-en-Ciel|HONEY|asie|jpop|5|1998|n
+L'Arc-en-Ciel|HONEY|asie|rock|5|1998|n
 DAOKO × Kenshi Yonezu|Uchiage Hanabi|asie|jpop|3|2017|mn
 Kenshi Yonezu|LOSER|asie|jpop|4|2016|
 Kenshi Yonezu|Flamingo|asie|jpop|3|2018|
@@ -4652,7 +4654,7 @@ Mrs. GREEN APPLE|Dance Hall|asie|jpop|5|2022|dj
 Gen Hoshino|Koi|asie|jpop|4|2016|dj
 Gen Hoshino|SUN|asie|jpop|4|2015|dj
 Sheena Ringo|Marunouchi Sadistic|asie|jpop|3|1999|
-Tokyo Jihen|Gunjou Biyori|asie|jpop|5|2004|
+Tokyo Jihen|Gunjou Biyori|asie|rock|5|2004|
 Kyu Sakamoto|Sukiyaki|asie|jpop|2|1961|nm
 YUI|Good-bye days|asie|jpop|2|2006|m
 Superfly|Ai o Komete Hanataba o|asie|jpop|3|2008|r
@@ -4689,18 +4691,18 @@ Kenshi Yonezu|IRIS OUT|asie|anime|5|2025|
 Aimer|Brave Shine|asie|anime|5|2015|
 LiSA|crossing field|asie|anime|5|2012|n
 LiSA|Rising Hope|asie|anime|5|2014|
-MAN WITH A MISSION × milet|Kizuna no Kiseki|asie|anime|4|2023|
+MAN WITH A MISSION × milet|Kizuna no Kiseki|asie|rock|4|2023|
 Linked Horizon|Shinzou wo Sasageyo!|asie|anime|5|2017|
-SiM|The Rumbling|asie|anime|5|2022|
-High and Mighty Color|Ichirin no Hana|asie|anime|5|2005|n
-FLOW|Sign|asie|anime|5|2009|n
-FLOW|COLORS|asie|anime|5|2006|n
+SiM|The Rumbling|asie|rock|5|2022|
+High and Mighty Color|Ichirin no Hana|asie|rock|5|2005|n
+FLOW|Sign|asie|rock|5|2009|n
+FLOW|COLORS|asie|rock|5|2006|n
 Ikimonogakari|Hotaru no Hikari|asie|anime|4|2009|n
-Asian Kung-Fu Generation|Rewrite|asie|anime|5|2004|n
-Porno Graffitti|Melissa|asie|anime|5|2003|n
-Porno Graffitti|THE DAY|asie|anime|5|2016|
-L'Arc-en-Ciel|READY STEADY GO|asie|anime|5|2004|n
-L'Arc-en-Ciel|Driver's High|asie|anime|5|1999|n
+Asian Kung-Fu Generation|Rewrite|asie|rock|5|2004|n
+Porno Graffitti|Melissa|asie|rock|5|2003|n
+Porno Graffitti|THE DAY|asie|rock|5|2016|
+L'Arc-en-Ciel|READY STEADY GO|asie|rock|5|2004|n
+L'Arc-en-Ciel|Driver's High|asie|rock|5|1999|n
 YUI|again|asie|anime|4|2009|n
 Kalafina|Magia|asie|anime|4|2011|m
 ClariS|Connect|asie|anime|4|2011|n
@@ -4708,20 +4710,20 @@ supercell|My Dearest|asie|anime|4|2011|
 supercell|Kimi no Shiranai Monogatari|asie|anime|3|2009|mn
 TM NETWORK|Get Wild|asie|anime|4|1987|n
 Do As Infinity|Fukai Mori|asie|anime|2|2001|mn
-RADWIMPS|Nandemonaiya|asie|anime|2|2016|m
-RADWIMPS|Grand Escape|asie|anime|3|2019|
+RADWIMPS|Nandemonaiya|asie|rock|2|2016|m
+RADWIMPS|Grand Escape|asie|rock|3|2019|
 Ado|Tot Musica|asie|anime|5|2022|
-UVERworld|D-tecnoLife|asie|anime|5|2005|n
-SPYAIR|Imagination|asie|anime|5|2014|
-BURNOUT SYNDROMES|Hikari Are|asie|anime|5|2016|
+UVERworld|D-tecnoLife|asie|rock|5|2005|n
+SPYAIR|Imagination|asie|rock|5|2014|
+BURNOUT SYNDROMES|Hikari Are|asie|rock|5|2016|
 Maaya Sakamoto|Yakusoku wa Iranai|asie|anime|3|1996|n
 Azumi Inoue|Sanpo|asie|anime|3|1988|jn
 Akeboshi|Wind|asie|anime|2|2002|n
 Shoko Nakagawa|Sorairo Days|asie|anime|5|2007|n
-UNISON SQUARE GARDEN|Sugar Song to Bitter Step|asie|anime|5|2015|d
-TK from Ling tosite sigure|unravel|asie|anime|5|2014|m
-Aqua Timez|ALONES|asie|anime|4|2009|n
-the pillows|Ride on Shooting Star|asie|anime|5|2000|n
+UNISON SQUARE GARDEN|Sugar Song to Bitter Step|asie|rock|5|2015|d
+TK from Ling tosite sigure|unravel|asie|rock|5|2014|m
+Aqua Timez|ALONES|asie|rock|4|2009|n
+the pillows|Ride on Shooting Star|asie|rock|5|2000|n
 Lia|Tori no Uta|asie|anime|3|2004|mn
 Isao Sasaki|Uchuu Senkan Yamato|asie|anime|4|1974|n
 Hironobu Kageyama|CHA-LA HEAD-CHA-LA|asie|anime|5|1989|jn
@@ -4730,10 +4732,10 @@ FIELD OF VIEW|Kimi ga Inai Natsu|asie|anime|3|1997|mn
 Mai Kuraki|Secret of my heart|asie|anime|3|2000|rn
 Megumi Hayashibara|Give a reason|asie|anime|4|1996|n
 ZARD|My Friend|asie|anime|3|1996|n
-WANDS|Sekai ga Owaru made wa|asie|anime|3|1994|mn
+WANDS|Sekai ga Owaru made wa|asie|rock|3|1994|mn
 BAAD|Kimi ga Suki da to Sakebitai|asie|anime|5|1993|n
 Hikaru Utada|Beautiful World|asie|anime|3|2007|
-BUMP OF CHICKEN|Hello,world!|asie|anime|5|2015|
+BUMP OF CHICKEN|Hello,world!|asie|rock|5|2015|
 ALI|Lost In Paradise|asie|anime|4|2020|d
 Tatsuro Yamashita|Christmas Eve|asie|citypop|2|1983|rn
 Tatsuro Yamashita|Bomber|asie|citypop|4|1978|d

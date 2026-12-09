@@ -443,6 +443,8 @@ function tabAmbiance() {
     }),
     // 2.67.0 : plusieurs styles ne se croisent plus à chaque titre : ils glissent de l'un à l'autre (C.flowCost).
     styles.length > 1 ? h('div', { class: 'muted tiphint' }, styles.length + ' styles, enchaînés en douceur : quelques titres d’un style, puis on glisse vers un autre, chacun à parts égales. Touche un style pour le retirer, « Tous les styles » pour tout effacer.') : null,
+    // 2.69 : la musique asiatique et les musiques du monde sont à part.
+    h('div', { class: 'muted tiphint' }, 'La Pop asiatique et les Musiques du monde ne passent que si tu les choisis (ou si ta description les demande) : « Tous les styles » ne les prend pas, et un titre asiatique n’entre pas dans une émission rock ou pop.'),
     h('div', { class: 'btns' },
       h('button', { class: 'btn small', type: 'button', onclick: () => { stylesView = { add: true }; render(); } }, '+ Ajouter un style'),
       h('button', { class: 'btn small', type: 'button', onclick: () => { stylesView = { add: false, subStyle: styles.length === 1 ? styles[0] : '' }; render(); } }, '+ Ajouter un sous-style'),

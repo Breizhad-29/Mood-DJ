@@ -11,6 +11,14 @@ const styleText = (s) => C.styleText(s);
 function promptUsed(s) {
   return !!(s && !isAuto(s) && s.prompt && String(s.prompt).trim() && hasKey);
 }
+// 2.69 : les styles à part (musique asiatique, musiques du monde) que la description, ou la consigne de la radio
+// automatique, demande en toutes lettres : ils passent même s'ils ne sont pas choisis au panneau.
+function apartOk(snap) {
+  const txt = (promptUsed(snap) ? snap.prompt : '') + ' ' + (snap && isAuto(snap) ? autoConsigne(snap) || '' : '');
+  return C.apartAsked(txt);
+}
+// Les styles à part que ni le panneau ni la description ne demandent : l'IA qui choisit des titres les reçoit.
+const apartOff = (snap) => C.APART_STYLES.filter((id) => !C.styleList(snap && snap.style).includes(id) && !apartOk(snap).includes(id));
 // 2.56 : une radio automatique avec sa consigne : « Radio rock · soirée · « que des groupes bretons » ».
 const consigneTail = (s) => { const c = autoConsigne(s); return c ? ' · « ' + c + ' »' : ''; };
 function plainLabel(s) {
@@ -52,7 +60,7 @@ function newSession(snap, opts) {
   const source = sourceOf(snap);
   const s = {
     id: uid(), startedAt: Date.now(), mode: snap.mode, source, discover: snap.source === 'discover', sel: snap, focus: null,
-    label: selLabel(snap), levels: C.catalogLevels(CATALOG, snap),
+    label: selLabel(snap), levels: C.catalogLevels(CATALOG, snap, apartOk(snap)),
     pool: [], poolKeys: new Set(), poolExhausted: false, fetchingPool: false,
     usedKeys: new Set(), failedKeys: new Set(Object.keys(learn.disliked || {})),
     queue: [], played: [], current: null, playedSec: 0,
@@ -163,7 +171,7 @@ function pickCtx(s, target) {
   return {
     target, used: s.usedKeys, failed: s.failedKeys, artistDist, banned: bannedSet(),
     lastArtists: seq.slice(-3).map((t) => C.artistKey(t.artist)),
-    skips: learn.skips, recent: recentSet(), sel: s.sel,
+    skips: learn.skips, recent: recentSet(), sel: s.sel, apartOk: apartOk(s.sel),
     excluded: s.discover ? discoverExcluded() : null,
     focus: focusSet(s),
     // 2.67.0 : plusieurs styles choisis : glissement de l'un à l'autre (C.styleFlow, C.flowCost).
@@ -252,7 +260,7 @@ async function fetchClaudePool(s, count) {
       mood: moodLabel(s.sel.mood),
       era: s.sel.era && s.sel.era !== 'all' ? eraLabel(s.sel.era) : '',
       instrumental: s.sel.moment === 'concentration' || s.sel.moment === 'meditation',
-      count, exclude, avoidArtists, bannedArtists: Object.values(learn.banned || {}).slice(0, 60),
+      count, exclude, avoidArtists, bannedArtists: Object.values(learn.banned || {}).slice(0, 60), apartOff: apartOff(s.sel),
       discover: !!s.discover,
       knownArtists: s.discover ? knownArtists().filter((a) => !(fs && C.artistIn(fs, a))) : [],
       focus: s.focus ? { artists: s.focus.artists, open: s.focus.open, style: s.focus.style, era: s.focus.era, sum: s.focus.sum } : null
@@ -267,8 +275,11 @@ async function fetchClaudePool(s, count) {
     for (const t of list) {
       const key = C.keyOf(t.artist, t.title);
       if (s.poolKeys.has(key) || s.usedKeys.has(key) || C.isBanned(bannedSet(), t.artist)) continue;
+      // 2.69 : un titre asiatique que ni le panneau ni la description ne demandent est écarté.
+      const one = markApart({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: '', style: t.style || '', sub: '', key });
       s.poolKeys.add(key);
-      s.pool.push({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: '', style: t.style || '', sub: '', key });
+      if (C.apartOut(one, s.sel, apartOk(s.sel))) { dlog('piste', 'titre de l’IA écarté : style à part non demandé', { titre: t.artist + ' – ' + t.title, style: one.style }); continue; }
+      s.pool.push(one);
     }
   } finally {
     s.fetchingPool = false;
@@ -373,7 +384,7 @@ function ensureQueue() {
         }
         if (!cand && s.source === 'claude') {
           s.source = 'catalog';
-          s.levels = C.catalogLevels(CATALOG, s.sel);
+          s.levels = C.catalogLevels(CATALOG, s.sel, apartOk(s.sel));
           toast('Claude ne propose plus de titres : je continue avec le catalogue intégré.');
           cand = pickFor(s, target);
         }
@@ -469,7 +480,7 @@ async function prepareSource(s) {
       toast('Artistes similaires : ' + e.message + '. Je prends le catalogue intégré.', null, 8000);
       dlog('similaires', 'échec : ' + e.message);
       s.source = 'catalog';
-      s.levels = C.catalogLevels(CATALOG, s.sel);
+      s.levels = C.catalogLevels(CATALOG, s.sel, apartOk(s.sel));
     }
     if (session !== s) return 'replaced';
   } else if (s.source === 'live') {
@@ -479,7 +490,7 @@ async function prepareSource(s) {
       toast('Nouveautés : ' + e.message + '. Je prends les années 2020 à la place.', null, 8000);
       s.sel.era = '2020';
       s.source = snap.prompt.trim() && hasKey ? 'claude' : 'catalog';
-      s.levels = C.catalogLevels(CATALOG, s.sel);
+      s.levels = C.catalogLevels(CATALOG, s.sel, apartOk(s.sel));
     }
     if (session !== s) return 'replaced';
   }

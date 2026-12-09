@@ -220,10 +220,41 @@ function applyMeta(t) {
   const c = CAT_BY_KEY.get(t.key);
   if (c) {
     Object.assign(t, { style: c.style, sub: c.sub, energy: c.energy, year: c.year, flags: c.flags, tagged: true });
-    return t;
+    return markApart(t);
   }
   const m = meta[t.key];
   if (m) Object.assign(t, { style: m.s || '', sub: m.ss || '', energy: m.e || 3, year: m.y || 0, flags: m.f || '', tagged: true });
+  return markApart(t);
+}
+
+// ------------------------------------------------ musique asiatique (2.69)
+// Luc, 9 décembre : passer d'un rock occidental à un rock ou une pop asiatique, « pour une radio c'est pas naturel ».
+// La musique asiatique ne passe que si « Pop asiatique » est choisi (C.apartOut). Encore faut-il la reconnaître :
+// le classement par l'IA rangeait un groupe de rock japonais en Rock. Un titre est asiatique s'il est écrit en coréen,
+// en japonais ou en chinois, ou s'il est d'un artiste asiatique connu : ceux du catalogue intégré, et ceux que l'IA a
+// reconnus (learn.asianArtists : clé d'artiste → sous-style ; revérification unique des J'aime, checkAsianArtists).
+let asianBuiltIn = null;
+function asianArtistSub(artist) {
+  if (!asianBuiltIn) {
+    asianBuiltIn = new Map();
+    for (const t of CATALOG) if (t.style === 'asie' && !t.learned && !asianBuiltIn.has(C.artistKey(t.artist))) asianBuiltIn.set(C.artistKey(t.artist), t.sub || '');
+  }
+  const k = C.artistKey(artist);
+  if (asianBuiltIn.has(k)) return asianBuiltIn.get(k);
+  const mine = learn.asianArtists && learn.asianArtists[k];
+  return typeof mine === 'string' ? mine : null;
+}
+function markApart(t) {
+  if (!t || t.style === 'asie') return t;
+  const script = C.asianScript((t.artist || '') + ' ' + (t.title || ''));
+  const known = script ? null : asianArtistSub(t.artist);
+  if (!script && known === null) return t;
+  const subs = C.styleById('asie').subs.map((x) => x[0]);
+  const fromScript = script === 'kpop' || script === 'jpop' ? script : '';
+  // Un titre classé rock ou métal devient du « Rock asiatique ».
+  const rocky = ['rock', 'metal', 'poprock'].includes(t.style);
+  t.style = 'asie';
+  t.sub = known && subs.includes(known) ? known : rocky ? 'rock' : fromScript;
   return t;
 }
 
@@ -261,9 +292,48 @@ async function classify(tracks, prompt) {
   }
 }
 
+// 2.69 (choix de Luc) : une seule fois, Mood DJ demande à l'IA lesquels des artistes de tes J'aime et de ton catalogue
+// personnel, déjà classés, viennent d'Asie de l'Est : avant la 2.69, un groupe de rock japonais était rangé en Rock.
+// Seulement des noms d'artistes, en une demande ; ceux que l'écriture ou le catalogue font déjà reconnaître n'y sont
+// pas. Une installation sans titre classé n'a rien à revérifier.
+const ASIAN_CHECK_MAX = 400;
+async function checkAsianArtists(tracks, hadMeta) {
+  if (learn.asiaChecked || !hasKey) return 0;
+  if (!hadMeta && !learned.length) { learn.asiaChecked = Date.now(); saveLearn(); return 0; }
+  const names = [];
+  const seen = new Set();
+  const add = (artist, style) => {
+    const k = C.artistKey(artist);
+    if (!artist || !k || seen.has(k) || style === 'asie' || C.asianScript(artist) || asianArtistSub(artist) !== null) return;
+    seen.add(k);
+    names.push(String(artist));
+  };
+  for (const t of tracks || []) add(t.artist, t.style);
+  for (const r of learned) add(r[0], r[2]);
+  const found = names.length ? await claude('asianartists', { artists: names.slice(0, ASIAN_CHECK_MAX) }) : [];
+  learn.asianArtists = learn.asianArtists || {};
+  for (const r of Array.isArray(found) ? found : []) learn.asianArtists[C.artistKey(r.artist)] = r.sub || '';
+  const keys = Object.keys(learn.asianArtists);
+  if (keys.length > 2000) for (const k of keys.slice(0, keys.length - 2000)) delete learn.asianArtists[k];
+  learn.asiaChecked = Date.now();
+  saveLearn();
+  mergeLearnedIntoCatalog();
+  dlog('session', 'musique asiatique : artistes revérifiés', { envoyes: Math.min(names.length, ASIAN_CHECK_MAX), asiatiques: (found || []).map((r) => r.artist).join(', ') });
+  return (found || []).length;
+}
+// Après la revérification, les titres déjà chargés d'une émission sont reclassés, et ses niveaux refaits.
+function reapplyApart(s) {
+  if (!s) return;
+  for (const t of s.pool || []) markApart(t);
+  if (s.mix) for (const t of s.mix.pool || []) markApart(t);
+  if (s.source === 'likes' || s.source === 'similar') s.levels = C.poolLevels(s.pool, s.sel, apartOk(s.sel));
+  if (s.mix) s.mix.levels = C.poolLevels(s.mix.pool, s.sel, apartOk(s.sel));
+}
+
 async function buildLikesPool(s) {
   const items = await loadLikes(false);
   if (!items.length) throw new Error("Aucun titre J'aime trouvé sur ton compte.");
+  const hadMeta = Object.keys(meta).length > 0;
   const tracks = items.map((it) => trackFromItem(it));
   if (hasKey) {
     const missing = tracks.filter((t) => !t.tagged);
@@ -273,13 +343,18 @@ async function buildLikesPool(s) {
       try { await classify(missing.slice(0, 160)); } catch (e) { toast('Classement : ' + e.message); }
       if (missing.length > 160) {
         classify(missing.slice(160)).then(() => {
-          if (session === s) s.levels = C.poolLevels(s.pool, s.sel);
+          if (session === s) s.levels = C.poolLevels(s.pool, s.sel, apartOk(s.sel));
         }).catch(() => {});
       }
     }
   }
   s.pool = tracks;
-  s.levels = C.poolLevels(tracks, s.sel);
+  s.levels = C.poolLevels(tracks, s.sel, apartOk(s.sel));
+  // La revérification ne retarde pas le début de l'émission : ses titres sont reclassés quand elle arrive.
+  if (hasKey && !learn.asiaChecked) {
+    checkAsianArtists(tracks, hadMeta).then((n) => { if (n && session === s) reapplyApart(s); })
+      .catch((e) => dlog('session', 'musique asiatique : revérification impossible (' + e.message + '), réessayée plus tard'));
+  }
 }
 
 const NEW_WORDS = /nouveaut|new|fresh|release|hotlist|hits|today|radar|sorties/i;
@@ -341,13 +416,17 @@ async function buildLivePool(s) {
     // Le style vient de la playlist ; on garde l'énergie et l'humeur estimées.
     for (const t of tracks) {
       const q = tagOf.get(t);
-      // Le style vient de la playlist ; si elle couvre « tous styles », on garde celui estimé par Claude.
-      if (q && q.style) { t.style = q.style; t.sub = q.sub; }
+      // Le style vient de la playlist ; si elle couvre « tous styles », on garde celui estimé par Claude. 2.69 : sauf
+      // si Claude y voit de la musique asiatique ou des musiques du monde (une K-pop dans une playlist pop).
+      if (q && q.style && !(C.APART_STYLES.includes(t.style) && t.style !== q.style)) { t.style = q.style; t.sub = q.sub; }
       t.year = new Date().getFullYear();
     }
   }
+  for (const t of tracks) markApart(t);
   s.pool = tracks;
-  s.levels = [tracks];
+  // 2.69 : les styles à part que rien ne demande restent dehors (sauf s'il ne reste rien d'autre).
+  const kept = tracks.filter((t) => !C.apartOut(t, s.sel, apartOk(s.sel)));
+  s.levels = [kept.length ? kept : tracks];
 }
 
 // ================================================== artistes similaires

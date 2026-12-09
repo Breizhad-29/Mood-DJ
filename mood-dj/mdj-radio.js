@@ -1800,7 +1800,10 @@ function planAnnouncement(s, kind, prev, next, atMs, role, progLen, noFree) {
   const own = [settings.hostName, settings.cohostName, s.guest && s.guest.name].concat(sayingsOf().map((x) => x.text));
   for (const w of own.filter(Boolean).join(' ').toLowerCase().split(/[^a-zàâçéèêëîïôûùüÿœ]+/)) if (w) skip.add(w);
   // Mots et images déjà entendus plusieurs fois dans toute l'émission (pas seulement les dernières annonces).
-  plan.avoid = overused((s.lastLines || []).slice(-24), skip);
+  // 2.69 : les motifs au repos (de l'émission ou de celle d'avant) d'abord : les mots ordinaires (« vraiment »,
+  // « franchement ») ne les chassent plus de la liste, qui s'arrête à 16 mots.
+  const rested = s.demo ? [] : motifsUsed(s, atMs).map((m) => m.head).filter((w) => !skip.has(w));
+  plan.avoid = rested.concat(overused((s.lastLines || []).slice(-24), skip).filter((w) => !rested.includes(w))).slice(0, 16);
   plan.openers = openings(lines.slice(-4));
   // Noté tout de suite : deux préparations simultanées ne tirent pas le même angle.
   plan.prevWeatherAt = v.weatherAt;

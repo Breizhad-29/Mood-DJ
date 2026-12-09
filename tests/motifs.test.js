@@ -3,6 +3,7 @@
 // objets inventés par l'IA (le sifflet disparu 7 fois, l'arbitre imaginaire 6, la pendule du camion 5, le vieux bonbon 3),
 // le même dilemme sous deux formes (le dragon de la taille d'un chat, 4 fois), les fins « match nul » et « promesse
 // tenue » à chaque virage. Les motifs nommés par l'IA sont épuisés jusqu'à la fin de l'émission.
+// 2.69 : et toute l'émission suivante (le « larsen » de Jeff revenait à chaque émission).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadPanel, loadBackground, FAKE_DOM } = require('./helpers');
@@ -23,8 +24,11 @@ test('motifs : le mot qui les trahit, sans prénoms ni mots trop courants ; épu
   assert.deepEqual(plain(p.run("motifClean(['Sam', 'la pendule du camion', 'Pendule', 'le studio', 'arbitre imaginaire'], {})")).map((m) => m.name), ['la pendule du camion', 'arbitre imaginaire']);
   // Épuisés : ceux de cette émission (pas d'une autre), et ceux d'une intervention préparée, dix minutes.
   p.run("store = () => {}; var __now = Date.now(); airJournal = cleanJournal([{ t: __now - 3 * 3600e3, sid: 's1', idea: 'x', subj: [], mot: ['sifflet', 'arbitre imaginaire'] }," +
-    "{ t: __now - 60e3, sid: 's0', idea: 'y', subj: [], mot: ['pendule du camion'] }]); var __s = { id: 's1', variety: {} }; motifPlanNote(__s, ['vieux bonbon'], __now - 5 * 60e3); motifPlanNote(__s, ['tasse ébréchée'], __now - 30 * 60e3);");
+    "{ t: __now - 60e3, sid: 's0', idea: 'y', subj: [], mot: ['pendule du camion'] }]); var __s = { id: 's1', startedAt: __now - 4 * 3600e3, variety: {} }; motifPlanNote(__s, ['vieux bonbon'], __now - 5 * 60e3); motifPlanNote(__s, ['tasse ébréchée'], __now - 30 * 60e3);");
   assert.deepEqual(plain(p.run('motifsUsed(__s, __now)')).map((m) => m.head), ['sifflet', 'arbitre', 'bonbon']);
+  // 2.69 : ceux de l'émission d'avant aussi (marqués prev), pas ceux d'une émission venue après le début de celle-ci.
+  p.run("airJournal = airJournal.concat(cleanJournal([{ t: __now - 5 * 3600e3, sid: 's00', idea: 'z', subj: [], mot: ['larsen', 'sifflet'] }])).sort((a, b) => a.t - b.t);");
+  assert.deepEqual(plain(p.run('motifsUsed(__s, __now)')).map((m) => [m.head, !!m.prev]), [['sifflet', false], ['arbitre', false], ['bonbon', false], ['larsen', true]]);
   // Retrouvés dans un texte, au singulier ou au pluriel, sans accents ; pas dans les mots du titre.
   const hits = (t, skip) => plain(p.run('motifHits(' + JSON.stringify(t) + ', motifsUsed(__s, __now), ' + (skip ? 'new Set(' + JSON.stringify(skip) + ')' : 'null') + ')')).map((m) => m.head);
   assert.deepEqual(hits('Et voilà Laeti qui cherche encore ses sifflets derrière la console !'), ['sifflet']);
@@ -42,15 +46,16 @@ test('consignes : le carnet nomme les motifs, la liste des motifs épuisés part
   };
   const base = { kind: 'interlude', host: 'Jeff', cohost: 'Laeti', duo: true, turns: 3, next: 'Titre de Artiste', themes: ['Matériel du studio'] };
   const one = await ask(Object.assign({ motifs: ['sifflet', 'arbitre imaginaire'] }, base));
-  assert.match(one.user, /puis « \| motifs : » et les choses concrètes que vous avez utilisées et qui pourraient revenir : un objet, un personnage, un surnom, un gag/);
-  assert.match(one.user, /MOTIFS DÉJÀ UTILISÉS DANS CETTE ÉMISSION, épuisés : n'y fais plus allusion, ni en passant, ni transformés, ni comme clin d'œil : sifflet, arbitre imaginaire\./);
+  // 2.69 : aussi un bruit ou un incident du studio, une image ou une formule inventée.
+  assert.match(one.user, /puis « \| motifs : » et les choses que vous avez utilisées et qui pourraient devenir une manie : un objet, un personnage, un surnom, un gag, un bruit ou un incident du studio, une image ou une formule de votre invention/);
+  assert.match(one.user, /MOTIFS DÉJÀ UTILISÉS DANS CETTE ÉMISSION OU LA PRÉCÉDENTE, au repos : n'y fais plus allusion, ni en passant, ni transformés, ni comme clin d'œil : sifflet, arbitre imaginaire\./);
   const hidden = JSON.parse(one.out.split('\n@@MDJ@@')[1]);
   assert.equal(hidden.carnet, 'la pendule du camion en avance');
   assert.deepEqual(hidden.themes, ['Matériel du studio']);
   assert.deepEqual(hidden.motifs, ['pendule du camion']);
   assert.doesNotMatch((await ask(base)).user, /MOTIFS DÉJÀ UTILISÉS/);
   const r = await ask(Object.assign({ retry: { why: 'motif', quote: 'pendule du camion', first: 'La pendule avance.' } }, base));
-  assert.match(r.user, /RÉÉCRITURE DEMANDÉE : ta première version reprenait un motif déjà utilisé dans l'émission \(« pendule du camion »\) : il ne doit plus apparaître du tout/);
+  assert.match(r.user, /RÉÉCRITURE DEMANDÉE : ta première version reprenait un motif déjà utilisé dans l'émission ou la précédente \(« pendule du camion »\) : il ne doit plus apparaître du tout/);
   // Le virage de la radio automatique : plus de « promesse tenue » imposée.
   const v = await ask(Object.assign({ change: { from: 'Rock', to: 'surf', auto: true, by: 'Laeti' } }, base));
   assert.match(v.user, /VIRAGE : avec ce titre, on prend le cap lancé à l'antenne tout à l'heure par Laeti \(« surf »\)\. Rappelle-le en quelques mots \(qui l'avait voulu, pourquoi\), de la façon que dit l'angle, puis lance le titre\. Ne dis ni « changement d'ambiance » ni « promesse tenue »\./);
@@ -87,9 +92,13 @@ test('à l’antenne : un motif utilisé est épuisé, il revient dans un texte 
   p.run('__replies.push(' + JSON.stringify(reply('Et la pendule, elle, n’a toujours pas bougé de ses quatre minutes.', { carnet: 'la pendule encore' })) + ');');
   await p.run("prepareAnnouncement(__s, 'interlude', __t(3), __t(4), Date.now() + 1e4, { voice: 'later' })");
   assert.equal(p.run('__calls.length'), 4);
-  // Une autre émission : le motif peut revenir (une fois), comme un clin d'œil.
+  // 2.69 : l'émission suivante, il se repose encore (un gag ne revient pas deux émissions de suite) ; celle d'après,
+  // il peut revenir.
   p.run("var __s2 = __mk('s2');");
-  assert.deepEqual(plain(p.run('motifsUsed(__s2)')), []);
+  assert.deepEqual(plain(p.run('motifsUsed(__s2)')), [{ name: 'pendule du studio', head: 'pendule', prev: true }]);
+  p.run("airJournal.push(Object.assign(cleanJournal([{ t: Date.now(), sid: 's2', idea: 'autre chose', subj: [], mot: ['tasse ébréchée'] }])[0]));" +
+    "var __s3 = __mk('s3'); __s3.startedAt = Date.now() + 1000;");
+  assert.deepEqual(plain(p.run('motifsUsed(__s3)')).map((m) => m.head), ['tasse']);
 });
 
 test('tirage : ni un sujet, ni une valeur, ni un élément de l’univers, ni un souvenir, ni une variante qui parle d’un motif épuisé', () => {

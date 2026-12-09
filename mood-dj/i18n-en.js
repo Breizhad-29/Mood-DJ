@@ -1208,6 +1208,8 @@ var MDJ_I18N_EN = {
 "Épique":"Epic",
 "Chill électro":"Chill electro",
 "Pop asiatique":"Asian pop",
+"Rock asiatique":"Asian rock",
+"La Pop asiatique et les Musiques du monde ne passent que si tu les choisis (ou si ta description les demande) : « Tous les styles » ne les prend pas, et un titre asiatique n’entre pas dans une émission rock ou pop.":"Asian pop and World music only play when you choose them (or your description asks for them): “All styles” leaves them out, and an Asian track never slips into a rock or pop show.",
 "Raï / oriental":"Raï / Middle Eastern",
 "Brésil":"Brazil",
 "Inde / Bollywood":"India / Bollywood",

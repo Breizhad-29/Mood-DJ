@@ -580,7 +580,7 @@ async function maybePlanPick(s) {
       focus: focusSet(s) ? { artists: s.focus.artists, open: s.focus.open } : null,
       history: pickLog.filter((x) => x.who === who && x.name === name).slice(-6).map((x) => ({ title: x.title, skipped: !!x.skipped })),
       avoid: (s.played || []).slice(-30).concat(s.queue).map((t) => t.artist + ' – ' + t.title),
-      power: aiPower()
+      power: aiPower(), apartOff: apartOff(s.sel)
     }), aiTimeout(25000));
     if (session !== s || !r) return;
     // Même rapprochement que pour le catalogue : version studio préférée, live, karaoké et remix écartés.
@@ -590,6 +590,8 @@ async function maybePlanPick(s) {
     if (!it) { dlog('annonce', 'choix de ' + name + ' introuvable', { artiste: r.artist, titre: r.title }); return; }
     const t = trackFromItem(it, { energy: r.energy || 3 });
     if (C.isBanned(bannedSet(), t.artist) || s.usedKeys.has(t.key)) { dlog('annonce', 'choix de ' + name + ' écarté (liste noire ou déjà passé)', { titre: t.title }); return; }
+    // 2.69 : un titre de musique asiatique ou des musiques du monde que rien ne demande.
+    if (C.apartOut(t, s.sel, apartOk(s.sel))) { dlog('annonce', 'choix de ' + name + ' écarté : style à part non demandé', { titre: t.title + ' — ' + t.artist, style: t.style }); return; }
     // 2.53 : émission consacrée à quelques artistes : un choix hors de ce cadre est écarté.
     if (focusClosed(s) && !C.artistIn(focusSet(s), t.artist)) { dlog('annonce', 'choix de ' + name + ' écarté : hors des artistes de l’émission', { titre: t.title + ' — ' + t.artist, artistes: s.focus.artists }); return; }
     // 2.48.1 : une envie de virage a été dite pendant la recherche : ce choix-là est écarté, un autre viendra

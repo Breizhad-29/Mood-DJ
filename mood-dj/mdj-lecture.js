@@ -422,9 +422,9 @@ function cancelPendingAmb() {
 }
 function refreshSessionSel(s) {
   s.label = selLabel(s.sel);
-  if (s.source === 'likes' || s.source === 'similar') s.levels = C.poolLevels(s.pool, s.sel);
-  if (s.mix) s.mix.levels = C.poolLevels(s.mix.pool, s.sel);
-  else if (s.source !== 'live') s.levels = C.catalogLevels(CATALOG, s.sel);
+  if (s.source === 'likes' || s.source === 'similar') s.levels = C.poolLevels(s.pool, s.sel, apartOk(s.sel));
+  if (s.mix) s.mix.levels = C.poolLevels(s.mix.pool, s.sel, apartOk(s.sel));
+  else if (s.source !== 'live') s.levels = C.catalogLevels(CATALOG, s.sel, apartOk(s.sel));
   s.loop = C.momentById(s.sel.moment).loop;
   setSpan(s, C.cycleMinutes(s.sel));
   applySound();
@@ -513,7 +513,7 @@ async function switchSource(now) {
     s.usedKeys.delete(t.key);
     removed.push(t);
   }
-  Object.assign(s, { sel: snap, source: sourceOf(snap), discover: snap.source === 'discover', levels: C.catalogLevels(CATALOG, snap),
+  Object.assign(s, { sel: snap, source: sourceOf(snap), discover: snap.source === 'discover', levels: C.catalogLevels(CATALOG, snap, apartOk(snap)),
     pool: [], poolKeys: new Set(), poolExhausted: false, fetchingPool: false, sim: null, mix: null, auto: undefined, focus: null });
   if (s.source === 'auto') s.auto = autoState(s);
   if (snap.seed && snap.seed.artist) s.usedKeys.add(C.keyOf(snap.seed.artist, snap.seed.title || ''));

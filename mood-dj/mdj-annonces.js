@@ -560,7 +560,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     const journal = s.demo ? null : airLinesFor(s, { subjects: lookKeys, angle: plan.angle ? plan.angle.id : '', cat: plan.cat, rub: rub ? rub.name : '', now, fams: famAllowed });
     if (!s.demo && (famImposed.length || famRest.length || mots.length || (lore && lore.pick))) {
       dlog('themes', 'familles de cette intervention', { sujet: famImposed.map(famName).join(', ') || (plan.angle && plan.angle.cb ? 'carte blanche' : ''),
-        univers: lore ? (lore.fams || []).map(famName).join(', ') : '', au_repos: famRest.map(famName).join(', '), motifs_epuises: mots.map((m) => m.name).join(', ') });
+        univers: lore ? (lore.fams || []).map(famName).join(', ') : '', au_repos: famRest.map(famName).join(', '), motifs_epuises: mots.map((m) => m.name + (m.prev ? ' (émission d’avant)' : '')).join(', ') });
     }
     if (journal) { payloadSeen.show = journal.show.length; payloadSeen.before = journal.before.length; }
     // Le nom de la rubrique n'ouvre l'intervention qu'une fois sur trois.
