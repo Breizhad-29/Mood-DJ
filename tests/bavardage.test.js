@@ -174,7 +174,8 @@ test('le jeu, une fois tiré : question sur le deuxième titre à l’ouverture 
   const p = loadPanel();
   p.run("var __pay = null; claude = async (action, payload) => { if (action === 'announce') { __pay = payload; return 'A: Vrai ou faux ?\\nB: Vrai.\\nQUESTION : q\\nRÉPONSE : r'; } return {}; };" +
     "var __fiche = 'Le groupe a enregistré ce titre en une seule prise, en 1997.'; factsFor = async () => ({ text: __fiche, src: 'wiki' }); genreFacts = async () => null; weatherLine = async () => '';" +
-    DUO + "Object.assign(settings, { claudeAnnounce: true, radioFreq: 'every', rhythm: 'regulier', guestFreq: 'off', hostPicks: 'off' });" + MIX({ discussions: 50, jeux: 50 }) +
+    DUO + "Object.assign(settings, { claudeAnnounce: true, radioFreq: 'every', rhythm: 'regulier', guestFreq: 'off', hostPicks: 'off', gameList: ['vraifaux'] });" + MIX({ discussions: 50, jeux: 50 }) +
+    // 2.60.0 : seul le vrai ou faux est coché (les autres jeux ont leurs tests, tests/jeux.test.js).
     // Le tirage est forcé sur le jeu : c'est la suite (prepareAnnouncement) qu'on vérifie ici.
     "var __plan = planAnnouncement; planAnnouncement = function () { var pl = __plan.apply(null, arguments); if (pl.free) pl.angle = ANGLES_DUO.find((a) => a.id === 'jeu'); return pl; };" +
     "var __t = (k) => ({ key: k, title: 'Titre ' + k, artist: 'Artiste ' + k, energy: 3 });" +

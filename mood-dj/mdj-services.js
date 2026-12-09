@@ -27,7 +27,7 @@ function call(method) {
     window.postMessage({ __mdj: 'content', kind: 'req', id, method, args }, location.origin);
   });
 }
-const LOGGED_RPC = { play: 1, pause: 1, resume: 1, fadeTo: 1, xfadePrep: 1, xfadeGo: 1, playVoice: 1, playJingle: 1, bedStart: 1, bedStop: 1, stopVoice: 1, seek: 1, initAudio: 1, setInterceptNext: 1, setRate: 1 };
+const LOGGED_RPC = { play: 1, pause: 1, resume: 1, fadeTo: 1, playVoice: 1, playJingle: 1, bedStart: 1, bedStop: 1, stopVoice: 1, seek: 1, initAudio: 1, setInterceptNext: 1, setRate: 1 };
 function callSafe() {
   return call.apply(null, arguments).catch(() => null);
 }
@@ -49,10 +49,22 @@ window.addEventListener('message', (e) => {
       if (!bridgeReady) { bridgeReady = true; applySound(); }
       autoplayGuard();
       onTick();
+      syncYtBar();
     } else if (m.type === 'next') {
       onUserNext();
     } else if (m.type === 'prev') {
       onUserPrev();
+    } else if (m.type === 'avswitch') {
+      // 2.62.0 : bouton Titre / Vidéo de la page du lecteur : le changement d'identifiant qui suit est le même morceau.
+      if (session) session.avSwitchAt = Date.now();
+      dlog('piste', 'bouton Titre / Vidéo de YouTube Music');
+    } else if (m.type === 'blocked') {
+      barBlocked(m.what);
+    } else if (m.type === 'dislike') {
+      // 2.61.0 : 👎 de la barre de YouTube Music pendant une émission (le pont a gardé le clic).
+      toggleDislike();
+    } else if (m.type === 'rated') {
+      onYtRated(m.videoId, m.status);
     } else if (m.type === 'log') {
       dlog('pont', m.msg, m.data);
     } else if (m.type === 'youthere') {
@@ -108,6 +120,43 @@ function applySound() {
 }
 
 // ======================================================== recherche
+// 2.63.0 : « Clips vidéo » (réglage d'ambiance, choix de Luc : les trois). Le clip officiel d'un titre est cherché dans
+// les vidéos de YouTube Music (clip officiel, ou vidéo de la chaîne officielle de l'artiste). « De préférence » : le clip
+// s'il existe, sinon la version titre ; « Uniquement » : un titre sans clip est écarté. Gardé dans le même cache que
+// les titres, sous la clé du titre suivie de « |clip ».
+const CLIP_MODES = [['any', 'Peu importe'], ['prefer', 'De préférence'], ['only', 'Uniquement']];
+const CLIP_TYPES = ['MUSIC_VIDEO_TYPE_OMV', 'MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC'];
+const clipMode = (s) => (s && (s.clips === 'prefer' || s.clips === 'only') ? s.clips : 'any');
+async function resolveClip(t) {
+  const lenient = t.style === 'classique' || t.style === 'bo';
+  const ck = t.key + '|clip';
+  const c = cache[ck];
+  if (c) {
+    if (c.v) return { videoId: c.v, duration: c.d || 0, type: c.t || CLIP_TYPES[0], ytTitle: c.n || t.title, clip: true };
+    if (Date.now() - (c.at || 0) < 7 * 864e5) return null;
+  }
+  let items;
+  try {
+    items = await call('search', t.title + ' ' + t.artist, 'videos');
+  } catch (e) {
+    return undefined;
+  }
+  const m = C.bestMatch(t, (items || []).filter((x) => CLIP_TYPES.includes(x.type)), lenient);
+  cache[ck] = m ? { v: m.videoId, d: m.duration || 0, t: m.type, n: m.title, at: Date.now() } : { v: null, at: Date.now() };
+  saveCache();
+  return m ? { videoId: m.videoId, duration: m.duration || 0, type: m.type, ytTitle: m.title, clip: true } : null;
+}
+// Le titre à jouer pour un candidat de l'émission, selon le réglage des clips.
+async function resolveFor(s, cand) {
+  const mode = clipMode(s && s.sel);
+  if (mode !== 'any') {
+    const clip = cand.videoId && CLIP_TYPES.includes(cand.type)
+      ? { videoId: cand.videoId, duration: cand.duration || 0, type: cand.type, clip: true } : await resolveClip(cand);
+    if (clip || mode === 'only') return clip;
+  }
+  return cand.videoId ? { videoId: cand.videoId, duration: cand.duration || 0, type: cand.type || '' } : await resolveTrack(cand);
+}
+
 async function resolveTrack(t) {
   const lenient = t.style === 'classique' || t.style === 'bo';
   const c = cache[t.key];

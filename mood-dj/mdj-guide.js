@@ -2,14 +2,14 @@
 // Le bouton « ? » de l'en-tête ouvre le guide dans le panneau : un sommaire de neuf chapitres, une page par écran du
 // panneau. Chaque page montre une maquette faite des vrais éléments du panneau (puces, interrupteurs, menus, boutons,
 // avec leurs styles), inerte, avec des repères numérotés, et la légende de chaque repère en dessous. « Essayer » ferme
-// le guide et ouvre le bon onglet. Au premier lancement, un accueil en trois étapes. Dans une infobulle, « Voir dans le
-// guide » ouvre la page de l'écran où l'on se trouve.
+// le guide et ouvre le bon onglet. Au premier lancement, un accueil en quatre étapes (trois avant la 2.66.0). Dans une
+// infobulle, « Voir dans le guide » ouvre la page de l'écran où l'on se trouve.
 // Les textes du guide sont écrits dans les deux langues (G) : ils ne passent pas par le dictionnaire.
 'use strict';
 
 // null : guide fermé ; { toc: true } : le sommaire ; { ch, pg } : un chapitre et une page.
 let guide = null;
-// Étape de l'accueil affichée (0 à 2), ou -1.
+// Étape de l'accueil affichée (0 à 3), ou -1.
 let welcomeStep = -1;
 const G = (fr, en) => rawText(inLang(fr, en));
 const gNoop = () => {};
@@ -37,10 +37,21 @@ const gKey = (name, btn) => h('div', { class: 'row' }, h('span', { class: 'label
 const gTrack = (title, artist, extra) => h('div', { class: 'row gtrack' },
   h('span', { class: 'gtitleline' }, rawText(title), h('span', { class: 'muted' }, rawText(' — ' + artist))), extra ? pill(extra) : null);
 
+// 2.61.0 : le lecteur du bas pendant une émission (barre de YouTube Music ou mini-lecteur) : précédent grisé, ⏭, le
+// drapeau « Terminer l'émission », le 👎.
+function gBarMock() {
+  const ib = (name, extra) => h('span', Object.assign({ class: 'iconbtn' }, extra || {}), icon(name, 20));
+  return h('div', { class: 'row gytbar' },
+    gMark(2, h('div', { class: 'transport' }, ib('prev', { 'aria-disabled': 'true' }), h('span', { class: 'playbtn' }, icon('pause', 20)), ib('next'))),
+    gMark(3, ib('flag')),
+    h('span', { class: 'grow' }),
+    gMark(4, ib('thumbDown')));
+}
+
 function gHeadMock() {
   const ib = (name) => h('span', { class: 'iconbtn' }, icon(name, 20));
   return h('div', { class: 'head ghead' },
-    h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('vinyl', 18)), 'Mood DJ'),
+    h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('casque', 32)), 'Mood DJ'),
     h('div', { class: 'row' }, h('span', { class: 'status' }, 'Prêt'), gMark(2, ib('help')), gMark(3, ib('expand')), ib('close')));
 }
 function gTabsMock() {
@@ -71,12 +82,12 @@ const GUIDE = [
       go: { tab: 'ambiance' } },
     { t: ['Le panneau', 'The panel'],
       intro: ['Tout Mood DJ tient dans ce panneau, posé sur YouTube Music.', 'All of Mood DJ lives in this panel, on top of YouTube Music.'],
-      vis: () => gFrame(gHeadMock(), gMark(1, gTabsMock()), h('div', { class: 'row glaunchrow' }, h('span', { class: 'muted' }, G('YouTube Music', 'YouTube Music')), gMark(4, h('span', { class: 'glaunch' }, icon('vinyl', 22))))),
+      vis: () => gFrame(gHeadMock(), gMark(1, gTabsMock()), h('div', { class: 'row glaunchrow' }, h('span', { class: 'muted' }, G('YouTube Music', 'YouTube Music')), gMark(4, h('span', { class: 'glaunch' }, icon('casque', 32))))),
       items: [
         ['Cinq onglets : Ambiance (quoi écouter), En cours (le direct et l’historique), Animateurs (qui parle), Émission (de quoi et quand), Réglages (son, clés, sauvegarde).', 'Five tabs: Vibe (what to play), Now playing (live and history), Hosts (who talks), Show (what about and when), Settings (sound, keys, backup).'],
         ['« ? » ouvre ce guide. Les petits « i » à côté des réglages les expliquent dans une bulle, avec un lien vers la bonne page du guide.', '“?” opens this guide. The small “i” next to settings explain them in a bubble, with a link to the right page of the guide.'],
         ['Pleine page : Mood DJ prend tout l’écran et les réglages se rangent en colonnes.', 'Full page: Mood DJ takes the whole screen and settings are laid out in columns.'],
-        ['Le bouton rond, en bas à droite de YouTube Music, ouvre et ferme le panneau ; il tourne pendant une émission.', 'The round button, bottom right of YouTube Music, opens and closes the panel; it spins during a show.']],
+        ['Le bouton rond au casque, en bas à droite de YouTube Music, ouvre et ferme le panneau ; le petit bonhomme hoche la tête pendant une émission.', 'The round headphones button, bottom right of YouTube Music, opens and closes the panel; the little face nods along during a show.']],
       go: { tab: 'ambiance' } },
     { t: ['Avec ou sans IA', 'With or without AI'],
       intro: ['Mood DJ marche sans rien configurer. Une clé d’IA le rend bien plus vivant.', 'Mood DJ works with no setup at all. An AI key makes it far more alive.'],
@@ -113,7 +124,8 @@ const GUIDE = [
         gMark(3, section('Moment', chips([['reveil', 'Réveil'], ['route', 'Route'], ['apero', 'Apéro'], ['fete', 'Fête']], 'route', gNoop))),
         gMark(4, section(['Époque ', h('span', { class: 'light' }, '(facultatif)')], chips([['all', 'Toutes'], ['70', 'Années 70'], ['80', 'Années 80'], ['90', 'Années 90']], '80', gNoop)))),
       items: [
-        ['Style : allumes-en un ou plusieurs. « + Ajouter un style » en crée un nouveau, que l’IA décrit.', 'Style: switch on one or several. “+ Add a style” creates a new one, described by the AI.'],
+        // 2.67.0 : plusieurs styles glissent de l'un à l'autre.
+        ['Style : allumes-en un ou plusieurs. Plusieurs styles ne se croisent pas à chaque titre : Mood DJ en joue quelques-uns d’un style, puis glisse vers un autre, chacun à parts égales. « + Ajouter un style » en crée un nouveau, que l’IA décrit ; « + Ajouter un sous-style » en ajoute un dans un style existant (l’IA trouve ses titres).', 'Style: switch on one or several. Several styles don’t alternate every track: Mood DJ plays a few of one style, then glides to another, each with an equal share. “+ Add a style” creates a new one, described by the AI; “+ Add a sub-style” adds one inside an existing style (the AI finds its tracks).'],
         ['Sous-style : affine le style (Hard, Indé, Punk…). Sans sous-style choisi, le style est pris en entier.', 'Sub-style: narrows the style (Hard, Indie, Punk…). With none chosen, the whole style is used.'],
         ['Moment : il règle l’énergie de départ et la courbe d’énergie (Route : avec des relances ; Coucher : de plus en plus doux).', 'Moment: sets the starting energy and the energy curve (Drive: with boosts; Bedtime: softer and softer).'],
         ['Humeur et époque, facultatives. Plusieurs décennies peuvent être allumées à la fois.', 'Mood and era are optional. Several decades can be switched on at once.']],
@@ -136,24 +148,24 @@ const GUIDE = [
         gMark(2, section('Durée du cycle', chips(C.CYCLES.slice(0, 5), 'auto', gNoop))),
         gMark(3, section('Durée', chips(C.DURATIONS, '60', gNoop)))),
       items: [
-        ['En continu, l’émission ne s’arrête jamais d’elle-même. Pour finir : « Terminer l’émission » (avec le bilan des animateurs), la minuterie, ou « Arrêter ».', 'In continuous mode, the show never stops by itself. To end it: “End the show” (with the hosts’ wrap-up), the timer, or “Stop”.'],
+        ['En continu, l’émission ne s’arrête jamais d’elle-même. Pour finir : le drapeau « Terminer l’émission » du lecteur (avec le bilan des animateurs), ou la minuterie.', 'In continuous mode, the show never stops by itself. To end it: the player’s “End the show” flag (with the hosts’ wrap-up), or the timer.'],
         ['La durée du cycle règle la courbe d’énergie, qui recommence à chaque cycle. Ce n’est pas la durée de l’émission.', 'The cycle length shapes the energy curve, which starts over at each cycle. It is not the length of the show.'],
         ['En sélection fixe : une durée, ou « Jusqu’à une heure » pour un trajet. La fin tombe à la fin d’un titre, puis les animateurs font le bilan. « Enregistrer en playlist » la garde dans ta bibliothèque.', 'In a fixed selection: a length, or “Until a set time” for a trip. It ends at the end of a track, then the hosts wrap up. “Save as playlist” keeps it in your library.']],
       go: { tab: 'ambiance' } }] },
 
   { id: 'encours', t: ['En cours', 'Now playing'], sum: ['Le direct, la suite, les dédicaces et l’historique', 'Live, what’s next, dedications and history'], pages: [
     { t: ['Le direct', 'Live'],
-      intro: ['Pendant une émission, l’onglet En cours montre ce qui passe et ce qui vient.', 'During a show, the Now playing tab shows what’s on and what’s coming.'],
+      intro: ['Pendant une émission, l’onglet En cours montre l’ambiance et ce qui vient ; le titre qui passe est dans le lecteur du bas.', 'During a show, the Now playing tab shows the vibe and what’s coming; the track on air is in the player at the bottom.'],
       vis: () => gFrame(
         gMark(1, h('div', { class: 'section' }, h('div', { class: 'muted' }, 'Ambiance'), h('div', { class: 'big' }, rawText('Rock · Route')),
-          gTrack('Gimme All Your Lovin’', 'ZZ Top', null), energyBars(4))),
-        gMark(2, h('div', { class: 'btns' }, gBtn('Passer', 'grow'), gBtn('Pause', 'grow'), gBtn('Arrêter', 'grow'))),
-        gMark(3, h('div', { class: 'btns' }, gBtn('Terminer l’émission', 'grow'))),
-        gMark(4, section('Minuterie', chips(C.TIMERS, 'off', gNoop)))),
+          h('div', { class: 'stat' }, icon('mic', 16), h('span', null, G('Fondu dans 0:42', 'Fade in 0:42'))))),
+        gBarMock(),
+        gMark(5, section('Minuterie', chips(C.TIMERS, 'off', gNoop)))),
       items: [
-        ['L’ambiance, le titre en cours et son énergie. « Ne plus passer … » met l’artiste dans la liste noire.', 'The vibe, the current track and its energy. “Never play …” adds the artist to the blocklist.'],
-        ['Passer, Pause, Arrêter. « Arrêter » coupe tout de suite, sans bilan.', 'Skip, Pause, Stop. “Stop” cuts at once, with no wrap-up.'],
-        ['Terminer l’émission : le titre en cours va au bout, puis les animateurs font le bilan et la musique s’arrête. « Continuer l’émission » revient en arrière.', 'End the show: the current track plays to the end, then the hosts wrap up and the music stops. “Keep the show going” takes it back.'],
+        ['L’ambiance, et une ligne d’infos quand il y a quelque chose à dire : fondu, minuterie, fin prévue, publicité.', 'The vibe, and an info line when there is something to say: fade, timer, planned end, ad.'],
+        ['Le lecteur du bas : la barre de YouTube Music (ou le mini-lecteur de Mood DJ, si tu as choisi de la masquer en pleine page). ⏭ passe au titre suivant, ⏸ met en pause. Pendant une émission, le précédent, la boucle et la lecture aléatoire sont grisés, et les menus « … » n’ont plus « Démarrer la radio », « Lire ensuite » ni « Ajouter à la file d’attente ».', 'The player at the bottom: the YouTube Music bar (or the Mood DJ mini-player, if you chose to hide it in full page). ⏭ skips to the next track, ⏸ pauses. During a show, previous, repeat and shuffle are greyed out, and the “…” menus lose “Start radio”, “Play next” and “Add to queue”.'],
+        ['Le drapeau, juste après ⏭ : terminer l’émission. Le titre en cours va au bout, puis les animateurs font le bilan et la musique s’arrête. Un second clic : l’émission continue.', 'The flag, right after ⏭: end the show. The current track plays to the end, then the hosts wrap up and the music stops. A second click keeps the show going.'],
+        ['Je n’aime pas : le titre est passé et ne reviendra plus. Le message propose « Plus jamais … » pour mettre l’artiste en liste noire.', 'Dislike: the track is skipped and won’t come back. The message offers “Never again …” to blocklist the artist.'],
         ['Minuterie : la musique s’éteint en douceur au bout du temps choisi, ou à la fin du titre.', 'Timer: the music fades out gently after the chosen time, or at the end of the track.']],
       go: { tab: 'encours', live: 'direct' } },
     { t: ['La suite, la radio, l’historique', 'What’s next, the radio, history'],
@@ -219,7 +231,7 @@ const GUIDE = [
         gMark(3, gDose('Spécialiste invité', 'Environ toutes les heures', 50)),
         gMark(4, gDose('Part des titres', '15 % des titres', 15))),
       items: [
-        ['De quoi ils parlent : présentations des titres, anecdotes vraies tirées de fiches, discussions, jeux et bavardage ; les parts font 100 %.', 'What they talk about: track intros, true stories from fact sheets, music talk, games and chit-chat; the shares add up to 100%.'],
+        ['De quoi ils parlent : présentations des titres, anecdotes vraies tirées de fiches, discussions, jeux et bavardage ; les parts font 100 %. Sous « Jeux », coche les jeux que tu veux entendre (vrai ou faux, devine l’année, qui chante ?, l’intrus…).', 'What they talk about: track intros, true stories from fact sheets, music talk, games and chit-chat; the shares add up to 100%. Under “Games”, tick the games you want to hear (true or false, guess the year, who sings?, odd one out…).'],
         ['Créations de l’IA : des sujets et des façons de jouer qu’elle invente, à valider par toi, ou libres.', 'AI creations: topics and ways of playing it invents, for you to approve, or free.'],
         ['Spécialiste invité : de temps en temps, un invité passe au studio et parle des titres.', 'Guest specialist: now and then, a guest drops by the studio and talks about the tracks.'],
         ['Le choix des animateurs : une part des titres choisis par eux, amenés par un souvenir ou un coup de cœur.', 'The hosts’ picks: a share of tracks chosen by them, brought in with a memory or a favourite.']],
@@ -243,12 +255,12 @@ const GUIDE = [
       intro: ['Dans Réglages › Son : comment les titres s’enchaînent et sonnent.', 'In Settings › Sound: how tracks flow and sound.'],
       vis: () => gFrame(
         gMark(1, h('div', { class: 'section' }, gLabelRow('Fondu entre les titres', '6 s'), gRange(40, 100))),
-        gMark(2, h('div', { class: 'card' }, switchRow('Fondu enchaîné réel', null, true, gNoop), switchRow('Sauter les silences', null, true, gNoop))),
+        gMark(2, h('div', { class: 'card' }, switchRow('Enchaînement serré', null, true, gNoop), switchRow('Sauter les silences', null, true, gNoop))),
         gMark(3, h('div', { class: 'section' }, gLabelRow('Tempo', '100 %'), gRange(50, 100))),
         gMark(4, h('div', { class: 'card' }, gLabelRow('Basses', '+2 dB'), gRange(60, 100), switchRow('Boost voiture', null, false, gNoop)))),
       items: [
         ['Fondu : la durée du passage d’un titre à l’autre.', 'Fade: how long the switch from one track to the next takes.'],
-        ['Fondu enchaîné réel : les deux titres se superposent, comme à la radio. « Sauter les silences » coupe les blancs au début et à la fin des titres.', 'Real crossfade: the two tracks overlap, like on the radio. “Skip silences” trims the gaps at the start and end of tracks.'],
+        ['Enchaînement serré : quand personne ne parle, le titre suivant se charge pendant la fin du fondu, sans blanc. « Sauter les silences » coupe les blancs au début et à la fin des titres.', 'Tight segue: when nobody talks, the next track loads during the end of the fade, with no gap. “Skip silences” trims the gaps at the start and end of tracks.'],
         ['Tempo : accélère ou ralentit légèrement la musique.', 'Tempo: speeds the music up or slows it down slightly.'],
         ['Égaliseur : basses, médiums, aigus. « Boost voiture » pour la route ; « Adapter à l’ambiance » règle le son selon le style.', 'Equalizer: bass, mids, treble. “Car boost” for the road; “Match the vibe” tunes the sound to the style.']],
       go: { tab: 'reglages', reg: 'son' } }] },
@@ -275,12 +287,12 @@ const GUIDE = [
       vis: () => gFrame(
         gMark(1, h('div', { class: 'card' }, gKey('Claude (Anthropic)', 'Saisir la clé…'), h('span', { class: 'label' }, 'Modèle Claude'), gSelect(C.MODELS, settings.model))),
         gMark(2, h('div', { class: 'card' }, gKey('Gemini (Google) · clé gratuite', 'Saisir la clé…'), gKey('Gemini (Google) · clé payante, en relais', 'Saisir la clé…'))),
-        gMark(3, h('div', { class: 'section' }, h('span', { class: 'label white' }, 'Puissance de l’IA'), seg([['eco', 'Économe'], ['normal', 'Normale'], ['max', 'Pleine puissance']], 'normal', gNoop))),
-        gMark(4, h('div', { class: 'section' }, h('span', { class: 'label' }, 'Plafond d’appels par heure'), gSelect([['auto', 'Automatique : 150 textes et 150 voix par heure']], 'auto')))),
+        gMark(3, h('div', { class: 'section' }, h('span', { class: 'label white' }, 'Puissance de l’IA'), seg([['eco', 'Économe'], ['normal', 'Normale'], ['max', 'Pleine puissance']], aiPower(), gNoop))),
+        gMark(4, h('div', { class: 'section' }, h('span', { class: 'label' }, 'Plafond d’appels par heure'), gSelect([['auto', aiPower() === 'eco' ? 'Automatique : 40 textes et 60 voix par heure' : aiPower() === 'max' ? 'Automatique : 300 textes et 300 voix par heure' : 'Automatique : 150 textes et 150 voix par heure']], 'auto')))),
       items: [
         ['Claude écrit les annonces et choisit les titres : Sonnet est conseillé, Opus est le plus vivant, Haiku le plus économique.', 'Claude writes the announcements and picks tracks: Sonnet is recommended, Opus is the liveliest, Haiku the cheapest.'],
-        ['Gemini donne les voix, et peut écrire aussi. Une clé gratuite suffit pour commencer ; une clé payante prend le relais quand la gratuite est épuisée.', 'Gemini provides the voices, and can write too. A free key is enough to start; a paid key takes over when the free one runs out.'],
-        ['Puissance de l’IA : économe, normale ou pleine puissance (des textes plus riches, plus chers).', 'AI power: economy, normal or full power (richer texts, more expensive).'],
+        ['Gemini donne les voix (à choisir dans l’onglet Animateurs › Voix), et peut écrire aussi. Une clé gratuite suffit pour essayer ; une clé payante prend le relais quand la gratuite est épuisée.', 'Gemini provides the voices (to pick in the Hosts tab › Voices), and can write too. A free key is enough to try it; a paid key takes over when the free one runs out.'],
+        ['Puissance de l’IA : économe au départ (une démonstration, bridée exprès pour ménager une clé gratuite), normale ou pleine puissance avec une clé payante (la version complète : des textes plus riches, plus chers).', 'AI power: economy at first (a demo, held back on purpose so a free key lasts), normal or full power with a paid key (the full version: richer texts, more expensive).'],
         ['Plafond d’appels et consommation du jour : un garde-fou contre les mauvaises surprises.', 'Call cap and today’s usage: a safeguard against bad surprises.']],
       go: { tab: 'reglages', reg: 'cles' } },
     { t: ['Lecture et bibliothèque', 'Playback and library'],
@@ -290,7 +302,7 @@ const GUIDE = [
         gMark(2, h('div', { class: 'row' }, h('span', { class: 'label white' }, 'Liste noire'), gBtn('Ajouter'))),
         gMark(3, h('div', { class: 'row' }, h('span', { class: 'label white' }, "Mes J'aime"), gBtn("Actualiser mes J'aime")))),
       items: [
-        ['Mood DJ prioritaire : pendant une émission, YouTube Music ne change plus de titre tout seul, et ses boutons Suivant et Précédent pilotent Mood DJ.', 'Mood DJ in charge: during a show, YouTube Music no longer changes tracks on its own, and its Next and Previous buttons drive Mood DJ.'],
+        ['Mood DJ prioritaire : pendant une émission, YouTube Music ne change plus de titre tout seul, et son bouton Suivant pilote Mood DJ (le précédent est bloqué).', 'Mood DJ in charge: during a show, YouTube Music no longer changes tracks on its own, and its Next button drives Mood DJ (previous is blocked).'],
         ['Liste noire : un artiste qui ne passe plus jamais, quelle que soit la source. Tes pouces vers le bas y sont listés aussi.', 'Blocklist: an artist that never plays again, whatever the source. Your thumbs-down are listed there too.'],
         ['Tes J’aime de YouTube Music, classés par style par l’IA, servent de source et de point de départ.', 'Your YouTube Music likes, sorted by style by the AI, serve as a source and a starting point.']],
       go: { tab: 'reglages', reg: 'lecture' } },
@@ -401,8 +413,18 @@ const WELCOME = [
     x: ['Dans l’onglet Ambiance, décris ce que tu veux écouter ou compose-le (style, moment, énergie), puis « Lancer ». L’onglet En cours suit le direct.',
       'In the Vibe tab, describe what you want to hear or build it (style, moment, energy), then “Start”. The Now playing tab follows the show live.'] },
   { t: ['Donne-leur de la voix', 'Give them a voice'],
-    x: ['Sans clé, Mood DJ marche avec le catalogue intégré et la voix de l’ordinateur. Avec une clé Claude ou Gemini (Réglages › Clés API), l’IA choisit les titres et les animateurs écrivent chaque annonce, avec de vraies voix. Le guide « ? » montre tout, écran par écran.',
-      'Without a key, Mood DJ uses the built-in catalog and the computer voice. With a Claude or Gemini key (Settings › API keys), the AI picks tracks and the hosts write every announcement, with real voices. The “?” guide shows everything, screen by screen.'] }
+    x: ['Sans clé, Mood DJ marche avec le catalogue intégré et la voix de l’ordinateur. Avec une clé Claude ou Gemini (Réglages › Clés API), l’IA choisit les titres et les animateurs écrivent chaque annonce. Le guide « ? » montre tout, écran par écran.',
+      'Without a key, Mood DJ uses the built-in catalog and the computer voice. With a Claude or Gemini key (Settings › API keys), the AI picks tracks and the hosts write every announcement. The “?” guide shows everything, screen by screen.'] },
+  // 2.66.0 : Luc veut qu'on sache dès le départ qu'avec une clé gratuite, Mood DJ n'est qu'une démonstration, bridée
+  // exprès pour ménager la clé ; la version complète demande une clé payante (Claude, ou Gemini avec facturation).
+  { t: ['Une démonstration, volontairement bridée', 'A demo, held back on purpose'],
+    x: ['Au départ, Mood DJ ménage l’IA pour qu’une clé gratuite tienne. Ce que tu entends alors n’est qu’une démonstration :',
+      'At first, Mood DJ goes easy on the AI so a free key lasts. What you hear then is only a demo:'],
+    l: [['puissance Économe : modèle léger, textes courts, animateurs sans mémoire ;', 'Economy power: a light model, short texts, hosts without memory;'],
+      ['voix de l’ordinateur, sans duo ;', 'the computer voice, no duo;'],
+      ['paroles, concerts et radio automatique éteints.', 'lyrics, concerts and automatic radio off.']],
+    y: ['Avec une clé payante, Claude ou Gemini, débride tout : puissance Normale ou Pleine (Réglages › Clés API), voix Gemini et duo (onglet Animateurs › Voix).',
+      'With a paid key, Claude or Gemini, unlock everything: Normal or Full power (Settings › API keys), Gemini voices and the duo (Hosts tab › Voices).'] }
 ];
 function closeWelcome(then) {
   welcomeStep = -1;
@@ -420,6 +442,8 @@ function welcomeView() {
       h('div', { class: 'wdots', 'aria-hidden': 'true' }, WELCOME.map((x, k) => h('span', { class: k === i ? 'on' : '' }))),
       h('div', { class: 'gtitle' }, G(w.t[0], w.t[1])),
       h('div', { class: 'gintro' }, G(w.x[0], w.x[1])),
+      w.l ? h('ul', { class: 'wlist' }, w.l.map((it) => h('li', null, G(it[0], it[1])))) : null,
+      w.y ? h('div', { class: 'gintro' }, G(w.y[0], w.y[1])) : null,
       h('div', { class: 'btns' },
         lastStep
           ? [h('button', { class: 'btn small', type: 'button', onclick: () => closeWelcome('guide') }, G('Ouvrir le guide', 'Open the guide')),

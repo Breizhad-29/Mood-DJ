@@ -417,7 +417,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   if (plan.angle && plan.angle.id === 'jeu') {
     const gameOn = live && !s.hook && !hookAnswer && !eph && !ch;
     // Pas de question en suspens quand un invité est annoncé : sa réponse tomberait pendant sa visite.
-    if (gameOn && !guest && upcoming && settings.radioFreq === 'every') {
+    // 2.60.0 : le jeu en deux temps est un vrai ou faux : seulement si le vrai ou faux est coché.
+    if (gameOn && !guest && upcoming && settings.radioFreq === 'every' && gamesOn().includes('vraifaux')) {
       const t2 = upcoming[1];
       const f = await factsFor(t2, { concerts: false });
       if (f.text) {
@@ -435,13 +436,18 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         plan.angle = Object.assign({}, plan.angle, { txt: duo ? GAME_ANGLE.hook.duo : GAME_ANGLE.hook.solo });
       }
     }
-    if (!hook && gameOn && facts && facts !== 'AUCUNE FICHE') {
-      const truth = flip();
-      const b = drawBet(truth);
-      express = { truth, bet: b.bet, won: b.won, score: duo ? scoreAfter(s, b.won) : null, gage: duo && !b.won && Math.random() < 0.35 ? pick(GAGES) : '' };
+    // 2.60.0 : sept jeux (voir mdj-jeux.js). Le duel n'a besoin que des durées : il se joue même sans fiche.
+    if (!hook && gameOn) {
+      express = await buildGame(s, prev, next, facts && facts !== 'AUCUNE FICHE' ? facts : '', duo);
+      if (express) {
+        noteGame(s, express.game);
+        const g = gameById(express.game);
+        plan.angle = Object.assign({}, plan.angle, { txt: duo ? g.duo : g.solo });
+      }
     }
     if (hook || express) {
-      if (duo) plan.turns = Math.max(plan.turns, 4);
+      // 2.60.0 : un jeu en plusieurs essais (l'année, les indices) demande plus de répliques.
+      if (duo) plan.turns = Math.max(plan.turns, Math.min(7, (express && express.turns) || 4));
     } else {
       dlog('annonce', 'jeu impossible cette fois (pas de fiche fiable, ou un autre jeu en cours) : ' + noFacts() + ' à la place', { pour: next ? next.title : '' });
       facts = '';
@@ -538,6 +544,10 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       pivot: pivotCb ? madeExamples('p', '', !duo) : null,
       twist: !!twistCb
     };
+    // 2.64.0 : les paroles du titre d'avant et du suivant, quand YouTube Music les a.
+    const lyr = live && !s.demo && lyricsOn() ? await withTimeout(lyricsPair(prev, next), 3500).catch(() => null) : null;
+    // 2.67.0 : plusieurs styles : le titre suivant fait glisser la station d'un style à l'autre.
+    const shift = ch || soon ? null : styleShiftOf(s, prev, next);
     const payload = {
         kind, host: me.name, style: me.style, solo: duo ? '' : soloB ? 'B' : 'A', sparse: settings.radioFreq === 'change', time: tp.time, partOfDay: tp.part, lang: radioLang(),
         ambiance: oldAmb || (plan.momentOk || promptUsed(s.sel) ? c.ambiance : isAuto(s.sel) ? autoLabel(s.sel) : styleText(s.sel)),
@@ -550,7 +560,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         angle: plan.angle ? plan.angle.txt : '', sayTime: plan.sayTime, sayStation: plan.sayStation,
         momentOk: plan.momentOk, yearOk: plan.yearOk, avoid: plan.avoid, openers: plan.openers,
         // 2.59.0 : l'intro reste courte, même à pleine puissance (journal du 2 décembre : 49 s d'ouverture).
-        turns: duo && aiPower() === 'max' && kind !== 'talkover' && kind !== 'intro' ? Math.min(8, (plan.turns || 4) + 2) : kind === 'intro' && duo ? Math.min(4, plan.turns || 4) : plan.turns, opener: plan.opener, facts, long: plan.long, show: s.id || '',
+        turns: duo && aiPower() === 'max' && kind !== 'talkover' && kind !== 'intro' ? Math.min(8, (plan.turns || 4) + 2) : kind === 'intro' && duo ? Math.min(4, plan.turns || 4) : plan.turns, opener: plan.opener, facts, long: plan.long,
         role: formOf(plan), programme: progShown ? progShown.map(desc) : null, upcoming: upcoming ? upcoming.map(desc) : null, chatMode: !!plan.free, chatShow: !!(plan.free && chatAlways()), pivot: plan.pivot === PIVOT_CARTE ? '' : plan.pivot || '', programmeCycle: settings.radioFreq === 'every', told,
         nameOk, journal, rubFirst,
         rubrique: rub ? rub.name : '', hook: pub(hook), hookFacts, hookAnswer: pub(hookAnswer), express, ephemeride: eph, episode, stats, local,
@@ -570,6 +580,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         invent: inventView,
         // 2.58 : au choix de l'IA, en carte blanche : l'intention de son conducteur pour ce moment.
         conducteur: iaIdea,
+        lyrics: lyr,
+        styleShift: shift,
         ...(picks ? picks.view : {})
       };
     // Lignes cachées (jeu, mémoire, carnet) : jamais lues à l'antenne.
@@ -582,6 +594,13 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     };
     try {
       let out = readOut(await withTimeout(claude('announce', payload), aiTimeout(12000)));
+      // 2.64.0 : des paroles recopiées (six mots d'affilée) : réécrit une fois, sans les paroles.
+      const copied = lyr && out.text ? quotesLyrics(out.text, [prev, next].map((t) => (t && lyricsCache.get(t.videoId)) || null)) : '';
+      if (copied) {
+        dlog('annonce', 'paroles recopiées dans le texte : réécrit sans les paroles', { extrait: copied.split(' ').slice(0, 3).join(' ') + '…' });
+        payload.lyrics = null;
+        out = readOut(await withTimeout(claude('announce', payload), aiTimeout(12000)));
+      }
       // Contrôle après écriture (2.46) : trop proche de ce qui vient d'être dit ? Une seule réécriture, s'il reste le
       // temps avant l'antenne ; sinon, ou si elle échoue, la première version passe.
       if (out.text && !s.demo && kind !== 'intro') {
@@ -695,7 +714,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const toldNote = fromClaude && subjects.length ? { subjects: subjects.slice(), text: express ? hidden.answer || '' : plain } : null;
   if (plan.angle) dlog('annonce', 'angle : ' + plan.angle.id + (plan.cat ? ' (' + plan.cat + ')' : '') + (plan.role ? ' [' + plan.role + ']' : '') + (duo ? ' (duo, ' + plan.turns + ' répliques, ' + plan.opener + ' ouvre)' : ''),
     { heure: plan.sayTime, meteo: plan.sayWeather, station: plan.sayStation, moment: plan.momentOk, annee: plan.yearOk, fiche: factSrc || false, deja_raconte: told.length, nom_de_plus: withFacts ? nameOk : undefined,
-      rubrique: rub ? rub.name : '', jeu: hook ? hook.type + ' (' + hook.truth + ')' : express ? 'express (' + express.truth + ')' : hookAnswer ? 'réponse' : '', feuilleton: episode ? episode.n : 0,
+      rubrique: rub ? rub.name : '', jeu: hook ? hook.type + ' (' + hook.truth + ')' : express ? (express.game === 'vraifaux' ? 'express (' + express.truth + ')' : express.name + (express.won ? ' (gagné)' : ' (perdu)')) : hookAnswer ? 'réponse' : '', feuilleton: episode ? episode.n : 0,
       clin_oeil: [stats ? 'stats' : '', local ? 'local' : ''].filter(Boolean).join('+'), eviter: plan.avoid.join(', ') });
   // La voix : fabriquée une seule fois, tout de suite ou plus tard selon l'appelant.
   const synth = async () => {
@@ -1514,7 +1533,7 @@ function speak(text) {
 async function onTrackStarted(s, track) {
   if (s.timerFading) return;
   const fade = effectiveFade();
-  // Après un fondu enchaîné réel, le titre monte plus lentement pendant que l'autre descend.
+  // 2.60.0 : après un enchaînement serré, le titre monte vite (voir mdj-lecture.js).
   const fadeIn = track.xfadeIn || (fade > 0 ? Math.min(2.5, fade * 0.5) : 0);
   track.xfadeIn = 0;
   track.fadeInAt = Date.now();
@@ -1684,7 +1703,6 @@ async function skip() {
     saveLearn();
   }
   s.lastUserNextAt = Date.now();
-  callSafe('xfadeDrop', 'titre passé');
   await callSafe('fadeTo', 0, 0.5);
   await sleep(450);
   advance('skip');
@@ -1697,34 +1715,14 @@ function onUserNext() {
   skip();
 }
 
-// Bouton « précédent » : au-delà de 4 s on revient au début du titre, sinon au titre d'avant.
+// Bouton « précédent » (mini-lecteur, barre de YouTube Music, Maj+P, touche multimédia, télécommande).
+// 2.61.0 : pendant une émission, il ne fait plus rien (choix de Luc) : revenir au titre d'avant défaisait les annonces
+// déjà faites et le fil de l'émission. Le bouton est grisé et un message le dit. Avant : au-delà de 4 s, retour au
+// début du titre, sinon au titre d'avant.
 function onUserPrev() {
   const s = session;
   if (!s || s.status !== 'playing') return;
-  s.lastUserNextAt = Date.now();
-  if ((ps.time || 0) > 4 || !s.played.length) {
-    callSafe('seek', 0);
-    return;
-  }
-  previous();
-}
-
-async function previous() {
-  const s = session;
-  if (!s || s.status !== 'playing' || s.advancing) return;
-  const prev = s.played.pop();
-  if (!prev) return;
-  s.advancing = true;
-  try {
-    s.lastUserNextAt = Date.now();
-    s.playedSec = Math.max(0, s.playedSec - (prev.countedSec || 0));
-    if (s.current) s.queue.unshift(s.current);
-    s.current = null;
-    await callSafe('fadeTo', 0, 0.3);
-    await playTrack(s, Object.assign({}, prev, { announceKind: null }));
-  } finally {
-    s.advancing = false;
-  }
+  barBlocked('prev');
 }
 
 async function endSession(reason, fadeSecs) {
@@ -1738,7 +1736,6 @@ async function endSession(reason, fadeSecs) {
   s.skipInterlude = true;
   if (s.abortInterlude) s.abortInterlude();
   if (s.fadeVoice) { s.fadeVoice = null; s.announcing = false; }
-  callSafe('xfadeDrop', 'fin de session');
   if (fadeSecs > 0) {
     await callSafe('fadeTo', 0, fadeSecs);
     await sleep(fadeSecs * 1000 + 150);
@@ -1788,7 +1785,7 @@ function finishShow() {
   const s = session;
   if (!s || s.status !== 'playing' || s.finishAsked || s.finishing) return;
   const cur = s.current;
-  const keepNext = !!(s.queue[0] && cur && (s.fadeVoice || cur.xfPending));
+  const keepNext = !!(s.queue[0] && cur && (s.fadeVoice || cur.tightGo));
   s.finishCut = s.queue.splice(keepNext ? 1 : 0);
   s.finishAsked = true;
   if (keepNext) s.finishAfter = s.queue[0].key;
@@ -1859,7 +1856,6 @@ async function suspend(message) {
   s.skipInterlude = true;
   if (s.abortInterlude) s.abortInterlude();
   if (s.fadeVoice) { s.fadeVoice = null; s.announcing = false; }
-  callSafe('xfadeDrop', 'Mood DJ en pause');
   if (s.current) { s.queue.unshift(s.current); s.current = null; }
   await callSafe('fadeTo', 1, 0.5);
   await callSafe('setRate', 1);
@@ -1901,4 +1897,14 @@ function setTimer(kind) {
     setSpan(s, min ? contentTime(s) / 60 + min : C.cycleMinutes(s.sel));
   }
   render();
+}
+
+// 2.67.0 : glissement d'un style à l'autre entre deux titres (plusieurs styles choisis). L'animateur peut le glisser
+// dans son annonce (Luc : « on passe au hip-hop ») ; aucun appel d'IA en plus. Null sinon.
+function styleShiftOf(s, a, b) {
+  const styles = C.styleList(s && s.sel && s.sel.style);
+  if (styles.length < 2 || !a || !b || !a.style || !b.style || a.style === b.style) return null;
+  if (!styles.includes(a.style) || !styles.includes(b.style)) return null;
+  const name = (id) => (C.styleById(id) || {}).label || id;
+  return { from: name(a.style), to: name(b.style) };
 }

@@ -14,6 +14,7 @@ var MDJ_DARK = `
   --red-05: rgba(255,0,0,.07); --red-10: rgba(255,0,0,.12); --red-25: rgba(255,0,0,.28);
   --pending: #2a1616; --warn: #ffb4a8; --link: #3ea6ff; --focus: #3ea6ff;
   --track: #5a5a5a; --knob: #ffffff; --shadow: rgba(0,0,0,.55);
+  --logo-bg: #ffffff; --logo-bg-h: #e5e5e5; --logo-ink: #111111;
 `;
 var MDJ_LIGHT = `
   --scheme: light;
@@ -25,6 +26,7 @@ var MDJ_LIGHT = `
   --red-05: rgba(255,0,0,.05); --red-10: rgba(255,0,0,.09); --red-25: rgba(255,0,0,.22);
   --pending: #fdecea; --warn: #b3261e; --link: #065fd4; --focus: #065fd4;
   --track: #b0b0b0; --knob: #ffffff; --shadow: rgba(0,0,0,.18);
+  --logo-bg: #ffffff; --logo-bg-h: #e5e5e5; --logo-ink: #111111;
 `;
 var MDJ_CSS = `
 .root { ${MDJ_DARK} }
@@ -38,19 +40,19 @@ svg { display: block; }
 button { font-family: inherit; }
 
 .launch { position: fixed; right: 20px; bottom: 88px; width: 52px; height: 52px; border-radius: 26px; border: none;
-  background: var(--red); color: var(--on-red); display: flex; align-items: center; justify-content: center; cursor: pointer;
+  background: var(--logo-bg); color: var(--logo-ink); display: flex; align-items: center; justify-content: center; cursor: pointer;
   box-shadow: 0 4px 14px var(--shadow); z-index: 2147483000; }
-.launch:hover { background: var(--red-fill); }
-.launch.on svg { animation: mdjspin 3s linear infinite; }
+.launch:hover { background: var(--logo-bg-h); }
+.launch.on svg { animation: mdjnod 0.9s ease-in-out infinite; }
 .launch.shift { right: 400px; }
-@keyframes mdjspin { to { transform: rotate(360deg); } }
+@keyframes mdjnod { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 
 .panel { position: fixed; top: 64px; right: 0; bottom: 72px; width: 380px; max-width: 100vw; background: var(--bg);
   border-left: 1px solid var(--line); display: flex; flex-direction: column; z-index: 2147482999;
   box-shadow: -8px 0 24px var(--shadow); }
 .head { display: flex; align-items: center; justify-content: space-between; padding: 8px 6px 8px 16px; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; }
-.logo { width: 30px; height: 30px; border-radius: 15px; color: var(--on-red); background: var(--red); display: flex; align-items: center; justify-content: center; }
+.logo { width: 32px; height: 32px; color: var(--text); display: flex; align-items: center; justify-content: center; flex: none; }
 .status { font-size: 12px; color: var(--text-2); }
 .iconbtn { width: 44px; height: 44px; border: none; background: transparent; color: var(--text); border-radius: 22px;
   display: flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -319,13 +321,17 @@ input[type=range].seekbar { flex: 1; min-width: 0; height: 20px; }
 .volbox { display: flex; align-items: center; min-width: 0; }
 input[type=range].vol { width: 72px; height: 20px; }
 .transport { display: flex; align-items: center; gap: 4px; }
+/* 2.61.0 : pendant une émission, le précédent est grisé ; le drapeau (Terminer l'émission) s'allume une fois demandé. */
+.iconbtn[aria-disabled="true"] { opacity: .35; cursor: not-allowed; }
+.iconbtn[aria-disabled="true"]:hover { background: transparent; }
+.transport .iconbtn[aria-pressed="true"] { color: var(--red-text); }
 .playbtn { width: 48px; height: 48px; border-radius: 24px; border: none; background: var(--inv); color: var(--on-inv); display: flex;
   align-items: center; justify-content: center; cursor: pointer; }
 .playbtn:hover { background: var(--inv-h); }
 .playbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* ============================================================ finitions (2.44)
-   Aplats, pastilles et bords fins, façon YouTube. Le rouge ne sert qu'aux repères : le logo, le bouton principal,
+   Aplats, pastilles et bords fins, façon YouTube. Le rouge ne sert qu'aux repères : le bouton principal,
    l'onglet et la rubrique choisis, les interrupteurs allumés, les curseurs et les barres. Ce qui est choisi dans une
    liste (pastille, segment) passe en clair sur sombre ou en sombre sur clair, comme les filtres de YouTube. */
 .panel { border-left: 1px solid var(--line); box-shadow: -8px 0 24px var(--shadow); }
@@ -421,9 +427,10 @@ textarea.input { color: var(--text); }
 .gvis .tab { padding: 10px 5px; font-size: 13px; }
 .gvis .gm > .tabs { border-bottom: none; }
 .glaunchrow { justify-content: space-between; padding: 4px 18px 4px 0; }
-.glaunch { width: 52px; height: 52px; border-radius: 26px; background: var(--red); color: var(--on-red); display: flex; align-items: center; justify-content: center;
+.glaunch { width: 52px; height: 52px; border-radius: 26px; background: var(--logo-bg); color: var(--logo-ink); display: flex; align-items: center; justify-content: center;
   box-shadow: 0 4px 14px var(--shadow); }
 .gtrack { justify-content: space-between; gap: 8px; }
+.gytbar { background: var(--card); border-radius: 12px; padding: 6px 12px; gap: 8px; }
 .gtitleline { font-weight: 500; }
 .glegend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .glegend li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; }
@@ -441,6 +448,7 @@ textarea.input { color: var(--text); }
 .welcome { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.6); }
 .wcard { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 14px; padding: 22px 20px; border-radius: 14px; background: var(--card);
   color: var(--text); box-shadow: 0 10px 32px var(--shadow); }
+.wlist { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--text-2); line-height: 1.45; }
 .wdots { display: flex; gap: 6px; }
 .wdots span { width: 8px; height: 8px; border-radius: 4px; background: var(--line-2); }
 .wdots span.on { width: 22px; background: var(--red); }

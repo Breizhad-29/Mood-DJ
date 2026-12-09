@@ -1,0 +1,33 @@
+# 2.60.0 : deux contrôles de plus à chaque envoi.
+#  - Les noms du code (tools/check-names.js) : un nom inconnu ou déclaré deux fois entre les scripts du panneau.
+#  - Un essai dans un vrai Chrome (tools/smoke-chrome.js) : le panneau, le guide et l'accueil en français et en anglais,
+#    la voix et le fond sonore de l'animateur.
+name: Contrôles
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  noms:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: node tools/check-names.js
+  chrome:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/smoke-chrome.js

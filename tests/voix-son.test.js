@@ -35,9 +35,9 @@ function loadVoiceChain() {
     createBufferSource: () => node({ buffer: null, loop: false, started: false, start() { this.started = true; } }),
     createBuffer: (ch, n) => ({ ch, n, data: Array.from({ length: ch }, () => new Float32Array(n)), getChannelData(k) { return this.data[k]; } })
   };
-  const sb = { A: { ctx }, R: {}, Math, Object, Float32Array, noiseBuffer: () => ({ noise: true }), radioVolume: () => 1 };
+  const sb = { A: { ctx }, R: {}, Math, Object, String, Float32Array, noiseBuffer: () => ({ noise: true }), radioVolume: () => 1, blog: () => {} };
   vm.createContext(sb);
-  vm.runInContext(src.slice(i, j) + '\nthis.api = { VOICE_SOUNDS, MIC_PLACES, voiceSetting, voiceApply, voiceSegs, driveCurve, radioChain };', sb);
+  vm.runInContext(src.slice(i, j) + '\nthis.api = { VOICE_SOUNDS, MIC_PLACES, voiceSetting, voiceApply, voiceSegs, driveCurve, radioChain, liveVoiceChain, buildVoiceChain };', sb);
   sb.api.ctx = ctx;
   sb.api.R = sb.R;
   return sb.api;
@@ -45,7 +45,7 @@ function loadVoiceChain() {
 
 test('page : la chaîne de la voix, par défaut le traitement d’avant, et les quatre sons', () => {
   const v = loadVoiceChain();
-  assert.equal(v.radioChain(), true);
+  assert.equal(v.liveVoiceChain(), true);
   const V = v.R.v;
   // L'ordre : distance au micro (sec + pièce), puis l'antenne, jusqu'au volume général.
   assert.deepEqual([V.prox.links[0] === V.top, V.top.links[0] === V.farLp, V.farLp.links.includes(V.room), V.farLp.links.includes(V.dry), V.room.links[0] === V.wet], [true, true, true, true, true]);
@@ -78,7 +78,7 @@ test('page : la chaîne de la voix, par défaut le traitement d’avant, et les 
 
 test('page : près, loin, et l’entrée qui glisse de loin vers la place habituelle', () => {
   const v = loadVoiceChain();
-  v.radioChain();
+  v.liveVoiceChain();
   const V = v.R.v;
   v.voiceApply(v.voiceSetting({ mic: 'pres' }), 10, 6);
   assert.deepEqual([V.prox.gain.value, V.wet.gain.value], [3, 0]);
@@ -119,7 +119,7 @@ test('page : près, loin, et l’entrée qui glisse de loin vers la place habitu
 // 2.55.2 : une intervention en morceaux : chaque morceau a sa place, changée dans le silence qui les sépare.
 test('page : une réplique de loin au milieu, une arrivée qui glisse pendant son morceau, un départ jusqu’à la fin du sien', () => {
   const v = loadVoiceChain();
-  v.radioChain();
+  v.liveVoiceChain();
   const V = v.R.v;
   const set = v.voiceSetting({ sound: 'fm', far: 2, segs: [{ at: 0, dur: 2, mic: 'normal' }, { at: 2.28, dur: 1.5, mic: 'loin' }, { at: 4.06, dur: 3, mic: 'pres' }, { at: 7, dur: 'x' }] });
   assert.equal(set.mic, 'normal');
@@ -255,4 +255,22 @@ test('à l’antenne : la voix reçoit la position de la réplique, la page le s
   assert.doesNotMatch(J(p.run('__tts'))[0].turns[0].style, /Microphone placement/);
   await p.run('sayIt')(ann2);
   assert.deepEqual(J(p.run("__rpc.filter((r) => r[0] === 'playVoice')"))[0][1][0], { sound: 'fm', mic: 'normal', far: 2 });
+});
+
+// 2.60.0 : la voix est traitée à l'avance, hors temps réel : la même chaîne, construite dans un autre contexte
+// audio (sa propre fréquence d'échantillonnage), sans toucher à la chaîne en direct de la page.
+test('page : la chaîne de la voix se construit aussi dans un contexte hors temps réel', () => {
+  const v = loadVoiceChain();
+  const off = Object.assign({}, v.ctx, { sampleRate: 32000 });
+  const V = v.buildVoiceChain(off);
+  assert.equal(V.sr, 32000);
+  assert.equal(v.R.v, undefined, 'la chaîne en direct n’est pas construite');
+  v.voiceApply(v.voiceSetting({ sound: 'naturel' }), 0, 5, V);
+  // Le coupe-haut ne dépasse jamais la moitié de la fréquence d'échantillonnage du contexte où il vit.
+  assert.equal(V.lp.frequency.value, 15800);
+  assert.equal(V.farLp.frequency.value, 15800);
+  assert.equal(V.noise.started, false, 'le souffle démarre avec le rendu, pas avant');
+  assert.equal(v.radioChain(), true);
+  assert.ok(v.R.master && v.R.voiceOut && v.R.bedGain && v.R.jingleGain);
+  assert.equal(v.R.voiceIn, undefined, 'les sorties de l’animateur n’allument plus la chaîne en direct');
 });

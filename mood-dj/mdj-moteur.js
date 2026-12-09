@@ -165,7 +165,9 @@ function pickCtx(s, target) {
     lastArtists: seq.slice(-3).map((t) => C.artistKey(t.artist)),
     skips: learn.skips, recent: recentSet(), sel: s.sel,
     excluded: s.discover ? discoverExcluded() : null,
-    focus: focusSet(s)
+    focus: focusSet(s),
+    // 2.67.0 : plusieurs styles choisis : glissement de l'un à l'autre (C.styleFlow, C.flowCost).
+    flow: C.styleFlow(seq, s.sel)
   };
 }
 
@@ -243,6 +245,8 @@ async function fetchClaudePool(s, count) {
     const res = await claude('tracks', {
       prompt: (s.sel.prompt || '').trim(),
       styleHint: C.styleList(s.sel.style).length ? styleText(s.sel) : '',
+      // 2.67.0 : plusieurs styles : l'IA dit lequel chaque titre représente, pour le glissement de l'un à l'autre.
+      styleChoices: C.styleList(s.sel.style).length >= 2 ? C.styleList(s.sel.style).map((id) => ({ id, label: (C.styleById(id) || {}).label || id })) : [],
       moment: C.momentById(s.sel.moment).label,
       energy: s.sel.energy,
       mood: moodLabel(s.sel.mood),
@@ -264,7 +268,7 @@ async function fetchClaudePool(s, count) {
       const key = C.keyOf(t.artist, t.title);
       if (s.poolKeys.has(key) || s.usedKeys.has(key) || C.isBanned(bannedSet(), t.artist)) continue;
       s.poolKeys.add(key);
-      s.pool.push({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: '', style: '', sub: '', key });
+      s.pool.push({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: '', style: t.style || '', sub: '', key });
     }
   } finally {
     s.fetchingPool = false;
@@ -304,6 +308,14 @@ function pickFor(s, target) {
     t = C.pickTrack(s.levels, pickCtx(s, target));
   }
   return t;
+}
+
+// 2.67.0 : un glissement d'un style à l'autre, noté au journal (combien de titres le style d'avant a duré).
+function noteStyleShift(s, t) {
+  const f = C.styleFlow(s.played.concat(s.current ? [s.current] : [], s.queue), s.sel);
+  if (!f || !f.last || !t.style || !f.styles.includes(t.style) || t.style === f.last) return;
+  const name = (id) => (C.styleById(id) || {}).label || id;
+  dlog('piste', 'glissement de style', { de: name(f.last), vers: name(t.style), apres: f.run + ' titres', titre: t.artist + ' – ' + t.title });
 }
 
 // Sélection fixe : la durée est une cible, pas un compte à la seconde. On ajoute un titre tant
@@ -367,7 +379,7 @@ function ensureQueue() {
         }
         if (!cand) break;
         s.usedKeys.add(cand.key);
-        let res = cand.videoId ? { videoId: cand.videoId, duration: cand.duration || 0, type: cand.type || '' } : await resolveTrack(cand);
+        let res = await resolveFor(s, cand);
         if (session !== s) return;
         // Radio automatique : le titre a quitté la réserve pendant sa recherche (une envie de virage, une nouvelle
         // ambiance) : il ne passe pas.
@@ -385,6 +397,7 @@ function ensureQueue() {
           continue;
         }
         misses = 0;
+        noteStyleShift(s, cand);
         s.queue.push(Object.assign({}, cand, res, { id: uid() }));
         if (s.saveOnly || s.status === 'preparing') {
           s.note = s.saveOnly ? 'Préparation de la playlist : ' + s.queue.length + ' titres trouvés…' : s.note;
@@ -574,6 +587,8 @@ async function startSession(snap, opts) {
   }
   // Fiches des premiers titres cherchées tout de suite : l'intro et les premières annonces les trouvent prêtes.
   if (settings.radio && settings.claudeAnnounce && hasKey) for (const t of s.queue.slice(0, 3)) factsFor(t, { concerts: false }).catch(() => null);
+  // 2.64.0 : les paroles du prochain titre, prêtes avant son annonce.
+  if (settings.radio && settings.claudeAnnounce && hasKey && lyricsOn() && s.queue[0]) lyricsFor(s.queue[0]).catch(() => null);
   s.status = 'playing';
   s.note = '';
   await callSafe('setInterceptNext', true);
@@ -618,9 +633,7 @@ async function playTrack(s, track, opts) {
   track.durJumpLogged = false;
   track.fadedIn = false;
   track.fadingOut = false;
-  track.xfPrep = 0;
-  track.xfTried = false;
-  track.xfPending = false;
+  track.tightGo = false;
   track.silenceSkipped = 0;
   track.lastTime = 0;
   track.lastTickAt = 0;

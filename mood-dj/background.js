@@ -152,7 +152,9 @@ const PLAYLIST_TOOL = {
             artiste: { type: 'string', description: 'Artiste principal, tel qu\'il apparaît sur les plateformes de streaming' },
             titre: { type: 'string', description: 'Titre exact du morceau, sans mention de version' },
             energie: { type: 'integer', minimum: 1, maximum: 5, description: '1 très calme, 5 à fond' },
-            annee: { type: 'integer' }
+            annee: { type: 'integer' },
+            // 2.67.0 : plusieurs styles choisis : celui que ce titre représente, pour glisser de l'un à l'autre.
+            style: { type: 'string', description: 'Quand plusieurs styles sont proposés : l\'identifiant de celui que ce morceau représente. Vide sinon.' }
           },
           required: ['artiste', 'titre', 'energie']
         }
@@ -242,6 +244,13 @@ function buildPlaylistPrompt(p) {
   if (p.era) panel.push('Époque : ' + p.era);
   if (panel.length) lines.push((p.prompt ? 'Réglages du panneau, seulement pour ce que la description ne précise pas :' : 'Réglages du panneau :') + '\n- ' + panel.join('\n- '));
   if (p.instrumental) lines.push('Privilégie des morceaux instrumentaux ou avec peu de paroles.');
+  // 2.67.0 : plusieurs styles au panneau : chaque titre dit lequel il représente (Mood DJ glisse ensuite de l'un à
+  // l'autre, sans croiser les styles à chaque titre), et les styles se partagent la sélection.
+  const choices = styleChoicesOf(p);
+  if (choices.length >= 2) {
+    lines.push('Styles du panneau : ' + choices.map((c) => c.id + ' (' + c.label + ')').join(', ') + '. Pour chaque morceau, mets dans « style » l\'identifiant de celui qu\'il représente (vide s\'il n\'en représente aucun)' +
+      (p.prompt ? ', et si la description ne dit pas autre chose, ' : ', et ') + 'répartis les morceaux à parts à peu près égales entre ces styles. L\'ordre de la liste n\'a pas d\'importance : Mood DJ fait lui-même les enchaînements.');
+  }
   lines.push('Nombre de morceaux demandés : ' + p.count);
   if (p.exclude && p.exclude.length) lines.push('Liste d\'exclusion (déjà joués ou prévus) :\n- ' + p.exclude.join('\n- '));
   const isImposed = (a) => imposed.some((x) => x.toLowerCase() === String(a).toLowerCase());
@@ -258,6 +267,13 @@ function buildPlaylistPrompt(p) {
   return lines.join('\n');
 }
 
+// 2.67.0 : les styles du panneau envoyés avec la demande de titres ({ id, label }), nettoyés.
+function styleChoicesOf(p) {
+  const list = Array.isArray(p && p.styleChoices) ? p.styleChoices : [];
+  return list.filter((c) => c && /^[a-z0-9_-]{1,40}$/i.test(String(c.id || ''))).slice(0, 12)
+    .map((c) => ({ id: String(c.id), label: String(c.label || c.id).slice(0, 40) }));
+}
+
 async function proposeTracks(p) {
   const data = await callText({
     max_tokens: 4000,
@@ -269,6 +285,7 @@ async function proposeTracks(p) {
   const block = (data.content || []).find((b) => b.type === 'tool_use');
   if (!block) throw new Error("L'IA n'a pas renvoyé de liste de titres" + (data.stop_reason === 'max_tokens' ? ' (réponse coupée)' : '') + '.');
   const list = block && block.input && Array.isArray(block.input.titres) ? block.input.titres : [];
+  const allowed = styleChoicesOf(p).map((c) => c.id);
   // 2.53 : les titres et la lecture de la description.
   return {
     tracks: list
@@ -277,7 +294,8 @@ async function proposeTracks(p) {
         artist: String(t.artiste).trim(),
         title: String(t.titre).trim(),
         energy: Math.max(1, Math.min(5, Math.round(Number(t.energie) || 3))),
-        year: Number(t.annee) || 0
+        year: Number(t.annee) || 0,
+        style: allowed.includes(String(t.style || '').trim()) ? String(t.style).trim() : ''
       })),
     focus: p.prompt ? cleanFocus(block.input.lecture) : null
   };
@@ -617,7 +635,19 @@ async function newStyle(p) {
   if (!name) throw new Error('Donne un nom au style.');
   const count = Math.max(20, Math.min(120, Number(p.count) || 100));
   const complete = Array.isArray(p.subs) && p.subs.length > 0;
-  const lines = [
+  // 2.63.0 : un sous-style à créer dans un style existant (de base ou ajouté) : tous les morceaux vont dans ce sous-style.
+  const only = p.subOnly && typeof p.subOnly === 'object' && slug(p.subOnly.id) ? { id: slug(p.subOnly.id), name: cleanField(p.subOnly.name, 40) } : null;
+  const lines = (only ? [
+    'Style : « ' + name + ' »' + (complete ? ' (ses sous-styles actuels : ' + p.subs.map((s) => cleanField(s[1], 30)).join(', ') + ')' : '') + '.',
+    'Sous-style demandé : « ' + only.name + ' »' + (p.details ? '. Précisions : ' + cleanField(p.details, 300) : '') + '.',
+    'Dans l\'outil, mets un seul sous-style, identifiant « ' + only.id + ' », nom « ' + only.name + ' », et range tous les morceaux dedans.',
+    'Donne ' + count + ' morceaux RÉELS et connus de ce sous-style précisément (pas du reste du style), faciles à trouver sur YouTube Music, avec le titre exact tel qu\'il est publié. ' +
+      "Varie les artistes (au plus 3 morceaux par artiste), les époques et l'énergie (de 1 très calme à 5 à fond). " +
+      "Année de sortie réelle ; humeurs en lettres. N'invente jamais un morceau ni un artiste : si tu manques de titres sûrs, donnes-en moins.",
+    Array.isArray(p.avoid) && p.avoid.length ? 'Déjà dans la liste (ne les redonne pas) : ' + p.avoid.slice(0, 400).map((x) => cleanField(x, 90)).join(' ; ') + '.' : '',
+    'Choisis aussi la famille sonore la plus proche pour les jingles, et une requête de recherche de nouveautés.',
+    'Utilise l\'outil creer_style pour répondre.'
+  ] : [
     'Style demandé : « ' + name + ' »' + (p.details ? '. Précisions : ' + cleanField(p.details, 300) : '') + '.',
     complete
       ? 'Ce style existe déjà avec ces sous-styles (garde ces identifiants, tu peux en ajouter un ou deux si ça manque vraiment) : ' + p.subs.map((s) => s[0] + ' (' + s[1] + ')').join(', ') + '.'
@@ -628,7 +658,7 @@ async function newStyle(p) {
     complete && Array.isArray(p.avoid) && p.avoid.length ? 'Déjà dans la liste (ne les redonne pas) : ' + p.avoid.slice(0, 400).map((x) => cleanField(x, 90)).join(' ; ') + '.' : '',
     'Choisis aussi la famille sonore la plus proche pour les jingles, et une requête de recherche de nouveautés.',
     'Utilise l\'outil creer_style pour répondre.'
-  ].filter(Boolean);
+  ]).filter(Boolean);
   const data = await callText({
     max_tokens: 16000,
     system: "Tu es programmateur musical pour une radio personnelle diffusée sur YouTube Music. Tu connais très bien les répertoires du monde entier et tu ne cites que des morceaux qui existent vraiment.",
@@ -659,7 +689,7 @@ async function newStyle(p) {
     seen.add(key);
     const sub = slug(t.sous_style);
     tracks.push({
-      artist, title, sub: subIds.has(sub) ? sub : '',
+      artist, title, sub: only ? only.id : subIds.has(sub) ? sub : '',
       energy: Math.max(1, Math.min(5, Math.round(Number(t.energie) || 3))),
       year: Number(t.annee) > 1900 && Number(t.annee) <= new Date().getFullYear() ? Math.round(Number(t.annee)) : 0,
       flags: String(t.humeurs || '').replace(/[^jrmnid]/g, '').slice(0, 4)
@@ -1055,7 +1085,8 @@ async function writeAnnouncement(p) {
     interlude: ' Pour ce bavardage et le rappel des titres, tu as droit à quatre ou cinq phrases, ' + (70 + recallWords) + ' mots au plus.' };
   const hookWords = p.hook ? 20 : 0;
   const answerWords = p.hookAnswer ? 25 : 0;
-  const expressWords = p.express ? 15 : 0;
+  // 2.60.0 : les jeux en plusieurs essais (année, indices, quatre noms) ont un peu plus de place.
+  const expressWords = p.express ? ({ annee: 30, quichante: 35, qcm: 25, intrus: 25, duel: 20, origine: 20 }[p.express.game] || 15) : 0;
   const stripLen = (r) => r.replace(/ : (deux phrases|une ou deux phrases courtes|trois ou quatre phrases), \d+ mots au plus\./i, '.').replace(/\. Deux phrases, \d+ mots au plus\./, '.');
   const longRule = p.role === 'chronique' && p.kind === 'interlude' ? LONG.chronique : LONG[p.kind] || '';
   const extra = hookWords + answerWords + expressWords;
@@ -1373,6 +1404,12 @@ async function writeAnnouncement(p) {
       (n === 1 ? 'juste après ce titre' : n === 2 ? 'après ce titre et le suivant' : 'après ce titre et les ' + (n - 1) + ' suivants') + '. ' +
       "Glisse-le en une ou deux phrases : annonce-le comme un programme (ce qui arrive, et quand), ou amène-le doucement (un lien entre ce qui passe et ce qui vient). Ne présente encore aucun titre de la nouvelle ambiance, et lance normalement le titre prévu.");
   }
+  // 2.67.0 : plusieurs styles choisis, et ce titre fait glisser la station de l'un à l'autre.
+  const shift = p.styleShift;
+  if (shift && shift.to && shift.from && !(p.change && p.change.to)) {
+    lines.push('GLISSEMENT DE STYLE : avec ce titre, la station passe de « ' + String(shift.from).slice(0, 40) + ' » à « ' + String(shift.to).slice(0, 40) + ' ». ' +
+      "Tu peux le dire en passant, en quelques mots (une transition, pas une rubrique ni un changement d'ambiance), puis lance le titre.");
+  }
   const nots = [];
   if (p.time && p.sayTime !== false) lines.push('Heure : ' + p.time + (p.partOfDay ? ' (' + p.partOfDay + ')' : '') + ', donne-la.');
   else {
@@ -1392,6 +1429,15 @@ async function writeAnnouncement(p) {
   if (p.previous) lines.push('Titre précédent : ' + p.previous);
   if (p.next) lines.push('Titre suivant : ' + p.next);
   if (p.trend) lines.push("Énergie : elle " + p.trend + ' avec le titre suivant.');
+  // 2.64.0 : les paroles, pour comprendre de quoi parlent les chansons. Jamais citées : Mood DJ vérifie et fait réécrire.
+  if (p.lyrics && (p.lyrics.previous || p.lyrics.next)) {
+    const ly = (x, which) => (x && x.text ? '— ' + which + ' « ' + cleanField(x.title, 80) + ' » (' + cleanField(x.artist, 60) + ') :\n' + String(x.text).slice(0, 1800) : '');
+    lines.push("PAROLES, pour toi seulement : elles te disent de quoi parle la chanson (son histoire, son thème, son ton, à qui elle s'adresse), pour une intro, une désannonce ou un commentaire plus juste. " +
+      "Ne les cite JAMAIS, ni en entier ni en partie : pas un vers, pas une phrase, pas une expression du refrain, ni en version originale ni traduites mot pour mot ; ne les chante pas, ne les récite pas. " +
+      "Dis le thème avec tes propres mots (« une chanson sur la route qui ne finit pas », « une lettre à un ami parti »), au plus une idée, sans en faire une explication de texte. " +
+      "Si elles ne t'apprennent rien d'utile, ignore-les ; n'invente jamais ce qu'elles ne disent pas, et ne dis pas que tu les as lues.\n" +
+      [ly(p.lyrics.previous, 'Titre précédent'), ly(p.lyrics.next, 'Titre suivant')].filter(Boolean).join('\n'));
+  }
   if (p.facts === 'AUCUNE FICHE') {
     // Ne devrait plus arriver (le panneau remplace l'anecdote par une conversation) : au cas où, rien à inventer.
     lines.push("Pas de fiche sur ce titre : ne raconte pas d'anecdote et n'affirme aucun fait sur le morceau ou l'artiste. Fais une annonce simple et vivante, sans dire que tu manques d'informations.");
@@ -1443,11 +1489,13 @@ async function writeAnnouncement(p) {
     }
   }
   const ex = p.express;
-  if (ex) {
+  if (ex && (!ex.game || ex.game === 'vraifaux')) {
     lines.push('VRAI OU FAUX EXPRESS : ' + A + ' pose un vrai ou faux tiré de la fiche. Tirage au sort : l\'affirmation doit être ' + truthRule(ex.truth) +
       (p.duo ? ' B parie « ' + ex.bet + ' » et il ' + (ex.won ? 'a raison' : 'se trompe') + '. Score de la soirée après ce jeu : A ' + ex.score.A + ', B ' + ex.score.B + '.' + (ex.gage ? ' Gage pour B, à faire tout de suite : ' + ex.gage + '.' : '')
         : " Laisse une toute petite pause aux auditeurs (<short pause>) avant la réponse.") +
       " Donne la réponse dans la foulée en rétablissant le vrai fait si c'était faux, puis relance le titre. Tout à la fin, sur une ligne à part qui ne sera pas lue : « RÉPONSE : » suivi du vrai fait, en une phrase.");
+  } else if (ex) {
+    lines.push(gameLine(ex, p.duo, A));
   }
   if (p.ephemeride && p.ephemeride.items && p.ephemeride.items.length) {
     lines.push('ÉPHÉMÉRIDE : choisis UN fait musical de cette liste du ' + String(p.ephemeride.date || '').slice(0, 30) + ", de préférence en lien avec le style ou les artistes de ce soir, raconte-le en deux ou trois phrases avec l'année, puis relance le titre.\n- " +
@@ -1515,6 +1563,51 @@ async function writeAnnouncement(p) {
   return out + (hidden.question || hidden.answer || hidden.souvenirs || hidden.suivi || hidden.lore || hidden.cache || hidden.carnet || hidden.cap || hidden.themes || hidden.motifs || hidden.sujet || hidden.famNew || hidden.cases || hidden.dyn || hidden.twist || hidden.pivot ? '\n@@MDJ@@' + JSON.stringify(hidden) : '');
 }
 // Lignes « QUESTION : » et « RÉPONSE : » du jeu : retirées du texte lu, gardées pour la suite.
+// 2.60.0 : les autres jeux des animateurs (mdj-jeux.js). L'issue est tirée par Mood DJ ; l'IA joue la scène.
+function gameLine(ex, duo, A) {
+  const S = (x, n) => String(x || '').slice(0, n || 120);
+  const score = duo && ex.score ? ' Score de la soirée après ce jeu : A ' + ex.score.A + ', B ' + ex.score.B + ' (dis-le naturellement).' : '';
+  const gage = duo && ex.gage ? ' Gage pour B, à faire tout de suite : ' + S(ex.gage, 160) + '.' : '';
+  const pause = ' Laisse une toute petite pause aux auditeurs (<short pause>) avant la réponse.';
+  const end = ' Tout à la fin, sur une ligne à part qui ne sera pas lue : « RÉPONSE : » suivi de la bonne réponse, en une phrase.';
+  const ord = (n) => ['', 'la première', 'la deuxième', 'la troisième', 'la quatrième'][n] || 'la première';
+  switch (ex.game) {
+    case 'annee':
+      return 'JEU « DEVINE L\'ANNÉE » : ' + A + ' fait deviner l\'année de sortie du titre suivant. La bonne année est ' + ex.year + ' (fiche, MusicBrainz). ' +
+        (duo ? 'B propose, A répond seulement « plus tôt » ou « plus tard », sans autre indice. Les propositions de B, dans cet ordre : ' + ex.guesses.join(', ') + '. ' +
+          (ex.won ? 'B trouve à la dernière.' : 'B ne trouve pas : A donne l\'année.') + score + gage
+          : 'Donne un indice honnête (la décennie, ou un événement de la fiche), puis la réponse.' + pause) +
+        " Rien d'autre que l'année n'est en jeu : n'invente pas de date précise." + end;
+    case 'quichante':
+      return 'JEU « QUI CHANTE ? » : ' + A + " fait deviner l'artiste du titre suivant en trois indices tirés de la fiche, du plus difficile au plus facile" +
+        (ex.origin || ex.year ? ' (par exemple ' + [ex.origin ? 'son origine : ' + S(ex.origin, 80) : '', ex.year ? 'une année de la fiche : ' + ex.year : ''].filter(Boolean).join(', ') + ')' : '') +
+        ". Jamais le nom de l'artiste, d'un membre ou du titre avant la réponse. " +
+        (duo ? (ex.at ? 'B trouve au ' + ['', 'premier', 'deuxième', 'troisième'][ex.at] + ' indice (les indices suivants ne sont pas dits).' : 'B ne trouve pas après les trois indices : il donne sa langue au chat.') + score + gage
+          : 'Laisse une petite pause aux auditeurs après le dernier indice (<short pause>).') +
+        " La réponse, c'est le nom de l'artiste, dit en lançant le titre." + end;
+    case 'qcm':
+      return 'JEU « LA QUESTION À TROIS RÉPONSES » : ' + A + ' pose une question précise sur le titre suivant ou son artiste, tirée de la fiche, avec trois réponses au choix. La bonne réponse est ' + ord(ex.right) +
+        ' des trois ; les deux autres sont plausibles mais fausses (pas de piège sur un détail douteux de la fiche). ' +
+        (duo ? 'B choisit ' + ord(ex.chosen) + (ex.won ? ' : il a raison.' : ' : il se trompe, A donne la bonne.') + score + gage : pause) + end;
+    case 'intrus':
+      return 'JEU « L\'INTRUS » : ' + A + " cite quatre musiciens, dans cet ordre : " + ex.names.map((n) => S(n, 40)).join(', ') + '. Trois ont joué dans le groupe du titre suivant (fiche) ; l\'intrus est ' + S(ex.intrus.name, 40) +
+        ', qui joue dans ' + S(ex.intrus.band, 60) + ' et n\'a jamais fait partie de ce groupe. ' +
+        (duo ? 'B désigne ' + ord(ex.chosen) + (ex.won ? ' : il a trouvé.' : ' : raté, A donne l\'intrus.') + score + gage : pause) +
+        " Ne dis rien d'autre sur ces musiciens que ce que la fiche en dit." + end;
+    case 'duel':
+      return 'JEU « LE DUEL » : ' + A + ' demande lequel est le plus long : « ' + S(ex.prev.title) + ' » (' + S(ex.prev.artist, 60) + "), qu'on vient d'écouter, ou « " + S(ex.next.title) + ' » (' + S(ex.next.artist, 60) + '), qui arrive. Durées exactes : ' +
+        ex.prev.dur + ' contre ' + ex.next.dur + '. ' +
+        (duo ? 'B choisit ' + (ex.chosen === 'avant' ? 'celui qu\'on vient d\'écouter' : 'celui qui arrive') + (ex.won ? ' : il a raison.' : ' : il se trompe.') + score + gage : pause) +
+        ' Donne les deux durées dans la réponse, puis lance le titre.' + end;
+    case 'origine':
+      return "JEU « D'OÙ ILS VIENNENT ? » : " + A + " demande d'où vient l'artiste du titre suivant, avec trois lieux au choix. Le bon : " + S(ex.place, 80) + ' (fiche), proposé en ' + ord(ex.right) +
+        ' ; les deux autres sont des lieux plausibles mais faux (même continent ou même genre de ville). ' +
+        (duo ? 'B choisit ' + ord(ex.chosen) + (ex.won ? ' : il a raison.' : ' : il se trompe, A donne la bonne.') + score + gage : pause) + end;
+    default:
+      return '';
+  }
+}
+
 function splitHidden(raw) {
   const hidden = {};
   // Majuscules seulement : « B: Réponse : c'était faux ! » est une vraie réplique, à lire.

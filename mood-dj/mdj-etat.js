@@ -12,12 +12,14 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.59.0';
+const VERSION = '2.67.0';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
 const CAT_BY_KEY = new Map(CATALOG.map((t) => [t.key, t]));
 let customStyles = [];
+// 2.63.0 : sous-styles créés par l'auditeur (avec l'IA), dans n'importe quel style : { id, style, label, details, tracks, at }.
+let customSubs = [];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -35,9 +37,11 @@ function withTimeout(promise, ms) {
 }
 
 // ============================================================ état
+// 2.65.1 : ce qui change pour une installation neuve (voir loadAll) : ce qui coûte le plus d'IA est éteint au départ.
+const NEW_USER_SETTINGS = { aiPower: 'eco' };
 const DEFAULT_SETTINGS = {
   fade: 6, eq: { bass: 0, mid: 0, treble: 0 }, boost: false, autoSound: true, tempo: 100, skipSilence: true,
-  welcomeSeen: false, radio: true, radioFreq: 'third', announceAt: 'fondu', voiceURI: '', voiceGender: 'auto', claudeAnnounce: true, model: 'claude-sonnet-5-5', panelOpen: false, panelFull: false, hideYtBar: true, blockAutoplay: true, curveBrush: 'moyen', concerts: false, concertCountry: 'FR', teamCast: '', theme: 'auto', guestFreq: 60, sfx: true, sing: false, voiceSound: 'radio', micDistance: 'auto', micFar: 2, schedule: [], showRecap: true, crossfade: true, soundKit: 'auto', emotion: 'auto', radioLang: 'fr', uiLang: 'auto', textEngine: 'claude', geminiTextModel: 'gemini-3.8-flash', rhythm: 'naturel',
+  welcomeSeen: false, gameList: null, radio: true, radioFreq: 'third', announceAt: 'fondu', voiceURI: '', voiceGender: 'auto', claudeAnnounce: true, model: 'claude-sonnet-5-5', panelOpen: false, panelFull: false, hideYtBar: false, oneBar: true, lyrics: false, blockAutoplay: true, curveBrush: 'moyen', concerts: false, concertCountry: 'FR', teamCast: '', theme: 'auto', guestFreq: 60, sfx: true, sing: false, voiceSound: 'radio', micDistance: 'auto', micFar: 2, schedule: [], showRecap: true, tight: true, soundKit: 'auto', emotion: 'auto', radioLang: 'fr', uiLang: 'auto', textEngine: 'claude', geminiTextModel: 'gemini-3.8-flash', rhythm: 'naturel',
   hostName: 'Alex', hostStyle: 'chaleureux', listenerName: '', weatherCity: '', interludes: 25, jingles: true, radioBed: true,
   voiceEngine: 'systeme',
   geminiVoice: '', geminiVoiceB: '', geminiModel: 'gemini-3.8-flash-tts', duo: true, priority: true, debugLog: true, similarDepth: 'proche', useLearned: true, cohostName: 'Sam', cohostStyle: 'decale', cohostGender: 'auto',
@@ -52,7 +56,8 @@ const DEFAULT_SETTINGS = {
   // livrée dont venaient les personnages avant la 2.50, lue seulement pour les recopier (migrateCast).
   cast: [],
   // voiceChosen : l'auditeur a choisi lui-même son moteur de voix ; voiceOffered : la bascule lui a déjà été proposée.
-  voiceChosen: false, voiceOffered: false,
+  // powerOffered (2.66.0) : la puissance Normale a déjà été proposée, à l'arrivée d'une clé payante en mode Économe.
+  voiceChosen: false, voiceOffered: false, powerOffered: false,
   // 2.52 : ce que l'IA peut créer en carte blanche (familles de thèmes, sujets, valeurs de cases) : 'off', 'review'
   // (les familles attendent l'accord de l'auditeur) ou 'free'. Voir mdj-themes.js.
   themeCreate: 'review',
@@ -63,6 +68,8 @@ const DEFAULT_SETTINGS = {
 const DEFAULT_SEL = {
   style: 'rock', sub: 'all', moment: 'route', energy: 3, mood: null, era: 'all', prompt: '',
   mode: 'continu', duration: '90', until: '18:30', source: 'all', cycle: 'auto', likesMix: 'off', curve: null, seed: null,
+  // 2.63.0 : clips vidéo (« any » peu importe, « prefer » de préférence, « only » uniquement).
+  clips: 'any',
   // Radio automatique (2.48) : source « auto », avec son format et la liberté laissée aux animateurs.
   // 2.49 : subformat, le sous-format du format (null : celui d'office).
   format: 'generaliste', subformat: null, liberty: 50,
@@ -152,7 +159,10 @@ function dlog(cat, msg, data) {
 setInterval(() => { if (dbgDirty) { dbgDirty = false; store({ debugLog: dbgBuf.slice(-DEBUG_MAX) }); } }, 30000);
 window.addEventListener('pagehide', () => { if (dbgDirty) store({ debugLog: dbgBuf.slice(-DEBUG_MAX) }); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && dbgDirty) { dbgDirty = false; store({ debugLog: dbgBuf.slice(-DEBUG_MAX) }); } });
-window.addEventListener('error', (e) => dlog('erreur', (e.message || 'erreur') + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')));
+// 2.60.0 : « ResizeObserver loop… » est un avertissement sans gravité du navigateur (une mise en page qui se reprend),
+// pas une erreur de Mood DJ : il n'encombre plus le journal.
+const HARMLESS_ERRORS = /ResizeObserver loop/i;
+window.addEventListener('error', (e) => { if (!HARMLESS_ERRORS.test(String(e.message || ''))) dlog('erreur', (e.message || 'erreur') + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); });
 window.addEventListener('unhandledrejection', (e) => dlog('erreur', 'promesse rejetée : ' + ((e.reason && e.reason.message) || String(e.reason))));
 function snapshot() {
   const s = session;
@@ -203,7 +213,7 @@ function markProblem() {
 // Exporter : un fichier avec les réglages, les J'aime classés, les découvertes et les mémoires des
 // animateurs (jamais les clés API ni le journal). Importer : le même fichier, par exemple sur un autre
 // ordinateur.
-const BACKUP_KEYS = ['settings', 'sel', 'savedAmbiances', 'showHistory', 'learn', 'resolveCache', 'likes', 'trackMeta', 'learnedCat', 'artistCache', 'wikiCache', 'toldCache', 'airJournal', 'dataVersion', 'customStyles', 'hostMemory', 'hostTeams', 'showFormulas', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'themeStore'];
+const BACKUP_KEYS = ['settings', 'sel', 'savedAmbiances', 'showHistory', 'learn', 'resolveCache', 'likes', 'trackMeta', 'learnedCat', 'artistCache', 'wikiCache', 'toldCache', 'airJournal', 'dataVersion', 'customStyles', 'customSubs', 'hostMemory', 'hostTeams', 'showFormulas', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'themeStore'];
 async function exportData() {
   try {
     const all = await chrome.storage.local.get(BACKUP_KEYS);
@@ -259,7 +269,7 @@ function backupCard() {
 }
 
 async function loadAll() {
-  const d = await chrome.storage.local.get(['lastfmPause', 'settings', 'sel', 'learn', 'resolveCache', 'apiKey', 'likes', 'trackMeta', 'elevenKey', 'geminiKey', 'geminiKey2', 'debugLog', 'learnedCat', 'artistCache', 'wikiCache', 'dataVersion', 'toldCache', 'airJournal', 'savedAmbiances', 'lastfmKey', 'discogsToken', 'setlistfmKey', 'ticketmasterKey', 'hostTeams', 'showFormulas', 'showHistory', 'customStyles', 'hostMemory', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'aiUsage', 'themeStore']);
+  const d = await chrome.storage.local.get(['lastfmPause', 'settings', 'sel', 'learn', 'resolveCache', 'apiKey', 'likes', 'trackMeta', 'elevenKey', 'geminiKey', 'geminiKey2', 'debugLog', 'learnedCat', 'artistCache', 'wikiCache', 'dataVersion', 'toldCache', 'airJournal', 'savedAmbiances', 'lastfmKey', 'discogsToken', 'setlistfmKey', 'ticketmasterKey', 'hostTeams', 'showFormulas', 'showHistory', 'customStyles', 'customSubs', 'hostMemory', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'aiUsage', 'themeStore']);
   showHistory = Array.isArray(d.showHistory) ? d.showHistory.filter((x) => x && x.id && Array.isArray(x.tracks)) : [];
   hasSetlist = !!d.setlistfmKey;
   // 2.43 : Ticketmaster est retiré. Sa clé ne sert plus à rien : elle est effacée de ce navigateur.
@@ -291,6 +301,25 @@ async function loadAll() {
   const hadSettings = !!(d.settings && typeof d.settings === 'object' && Object.keys(d.settings).length);
   const oldMix = hadSettings ? { bavardage: settings.chat, curseur: settings.chatMix, anecdotes: settings.anecdotes, jeux: settings.games } : null;
   settingsExisted = hadSettings;
+  // 2.65.1 : un nouvel utilisateur (aucun réglage enregistré) démarre économe (Luc : avec une clé gratuite, il serait
+  // « siphonné en moins de deux » et ne pourrait pas tester l'extension). Ce qui coûte le plus d'IA est éteint au
+  // départ : puissance « Économe » (le modèle le plus léger, textes courts, ni souvenirs, ni univers, ni choix de titres
+  // par les animateurs, 40 textes et 60 voix par heure au plus) ; les paroles, les prochains concerts, la pleine
+  // puissance, « Au choix de l'IA » et la radio automatique l'étaient déjà. Les réglages d'un utilisateur existant ne
+  // changent pas, et tout se rallume dans les réglages ; une fois choisi, le réglage est gardé.
+  if (!hadSettings) {
+    Object.assign(settings, NEW_USER_SETTINGS);
+    store({ settings });
+    dlog('session', 'nouvel utilisateur : réglages économes', NEW_USER_SETTINGS);
+  }
+  // 2.61.1 : un seul lecteur partout, celui de YouTube Music (choix de Luc) : sa barre n'est plus masquée en pleine
+  // page par défaut. Une installation qui la masquait (l'ancien défaut) la retrouve, une fois (oneBar). Le réglage reste
+  // (Réglages › Lecture et bibliothèque) pour qui préfère le mini-lecteur de Mood DJ en pleine page.
+  if (hadSettings && d.settings.oneBar !== true) {
+    settings.hideYtBar = false;
+    settings.oneBar = true;
+    store({ settings });
+  }
   if (migrateMix(hadSettings)) {
     if (hadSettings) mixMigrated = { avant: oldMix, apres: mixLine() };
     store({ settings });
@@ -339,17 +368,18 @@ async function loadAll() {
   }
   indexLikes();
   customStyles = Array.isArray(d.customStyles) ? d.customStyles.filter((x) => x && x.id && x.label) : [];
+  customSubs = Array.isArray(d.customSubs) ? d.customSubs.filter((x) => x && x.id && x.style && x.label) : [];
   applyStyleSet();
 }
 let dataMigration = null;
 
 // Liste des styles (retirés, ajoutés) et catalogue qui va avec.
 function applyStyleSet() {
-  C.setStyleSet(settings.hiddenStyles || [], customStyles);
+  C.setStyleSet(settings.hiddenStyles || [], customStyles, customSubs);
   const ok = new Set(C.STYLES.map((s) => s.id));
   CATALOG.length = 0;
   for (const t of BASE_CATALOG) if (ok.has(t.style)) CATALOG.push(t);
-  const extra = C.parseCatalog(customStyles.map((cs) => (cs.tracks || []).join('\n')).join('\n'));
+  const extra = C.parseCatalog(customStyles.concat(customSubs).map((cs) => (cs.tracks || []).join('\n')).join('\n'));
   for (const t of extra) if (ok.has(t.style)) CATALOG.push(t);
   CAT_BY_KEY.clear();
   for (const t of CATALOG) if (!CAT_BY_KEY.has(t.key)) CAT_BY_KEY.set(t.key, t);
@@ -374,33 +404,73 @@ const saveCache = debounce(() => {
   store({ resolveCache: cache });
 }, 2000);
 
-// 2.36 : une première clé Gemini vient d'être enregistrée. Tant que l'auditeur n'a pas choisi lui-même son moteur
-// de voix, Mood DJ passe aux voix Gemini : sinon la voix de l'ordinateur restait, sans duo, et il fallait trouver le réglage.
-function geminiVoicesByDefault() {
-  if (settings.voiceEngine !== 'systeme' || settings.voiceChosen) return;
-  settings.voiceEngine = 'gemini';
-  settings.voiceOffered = true;
+// 2.66.0 : une clé vient d'être enregistrée. Plus rien ne s'allume d'office (Luc : avec une clé gratuite, Mood DJ n'est
+// qu'une démonstration, volontairement bridée pour ménager la clé ; la version complète demande une clé payante). Avant,
+// la première clé Gemini faisait passer aux voix Gemini : c'est ce qui use le plus une clé gratuite (une voix par
+// intervention). Un seul message propose ce qui débride, une fois :
+//  - firstGemini : première clé Gemini, et la voix de l'ordinateur n'a pas été choisie exprès → les voix Gemini et le duo ;
+//  - paid ('claude' ou 'gemini') : une clé payante, en puissance Économe → la puissance Normale.
+// L'auditeur garde la main : rien ne change s'il ne touche pas au bouton, et tout reste dans les réglages. Les phrases
+// valent aussi au chargement (offerOnLoad), quand les clés ont été saisies sans onglet YouTube Music ouvert.
+// 2.66.1 : la page des clés s'ouvre dans un autre onglet. Le message partait sur l'onglet YouTube Music resté derrière,
+// s'effaçait avant qu'on y revienne, et ne revenait plus (déjà « proposé ») : Luc ne l'a jamais vu. Onglet caché, la
+// proposition attend (pendingOffer, les clés arrivées entre-temps réunies) et s'affiche au retour sur l'onglet ; elle
+// ne compte comme faite qu'une fois affichée.
+let pendingOffer = null;
+const OFFER_MS = 30000;
+function offerAfterKey(o) {
+  const voice = !!o.firstGemini && settings.voiceEngine === 'systeme' && !settings.voiceChosen;
+  const power = !!o.paid && aiPower() === 'eco' && !settings.powerOffered;
+  if (!voice && !power) return false;
+  if (typeof document !== 'undefined' && document.hidden) {
+    const was = pendingOffer;
+    pendingOffer = { firstGemini: !!(o.firstGemini || (was && was.firstGemini)), paid: o.paid || (was && was.paid) || '' };
+    if (!was) dlog('session', 'clé d’IA : proposition gardée pour le retour sur l’onglet', { voix_gemini: voice, puissance_normale: power });
+    return false;
+  }
+  pendingOffer = null;
+  if (voice) settings.voiceOffered = true;
+  if (power) settings.powerOffered = true;
   saveSettings();
-  dlog('session', 'voix Gemini activées (première clé Gemini enregistrée)');
-  toast('Clé Gemini enregistrée : les animateurs passent aux voix Gemini, avec le duo.', { label: 'Garder la voix de l’ordinateur', fn: () => { settings.voiceEngine = 'systeme'; settings.voiceChosen = true; saveSettings(); render(); } }, 14000);
+  dlog('session', 'clé d’IA : débridage proposé', { cle_payante: o.paid || 'non', voix_gemini: voice, puissance_normale: power });
+  const toVoices = () => { settings.voiceEngine = 'gemini'; settings.voiceChosen = true; };
+  const toNormal = () => { settings.aiPower = 'normal'; };
+  const done = (msg) => { saveSettings(); render(); toast(msg); };
+  if (voice && power) {
+    toast('Ta clé est payante, mais Mood DJ reste volontairement bridé : puissance Économe et voix de l’ordinateur, sans duo.',
+      { label: 'Tout débrider', fn: () => { toVoices(); toNormal(); done('Puissance Normale et voix Gemini activées.'); } }, OFFER_MS);
+  } else if (power) {
+    toast('Ta clé est payante, mais Mood DJ reste volontairement bridé, en puissance Économe. Pour la version complète, passe en Normale ou en Pleine puissance.',
+      { label: 'Passer en Normale', fn: () => { toNormal(); done('Puissance Normale activée.'); } }, OFFER_MS);
+  } else {
+    toast(hasGemini1
+      ? 'Ta clé Gemini est là, mais la voix de l’ordinateur reste au micro, sans duo, pour ménager une clé gratuite : chaque voix Gemini compte une requête de plus.'
+      : 'Ta clé Gemini est là, mais la voix de l’ordinateur reste au micro, sans duo : chaque voix Gemini est facturée par Google.',
+    { label: 'Passer aux voix Gemini', fn: () => { toVoices(); done('Voix Gemini activées.'); } }, OFFER_MS);
+  }
+  return true;
 }
-// Clé Gemini déjà là avant la 2.36, voix de l'ordinateur : on ne change rien d'office (c'est peut-être un choix),
-// mais on le propose une fois.
-function offerGeminiVoices() {
-  if (!hasGemini || settings.voiceEngine !== 'systeme' || settings.voiceChosen || settings.voiceOffered) return;
-  settings.voiceOffered = true;
-  saveSettings();
-  toast('Tu as une clé Gemini, mais c’est la voix de l’ordinateur qui parle : pas de duo.', { label: 'Passer aux voix Gemini', fn: () => { settings.voiceEngine = 'gemini'; settings.voiceChosen = true; saveSettings(); render(); toast('Voix Gemini activées.'); } }, 20000);
+// Au chargement : les clés ont pu être saisies sans onglet YouTube Music ouvert (ou avant la 2.36, pour Gemini). Même
+// proposition, une seule fois.
+function offerOnLoad() {
+  return offerAfterKey({ firstGemini: hasGemini && !settings.voiceOffered, paid: hasClaude ? 'claude' : hasGemini2 ? 'gemini' : '' });
 }
+// Retour sur l'onglet YouTube Music : la proposition gardée s'affiche, une seconde plus tard (le temps de voir la page).
+function offerWhenVisible() {
+  if (!pendingOffer || document.hidden) return;
+  const o = pendingOffer;
+  setTimeout(() => { if (!document.hidden && pendingOffer === o) offerAfterKey(o); }, 1000);
+}
+try { document.addEventListener('visibilitychange', offerWhenVisible); } catch (e) { /* ignore */ }
 try {
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.apiKey) { hasClaude = !!changes.apiKey.newValue; syncTextKey(); render(); }
+    if (area === 'local' && changes.apiKey) { const had = hasClaude; hasClaude = !!changes.apiKey.newValue; syncTextKey(); if (!had && hasClaude) offerAfterKey({ paid: 'claude' }); render(); }
     // Consommation du jour, tenue par le service : affichée au prochain affichage des Réglages.
     if (area === 'local' && changes.aiUsage) aiUsage = changes.aiUsage.newValue || null;
-    if (area === 'local' && changes.geminiKey) { const had = hasGemini; hasGemini1 = !!changes.geminiKey.newValue; hasGemini = hasGemini1 || hasGemini2; syncTextKey(); if (!had && hasGemini) geminiVoicesByDefault(); render(); }
+    if (area === 'local' && changes.geminiKey) { const had = hasGemini; hasGemini1 = !!changes.geminiKey.newValue; hasGemini = hasGemini1 || hasGemini2; syncTextKey(); if (!had && hasGemini) offerAfterKey({ firstGemini: true }); render(); }
     if (area === 'local' && changes.lastfmKey) { hasLastfm = !!changes.lastfmKey.newValue; lastfmPause = { until: 0 }; store({ lastfmPause }); render(); }
     if (area === 'local' && changes.setlistfmKey) { hasSetlist = !!changes.setlistfmKey.newValue; render(); }
     if (area === 'local' && changes.discogsToken) { hasDiscogs = !!changes.discogsToken.newValue; render(); }
-    if (area === 'local' && changes.geminiKey2) { const had = hasGemini; hasGemini2 = !!changes.geminiKey2.newValue; hasGemini = hasGemini1 || hasGemini2; syncTextKey(); if (!had && hasGemini) geminiVoicesByDefault(); render(); }
+    if (area === 'local' && changes.geminiKey2) { const had = hasGemini; const hadPaid = hasGemini2; hasGemini2 = !!changes.geminiKey2.newValue; hasGemini = hasGemini1 || hasGemini2; syncTextKey(); offerAfterKey({ firstGemini: !had && hasGemini, paid: !hadPaid && hasGemini2 ? 'gemini' : '' }); render(); }
   });
 } catch (e) { /* ignore */ }

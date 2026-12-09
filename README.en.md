@@ -1,4 +1,8 @@
-# Mood DJ for YouTube Music
+<img src="logo/mood-dj-logo.svg" width="96" height="96" alt="Mood DJ logo: a smiling pixel face wearing headphones">
+
+# Mood DJ
+
+A DJ and a hosted radio for YouTube Music.
 
 [🇫🇷 Français](README.md) · 🇬🇧 English
 

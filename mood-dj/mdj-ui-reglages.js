@@ -97,7 +97,7 @@ function settingsParts() {
     }),
     keyBlock({
       id: 'mdj-gemini', title: 'Gemini (Google) · clé gratuite', storeKey: 'geminiKey', has: hasGemini1, placeholder: 'Colle ta clé Google AI Studio ici',
-      use: 'Les voix Gemini des animateurs, et le duo à deux voix. Utilisée en premier.',
+      use: 'Les voix Gemini des animateurs et le duo à deux voix, à choisir dans l’onglet Animateurs › Voix (la voix de l’ordinateur reste au micro tant que tu ne les choisis pas : chaque voix Gemini compte une requête). Utilisée en premier.',
       help: 'Crée une clé sur aistudio.google.com (bouton « Get API key »), dans un projet sans facturation, puis colle-la ici.',
       removed: () => { hasGemini1 = false; hasGemini = hasGemini2; syncTextKey(); toast('Clé Gemini supprimée.'); }
     }),
@@ -129,7 +129,7 @@ function settingsParts() {
       removed: () => { hasLastfm = false; toast('Clé Last.fm supprimée.'); },
       extra: testSource('lastfm', hasLastfm, 'Last.fm'),
       // 2.55 : la clé refusée sans abonnement Pro reste visible, avec ce qu'en fait Mood DJ.
-      after: hasLastfm && !lastfmOn() ? h('div', { class: 'muted warn' }, 'Last.fm refuse cette clé sans abonnement Pro : Mood DJ ne la sollicite plus pendant 24 heures. Les animateurs ont leurs autres sources.') : null
+      after: hasLastfm && !lastfmOn() ? h('div', { class: 'muted warn' }, (lastfmPause.pro ? 'Last.fm refuse cette clé sans abonnement Pro : Mood DJ ne la sollicite plus, jusqu’à ce que tu en mettes une autre (ou que « Tester » la trouve bonne). Les animateurs ont leurs autres sources.' : 'Last.fm refuse cette clé sans abonnement Pro : Mood DJ ne la sollicite plus pendant 24 heures. Les animateurs ont leurs autres sources.')) : null
     }),
     keyBlock({
       id: 'mdj-discogs', title: 'Discogs · jeton gratuit', storeKey: 'discogsToken', has: hasDiscogs, placeholder: 'Colle ton jeton Discogs ici',
@@ -145,6 +145,28 @@ function settingsParts() {
       removed: () => { hasSetlist = false; toast('Clé Setlist.fm supprimée.'); },
       extra: testSource('setlistfm', hasSetlist, 'Setlist.fm')
     }),
+    // 2.64.0 : les paroles des chansons, lues sur YouTube Music pour les animateurs. Éteint d'office (choix de Luc : une
+    // clé gratuite s'épuiserait avant d'avoir pu essayer l'extension).
+    h('div', { class: 'section', style: { gap: '8px' } },
+      switchRow('Paroles des chansons', "Quand YouTube Music a les paroles du titre, les animateurs les lisent pour savoir de quoi parle la chanson : intros, désannonces, commentaires plus justes. Ils ne les citent jamais à l'antenne : Mood DJ vérifie, et fait réécrire une intervention qui en recopierait. Éteint d'office, car chaque annonce coûte plus cher à l'IA (le début des paroles, environ 1 800 signes par titre) : une clé gratuite s'épuise bien plus vite. Une fois allumé, il le reste. Pas d'autre clé à créer.",
+        settings.lyrics === true, (v) => { settings.lyrics = v; saveSettings(); render(); }),
+      // 2.64.1 : la mise en garde sur le coût est dans l'infobulle, plus en orange sous l'interrupteur (choix de Luc).
+      h('div', { class: 'btns' }, h('button', {
+        class: 'btn small', type: 'button', disabled: !ps.videoId,
+        title: 'Cherche les paroles du titre qui passe, sans rien envoyer à l’IA',
+        onclick: async () => {
+          const np = nowPlaying();
+          toast('Recherche des paroles du titre en cours…', null, 3000);
+          try {
+            const r = await call('lyrics', np.videoId);
+            toast(r && r.text ? rawText(inLang('Paroles trouvées pour « ' + np.title + ' » (' + r.text.length + ' signes' + (r.source ? ', source : ' + r.source : '') + ').',
+              'Lyrics found for “' + np.title + '” (' + r.text.length + ' characters' + (r.source ? ', source: ' + r.source : '') + ').'))
+              : rawText(inLang('Pas de paroles sur YouTube Music pour « ' + np.title + ' ».', 'No lyrics on YouTube Music for “' + np.title + '”.')), null, 6000);
+          } catch (e) {
+            toast(rawText(tr('Paroles : ') + tr(e.message)), null, 8000);
+          }
+        }
+      }, 'Tester sur le titre en cours'))),
     // 2.43 : les prochaines dates passent par la recherche Google de Gemini (Ticketmaster est retiré). Pas de clé
     // à créer : celle de Gemini sert. Éteint d'office, car Google peut facturer ces recherches.
     h('div', { class: 'section', style: { gap: '8px' } },
@@ -184,7 +206,8 @@ function settingsParts() {
         }
       }, 'Tester'))) : null);
   const POWER_NOTES = {
-    eco: 'Textes courts, écrits par le modèle le plus léger (Claude Haiku 5.5 ou Gemini 3.8 Flash), duo à trois répliques au plus, sans mémoire des animateurs. Le moins cher.',
+    // 2.66.0 : Économe est le réglage de départ, une démonstration bridée exprès (Luc) : l'infobulle le dit.
+    eco: 'Le réglage de départ : une démonstration, volontairement bridée pour ménager une clé gratuite. Textes courts, écrits par le modèle le plus léger (Claude Haiku 5.5 ou Gemini 3.8 Flash), duo à trois répliques au plus, sans mémoire des animateurs. Le moins cher. Avec une clé payante, passe en Normale ou en Pleine puissance pour la version complète.',
     normal: 'Le modèle choisi plus haut écrit les textes. Les animateurs ont leur personnalité et se souviennent de ce qu’ils racontent d’une émission à l’autre.',
     max: 'Le modèle le plus puissant (Claude Opus 5.5 ou Gemini 4 Argon) écrit des dialogues plus longs et plus travaillés, sauf par-dessus les intros. Plus vivant, mais plus cher (avec Claude, environ deux fois le prix de Sonnet) et un peu plus lent : l’annonce est préparée à l’avance.'
   };
@@ -247,8 +270,8 @@ function settingsParts() {
     h('div', { class: 'muted tiphint' }, 'Qui fait parler les animateurs ?'),
     seg([['systeme', 'Ordinateur'], ['gemini', 'Gemini']], engine, (id) => { settings.voiceEngine = id; settings.voiceChosen = true; saveSettings(); render(); }, 'Moteur de voix'),
     h('div', { class: 'muted tiphint' }, engine === 'gemini'
-      ? 'Voix naturelles de Google, avec le duo à deux voix. Le ton suit le style de chaque animateur, avec de petits rires ou des pauses quand Claude écrit les annonces.'
-      : "Les voix installées sur ton ordinateur : gratuites et immédiates, mais plus robotiques. Pas de duo."),
+      ? 'Voix naturelles de Google, avec le duo à deux voix. Le ton suit le style de chaque animateur, avec de petits rires ou des pauses quand Claude écrit les annonces. Chaque intervention compte une requête de plus sur ta clé Gemini : avec une clé gratuite, la limite du jour arrive bien plus vite.'
+      : "Les voix installées sur ton ordinateur : gratuites et immédiates, mais plus robotiques. Pas de duo. C'est la voix de départ, pour ménager une clé gratuite : les voix Gemini font la version complète."),
     missing ? h('div', { class: 'muted warn' }, 'Ajoute ta clé ' + missing + ' dans Réglages › Clés API.' + " En attendant, c'est la voix de l'ordinateur qui parle.") : null);
   if (engine === 'gemini') {
     append(voiceCard, [
@@ -505,7 +528,7 @@ function settingsParts() {
     titres: ['Présentation des titres', 'Ils annoncent ce qui arrive : le programme à son ouverture, une annonce simple ailleurs.', ''],
     anecdotes: ['Anecdotes', 'Une histoire vraie sur l’artiste ou le morceau, tirée de sa page YouTube Music et de Wikipédia.', 'anecdote'],
     discussions: ['Discussions sur la musique', 'Un chambrage, un désaccord, une devinette, un défi, une note sur dix.', ''],
-    jeux: ['Jeux', 'Le vrai ou faux, avec pari et score entre les animateurs.', ''],
+    jeux: ['Jeux', 'Des jeux sur le titre suivant, tirés des fiches, avec pari et score entre les animateurs (ou posés aux auditeurs). Coche ceux que tu veux entendre.', ''],
     bavardage: ['Bavardage hors musique', 'La vie du studio, un débat absurde, un « tu préfères », un mini-jeu.', 'bavardage']
   };
   // « Sur 20 interventions » : avec des parts par pas de 5 %, chaque contenu tombe sur un nombre entier.
@@ -541,7 +564,9 @@ function settingsParts() {
         h('div', { class: 'row' }, h('label', { class: 'label', for: 'mdj-mix-' + k }, label),
           h('span', { class: 'doseend' }, test ? h('button', { class: 'btn small', type: 'button', title: tip, 'aria-label': tip, onclick: () => demoAnnouncement(test) }, 'Tester') : null, val)),
         input,
-        h('div', { class: 'muted tiphint' }, desc));
+        h('div', { class: 'muted tiphint' }, desc),
+        // 2.60.0 : les jeux au programme (mdj-jeux.js).
+        k === 'jeux' ? gameChips() : null);
     });
     // 2.47 : les répartitions toutes prêtes sont devenues les formules d'émission (en haut de l'onglet).
     return card(h('h2', { class: 'label white' }, 'De quoi ils parlent'),

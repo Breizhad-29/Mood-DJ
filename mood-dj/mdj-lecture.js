@@ -13,12 +13,12 @@ function onTick() {
   if (s && s.status === 'playing') engineTick(s);
   const now = Date.now();
   if (s && s.status !== 'ended') {
-    // État noté quand il change (titre, pause, annonce, interlude…), sinon toutes les 30 s en
+    // État noté quand il change (titre, pause, annonce, interlude…), sinon toutes les 60 s en
     // lecture et toutes les 10 min en pause : le journal du 24/11 en était à 37 % de lignes
-    // d'état, dont 5 h identiques pendant une pause.
+    // d'état, dont 5 h identiques pendant une pause. 2.60.0 : 60 s au lieu de 30 (encore 18 % des lignes le 4/12).
     const snap = snapshot();
     const key = [snap.vid, snap.pause, snap.etat, snap.pub, snap.held, snap.audio, snap.muet, snap.session, snap.titre, snap.annonce, snap.interlude, snap.enchainement, Math.round(snap.dur || 0)].join('|');
-    const every = snap.pause ? 600000 : 30000;
+    const every = snap.pause ? 600000 : 60000;
     if ((key !== lastSnapKey && now - lastSnap > 2000) || now - lastSnap > every) {
       lastSnap = now;
       lastSnapKey = key;
@@ -38,6 +38,41 @@ function onSeek(s, cur, remaining, fade) {
   }
 }
 
+// Le même morceau sous un autre identifiant (Titre ↔ Vidéo) : le bouton de la page du lecteur vient d'être cliqué, ou
+// le titre affiché contient celui du morceau ; et la position continue (un autre titre repartirait de zéro).
+const plainWords = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[([][^)\]]*[)\]]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+function sameSongName(cur, title, author) {
+  const want = plainWords(cur.title);
+  if (!want || !title) return false;
+  return (' ' + plainWords(title + ' ' + (author || '')) + ' ').includes(' ' + want + ' ');
+}
+function sameSongOtherCut(s, cur, now) {
+  if (!ps.videoId || ps.ad) return false;
+  const clicked = now - (s.avSwitchAt || 0) < 8000;
+  const named = !cur.guest && sameSongName(cur, ps.title, ps.author);
+  if (!clicked && !named) return false;
+  const expected = cur.lastTickAt ? cur.lastTime + (ps.paused ? 0 : (now - cur.lastTickAt) / 1000) : (now - (cur.playAt || now)) / 1000;
+  const goesOn = Math.abs((ps.time || 0) - expected) < 8;
+  return named ? goesOn || clicked : goesOn;
+}
+function switchCut(s, cur, now) {
+  const from = cur.videoId;
+  cur.videoId = ps.videoId;
+  cur.cutSwitches = (cur.cutSwitches || 0) + 1;
+  // Le clip n'a pas la durée du titre (intro, fin) : les repères de durée repartent de la nouvelle version.
+  cur.lockDur = 0;
+  cur.listedDur = 0;
+  cur.prevRawDur = 0;
+  cur.durWarned = false;
+  cur.duration = ps.duration || 0;
+  cur.lastTime = ps.time || 0;
+  cur.lastTickAt = now;
+  s.avSwitchAt = 0;
+  s.expecting = null;
+  dlog('piste', 'titre ↔ vidéo : même morceau, autre version', { titre: cur.title, avant: from, apres: ps.videoId, t: Math.round(ps.time || 0), duree: Math.round(ps.duration || 0) });
+}
+
 function engineTick(s) {
   const now = Date.now();
   const cur = s.current;
@@ -54,6 +89,9 @@ function engineTick(s) {
     else s.expecting = null;
   }
   if (ps.videoId && ps.videoId !== cur.videoId) {
+    // 2.62.0 : Titre ↔ Vidéo. Le même morceau dans son autre version (le clip, ou l'inverse) : YouTube Music change
+    // d'identifiant mais garde la position. Mood DJ suit la nouvelle version au lieu d'y voir un autre titre.
+    if (sameSongOtherCut(s, cur, now)) { switchCut(s, cur, now); return; }
     if (now - s.lastUserNextAt < 5000) return;
     // Fin naturelle ou curseur amené au bout : YouTube Music a enchaîné tout seul.
     const ended = ps.lastEnded && ps.lastEnded.id === cur.videoId && now - ps.lastEnded.at < 10000;
@@ -233,6 +271,8 @@ function engineTick(s) {
     if (k) {
       dlog('annonce', 'préparation' + (late ? " (refaite : l'heure annoncée aurait été fausse)" : stale ? ' (file ou réglage changé)' : ''), { kind: k, role: pf.role || '', pour: nx.title, a_t: t, reste: remaining });
       pf.promise = prepareAnnouncement(s, k, cur, nx, now + remaining * 1000, { voice: 'later' }).catch((e) => { dlog('annonce', 'préparation ratée : ' + e.message); return null; });
+      // 2.60.0 : le fond sonore de l'interlude est rendu d'avance (voir yt-bridge.js, bedLoop).
+      if (k === 'interlude' && settings.radioBed) callSafe('bedWarm', kitOpts());
       pf.promise.then((r) => {
         pf.ready = r;
         dlog('annonce', 'texte prêt en ' + (Date.now() - now) + ' ms', r ? { kind: r.kind, info: r.info } : null);
@@ -259,50 +299,32 @@ function engineTick(s) {
     }
   }
 
-  // Fondu enchaîné réel : la fin du titre est rejouée dans un second lecteur, visible, pendant que le
-  // suivant monte (voir yt-bridge.js). Préparé 30 s avant, tenté au début du fondu, sinon fondu habituel.
-  if (settings.crossfade !== false && fade >= 3 && dur > 60 && !cur.fadingOut && !cur.xfTried) {
-    const ok = crossfadeAllowed(s, cur, nx);
-    if (ok && !cur.xfPrep && remaining <= fade + 30 && remaining > fade + 5) {
-      cur.xfPrep = now;
-      callSafe('xfadePrep', cur.videoId, t);
-    } else if (!ok && cur.xfPrep) {
-      cur.xfPrep = 0;
-      cur.xfTried = true;
-      callSafe('xfadeDrop', 'plus de fondu enchaîné pour ce titre');
-    }
-    if (ok && cur.xfPrep && remaining <= fade + 1.5) {
-      cur.xfTried = true;
-      cur.xfPending = true;
-      // Une voix parle sur le passage : la fin du titre s'efface plus vite pour lui laisser la place.
-      const talk = s.fadeVoice || announceKind(s, s.transitions + 1, 'ended', true, nx);
-      call('xfadeGo', talk ? Math.min(fade, 4) : fade).then((r) => r, () => null).then((r) => {
-        cur.xfPending = false;
-        if (session !== s || s.current !== cur || s.advancing) { if (r && r.ok) callSafe('xfadeDrop', 'enchaînement annulé'); return; }
-        if (r && r.ok) {
-          cur.fadingOut = true;
-          const n = s.queue[0];
-          if (n) n.xfadeIn = Math.max(2, fade * 0.6);
-          dlog('piste', 'fondu enchaîné réel', { titre: cur.title, suivant: n ? n.title : '', fondu: fade });
-          advance('ended');
-        } else {
-          dlog('piste', 'fondu enchaîné impossible, fondu habituel', { raison: (r && r.reason) || 'pas de réponse' });
-          callSafe('xfadeDrop');
-        }
-      });
-      return;
-    }
-  }
-  if (cur.xfPending) return;
-
   // Le fondu se termine 1,5 s avant la fin officielle : la durée annoncée par YouTube Music peut
   // dépasser le vrai fichier d'une seconde ou plus, et son titre suivant partirait alors en plein fondu.
   if (!cur.fadingOut && fade > 0 && dur > fade * 3 && remaining <= fade + 1.5) {
     cur.fadingOut = true;
     callSafe('fadeTo', 0, Math.max(0.3, remaining - 1.5));
   }
+  // 2.60.0 : enchaînement serré. Sans voix sur le passage, YouTube Music met environ 2 s à charger le titre suivant :
+  // le journal du 4 décembre mesurait 1,1 à 1,9 s de silence après le fondu, puis une montée de 2,5 s depuis zéro,
+  // soit près de 3 s de creux. Le titre suivant est maintenant demandé avant la fin du fondu : la fin du titre
+  // s'efface en 0,4 s, le chargement commence pendant ce temps, et le suivant monte en moins d'une seconde.
+  if (cur.fadingOut && !cur.tightGo && remaining <= 1.5 + TIGHT_LEAD && remaining > 0.6 && tightSegueOk(s, nx)) {
+    cur.tightGo = true;
+    nx.xfadeIn = TIGHT_RISE;
+    callSafe('fadeTo', 0, 0.4);
+    dlog('piste', 'enchaînement serré', { titre: cur.title, suivant: nx.title, reste: remaining });
+    setTimeout(() => { if (session === s && s.current === cur && !s.advancing) advance('ended'); }, 420);
+    return;
+  }
+  if (cur.tightGo) return;
   if ((dur && remaining <= 0.35) || ps.state === 0 || (ps.held && ps.held.id === cur.videoId)) advance('ended');
 }
+
+// 2.60.0 : l'enchaînement serré commence 1,4 s avant la fin du fondu (à ce moment, la fin du titre est déjà à moins
+// d'un tiers de son volume) ; le titre suivant monte en 0,9 s.
+const TIGHT_LEAD = 1.4;
+const TIGHT_RISE = 0.9;
 
 // Texte de l'annonce suivante : écrit après 20 s d'écoute. Voix : fabriquée quand il reste moins de 75 s (Gemini
 // met 5 à 15 s, 40 s au pire), ou tout de suite si le titre est déjà près de sa fin.
@@ -322,13 +344,14 @@ function fadeVoiceLead(fade, ann) {
   return Math.max(base, Math.min(22, voiceSeconds(ann) * 0.6));
 }
 
-// Fondu enchaîné réel autorisé pour ce passage ? Pas avant un interlude (la musique s'arrête),
-// ni en fin de sélection ou de minuterie, ni pendant une pub.
-function crossfadeAllowed(s, cur, nx) {
-  if (!nx || ps.ad || ps.paused || s.finishing || s.ending || s.timerFading || s.inInterlude) return false;
+// Enchaînement serré autorisé pour ce passage ? Seulement quand rien n'est dit entre les deux titres (une voix sur le
+// fondu couvre déjà le chargement ; un interlude arrête la musique), hors fin d'émission, minuterie, pub ou pause.
+function tightSegueOk(s, nx) {
+  if (settings.tight === false || !nx || ps.ad || ps.paused || s.finishing || s.ending || s.timerFading || s.inInterlude) return false;
+  if (s.fadeVoice || s.announcing || s.advancing) return false;
   if (s.timer && s.timer.kind === 'end') return false;
   if (s.mode === 'fixe' && s.endAt && s.endAt - Date.now() < 30000) return false;
-  return announceKind(s, s.transitions + 1, 'ended', true, nx) !== 'interlude';
+  return !announceKind(s, s.transitions + 1, 'ended', true, nx);
 }
 
 // « Changer maintenant » : la nouvelle ambiance commence dès le titre suivant, sans attendre les
@@ -362,7 +385,7 @@ function changeAmbianceNow() {
 // Pendant une émission, les réglages de l'onglet Ambiance restent en attente : rien ne bouge tant
 // que tu n'as pas cliqué sur « Mettre à jour l'ambiance » (ou « Annuler les modifications »). Une fois
 // appliquée, la nouvelle ambiance peut encore être annulée tant qu'elle n'a pas commencé.
-const AMB_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'prompt', 'format', 'subformat', 'liberty', 'consigne'];
+const AMB_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'prompt', 'format', 'subformat', 'liberty', 'consigne', 'clips'];
 // Le format d'une radio automatique (et son sous-format, 2.49) compte comme la musique ; la liberté des animateurs
 // s'applique tout de suite.
 const MUSIC_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'source', 'cycle', 'subformat', 'format'];

@@ -132,7 +132,10 @@ var MDJ_CORE = (function () {
   function slugId(label) {
     return String(label || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24);
   }
-  function setStyleSet(hidden, custom) {
+  // 2.63.0 : userSubs, les sous-styles créés par l'auditeur ({ id, style, label }) : ajoutés à la fin des sous-styles de
+  // leur style (de base ou ajouté), marqués « user » (leur nom ne se traduit pas). Les styles de base ne sont pas
+  // modifiés : le style reçoit une copie avec ses sous-styles en plus.
+  function setStyleSet(hidden, custom, userSubs) {
     const off = new Set((hidden || []).filter((id) => id !== 'all'));
     const list = BUILTIN_STYLES.filter((s) => !off.has(s.id));
     for (const c of custom || []) {
@@ -140,6 +143,11 @@ var MDJ_CORE = (function () {
       const subs = (Array.isArray(c.subs) ? c.subs : []).filter((x) => Array.isArray(x) && x[0] && x[1]).slice(0, 8);
       list.push({ id: c.id, label: String(c.label).slice(0, 40), subs, live: c.live || c.label, custom: true });
       KIT_OF_STYLE[c.id] = KIT_IDS.includes(c.kit) ? c.kit : 'pop';
+    }
+    for (let i = 0; i < list.length; i++) {
+      const st = list[i];
+      const mine = (userSubs || []).filter((u) => u && u.style === st.id && u.id && u.label && !st.subs.some((x) => x[0] === u.id));
+      if (mine.length) list[i] = Object.assign({}, st, { subs: st.subs.concat(mine.slice(0, 12).map((u) => [u.id, String(u.label).slice(0, 30), 'user'])) });
     }
     STYLES.length = 0;
     for (const s of list) STYLES.push(s);
@@ -400,7 +408,7 @@ var MDJ_CORE = (function () {
 
   // ------------------------------------------------------- choix des titres
   // ctx : { target, used:Set, failed:Set, artistDist:{artiste: titres d'écart}, lastArtists:[], skips:{}, recent:Set, sel, rnd,
-  //         focus:Set (2.53, artistes imposés par la description) }
+  //         focus:Set (2.53, artistes imposés par la description), flow (2.67.0, glissement entre styles : styleFlow) }
   function scoreTrack(t, ctx) {
     const sel = ctx.sel || {};
     let s = Math.abs(t.energy - ctx.target) * 2;
@@ -441,8 +449,63 @@ var MDJ_CORE = (function () {
     s += Math.min(3, sk * 0.8);
     if (ctx.recent && ctx.recent.has(t.key)) s += 2.5;
     if (typeof t.fit === 'number') s += (3 - t.fit) * 0.8;
+    if (ctx.flow && t.style) s += flowCost(t.style, ctx.flow, ctx.target);
     s += (ctx.rnd ? ctx.rnd() : Math.random()) * 0.9;
     return s;
+  }
+
+  // 2.67.0 : plusieurs styles choisis (rock, électro, hip-hop…) : un glissement d'un style à l'autre, sans nombre de
+  // titres fixé. Luc : « il faut une certaine continuité », « quelque chose de plus naturel ». Avant, le style changeait
+  // au hasard un titre sur deux, et chaque style passait en proportion de sa taille dans le catalogue (679 titres
+  // rock, 132 hip-hop : le hip-hop n'avait que 2 à 5 titres sur 30).
+  //  - changer de style coûte cher juste après un changement (un style à peine arrivé reste au moins deux titres),
+  //    de moins en moins à mesure que le style dure ;
+  //  - l'envie de changer varie d'un titre à l'autre (urge, tirée à chaque choix) : des passages de longueurs variées,
+  //    pas des blocs ;
+  //  - quand la courbe d'énergie tourne (l'énergie visée s'écarte d'un cran du titre d'avant), changer coûte moins :
+  //    le style change là où l'ambiance bouge de toute façon ;
+  //  - au-delà de FLOW_LONG titres, rester coûte un peu plus à chaque titre : aucun style ne s'installe trop ;
+  //  - un style en retard sur sa part (parts égales, sur les FLOW_WINDOW derniers titres) devient plus attirant.
+  // ctx.flow : { styles, last, run, lastEnergy, counts, total, urge } (styleFlow).
+  const FLOW_SWITCH = 2.8;
+  const FLOW_FIRST = 1.5;
+  const FLOW_EASE = 0.5;
+  const FLOW_TURN = 1.2;
+  const FLOW_LONG = 7;
+  const FLOW_TIRE = 0.7;
+  const FLOW_SHARE = 4;
+  const FLOW_WINDOW = 24;
+  function flowCost(style, f, target) {
+    if (!f || !f.styles.includes(style)) return 0;
+    let c = 0;
+    if (f.last && style !== f.last) {
+      const urge = typeof f.urge === 'number' ? f.urge : 0.5;
+      let sw = FLOW_SWITCH * (0.3 + 1.2 * urge) - FLOW_EASE * (f.run - 1);
+      // Un style à peine arrivé reste au moins deux titres (sauf s'il n'a plus rien de bon à proposer).
+      if (f.run < 2) sw += FLOW_FIRST;
+      if (typeof target === 'number' && f.lastEnergy && Math.abs(target - f.lastEnergy) >= 1) sw -= FLOW_TURN;
+      c += Math.max(0, sw);
+    }
+    if (f.last && style === f.last && f.run >= FLOW_LONG) c += (f.run - FLOW_LONG + 1) * FLOW_TIRE;
+    // Part lissée : un titre fictif par style, pour que les tout premiers titres ne fassent pas tout basculer.
+    const n = f.styles.length;
+    const share = ((f.counts[style] || 0) + 1) / (f.total + n);
+    c -= (1 / n - share) * FLOW_SHARE;
+    return c;
+  }
+  // Où en est le glissement, d'après les titres joués, en cours et prévus (dans l'ordre). Null avec un seul style.
+  function styleFlow(seq, sel, rnd) {
+    const styles = styleList(sel && sel.style);
+    if (styles.length < 2) return null;
+    const tagged = (seq || []).filter((t) => t && styles.includes(t.style));
+    const recent = tagged.slice(-FLOW_WINDOW);
+    const counts = {};
+    for (const t of recent) counts[t.style] = (counts[t.style] || 0) + 1;
+    const lastT = tagged.length ? tagged[tagged.length - 1] : null;
+    const last = lastT ? lastT.style : '';
+    let run = 0;
+    for (let i = tagged.length - 1; i >= 0 && tagged[i].style === last; i--) run++;
+    return { styles, last, run, lastEnergy: lastT ? Number(lastT.energy) || 0 : 0, counts, total: recent.length, urge: rnd ? rnd() : Math.random() };
   }
 
   // Un artiste fait-il partie d'une liste (clés artistKey), seul ou en featuring (« X feat. Y », « X & Y ») ?
@@ -630,7 +693,7 @@ var MDJ_CORE = (function () {
     STYLES, MOMENTS, MOODS, ERAS, SOURCES, VOICE_GENDERS, ENERGY_LABELS, DURATIONS, CYCLES, TIMERS, MODELS, FREQS,
     clamp, styleById, momentById, moodFits, cycleMinutes, liveQuery, liveQueries, isBanned, artistIn,
     styleList, subPairs, styleFits, subFits, hasSubs, mainStyle, subsOf, onlyStyle, onlySub, toggleStyle, toggleSub, cleanSubs, styleText, norm, tokens, keyOf, artistKey,
-    parseCatalog, eraMatch, eraList, toggleEra, eraText, catalogLevels, poolLevels,
+    parseCatalog, eraMatch, eraList, toggleEra, eraText, catalogLevels, poolLevels, styleFlow, flowCost,
     curveDelta, targetEnergy, curvePath, curveY, CURVE_POINTS, CURVE_CHOICES, hasCustomCurve, curvePattern, resampleCurve,
     scoreTrack, pickTrack, matchScore, bestMatch,
     autoEq, autoFade, describeAuto,

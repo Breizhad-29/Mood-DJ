@@ -1,10 +1,12 @@
-# Mood DJ for YouTube Music — User guide
+# Mood DJ — User guide
+
+A DJ and a hosted radio for YouTube Music.
 
 A Chrome extension that turns YouTube Music into your own radio station: moods, an energy curve, crossfades, an equalizer, and hosts who talk between the tracks.
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.59.0.
+Up to date with version 2.67.0.
 
 ---
 
@@ -15,7 +17,7 @@ Up to date with version 2.59.0.
 1. Unzip the download. You get a `mood-dj` folder. Keep it somewhere permanent: Chrome uses it directly.
 2. In Chrome, open `chrome://extensions` and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and select the `mood-dj` folder.
-4. Pin the extension (puzzle icon, then the pin) so the red vinyl icon is always at hand.
+4. Pin the extension (puzzle icon, then the pin) so the Mood DJ headphones icon is always at hand.
 5. Open or reload [music.youtube.com](https://music.youtube.com).
 
 ### Update without losing anything (keys, settings, discoveries)
@@ -37,23 +39,26 @@ Good to know:
 
 ### The panel and the remote
 
-- A round red Mood DJ button appears at the bottom right of YouTube Music: it opens the panel.
+- A round white Mood DJ button (the smiling face with headphones) appears at the bottom right of YouTube Music: it opens the panel. During a show, the little face nods along.
 - The extension icon in Chrome's toolbar opens the **remote**: the same playback controls from any tab, plus **Show panel** and **API keys**.
 - The four-corner button at the top of the panel (next to the cross) switches to **Full page**: Mood DJ fills YouTube Music's content area, and its tabs spread out in columns. The same button takes you **Back to side panel**. Your choice is remembered.
-- In full page, YouTube Music's own player bar is hidden and Mood DJ's mini-player becomes a bar. To keep YouTube Music's bar: Settings › Playback and library › **Hide the YouTube Music player on full pages**.
-- The mini-player shows the track, time bar, previous / play-pause / next, volume, **Like** (heart), **Dislike** (thumb down) and **Mix from this track** (the waves icon, left of the thumb).
+- **Side panel and player page (2.62)**: when YouTube Music's player page is open (the big cover or video), the side panel widens to the left to cover its right column too (Up next, Lyrics, Related): YouTube Music's suggested tracks are hidden, Mood DJ's queue is the one that counts. It goes back to its usual width when the player page closes. Close the panel to see the lyrics.
+- **Song / Video (2.62)**: the switch on YouTube Music's player page plays the same track as its music video (or back). Mood DJ follows it as the same track, at the same position, and uses the video's length for its fade-out. Before, it took the video for another track.
+- **One player on screen (2.61.1)**: YouTube Music's own player bar is the player, with the side panel and in full page. If you prefer Mood DJ's mini-player in full page: Settings › Playback and library › **Hide the YouTube Music player on full pages** (the mini-player then takes the bar's place). Until 2.61.0 the bar was hidden in full page by default; updating to 2.61.1 shows it again, once.
+- The mini-player shows the track, time bar, previous / play-pause / next, the **End the show** flag, volume, **Like** (heart), **Dislike** (thumb down) and **Mix from this track** (the waves icon, left of the thumb). With the side panel, **Mix from this track** is at the top of the Vibe tab when no show is running.
+- **During a show, YouTube Music's bar is guarded (2.61)**: Mood DJ adds its **End the show** flag right after ⏭. Previous, repeat and shuffle are greyed out and do nothing (also Shift+P, the previous media key, and the r and s keys); repeat is switched off when the show starts and restored at the end. The "…" menus lose **Start radio**, **Play next**, **Add to queue** and **Shuffle play**; the rest of the menu is unchanged. The bar's thumb down works like Mood DJ's. Everything goes back to normal when the show ends, or when Mood DJ pauses itself.
 
-**Built-in guide** (2.59): the **?** button at the top of the panel opens an illustrated guide: nine chapters, one per screen (Getting started, Vibe, Energy and length, Now playing, Hosts, Show, Sound, Automatic radio, Keys and backup). Each page draws the screen with numbered markers and what they do; **Try it** closes the guide on the right tab. Every tooltip has a **See in the guide** link. A three-step welcome shows once at first launch (once more after updating); replay it from the guide's contents or Settings › General › About.
+**Built-in guide** (2.59): the **?** button at the top of the panel opens an illustrated guide: nine chapters, one per screen (Getting started, Vibe, Energy and length, Now playing, Hosts, Show, Sound, Automatic radio, Keys and backup). Each page draws the screen with numbered markers and what they do; **Try it** closes the guide on the right tab. Every tooltip has a **See in the guide** link. A four-step welcome shows once at first launch (once more after updating); its last step (2.66) says that with a free key Mood DJ is only a demo, held back on purpose so the key lasts, and how a paid key unlocks everything. Replay it from the guide's contents or Settings › General › About.
 
 **Tooltips** (2.55): explanations no longer sit under every setting. A small **i** next to a setting's title shows them in a bubble when you hover it, reach it with Tab, or click it (a click keeps it open; Esc or a click elsewhere closes it). What changes during a show (what the AI understood, the programming, the host log, counters) and warnings stay on screen.
 
 The panel has five tabs: **Vibe**, **Now playing**, **Hosts**, **Show** and **Settings**. **Hosts** holds the team on air, its hosts, their world, voices and the radio language. Since 2.47, **Show** is a tab of its own (the show formula and everything it keeps: when the hosts speak, what they talk about, guests, sound branding, plus the show schedule), and **History** is a view of **Now playing** (a **Live / History** switch at the top). Settings has four sections: **Sound**, **API keys**, **Playback and library** and **General** (theme, interface language, log, backup, about) — the same menu in full page (on the left) and in the side panel (a row of pills at the top).
 
-**Light or dark theme** (Settings › General › Appearance): **Automatic** follows your computer's theme; **Light** and **Dark** force one. Both use YouTube's colours (white or near-black backgrounds, grey controls, red for the logo, the main button, switches and sliders). The API keys page, the legal pages and the toolbar remote follow the same choice.
+**Light or dark theme** (Settings › General › Appearance): **Automatic** follows your computer's theme; **Light** and **Dark** force one. Both use YouTube's colours (white or near-black backgrounds, grey controls, red for the main button, switches and sliders; the logo follows the text colour). The API keys page, the legal pages and the toolbar remote follow the same choice.
 
 ### Choosing a mood (Vibe tab)
 
-- **Style**: tap one or several styles to mix them (tap again to remove). Each chosen style has its own row of sub-styles; you can light up several. A style with no sub-style selected is taken whole. **All styles** is also available.
+- **Style**: tap one or several styles to mix them (tap again to remove). Each chosen style has its own row of sub-styles; you can light up several. A style with no sub-style selected is taken whole. **All styles** is also available. With several styles (2.67), Mood DJ doesn't switch style every track: it plays a few tracks of one style, then glides to another, with passages of varying length (usually 3 to 6 tracks) and preferably when the energy curve turns. Each style gets an equal share, whatever its size in the catalog; when the AI picks the tracks from your description, it tags each one with its style. The host may mention the glide in passing ("on to hip-hop") when an announcement falls there.
 - **Moment**: Wake-up, Quiet morning, Focus, Work, Housework, Road trip, Workout, Meal, Happy hour, Evening party, Party, Stroll / walk, Relaxation, Meditation, Bedtime. Each moment has its own energy curve and typical length.
 - **Mood** (optional): Joyful, Romantic, Melancholic, Nostalgic, Danceable, Motivating, Angry, Dreamy, Sensual, Epic, Sunny / summery, Comforting, Dark / mysterious, Quirky.
 - **Era** (optional): tap several decades to mix them. **All** clears the choice. **Current** stays on its own: it pulls from YouTube Music's new-release playlists.
@@ -79,6 +84,16 @@ The panel has five tabs: **Vibe**, **Now playing**, **Hosts**, **Show** and **Se
 - **Discovery**: none of your Likes or history; with an AI key, less obvious artists and tracks. With a description naming artists, their B-sides and lesser-known albums (2.53).
 - **Similar**: starts from artists that fit the vibe (first from your Likes), explores their "You might also like" on YouTube Music and picks their most-played tracks (no live versions or remixes). **Close artists** or **Further out** (similar artists of similar artists). A discovered artist plays at most twice an hour.
 - My Likes and Discovery need you to be signed in to YouTube Music.
+
+### Music videos (2.63)
+
+Vibe › **Music videos**, for every source (the Automatic radio too):
+
+- **Don't mind** (default): Mood DJ plays the song version (the album sound). YouTube Music's Song / Video switch still lets you switch to the video.
+- **Preferably**: when a track has an official music video, Mood DJ plays the video; otherwise the song version.
+- **Only**: only tracks that have an official music video, played as videos. The selection is shorter: many old or rare tracks have no video, and they are skipped.
+- Videos are looked up among YouTube Music's videos (official music videos and videos from the artist's official channel; fan uploads and covers are left out), and remembered for a week. Tracks found as videos are marked "video" in Up next, and the Now playing tab shows "Music videos preferred" or "Music videos only".
+- During a show, the change applies at once: the unlocked part of Up next is rebuilt (like **Regenerate the rest**), no **Update vibe** needed.
 
 ### Describe your vibe in words
 
@@ -122,6 +137,7 @@ Vibe › Style › **Manage styles**:
 - Built-in styles can be removed (they disappear from the choices and their tracks never play, even with All styles) or put back.
 - **+ Add a style**: give a name (and details if you like). The AI suggests 3 to 6 sub-styles, the closest sound branding and 60 to 120 real tracks (at most 4 per artist). You see a preview, then **Add this style**, **Start over** or **Undo**.
 - An added style works like the others, can be extended (+60 tracks, no duplicates) or deleted. Tracks the AI may have invented simply aren't found on YouTube Music and are skipped.
+- **+ Add a sub-style** (2.63, also under the Style chips): pick a style, built-in or added, give the sub-style a name (and details if you like) and 40 or 60 tracks. The AI finds real tracks of that sub-style precisely; you see a preview, then **Add this sub-style**. It joins the style's sub-styles in the Vibe tab, keeps its name as you wrote it (in English too), and its tracks stay in this browser (saved in the backup). **My added sub-styles**: **+ 40 tracks** (no duplicates), **Select it**, **Delete** (it is also removed from the vibe if it was picked). Deleting an added style deletes its sub-styles; a removed built-in style keeps them, unheard until you put it back.
 
 ### Mix from this track
 
@@ -143,11 +159,12 @@ During a show, the button at the bottom of the Vibe tab is called **New show** a
 
 ### Now playing tab
 
-- **Now playing**: cover, buttons (**Skip**, pause, **Stop**), energy curve, cycle length and **Timer** (the volume fades over the last minute).
-- **End the show** (under the buttons, since 2.55.3, in continuous mode as in a fixed selection): the current track plays to the end, then the hosts give the end-of-show recap and the music stops. If the next track is already being announced (voice over the fade, or a crossfade under way), that track still plays and becomes the last, so the announcement isn't cut. **Keep the show going** puts the removed tracks back, ready-made announcements included. **Stop** still stops at once, and the **Timer** still fades out without a recap.
+- **Now playing**: the vibe, an info line when there is something to say (fade in…, stopping in…, planned end, ad), energy curve, cycle length and **Timer** (the volume fades over the last minute). Since 2.61 the current track, ⏭ and ⏸ are in the player at the bottom only (no more cover card, **Skip**, **Pause** or **Stop** buttons in the tab).
+- **End the show** (since 2.55.3, in continuous mode as in a fixed selection; since 2.61 the flag right after ⏭ in the player at the bottom, and in the remote): the current track plays to the end, then the hosts give the end-of-show recap and the music stops. If the next track is already being announced (voice over the fade, or a crossfade under way), that track still plays and becomes the last, so the announcement isn't cut. A second click, or **Keep the show going** in the tab, puts the removed tracks back, ready-made announcements included. The **Timer** still fades out without a recap. **Stop Mood DJ** (remote only since 2.61) stops at once, with no recap, and lets YouTube Music carry on with its own queue. If the flag can't find its place in YouTube Music's bar, the **End the show** button comes back in the tab.
+- When Mood DJ pauses itself (you started another track), a card offers **Resume** or **End**.
 - **Up next**: the coming tracks. Remove one with its cross, or use **Regenerate the rest**. Locked tracks (already announced) show "· locked" and won't change.
 - It also shows when the next host segment comes, and whether a guest is announced, in the studio or leaving.
-- **Never play …** (under the buttons) adds the current artist to the blocklist.
+- **Never again …**, in the message after a thumb down, adds the artist to the blocklist (it replaces the **Never play …** button of the old cover card).
 - **Dedications** column: see section 5.
 
 ---
@@ -159,16 +176,11 @@ During a show, the button at the bottom of the Vibe tab is called **New show** a
 - **Fade between tracks**, **Skip silences** and **Tempo**.
 - The equalizer, car boost and smooth fades kick in when a selection starts (Chrome needs a click before it lets a page process sound).
 
-### True crossfade
+### Tight segue (2.60)
 
-Sound › **True crossfade** (on by default): the two tracks overlap like a DJ mix — the end of the outgoing track fades down while the next one rises.
+Sound › **Tight segue** (on by default). When nobody talks between two tracks, YouTube Music needs about two seconds to load the next one: the log of 4 December measured up to 2 s of silence after the fade, then a 2.5 s rise from zero. Now the next track is requested before the end of the fade (the end of the outgoing track fades out in 0.4 s while it loads), then it comes up in under a second. When a host talks over the transition, or before an interlude, the fade runs to the end as before.
 
-- YouTube Music only plays one track at a time, so Mood DJ opens a second, embedded YouTube player on the same track 30 s before the end. As YouTube's rules require, this small player (344 × 200 px, with its controls and YouTube logo) is **visible** at the bottom left during the last 30 seconds, then disappears.
-- **Close** on that window: usual fade for that track.
-- Needs a fade of 3 s or more. No overlap before an interlude, at the end of a selection or timer, or during an ad. When a host talks over the transition, the end fades faster to make room.
-- If a track can't be embedded outside YouTube Music, the player isn't in sync in time, or Chrome blocks sound until you've clicked the page, Mood DJ uses the usual fade (the log says "crossfade not possible").
-- After three failures in a row, the second player isn't opened again for half an hour (usual fade). Since 2.55, a track whose label forbids playing it outside YouTube Music (error 150 or 101) no longer counts as a failure: only that track uses the usual fade. When Chrome refuses the sound, the technical log says what the page knows: whether it was clicked, whether it lets the embedded player play with sound, and whether YouTube reported the block.
-- The second player doesn't go through Mood DJ's equalizer or car boost: for those last seconds the sound may differ slightly.
+Until 2.59 there was a **True crossfade** with a second, embedded YouTube player. It is gone in 2.60: on Luc's computer it never worked (0 out of 33 tries in the log of 4 December: blocked by Chrome whenever the tab was hidden, sound refused or track not embeddable otherwise), and it left errors on Chrome's extensions page.
 
 ### Equalizer
 
@@ -183,6 +195,7 @@ Show tab › **Sound branding**:
 - **Classic Mood DJ**: always the same jingle and bed, whatever the music.
 - **Listen to the sound branding**: the jingle, then 9 s of bed.
 - Voices, jingles and beds follow YouTube Music's volume (and mute).
+- **Prepared in advance (2.60)**: the host's voice, with its sound (Radio FM…) and its distance from the mic, is processed before it goes on air, and the interlude bed is rendered once as a seamless loop (prepared during the previous track). Before, both were made live, sound by sound, during the voice: in the log of 4 December, interlude voices took 1.4 to 1.8 s longer than their length (gaps in the voice). If a voice still lags, the technical log now says where and by how much ("the sound fell behind").
 
 ---
 
@@ -197,7 +210,7 @@ Radio mode adds a host (or two) who talk between tracks. Most of it is in the **
 - **Host styles**: Warm, Quirky, Late-night voice, Pro FM, General-interest radio, Sports commentator, TV presenter, Rock'n'roll, Learned music buff, Hyped morning show, Nostalgic storyteller, Deadpan, Zen. The style changes how the AI writes and, with Gemini, the voice's tone and default voice. With the computer voice, only the text changes.
 - **What makes the hosts talk?**:
   - **Computer**: voices installed on your computer — free and instant, but more robotic, no duo. To add voices: Windows, Settings › Time & language › Speech; Mac, System Settings › Accessibility › Spoken Content › System voice.
-  - **Gemini**: 30 natural Google voices, male or female, solo or duo. If Gemini doesn't answer or your credits run out, the computer voice takes over: the radio never goes silent. When you save your first Gemini key, the hosts switch to the Gemini voices by themselves (a button in the message keeps the computer voice).
+  - **Gemini**: 30 natural Google voices, male or female, solo or duo. If Gemini doesn't answer or your credits run out, the computer voice takes over: the radio never goes silent. Since 2.66, saving your first Gemini key no longer switches the voices by itself: each spoken segment is one more request, which is what drains a free key fastest. A message offers it instead, with a **Switch to the Gemini voices** button.
 
 ### Personality and memories
 
@@ -302,7 +315,7 @@ Show tab › **What they talk about**: five kinds of content share the hosts' se
 - **Introducing the tracks**: they announce what's coming, the lineup when it opens and a simple intro elsewhere.
 - **Trivia**: a true story about the artist or the track, taken from the fact sheets.
 - **Music talk**: a conversation about the music (teasing, a disagreement, a riddle, a dare, a mark out of ten).
-- **Games**: true or false, with a bet and a running score.
+- **Games**: seven games about the next track (true or false, guess the year, who sings?, three answers, odd one out, the duel, where are they from?), with bets and a running score.
 - **Off-topic chit-chat**: studio life, an absurd debate, a "would you rather", a mini-game.
 
 The ready-made mixes that sat above the sliders until 2.46 are now the show formulas (see below).
@@ -390,9 +403,21 @@ From time to time, a specialist of the style playing drops by (rock specialist, 
 - Needs an AI key for the texts and the Gemini voices. Guests use the same sources as the hosts and never claim to have met an artist.
 - **Team characters** (Hosts tab, 2.50): regulars of the station who sometimes come on air in the guest slot, in place of a host. Each team has its own, kept with the team (and with **Save as a new team**); ready-made teams come with none. **Add a character**, then fill in their card, as for the hosts: a name and whether they are a woman or a man; who they are in a few words ("the barmaid from the bar across the street"); a profile (personality, how they talk, what they keep to themselves); how often they drop by (**Often**: about one guest slot in two; **Sometimes**: never twice within six hours; **Rarely**: never twice within twenty hours); how long they stay (**A while**: one or two segments; **Briefly**: they come in and leave); and, with Gemini voices, their voice (**Test** plays them coming on air) and its direction. One card is open at a time; **Remove this character** can be undone for a few seconds. Up to six per team. When the team has characters, they take about six guest slots in ten, each once per show at most; the other slots stay with the specialists. The hosts also know them between visits. They are not music experts: they chat in their own way, no fact sheet is looked up for them, and the AI is told not to invent anything about their lives beyond their profile; a character with no description is introduced as a regular of the station. **They come on air** switches them all off. In **Past guests**, forgetting one of them only resets their visit count.
 
-### True or false
+### Games
 
-The **Games** share of the mix (Show tab › What they talk about; 5 % by default, never at 0 %). The game needs a reliable fact sheet about the track; without one, its share goes to the other content.
+The **Games** share of the mix (Show tab › What they talk about; 5 % by default, never at 0 %). Since 2.60, seven games, ticked under the share (all by default, at least one):
+
+- **True or false** (below).
+- **Guess the year**: one host makes the other guess the release year of the next track, answering only "earlier" or "later". The year is read by Mood DJ from the MusicBrainz sheet.
+- **Who sings?**: three clues from the sheets, hardest first, never the name; the answer is the track they play.
+- **Three answers**: a question about the next track with three choices.
+- **Odd one out**: four musicians, one never played in the next band (a real musician from the track just played, or a famous one).
+- **The duel**: the track just played against the next one, which is longer? Durations are exact.
+- **Where are they from?**: three places, one is right (read from the sheet).
+
+Mood DJ decides the outcome (who wins, at which clue, where the right answer is), keeps the score and the forfeits; the same game never comes back before two others. Alone on the mic, the games are put to the listeners with a short pause before the answer. Without a reliable sheet, only the duel can be played.
+
+### True or false
 
 - **Two-step bet** (on Every track, when a lineup opens): a true-or-false about the second announced track. The co-host bets (you can too, in your head) and the answer comes just before that track.
 - Sometimes it's an open question ("do you know why this song almost never came out?") answered at the same moment.
@@ -455,19 +480,19 @@ For the schedule to work, Chrome must be open and the computer on (not asleep). 
 ## 8. Likes, dislikes and blocklist
 
 - **Like** (heart) in the mini-player likes the track in YouTube Music.
-- **Dislike** (thumb down): the track is marked in YouTube Music, skipped right away, and never comes back in Mood DJ selections. A second click cancels. Settings › Playback and library › **Forget my Dislikes** clears them all.
+- **Dislike** (thumb down): the track is marked in YouTube Music, skipped right away, and never comes back in Mood DJ selections. The message offers **Never again …** for the artist. A second click cancels. Settings › Playback and library › **Forget my Dislikes** clears them all. Since 2.61, YouTube Music's own thumb down does the same during a show, and its likes and dislikes outside a show update Mood DJ's lists too.
 - **My Likes**: **Refresh my Likes**, and **Sort all** to have the AI sort them by style and energy (done once, kept in the browser). Unsorted Likes are also sorted in the background.
 - **My discoveries**: every track discovered and sorted joins your personal catalog (up to 20,000 tracks), also used by catalog selections. You can turn them off or clear them in Settings › Playback and library.
-- **Blocklist**: a blocked artist never plays again, whatever the source, even as a featured artist. Add one from Now playing (**Never play …**), from History (the no-entry sign next to a track) or in Settings › Playback and library › **Blocklist**. An artist added while playing is skipped immediately. The same card lists your Dislikes, which you can remove one by one.
+- **Blocklist**: a blocked artist never plays again, whatever the source, even as a featured artist. Add one from the thumb-down message (**Never again …**), from History (the no-entry sign next to a track) or in Settings › Playback and library › **Blocklist**. An artist added while playing is skipped immediately. The same card lists your Dislikes, which you can remove one by one.
 - Skipping a track tells Mood DJ something too: an artist you often skip comes back less.
 
 ### Playback settings
 
 Settings › Playback and library:
 
-- **Mood DJ takes priority** (on by default): during a selection, YouTube Music no longer switches tracks by itself. Its Next / Previous buttons, Shift+N, Shift+P and media keys control Mood DJ. If you click a track in YouTube Music yourself, it plays in the mix, then the selection resumes. YouTube Music's "Still there?" window is confirmed automatically. Turned off, Mood DJ pauses when you start another track, and **Resume** restarts the selection.
+- **Mood DJ takes priority** (on by default): during a selection, YouTube Music no longer switches tracks by itself. Its Next button, Shift+N and the next media key skip within Mood DJ; Previous is blocked (see below). If you click a track in YouTube Music yourself, it plays in the mix, then the selection resumes. YouTube Music's "Still there?" window is confirmed automatically. Turned off, Mood DJ pauses when you start another track, and **Resume** restarts the selection.
 - **No autoplay on load**: when the YouTube Music page reloads, Mood DJ keeps it paused for 45 seconds until you start something.
-- Previous goes back to the previous track of the selection, or to the start of the track after 4 seconds.
+- Previous does nothing during a show (since 2.61): it is greyed out, and a message says so. Outside a show it is YouTube Music's own.
 
 ---
 
@@ -495,6 +520,7 @@ With a free key (Settings › API keys › **Trivia sources** and **Concerts**; 
 - **Last.fm**: listener counts, listener tags, album, artist bio. With Mix from this track, Last.fm's close artists are added to YouTube Music's.
 - **Discogs**: original release (label, country, format), precise styles, detailed credits (producer, musicians, engineers).
 - **Setlist.fm**: the artist's last concert and the song's place on stage (played at almost every show, often as opener or encore… or never).
+- **Song lyrics** (2.64, Settings › API keys, **off by default**): when YouTube Music has the lyrics of a track (its Lyrics tab), the hosts read the start of them (about 1,800 characters) for the previous and the next track, to know what the song is about: sharper intros, back-announcements and comments. They never quote them on air, not a line, not even translated word for word: if a segment copies six words in a row from the lyrics, Mood DJ has it rewritten once without them (the debug log says so). No other key to create, but each announcement costs the AI more: with a free key it runs out much faster, hence off by default (the warning is in the setting's tooltip). Once switched on, it stays on, like every setting. **Test on the current track** looks for the lyrics of the track playing without sending anything to the AI.
 - **Upcoming concerts** (Settings › API keys › Concerts, off by default): when the artist has dates announced in the next 9 months, the hosts slip in a short concert flash (date, city, venue or festival), at most once every 3 days per artist — "near you" if it's in your weather city. The dates come from a Google search run by Gemini with your Gemini key: no other key to create (Ticketmaster has been removed). Google may bill these searches at its own rates; Mood DJ runs at most twelve a day and keeps each answer for five days. The hosts present the dates as announced, and give the month rather than the day for a long run in the same venue. The Now playing tab shows where the dates of the last flash came from, with Google's search suggestions. **Announced concerts** chooses the country (France by default, Belgium, Switzerland, Canada, Luxembourg or worldwide). Never prices or ticket links on air.
 
 Fact sheets are kept for 60 days.
@@ -542,8 +568,9 @@ Settings › **API keys** › **Enter key…**, or the remote › **API keys**. 
 
 Settings › API keys › **AI power**, for the hosts' scripts:
 
-- **Economy**: short scripts written by the lightest model (Claude Haiku 5.5 or Gemini 3.8 Flash), a duo of three lines at most, no host memory. The cheapest.
-- **Normal** (default): the model you chose writes the scripts, with personalities and memories.
+- **Economy** (default for a new install since 2.65.1, so a free key doesn't run out before you've tried Mood DJ): short scripts written by the lightest model (Claude Haiku 5.5 or Gemini 3.8 Flash), a duo of three lines at most, no host memory, no station universe, no tracks picked by the hosts. The cheapest.
+  With a free key, this is a demo of Mood DJ, held back on purpose to save the key; the full version needs a paid key (Claude, or Gemini with billing). Since 2.66, when a paid key arrives while you're on Economy, a message offers **Switch to Normal** (or **Unlock everything**, which also turns on the Gemini voices), once. Nothing changes unless you press it. The keys page opens in another tab, so the message waits until you're back on the YouTube Music tab (2.66.1); after saving, the keys page tells you to go back there. The keys page also says it all in a **Free key: a demo** box.
+- **Normal** (the default before 2.65.1; an existing install keeps its setting): the model you chose writes the scripts, with personalities and memories.
 - **Full power**: the most powerful model (Claude Opus 5.5 or Gemini 4 Argon) writes longer, more polished dialogues (except over track intros). Livelier, but more expensive (with Claude, about twice the price of Sonnet) and a little slower; announcements are prepared in advance, so you don't hear the difference.
 
 Claude Opus 5.5 can also be picked directly as the **Claude model**.

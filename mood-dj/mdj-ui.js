@@ -114,9 +114,11 @@ const momentName = (id) => tr(C.momentById(id).label);
 // libellés du dictionnaire. styleName() et subName() : le nom dans la langue de l'interface, à insérer dans un texte.
 // styleShown() et subShown() : le même nom, à passer à h() (qui traduit lui-même un style de base).
 const styleName = (st) => (st.custom ? st.label : tr(st.label));
-const subName = (st, label) => (st.custom ? label : tr(label));
+// 2.63.0 : un sous-style créé par l'auditeur (marqué « user ») garde son nom tel quel, comme un style ajouté.
+const userSub = (st, label) => st.subs.some((x) => x[2] === 'user' && x[1] === label);
+const subName = (st, label) => (st.custom || userSub(st, label) ? label : tr(label));
 const styleShown = (st) => (st.custom ? rawText(st.label) : st.label);
-const subShown = (st, label) => (st.custom ? rawText(label) : label);
+const subShown = (st, label) => (st.custom || userSub(st, label) ? rawText(label) : label);
 // « Rock, jazz et électro », « Rock soft et hard » / « Rock, Jazz and Electro », « Rock (Soft, Hard) ».
 function styleTextUi(s) {
   if (!uiIsEnglish()) return styleText(s);
@@ -150,11 +152,18 @@ function sv(tag, attrs) {
   return el;
 }
 
+// Le logo (2.60.1) : le sourire au casque, dessiné en pixels sur une grille de 16 × 16. Les icônes de la barre de
+// Chrome (icons/) et les pages (popup.html, options.html) reprennent exactement ce tracé.
+const LOGO_D = 'M5 1h6v1h-6zM3 2h2v1h-2zM11 2h2v1h-2zM2 3h1v1h-1zM13 3h1v1h-1zM1 4h1v1h-1zM5 4h6v1h-6zM14 4h1v1h-1zM1 5h1v1h-1zM4 5h1v1h-1zM11 5h1v1h-1zM14 5h1v1h-1zM1 6h1v1h-1zM3 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM0 7h4v1h-4zM12 7h4v1h-4zM0 8h4v1h-4zM6 8h1v1h-1zM9 8h1v1h-1zM12 8h4v1h-4zM0 9h4v1h-4zM6 9h1v1h-1zM9 9h1v1h-1zM12 9h4v1h-4zM0 10h4v1h-4zM12 10h4v1h-4zM0 11h4v1h-4zM5 11h1v1h-1zM10 11h1v1h-1zM12 11h4v1h-4zM1 12h2v1h-2zM4 12h1v1h-1zM6 12h4v1h-4zM11 12h1v1h-1zM13 12h2v1h-2zM4 13h1v1h-1zM11 13h1v1h-1zM5 14h6v1h-6z';
+
 function icon(name, size) {
   const z = String(size || 20);
   const base = { width: z, height: z, viewBox: '0 0 24 24', 'aria-hidden': 'true' };
   const stroke = Object.assign({ fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, base);
   switch (name) {
+    case 'casque': return sv('svg', Object.assign({}, base, { viewBox: '0 0 16 16', 'shape-rendering': 'crispEdges' }), sv('path', { fill: 'currentColor', d: LOGO_D }));
+    case 'flag': return sv('svg', stroke, sv('path', { d: 'M5 21V4' }), sv('path', { d: 'M5 4h12l-2.5 4.5L17 13H5' }));
+    case 'flagOn': return sv('svg', stroke, sv('path', { d: 'M5 21V4' }), sv('path', { d: 'M5 4h12l-2.5 4.5L17 13H5z', fill: 'currentColor' }));
     case 'vinyl': return sv('svg', stroke, sv('circle', { cx: '12', cy: '12', r: '8.5' }), sv('circle', { cx: '12', cy: '12', r: '2.5' }), sv('path', { d: 'M12 5.5a6.5 6.5 0 0 1 6.5 6.5' }));
     case 'close': return sv('svg', stroke, sv('path', { d: 'M6 6l12 12M18 6L6 18' }));
     case 'help': return sv('svg', stroke, sv('circle', { cx: '12', cy: '12', r: '9' }), sv('path', { d: 'M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.7' }), sv('path', { d: 'M12 17.3h.01' }));
@@ -209,7 +218,7 @@ function mountUi() {
   const wrap = h('div', { class: 'root' });
   wrap.dataset.theme = themeSetting();
   rootEl.appendChild(wrap);
-  launchEl = h('button', { class: 'launch', type: 'button', title: 'Mood DJ', 'aria-label': 'Ouvrir Mood DJ', onclick: togglePanel }, icon('vinyl', 26));
+  launchEl = h('button', { class: 'launch', type: 'button', title: 'Mood DJ', 'aria-label': 'Ouvrir Mood DJ', onclick: togglePanel }, icon('casque', 32));
   panelEl = h('aside', { class: 'panel', 'aria-label': 'Mood DJ' });
   panelEl.hidden = !settings.panelOpen;
   toastEl = h('div', { class: 'toast', role: 'status' });
@@ -411,6 +420,69 @@ function contentBox() {
 // En pleine page, la barre de lecture de YouTube Music peut être masquée : le mini-lecteur de
 // Mood DJ la remplace. Elle reste en place (juste invisible) pour que ses boutons marchent encore.
 const hideBar = () => !!settings.panelFull && settings.hideYtBar !== false && panelEl && !panelEl.hidden;
+// 2.61.0 : un seul lecteur à l'écran. Le mini-lecteur de Mood DJ n'est là que quand la barre de YouTube Music est
+// masquée (pleine page) ; sinon, c'est elle le lecteur (panneau sur le côté, ou pleine page avec la barre gardée).
+// 2.61.1 : la barre n'est plus masquée par défaut : le mini-lecteur ne revient que si on le choisit dans les réglages.
+const miniShown = () => hideBar();
+
+// 2.61.0 : « Terminer l'émission » dans la barre de YouTube Music, juste après ⏭, pendant une émission. C'est un bouton
+// de Mood DJ posé dans la page : YouTube Music ne le connaît pas. S'il ne trouve pas sa place (barre changée par
+// YouTube), le panneau garde le sien en secours (finishRow). barFinishOk : le bouton est en place dans la barre.
+let barFinishEl = null;
+let barFinishOk = false;
+const finishInPlayer = () => miniShown() || barFinishOk;
+function syncYtBar() {
+  const st = finishState();
+  if (!st || typeof document.querySelector !== 'function') {
+    if (barFinishEl) barFinishEl.style.display = 'none';
+    barFinishOk = false;
+    return;
+  }
+  if (!barFinishEl || !barFinishEl.isConnected) {
+    const next = document.querySelector('ytmusic-player-bar .next-button');
+    if (!next || !next.parentNode) { barFinishOk = false; return; }
+    if (!barFinishEl) barFinishEl = barFinishButton();
+    // Un drapeau laissé par une version d'avant (extension rechargée sans recharger la page) : retiré.
+    const old = document.getElementById('mooddj-finish');
+    if (old && old !== barFinishEl) old.remove();
+    next.after(barFinishEl);
+    dlog('interface', "« Terminer l'émission » posé dans la barre de YouTube Music");
+  }
+  // L'état et la langue : une langue changée dans les réglages refait le titre du bouton.
+  const key = st + (uiIsEnglish() ? '|en' : '|fr');
+  if (barFinishEl.dataset.state !== key) {
+    barFinishEl.dataset.state = key;
+    const label = tr(finishTitle(st));
+    barFinishEl.title = label;
+    barFinishEl.setAttribute('aria-label', label);
+    barFinishEl.setAttribute('aria-pressed', String(st === 'asked'));
+    barFinishEl.replaceChildren(icon(st === 'asked' ? 'flagOn' : 'flag', 24));
+  }
+  barFinishEl.style.display = 'inline-flex';
+  barFinishOk = true;
+}
+function barFinishButton() {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.id = 'mooddj-finish';
+  // Les couleurs de la barre de YouTube Music (toujours sombre) : blanc, un peu atténué, plein au survol.
+  b.style.cssText = 'width:40px;height:40px;margin:0 4px;padding:0;border:none;border-radius:50%;background:transparent;' +
+    'color:#fff;opacity:.8;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;';
+  b.addEventListener('mouseenter', () => { b.style.opacity = '1'; b.style.background = 'rgba(255,255,255,.1)'; });
+  b.addEventListener('mouseleave', () => { b.style.opacity = '.8'; b.style.background = 'transparent'; });
+  b.addEventListener('click', (e) => { e.stopPropagation(); ctl.finish(); });
+  return b;
+}
+// Un bouton de la barre de YouTube Music gardé par Mood DJ pendant l'émission (voir yt-bridge.js) : le message dit
+// pourquoi il ne répond pas.
+const BLOCKED_MSG = {
+  prev: 'Pas de retour en arrière pendant une émission.',
+  repeat: 'Lecture en boucle indisponible pendant une émission : elle reviendra à la fin.',
+  shuffle: 'Lecture aléatoire indisponible pendant une émission : Mood DJ choisit chaque titre.'
+};
+function barBlocked(what) {
+  if (BLOCKED_MSG[what]) toast(BLOCKED_MSG[what], null, 3500);
+}
 function setYtBarHidden(on) {
   if (on && !document.getElementById('mooddj-hidebar-style')) {
     const st = document.createElement('style');
@@ -421,6 +493,30 @@ function setYtBarHidden(on) {
   }
   document.documentElement.classList.toggle('mooddj-hidebar', on);
 }
+// 2.61.2 : les menus et fenêtres de YouTube Music (« … », Ajouter à une playlist, ses messages) passent au-dessus de
+// Mood DJ, en pleine page comme sur le côté. Avec la barre de YouTube Music de nouveau affichée en pleine page (2.61.1),
+// son menu « … » s'ouvrait derrière le panneau : ces fenêtres ont un ordre d'empilement d'une centaine, le panneau 2100
+// (et le maximum sur le côté). Le fond gris d'une fenêtre passe juste dessous.
+function popupsAbove() {
+  if (typeof document.getElementById !== 'function' || document.getElementById('mooddj-popups-style')) return;
+  const st = document.createElement('style');
+  st.id = 'mooddj-popups-style';
+  st.textContent = 'tp-yt-iron-overlay-backdrop { z-index: 2147483100 !important; } ' +
+    'tp-yt-iron-dropdown, tp-yt-paper-dialog, tp-yt-paper-toast { z-index: 2147483101 !important; }';
+  (document.head || document.documentElement).appendChild(st);
+}
+// 2.62.0 : sur le côté, quand la page du lecteur de YouTube Music est ouverte, le panneau couvre sa colonne de droite
+// (À suivre, Paroles, Contenus similaires) jusqu'au bord de la fenêtre, au lieu de se poser à côté (demande de Luc :
+// pendant une émission, la file de YouTube Music ne sert à rien, c'est celle de Mood DJ qui compte). Rien si la colonne
+// est introuvable ou trop étroite : le panneau garde sa place habituelle (380 px à droite).
+const SIDE_MIN = 380;
+function playerSideLeft() {
+  if (typeof document.querySelectorAll !== 'function') return 0;
+  const r = visibleRect('ytmusic-player-page #side-panel, ytmusic-player-page .side-panel');
+  if (!r || r.width < 150 || r.height < 150 || r.top > innerHeight / 2 || r.bottom < innerHeight / 2) return 0;
+  const left = Math.round(Math.min(r.left, innerWidth - SIDE_MIN));
+  return left > 0 && innerWidth - left > SIDE_MIN + 10 ? left : 0;
+}
 let fullTimer = null;
 let lastBox = '';
 function placePanel() {
@@ -429,13 +525,27 @@ function placePanel() {
   setYtBarHidden(hideBar());
   panelEl.classList.toggle('full', full);
   toastEl.classList.toggle('full', full);
-  // Les menus de YouTube Music (trois points, ajout à une playlist…) doivent rester au-dessus.
+  // Les menus de YouTube Music (trois points, ajout à une playlist…) doivent rester au-dessus (popupsAbove).
+  popupsAbove();
   host.style.zIndex = full ? '2100' : '2147483000';
   if (!full) {
-    if (lastBox) { panelEl.style.left = panelEl.style.top = panelEl.style.bottom = ''; lastBox = ''; }
-    if (fullTimer) { clearInterval(fullTimer); fullTimer = null; }
+    const side = panelEl.hidden ? 0 : playerSideLeft();
+    const key = side ? 'side:' + side : '';
+    if (key !== lastBox) {
+      lastBox = key;
+      panelEl.style.top = panelEl.style.bottom = '';
+      panelEl.style.left = side ? side + 'px' : '';
+      panelEl.style.width = side ? 'auto' : '';
+      // Le message en bas passe à gauche du panneau, quelle que soit sa largeur.
+      toastEl.style.right = side ? (innerWidth - side + 20) + 'px' : '';
+      if (side) dlog('interface', 'panneau posé sur la colonne de la page du lecteur', { gauche: side, largeur: innerWidth - side });
+    }
+    // La page du lecteur s'ouvre et se ferme sans prévenir : on regarde trois fois par seconde, panneau ouvert.
+    if (panelEl.hidden) { if (fullTimer) { clearInterval(fullTimer); fullTimer = null; } }
+    else if (!fullTimer) fullTimer = setInterval(placePanel, 300);
     return;
   }
+  if (lastBox.startsWith('side:')) { panelEl.style.width = ''; toastEl.style.right = ''; }
   const b = contentBox();
   const key = b.top + ',' + b.left + ',' + b.bottom;
   if (key !== lastBox) {
@@ -489,6 +599,7 @@ function toast(msg, action, ms) {
 function render() {
   if (!panelEl) return;
   launchEl.classList.toggle('on', !!(session && session.status === 'playing'));
+  syncYtBar();
   launchEl.hidden = !panelEl.hidden;
   launchEl.setAttribute('aria-label', tr(panelEl.hidden ? 'Ouvrir Mood DJ' : 'Fermer Mood DJ'));
   toastEl.classList.toggle('shift', !panelEl.hidden);
@@ -510,7 +621,7 @@ function render() {
   else if (tab === 'reglages') content = tabReglages();
   else content = tabAmbiance();
   hideTip();
-  panelEl.replaceChildren(...[header(), guide ? null : tabsBar(), ...content, miniPlayer(), welcomeStep >= 0 ? welcomeView() : null].filter(Boolean));
+  panelEl.replaceChildren(...[header(), guide ? null : tabsBar(), ...content, miniShown() ? miniPlayer() : null, welcomeStep >= 0 ? welcomeView() : null].filter(Boolean));
   hintsToTips(panelEl);
   panelEl.dataset.tab = guide ? 'guide-' + (guide.toc ? 'toc' : guide.ch + '-' + guide.pg) : tab;
   const nb = panelEl.querySelector('.body');
@@ -526,7 +637,7 @@ function statusText() {
 
 function header() {
   return h('div', { class: 'head' },
-    h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('vinyl', 18)), 'Mood DJ'),
+    h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('casque', 32)), 'Mood DJ'),
     h('div', { class: 'row' },
       h('span', { class: 'status' }, statusText()),
       // 2.59.0 : le guide illustré.
@@ -977,6 +1088,7 @@ const ctl = {
   },
   next: () => (djActive() ? skip() : callSafe('ytNext')),
   prev: () => (djActive() ? onUserPrev() : callSafe('ytPrev')),
+  finish: () => toggleFinish(),
   seek: (sec) => callSafe('seek', Math.max(0, Number(sec) || 0)),
   volume: (v) => callSafe('setVolume', v),
   like: () => toggleLike(),
@@ -1022,13 +1134,14 @@ async function mixFromTrack() {
 
 // « Je n'aime pas » : noté dans YouTube Music, le titre est passé et ne revient plus dans
 // les sélections Mood DJ. Un second clic l'annule.
+// 2.61.0 : le 👎 de la barre de YouTube Music fait la même chose pendant une émission (le pont garde le clic et
+// l'envoie ici). Le message propose de mettre l'artiste en liste noire (« Plus jamais … »), à la place du bouton
+// « Ne plus passer … » de l'ancienne carte « En lecture ».
 const isDisliked = (np) => !!(np && np.videoId && learn.disliked && learn.disliked[C.keyOf(np.artist, np.title)]);
 async function toggleDislike() {
   const np = nowPlaying();
   if (!np.videoId) return;
-  learn.disliked = learn.disliked || {};
-  const key = C.keyOf(np.artist, np.title);
-  const was = !!learn.disliked[key];
+  const was = isDisliked(np);
   try {
     await call('rate', np.videoId, was ? 'remove' : 'dislike');
   } catch (e) {
@@ -1036,12 +1149,26 @@ async function toggleDislike() {
     return;
   }
   if (was) {
-    delete learn.disliked[key];
-    saveLearn();
+    forgetDislike(np);
     toast('« Je n\'aime pas » retiré : ce titre peut de nouveau passer.', null, 3500);
-    updateLive();
     return;
   }
+  noteDislike(np, true);
+  updateLive();
+  ctl.next();
+}
+function forgetDislike(np) {
+  const key = C.keyOf(np.artist, np.title);
+  if (!learn.disliked || !learn.disliked[key]) return;
+  delete learn.disliked[key];
+  saveLearn();
+  updateLive();
+}
+// Le titre rejoint la liste des « Je n'aime pas » (et quitte celle des J'aime), sort de la file, et le message propose
+// la liste noire pour l'artiste. Le passage au titre suivant est laissé à l'appelant (passed : il le fait).
+function noteDislike(np, passed) {
+  learn.disliked = learn.disliked || {};
+  const key = C.keyOf(np.artist, np.title);
   learn.disliked[key] = (np.artist || '') + ' — ' + (np.title || '');
   const keys = Object.keys(learn.disliked);
   if (keys.length > 3000) for (const k of keys.slice(0, keys.length - 3000)) delete learn.disliked[k];
@@ -1058,10 +1185,46 @@ async function toggleDislike() {
     for (let i = s.queue.length - 1; i >= 0; i--) if (s.queue[i].key === key) s.queue.splice(i, 1);
     if (s.status === 'playing') ensureQueue();
   }
-  toast("Je n'aime pas : titre passé, il ne reviendra plus.", null, 3500);
-  updateLive();
-  ctl.next();
+  const who = np.artist ? mainArtist(np.artist) : '';
+  toast(passed ? "Je n'aime pas : titre passé, il ne reviendra plus." : "Je n'aime pas : ce titre ne reviendra plus dans Mood DJ.",
+    who ? { label: rawText(tr('Plus jamais ') + who), fn: () => banArtist(who) } : null, 8000);
 }
+// 2.61.0 : J'aime et Je n'aime pas donnés dans la barre de YouTube Music hors émission (ou 👍 pendant) : YouTube
+// Music les enregistre lui-même ; Mood DJ met juste ses listes à jour (sans passer le titre).
+function onYtRated(videoId, status) {
+  const np = nowPlaying();
+  if (!np.videoId || np.videoId !== videoId) return;
+  if (status === 'DISLIKE') {
+    if (!isDisliked(np)) noteDislike(np);
+    return;
+  }
+  if (isDisliked(np)) forgetDislike(np);
+  const liked = likedIds.has(videoId);
+  if (status === 'LIKE' && !liked) likes.items.unshift({ v: videoId, t: np.title, a: np.artist, d: np.duration || ps.duration || 0, y: '' });
+  else if (status === 'INDIFFERENT' && liked) likes.items = likes.items.filter((x) => x.v !== videoId);
+  else return;
+  if (!likes.at) likes.at = Date.now();
+  indexLikes();
+  store({ likes });
+  dlog('lecture', status === 'LIKE' ? "j'aime (barre de YouTube Music)" : "j'aime retiré (barre de YouTube Music)", { titre: np.title, artiste: np.artist });
+  updateLive();
+}
+
+// 2.61.0 : « Terminer l'émission », un seul bouton qui va et vient : dans le mini-lecteur, dans la barre de YouTube
+// Music, dans la télécommande. '' : pas de bouton (pas d'émission en cours, ou la fin déjà en route d'elle-même).
+function finishState() {
+  const s = session;
+  if (!s || s.status !== 'playing') return '';
+  if (s.finishAsked) return 'asked';
+  return s.finishing ? '' : 'ask';
+}
+function toggleFinish() {
+  const st = finishState();
+  if (st === 'asked') continueShow();
+  else if (st === 'ask') finishShow();
+  syncYtBar();
+}
+const finishTitle = (st) => (st === 'asked' ? 'Continuer l’émission' : 'Terminer l’émission');
 
 let lastVolume = 80;
 async function toggleLike() {
@@ -1136,12 +1299,13 @@ function miniPlayer() {
       if (v > 0) { lastVolume = v; vol.value = '0'; ctl.volume(0); } else { vol.value = String(lastVolume || 80); ctl.volume(lastVolume || 80); }
     }
   }, icon(ps.muted || !ps.volume ? 'mute' : 'vol', 20));
+  R.mini.prev = h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Titre précédent', onclick: ctl.prev }, icon('prev', 22));
+  R.mini.finish = h('button', { class: 'iconbtn', type: 'button', onclick: ctl.finish });
   mini.appendChild(h('div', { class: 'ctrls' },
     h('div', { class: 'volbox' }, R.mini.mute, vol),
-    h('div', { class: 'transport' },
-      h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Titre précédent', onclick: ctl.prev }, icon('prev', 22)),
-      R.mini.play,
-      h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Titre suivant', onclick: ctl.next }, icon('next', 22))),
+    h('div', { class: 'transport' }, R.mini.prev, R.mini.play,
+      h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Titre suivant', onclick: ctl.next }, icon('next', 22)),
+      R.mini.finish),
     h('span', null)));
   updateMini();
   return mini;
@@ -1180,6 +1344,22 @@ function updateMini() {
     M.dislike.setAttribute('aria-pressed', String(disliked));
     M.dislike.replaceChildren(icon(disliked ? 'thumbDownOn' : 'thumbDown', 20));
   }
+  // 2.61.0 : pendant une émission, pas de retour en arrière ; le drapeau termine l'émission ou la fait continuer.
+  const onAir = !!(session && session.status === 'playing');
+  if (M.prev && M.prev.dataset.off !== String(onAir)) {
+    M.prev.dataset.off = String(onAir);
+    M.prev.setAttribute('aria-disabled', String(onAir));
+    M.prev.title = onAir ? tr('Indisponible pendant une émission') : '';
+  }
+  const fin = finishState();
+  if (M.finish && M.finish.dataset.state !== fin) {
+    M.finish.dataset.state = fin;
+    M.finish.hidden = !fin;
+    M.finish.setAttribute('aria-pressed', String(fin === 'asked'));
+    M.finish.setAttribute('aria-label', tr(finishTitle(fin)));
+    M.finish.title = tr(finishTitle(fin));
+    M.finish.replaceChildren(icon(fin === 'asked' ? 'flagOn' : 'flag', 22));
+  }
   const muted = ps.muted || !ps.volume;
   if (M.mute.dataset.muted !== String(muted)) {
     M.mute.dataset.muted = String(muted);
@@ -1199,7 +1379,7 @@ function remoteState() {
     volume: ps.muted ? 0 : (ps.volume ?? 100), liked: !!(np.videoId && likedIds.has(np.videoId)),
     ad: !!ps.ad,
     session: s && s.status !== 'ended' ? {
-      status: s.status, label: plainLabelUi(s.sel), mode: s.mode,
+      status: s.status, label: plainLabelUi(s.sel), mode: s.mode, finish: finishState(),
       next: s.queue[0] ? s.queue[0].title + ' · ' + s.queue[0].artist : ''
     } : null
   };
@@ -1214,6 +1394,7 @@ async function handleRemote(msg) {
     case 'seek': await ctl.seek(v); break;
     case 'volume': await ctl.volume(v); break;
     case 'like': await ctl.like(); break;
+    case 'finish': await ctl.finish(); break;
     case 'stop': if (session && session.status !== 'ended') await endSession('stop', 0); break;
     case 'mark': markProblem(); break;
     case 'panel':

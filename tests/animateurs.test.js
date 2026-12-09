@@ -396,17 +396,20 @@ test('coanimateur seul à l’antenne : son humeur du jour est transmise', async
   assert.doesNotMatch(user, /running gag/i);
 });
 
-test('voix Gemini d’office à la première clé, sauf si l’auditeur a choisi lui-même', () => {
+test('première clé Gemini : les voix Gemini sont proposées, plus allumées d’office (2.66.0)', () => {
   const p = loadPanel();
-  p.run("var __toasts = []; toast = (m) => { __toasts.push(m); }; hasGemini = true;");
-  p.run("Object.assign(settings, { voiceEngine: 'systeme', voiceChosen: false }); geminiVoicesByDefault();");
-  assert.equal(p.run('settings.voiceEngine'), 'gemini');
+  p.run("var __toasts = []; toast = (m, a) => { __toasts.push({ m, a }); }; hasGemini = true; hasGemini1 = true;");
+  p.run("Object.assign(settings, { voiceEngine: 'systeme', voiceChosen: false, voiceOffered: false }); offerAfterKey({ firstGemini: true });");
+  assert.equal(p.run('settings.voiceEngine'), 'systeme', 'la voix de l’ordinateur reste');
   assert.equal(p.run('__toasts.length'), 1);
-  // Il avait choisi la voix de l'ordinateur : on n'y touche pas.
-  p.run("Object.assign(settings, { voiceEngine: 'systeme', voiceChosen: true }); geminiVoicesByDefault();");
-  assert.equal(p.run('settings.voiceEngine'), 'systeme');
-  // Clé déjà là avant la mise à jour : rien n'est changé d'office, la bascule est proposée une seule fois.
-  p.run("Object.assign(settings, { voiceEngine: 'systeme', voiceChosen: false, voiceOffered: false }); __toasts = []; offerGeminiVoices(); offerGeminiVoices();");
+  assert.equal(p.run('__toasts[0].a.label'), 'Passer aux voix Gemini');
+  p.run('__toasts[0].a.fn();');
+  assert.deepEqual([p.run('settings.voiceEngine'), p.run('settings.voiceChosen')], ['gemini', true]);
+  // Il avait choisi la voix de l'ordinateur : rien n'est proposé.
+  p.run("Object.assign(settings, { voiceEngine: 'systeme', voiceChosen: true }); __toasts = []; offerAfterKey({ firstGemini: true });");
+  assert.equal(p.run('__toasts.length'), 0);
+  // Clé déjà là au chargement : la bascule est proposée une seule fois.
+  p.run("Object.assign(settings, { voiceEngine: 'systeme', voiceChosen: false, voiceOffered: false, aiPower: 'normal' }); hasClaude = false; hasGemini2 = false; __toasts = []; offerOnLoad(); offerOnLoad();");
   assert.equal(p.run('settings.voiceEngine'), 'systeme');
   assert.equal(p.run('__toasts.length'), 1);
 });

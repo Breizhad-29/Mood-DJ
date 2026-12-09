@@ -1,5 +1,483 @@
-MOOD DJ POUR YOUTUBE MUSIC — version 2.59.0
-============================================
+MOOD DJ — version 2.67.0
+========================
+Un DJ et une radio animée pour YouTube Music.
+
+2.67.0 : PLUSIEURS STYLES, UN GLISSEMENT DE L'UN À L'AUTRE
+Demandé par Luc : avec rock, électro et hip-hop choisis, ne pas passer
+d'un hip-hop à un électro puis à un rock ; il faut une continuité, et
+« quelque chose de plus naturel » que des blocs fixes.
+
+- Avant : le style changeait au hasard environ un titre sur deux (13 à
+  15 changements sur 30 titres en simulation), et chaque style passait
+  selon sa taille dans le catalogue (679 titres rock, 474 électro, 132
+  hip-hop : le hip-hop n'avait que 2 à 5 titres sur 30).
+- Maintenant, Mood DJ reste sur un style quelques titres, puis glisse
+  vers un autre. Pas de nombre fixe : changer coûte cher juste après une
+  arrivée (un style reste au moins deux titres), de moins en moins à
+  mesure qu'il dure ; l'envie de changer varie d'un titre à l'autre ; le
+  changement vient plus volontiers quand la courbe d'énergie tourne ; au
+  bout de sept titres, rester coûte de plus en plus.
+- Parts égales : un style en retard sur sa part (sur les 24 derniers
+  titres) devient plus attirant, quelle que soit sa taille dans le
+  catalogue.
+- Simulation sur 60 titres (4 ambiances, 3 tirages) : passages de 2 à 7
+  titres, 4 à 5 en moyenne, 11 à 14 changements au lieu de 25 à 48 ;
+  rock 20, électro 22, hip-hop 18 (avant : 41, 13 et 6). L'ordre des
+  styles varie (pas un tourniquet).
+- Descriptions (titres choisis par l'IA) : avec plusieurs styles au
+  panneau, l'IA indique le style de chaque titre et répartit la sélection
+  à parts égales ; Mood DJ fait lui-même les enchaînements. Nouveautés :
+  chaque titre garde le style de sa playlist. Un seul style, Mes J'aime,
+  Similaires, radio automatique : rien ne change.
+- Annonces : quand une annonce tombe sur un glissement, l'animateur peut
+  le dire en passant (« on passe au hip-hop »). Aucun appel d'IA en plus.
+  Un changement d'ambiance passe devant.
+- Journal : « glissement de style » (de, vers, après combien de titres).
+- Infobulle des styles et guide (page Ambiance) mis à jour.
+- Tests : tests/glissement-styles.test.js (7).
+
+2.66.1 : LA PROPOSITION ATTEND TON RETOUR SUR YOUTUBE MUSIC
+Signalé par Luc : après avoir enregistré ses clés, aucune proposition de
+passer en puissance Normale.
+
+- La cause : la page sécurisée des clés s'ouvre dans un autre onglet. Le
+  message partait sur l'onglet YouTube Music resté derrière, s'effaçait
+  au bout de 20 secondes, et ne revenait plus (il comptait comme déjà
+  proposé).
+- Maintenant, tant que l'onglet YouTube Music est caché, la proposition
+  attend. Elle s'affiche une seconde après ton retour sur l'onglet, et ne
+  compte comme faite qu'une fois affichée. Des clés enregistrées à la
+  suite sont réunies dans un seul message (« Tout débrider » s'il y a à la
+  fois la puissance et les voix à proposer). Le message reste 30 secondes
+  (avant : 20).
+- Page des clés : après l'enregistrement, elle dit de retourner sur
+  l'onglet YouTube Music, et ce que Mood DJ y proposera (puissance
+  Normale, voix Gemini, ou tout débrider).
+- Journal : « clé d'IA : proposition gardée pour le retour sur l'onglet »,
+  puis « clé d'IA : débridage proposé ».
+- Pour refaire l'essai dans ton profil de test : supprime Mood DJ de ce
+  profil, recharge-le (2.66.1), puis enregistre de nouveau les clés. La
+  proposition de la 2.66.0 y est déjà comptée comme faite.
+- Tests : tests/demo-bridee.test.js (9).
+
+2.66.0 : AVEC UNE CLÉ GRATUITE, UNE DÉMONSTRATION VOLONTAIREMENT BRIDÉE
+Demandé par Luc : l'utilisateur doit savoir dès le départ qu'avec une clé
+gratuite, Mood DJ n'est qu'une démonstration de ce qu'il fait avec une clé
+payante (Claude, ou Gemini avec facturation), bridée exprès pour réduire la
+consommation.
+
+- Accueil du premier lancement : une quatrième étape, « Une démonstration,
+  volontairement bridée ». Au départ, Mood DJ ménage l'IA pour qu'une clé
+  gratuite tienne : puissance Économe (modèle léger, textes courts,
+  animateurs sans mémoire), voix de l'ordinateur sans duo, paroles,
+  concerts et radio automatique éteints. Avec une clé payante, on débride
+  tout : puissance Normale ou Pleine (Réglages › Clés API), voix Gemini et
+  duo (onglet Animateurs › Voix). « Revoir l'accueil » la montre aussi.
+- Les voix Gemini ne s'allument plus toutes seules à la première clé
+  Gemini (c'était le cas depuis la 2.36). Chaque intervention parlée
+  compte une requête de plus : c'est ce qui use le plus une clé gratuite.
+  Un message les propose, avec le bouton « Passer aux voix Gemini ».
+- Clé payante (Claude, ou Gemini payante) en puissance Économe : un
+  message rappelle que Mood DJ reste volontairement bridé, avec le bouton
+  « Passer en Normale » (ou « Tout débrider » s'il faut aussi les voix
+  Gemini). Rien ne change sans toucher au bouton. Chaque proposition ne
+  vient qu'une fois ; si les clés ont été saisies sans onglet YouTube Music
+  ouvert, elle arrive au chargement suivant.
+- Page des clés : un encadré « Clé gratuite : une démonstration », et les
+  plafonds d'appels par heure corrigés (40 textes et 60 voix en Économe,
+  150 et 150 en Normale, 300 et 300 en Pleine puissance ; la page disait
+  encore 150 et 150 pour tous).
+- Infobulles : puissance Économe (« le réglage de départ : une
+  démonstration »), voix de l'ordinateur et voix Gemini (ce qu'elles
+  coûtent à une clé gratuite), clé Gemini gratuite.
+- Rien ne change pour une installation qui a déjà ses voix et sa
+  puissance.
+- Tests : tests/demo-bridee.test.js (7) ; tests/guide.test.js et
+  tests/animateurs.test.js revus.
+
+2.65.1 : UN NOUVEL UTILISATEUR DÉMARRE EN « ÉCONOME »
+Demandé par Luc : ce qui consomme le plus de crédit d'IA est éteint au
+départ, pour qu'une clé gratuite ne soit pas épuisée avant d'avoir pu
+essayer l'extension.
+
+- Nouvelle installation : la puissance de l'IA démarre en « Économe »
+  (avant : « Normale »). Le modèle le plus léger écrit des textes courts
+  (Claude Haiku 5.5 ou Gemini 3.8 Flash), duo à trois répliques au plus ;
+  pas de souvenirs des animateurs, pas d'univers de la station, pas de
+  titres choisis par les animateurs ; 40 textes et 60 voix par heure au
+  plus.
+- Déjà éteints au départ : « Paroles des chansons », « Prochains
+  concerts », « Pleine puissance », les annonces « Au choix de l'IA » et la
+  radio automatique (des choix à faire soi-même).
+- Une installation existante garde ses réglages : rien ne change chez toi.
+- Tout se rallume dans Réglages › Clés API › Puissance de l'IA, et le choix
+  est gardé.
+- Le guide (page « Les clés d'IA ») montre la puissance choisie.
+- Test : tests/nouvel-utilisateur.test.js.
+
+2.65.0 : « MOOD DJ » TOUT COURT, ET LA PAGE DE CONFIDENTIALITÉ REVUE
+Préparation du Chrome Web Store (Luc, 4 décembre, 23 h 48).
+
+- Le nom de l'extension devient « Mood DJ » (avant : « Mood DJ pour
+  YouTube Music »). La marque YouTube n'est plus dans le nom : « pour
+  YouTube Music » reste dans la description, ce qui indique seulement avec
+  quoi l'extension marche. Le Chrome Web Store peut refuser un nom qui
+  contient la marque d'un autre.
+- Nouvelle description (vue dans chrome://extensions et sur le store) :
+  « Un DJ et une radio animée pour YouTube Music : ambiances, courbe
+  d'énergie, fondus, et des animateurs écrits par l'IA. »
+- Mentions légales et confidentialité revues, en français et en anglais
+  (Réglages › Général › À propos, et le lien en bas de la page des clés) :
+  * retiré : le second lecteur du fondu enchaîné (supprimé en 2.60.0) et
+    « l'extension n'est pas publiée » ;
+  * ajouté : une partie « Ce que Mood DJ change dans YouTube Music »
+    (boutons gardés pendant l'émission, drapeau, menus, panneau, pause de
+    la lecture automatique au chargement, compte YouTube Music) : le store
+    demande que tout ce que fait une extension soit dit clairement ;
+  * ajouté : les paroles (option éteinte au départ, jamais enregistrées,
+    jamais lues à l'antenne), les clips, les styles et sous-styles créés,
+    le classement de tes « J'aime » par l'IA, les dédicaces envoyées à
+    Claude ou à Gemini ;
+  * ajouté : aucune donnée vendue, ni utilisée pour la publicité ou pour
+    évaluer une solvabilité (ce que le store demande de certifier) ; la
+    liste exacte des sites contactés, avec pour chacun la raison ;
+  * le nouveau logo (le casque) en haut de ces pages aussi.
+- Version publique pour le store : CONFIDENTIALITE.md et PRIVACY.md, à la
+  racine du dépôt (GitHub les affiche comme des pages). Le store demande
+  l'adresse publique de la politique de confidentialité. Ils sont tirés des
+  pages de l'extension par tools/make-legal-md.js ; un test vérifie qu'ils
+  restent à jour. L'adresse n'existera qu'une fois le dépôt mis à jour sur
+  GitHub.
+- Tests : tests/confidentialite.test.js.
+
+2.64.1 : LA MISE EN GARDE DES PAROLES DANS L'INFOBULLE
+- « Paroles des chansons » : plus de message orange sous l'interrupteur
+  quand il est allumé. La mise en garde sur le coût est dans l'infobulle
+  du réglage (le petit « i »), avec le reste de l'explication.
+- Rappel : « éteint d'office » veut dire éteint au départ. Une fois allumé,
+  le réglage est enregistré avec les autres et le reste à chaque démarrage.
+
+2.64.0 : LES PAROLES DES CHANSONS POUR LES ANIMATEURS
+Demandé par Luc (4 décembre, 23 h) : que les animateurs sachent de quoi
+parlent les chansons, pour leurs intros, leurs désannonces, et ainsi de
+suite. Éteint d'office, à sa demande.
+
+- Réglages › Clés API › « Paroles des chansons » (éteint d'office) : quand
+  YouTube Music a les paroles d'un titre (son onglet « Paroles »), Mood DJ
+  les lit et en donne le début (environ 1 800 signes) à l'IA, pour le titre
+  d'avant et le suivant. Les animateurs savent alors de quoi parle la
+  chanson (son histoire, son thème, à qui elle s'adresse).
+- Ils ne les citent jamais à l'antenne : pas un vers, pas une expression,
+  ni en version originale ni traduite mot pour mot ; ils ne les chantent
+  pas. La consigne le dit, et Mood DJ vérifie : si une intervention recopie
+  six mots d'affilée des paroles (les mots du titre ne comptent pas), elle
+  est réécrite une fois sans les paroles. Le journal le note : « paroles
+  recopiées dans le texte : réécrit sans les paroles ».
+- Pourquoi éteint d'office : chaque annonce coûte plus cher à l'IA. Avec
+  une clé gratuite, elle s'épuiserait vite, avant même d'avoir pu essayer
+  l'extension.
+- Pas d'autre clé à créer : les paroles viennent de YouTube Music, qui les
+  affiche lui-même grâce à une licence (LyricFind, Musixmatch…). Une demande
+  par titre, gardée le temps de la page ; celles du prochain titre sont
+  lues à l'avance.
+- « Tester sur le titre en cours » : cherche les paroles du titre qui passe,
+  sans rien envoyer à l'IA (« Paroles trouvées… (N signes, source :
+  LyricFind) » ou « Pas de paroles sur YouTube Music »).
+- Le journal note « paroles trouvées » ou « pas de paroles sur YouTube
+  Music » pour chaque titre.
+- Tests : tests/paroles.test.js (5 tests) ; l'essai dans Chrome lit les
+  paroles d'un YouTube Music de poche (onglet cliquable, onglet grisé).
+
+2.63.0 : LES CLIPS VIDÉO, ET TES PROPRES SOUS-STYLES
+Demandé par Luc (4 décembre, 22 h) : les trois choix pour les clips, et la
+création de sous-styles. (La 2.63.0 contient aussi tout ce qui est dans la
+2.62.0, ci-dessous.)
+
+Clips vidéo (onglet Ambiance, pour toutes les sources, radio automatique
+comprise)
+- « Peu importe » (comme avant) : Mood DJ lance la version titre (le son de
+  l'album). Le bouton Titre / Vidéo de YouTube Music permet toujours de
+  passer au clip.
+- « De préférence » : quand un titre a un clip officiel, Mood DJ lance le
+  clip (en version vidéo) ; sinon la version titre.
+- « Uniquement » : seulement des titres qui ont un clip officiel, lancés en
+  version vidéo. La sélection est plus courte : beaucoup de titres anciens
+  ou rares n'ont pas de clip, ils sont écartés.
+- Le clip est cherché dans les vidéos de YouTube Music : clip officiel, ou
+  vidéo de la chaîne officielle de l'artiste. Les vidéos de fans et les
+  reprises sont écartées. La réponse est gardée une semaine (comme pour les
+  titres).
+- Repère « clip » dans À suivre ; pastille « Clips de préférence » ou
+  « Clips uniquement » dans l'onglet En cours.
+- Pendant une émission, le choix s'applique tout de suite (pas besoin de
+  « Mettre à jour l'ambiance ») : la suite non verrouillée est refaite,
+  comme avec « Regénérer la suite ».
+- À vérifier sur ton YouTube Music : le repère « clip » doit apparaître dans
+  À suivre avec « De préférence ».
+
+Tes propres sous-styles
+- « + Ajouter un sous-style » : sous les styles de l'onglet Ambiance, ou
+  dans « Gérer les styles ». Choisis le style (de base ou ajouté), donne un
+  nom (« Rock breton », « Stoner »…) et, si tu veux, des précisions, puis
+  40 ou 60 titres. L'IA cherche de vrais titres de ce sous-style
+  précisément. Aperçu, puis « Ajouter ce sous-style ».
+- Il rejoint les sous-styles du style dans l'onglet Ambiance, avec son nom
+  tel que tu l'as écrit (en anglais aussi). Ses titres restent dans ce
+  navigateur, et partent dans la sauvegarde.
+- « Mes sous-styles ajoutés » : « + 40 titres » (sans doublon), « Le
+  choisir », « Supprimer » (il est aussi retiré de l'ambiance s'il y était
+  choisi).
+- Supprimer un style ajouté supprime aussi ses sous-styles. Un style de base
+  retiré garde les siens : ils reviennent quand tu le remets.
+- Il faut une clé Claude ou Gemini, comme pour ajouter un style.
+
+Tests : tests/clips-sous-styles.test.js (9 tests).
+
+2.62.0 : LE PANNEAU ENGLOBE LA COLONNE DE YOUTUBE MUSIC, ET LE MODE VIDÉO
+Demandé par Luc (4 décembre, 22 h).
+
+Le panneau sur le côté englobe la colonne « À suivre »
+- Quand la page du lecteur de YouTube Music est ouverte (la grande
+  pochette ou la vidéo), le panneau sur le côté s'élargit vers la gauche :
+  il garde sa place et couvre en plus la colonne de droite de YouTube Music
+  (À suivre, Paroles, Contenus similaires). Les titres proposés par YouTube
+  Music sont cachés : pendant une émission, c'est la file de Mood DJ qui
+  compte.
+- Quand la page du lecteur se ferme, le panneau reprend sa largeur
+  habituelle. Pour voir les paroles : ferme le panneau.
+- Fenêtre étroite où le panneau couvre déjà la colonne : rien ne change.
+- Le message en bas de l'écran passe à gauche du panneau élargi.
+- Le journal le note : « panneau posé sur la colonne de la page du
+  lecteur ».
+
+Le mode Vidéo (bouton Titre / Vidéo de la page du lecteur)
+- Avant : passer en Vidéo changeait l'identifiant du morceau. Mood DJ y
+  voyait un autre titre : il le prenait pour un titre choisi dans YouTube
+  Music, ou reprenait la main en passant au titre suivant, et le son
+  pouvait être coupé un instant.
+- Maintenant : Mood DJ reconnaît le même morceau dans son autre version
+  (le bouton vient d'être cliqué, ou le titre du clip contient celui du
+  morceau, et la position continue). Il suit le clip comme le même titre,
+  sans couper le son, et prend la durée du clip pour son fondu de sortie
+  (un clip a souvent une intro ou une fin en plus). Le retour en Titre
+  marche pareil.
+- Un autre titre, lui, reste un autre titre : il repart de zéro.
+- Le journal le note : « titre ↔ vidéo : même morceau, autre version ».
+
+Tests : tests/video-et-colonne.test.js (4 tests) ; l'essai dans Chrome
+pose une page du lecteur de poche et vérifie que le panneau englobe sa
+colonne, puis reprend sa place.
+
+2.61.2 : LE MENU « … » DE YOUTUBE MUSIC PASSE DEVANT MOOD DJ
+Luc : en pleine page, le menu « … » de la barre de YouTube Music s'ouvrait
+derrière le panneau.
+- Les menus et fenêtres de YouTube Music (« … », « Ajouter à une
+  playlist », ses petits messages) passent maintenant au-dessus de Mood DJ,
+  en pleine page comme sur le côté (sur le côté aussi, un menu qui
+  débordait sur le panneau passait dessous). Le fond gris d'une fenêtre de
+  YouTube Music grise aussi le panneau, le temps de la fenêtre.
+- Essai dans Chrome : un menu de YouTube Music de poche, posé sur le
+  panneau, doit être visible devant lui, en pleine page et sur le côté
+  (sans le correctif, l'essai le voit bien derrière).
+
+2.61.1 : UN SEUL LECTEUR EN PLEINE PAGE AUSSI
+Luc voyait encore le lecteur de Mood DJ en pleine page.
+- En pleine page, la barre de YouTube Music n'est plus masquée : c'est
+  elle le lecteur, comme sur le côté (avec le drapeau « Terminer
+  l'émission » après ⏭, et les boutons gardés pendant l'émission). Le
+  mini-lecteur de Mood DJ n'apparaît plus.
+- En passant à la 2.61.1, la barre revient une fois, même si elle était
+  masquée (c'était le réglage par défaut).
+- Qui préfère le mini-lecteur de Mood DJ en pleine page le retrouve :
+  Réglages › Lecture et bibliothèque › « Masquer le lecteur de YouTube
+  Music en pleine page ».
+- « Mix de ce titre » est alors en haut de l'onglet Ambiance (quand
+  aucune émission ne tourne), comme sur le côté.
+- Test : tests/lecteur-unique.test.js (la barre revient une fois, et le
+  choix du mini-lecteur est gardé ensuite).
+
+2.61.0 : UN SEUL LECTEUR, ET LA BARRE DE YOUTUBE MUSIC GARDÉE PENDANT
+L'ÉMISSION
+Demandé par Luc (4 décembre au soir) : plus de lecteur en double, et les
+boutons de YouTube Music qui gênent l'émission bloqués.
+
+Un seul lecteur
+- Onglet En cours : la carte « En lecture » disparaît (pochette, titre,
+  barre de temps, Passer, Pause, Arrêter), dans les deux modes. Le lecteur
+  du bas faisait déjà tout cela.
+- Panneau sur le côté : le mini-lecteur de Mood DJ disparaît aussi. La
+  barre de YouTube Music, juste en dessous, est le seul lecteur.
+- Pleine page : rien ne change, la barre de YouTube Music est masquée et
+  le mini-lecteur de Mood DJ la remplace. Si tu gardes la barre de YouTube
+  Music (Réglages › Lecture et bibliothèque), c'est elle le lecteur, sans
+  mini-lecteur.
+- Ce qui était dans la carte et ne faisait pas doublon reste :
+  * la ligne d'infos (fondu dans…, arrêt dans…, fin prévue à…,
+    publicité), sous l'ambiance, seulement quand elle a quelque chose à
+    dire ;
+  * « Ne plus passer … » : dans le message du 👎, « Plus jamais … » met
+    l'artiste en liste noire (la liste noire reste aussi dans Réglages ›
+    Lecture et bibliothèque) ;
+  * quand Mood DJ se met en pause tout seul (tu as lancé un autre titre),
+    la carte « Reprendre / Terminer » ;
+  * après « Terminer l'émission », la carte « Dernier titre… » avec
+    « Continuer l'émission ».
+- « Mix de ce titre » : dans le mini-lecteur en pleine page ; sur le
+  côté, en haut de l'onglet Ambiance (« En écoute dans YouTube Music »),
+  quand aucune émission ne tourne.
+
+« Terminer l'émission » dans le lecteur
+- Un drapeau juste après ⏭ : dans la barre de YouTube Music (Mood DJ y
+  pose son propre bouton pendant une émission), dans le mini-lecteur en
+  pleine page, et dans la télécommande. Un clic : le titre en cours est le
+  dernier, puis le bilan et la pause ; le drapeau reste allumé. Un second
+  clic : l'émission continue.
+- Si YouTube change sa barre et que le drapeau ne trouve pas sa place, le
+  bouton « Terminer l'émission » revient dans l'onglet En cours.
+- « Arrêter » quitte le panneau. Il coupait Mood DJ tout de suite, sans
+  bilan, et laissait YouTube Music reprendre sa propre file. Il reste dans
+  la télécommande (« Arrêter Mood DJ »), au cas où.
+
+Pendant une émission, la barre de YouTube Music est gardée
+- Précédent : grisé, et il ne fait plus rien (bouton, Maj+P, touche
+  multimédia, mini-lecteur, télécommande). Un message le dit.
+- Lecture en boucle : grisée et bloquée. Si elle était allumée, Mood DJ la
+  coupe au début de l'émission et la remet à la fin (avec « répéter le
+  titre », YouTube Music pouvait relancer le même titre).
+- Lecture aléatoire : grisée et bloquée (elle mélange la file de YouTube
+  Music, que Mood DJ n'utilise pas).
+- Les touches r et s (boucle et aléatoire) sont gardées aussi.
+- Menus « … » : « Démarrer la radio », « Lire ensuite », « Ajouter à la
+  file d'attente » et « Lecture aléatoire » sont cachés ; le reste
+  (playlist, partager, artiste, album, crédits) ne bouge pas. Ils sont
+  reconnus à leurs données, pas à leur texte : si YouTube les change, ils
+  réapparaissent simplement. Le journal dit, une fois par émission, ce qui
+  a été caché.
+- 👎 de la barre : il fait comme celui de Mood DJ (noté dans YouTube
+  Music, titre passé, plus jamais proposé, « Plus jamais … » dans le
+  message).
+- 👍 de la barre, et 👍 / 👎 hors émission : YouTube Music les enregistre
+  comme avant, et Mood DJ met maintenant ses listes à jour (tes J'aime,
+  tes « Je n'aime pas »). Avant, il ne les voyait pas.
+- Tout redevient normal à la fin de l'émission, et quand Mood DJ se met en
+  pause tout seul.
+
+À vérifier sur ton YouTube Music
+- La boucle et les menus : la barre et les menus de poche de l'essai dans
+  Chrome ont les mêmes noms que ceux de YouTube Music, mais seul le vrai
+  YouTube Music dira si tout est reconnu. Le journal le note : « boucle de
+  YouTube Music coupée » (ou « état illisible »), « menu « … » : N choix
+  caché(s) » (ou « aucun choix à cacher reconnu »).
+
+Tests : tests/lecteur-unique.test.js (9 tests) ; l'essai dans Chrome
+(tools/smoke-chrome.js) garde une barre de YouTube Music de poche
+(précédent, boucle, aléatoire, 👎, 👍, menu « … »).
+
+2.60.1 : UN LOGO À MOOD DJ, LE SOURIRE AU CASQUE
+Luc a choisi le logo B parmi quatre propositions en pixel art noir et blanc.
+
+- L'icône de la barre de Chrome n'est plus le disque rouge, trop proche de
+  celui de YouTube Music : c'est un visage souriant avec un casque de DJ,
+  noir sur une petite pastille blanche. La pastille le garde lisible sur une
+  barre claire comme sur une barre sombre.
+- Le dessin est fait pixel par pixel sur une grille de 16 × 16 : à la taille
+  de la barre de Chrome, il reste net. Quatre tailles : 16 et 32 pour la
+  barre (écran normal et haute définition), 48 pour chrome://extensions,
+  128 pour l'installation et le Chrome Web Store (pastille de 96 avec la
+  marge transparente que Google demande).
+- Le bouton rond en bas à droite de YouTube Music devient blanc, avec le
+  casque. Pendant une émission, le petit bonhomme hoche la tête au lieu de
+  tourner. Si l'ordinateur demande moins d'animations, il reste immobile.
+- Le même casque remplace le disque dans l'en-tête du panneau, de la
+  télécommande et de la page des clés API, en blanc sur fond sombre et en
+  noir sur fond clair. Le rouge ne sert plus qu'aux repères (bouton
+  principal, onglet choisi, interrupteurs, curseurs).
+- Le guide montre le nouveau bouton.
+- Nouveau dossier « logo » à côté du dossier « mood-dj » (il n'est pas dans
+  l'extension) : le logo en SVG (avec et sans pastille), le nom « MOOD DJ »
+  en pixels, le logo en 1024 × 1024, et quelques règles d'usage.
+- Test : tests/logo.test.js (les quatre icônes existent à la bonne taille, et
+  le panneau, la télécommande et la page des clés dessinent le même casque).
+
+Pour mettre à jour : comme d'habitude (voir « METTRE À JOUR SANS RIEN
+PERDRE » plus bas). Si l'ancienne icône reste dans la barre, clique sur la
+flèche de rechargement de Mood DJ dans chrome://extensions.
+
+2.60.0 : LA VOIX SANS TROUS, L'ENCHAÎNEMENT SERRÉ, SEPT JEUX
+D'après le journal du 4 décembre (2.58.1, 16 h 54 à 17 h 42) et une
+relecture du code. Luc a donné carte blanche.
+
+Les coupures de voix (les deux « Signaler un souci » de 17 h 20 et 17 h 42)
+- Constat : elles tombaient juste après les deux interludes. La voix a
+  mis 1,7 s puis 1,4 s de plus que sa durée à passer : des trous dans le
+  son. Sur tout le journal, même chose dans les interludes et les
+  longues intros (voix sur le fond sonore), presque jamais quand la voix
+  passe sur la musique.
+- Désormais, la voix est traitée à l'avance : distance au micro, son
+  Radio FM, pièce, compression et souffle sont calculés en une fois
+  avant de passer à l'antenne. La page ne joue plus qu'un son tout prêt.
+- Le fond sonore des interludes est rendu une fois en boucle de quatre
+  mesures, sans clic au raccord, préparé pendant le titre d'avant. Avant,
+  chaque mesure fabriquait en direct des dizaines de sons (le fond rock
+  demandait à lui seul plus d'une seconde de calcul pour huit secondes).
+- La fin de la voix se lit sur l'horloge du son : une voix en retard
+  finit vraiment avant que la musique remonte.
+- Si une voix prend encore du retard, le journal dit où et de combien
+  (« voix : le son a pris … ms de retard »). Un moteur audio suspendu
+  par Chrome y est noté aussi.
+
+L'enchaînement entre deux titres
+- Le fondu enchaîné à deux lecteurs est retiré. Chez toi, il n'a jamais
+  marché : 0 réussite sur 33 essais dans le journal (bloqué par Chrome
+  dès que l'onglet est caché ; ailleurs, son refusé ou titre non
+  intégrable). C'est aussi lui qui laissait l'erreur dans
+  chrome://extensions (la ligne « postMessage … listening », envoyée au
+  lecteur intégré avant qu'il soit chargé).
+- À la place : « Enchaînement serré » (Réglages › Son, activé). Quand
+  personne ne parle entre deux titres, le suivant est demandé avant la
+  fin du fondu (la fin du titre s'efface en 0,4 s pendant qu'il se
+  charge), puis il monte en 0,9 s au lieu de 2,5 s. Avant : jusqu'à 2 s
+  de silence, puis une montée lente depuis zéro, près de 3 s de creux.
+- Avec une voix sur le passage, avant un interlude, en fin d'émission ou
+  de minuterie : le fondu va au bout, comme avant.
+
+Les jeux des animateurs
+- Sept jeux au lieu du seul vrai ou faux : Vrai ou faux, Devine l'année
+  (« plus tôt, plus tard »), Qui chante ? (trois indices), Trois réponses,
+  L'intrus (quatre musiciens, un n'a jamais joué dans le groupe), Le duel
+  (lequel des deux titres est le plus long), D'où ils viennent ?
+- Mood DJ décide de l'issue (qui gagne, à quel indice, où est la bonne
+  réponse) et lit lui-même dans les fiches ce qui peut l'être : l'année,
+  l'origine, les membres, les durées. Le score et les gages continuent.
+- Un jeu ne revient pas avant que deux autres soient passés. Seul au
+  micro, les jeux sont posés aux auditeurs.
+- Les jeux se cochent dans Émission › De quoi ils parlent, sous « Jeux »
+  (tous au départ, au moins un).
+
+Petits correctifs
+- Last.fm : avec une clé qui demande l'abonnement Pro, il reste coupé
+  jusqu'à ce que la clé change (avant : 24 h, puis trois refus de plus
+  chaque jour au lancement).
+- « ResizeObserver loop… » n'est plus noté comme erreur (un message sans
+  gravité du navigateur).
+- Lignes d'état du journal : toutes les 60 s au lieu de 30 (on garde plus
+  d'heures utiles dans les 4 000 lignes).
+- Deux refus de lecture de YouTube Music, jusqu'ici silencieux, sont
+  notés dans le journal.
+
+Contrôles automatiques (dans GitHub, à chaque envoi)
+- tools/check-names.js : vérifie les noms du code (un nom inconnu, ou
+  déclaré deux fois entre les scripts du panneau). Il a trouvé une clé
+  en double dans les consignes envoyées à l'IA (« show ») : la seconde
+  écrasait la première ; la première est retirée, rien ne change.
+- tools/smoke-chrome.js : ouvre le panneau dans un vrai Chrome, chaque
+  onglet, chaque page du guide et l'accueil, en français et en anglais,
+  sans erreur ; et essaie la voix et trois fonds sonores.
+- Ces deux outils demandent « npm install » (package.json). L'extension
+  elle-même n'a toujours besoin de rien.
+- Tests : 15 nouveaux (tests/enchainement.test.js, tests/jeux.test.js,
+  tests/voix-son.test.js), 7 retirés avec le second lecteur ; 328 au
+  total.
 
 2.59.0 : LES SILENCES CORRIGÉS, ET UN GUIDE ILLUSTRÉ
 Les silences (journal du 2 décembre)
@@ -3247,11 +3725,11 @@ INSTALLATION (Chrome)
 2. Dans Chrome, ouvre la page chrome://extensions
 3. Active « Mode développeur » (interrupteur en haut à droite).
 4. Clique sur « Charger l'extension non empaquetée » et choisis le dossier « mood-dj ».
-5. Épingle l'extension (icône puzzle, puis punaise) pour avoir le vinyle rouge à portée de main.
+5. Épingle l'extension (icône puzzle, puis punaise) pour avoir le casque de Mood DJ à portée de main.
 6. Ouvre ou actualise music.youtube.com.
 
 UTILISATION
-- Un bouton rond rouge (vinyle) apparaît en bas à droite de YouTube Music :
+- Un bouton rond blanc (le casque) apparaît en bas à droite de YouTube Music :
   il ouvre le panneau. L'icône de l'extension ouvre la télécommande.
 - Onglet Ambiance : choisis un style, un sous-style, un moment, l'énergie,
   et si tu veux une humeur et une époque. Ou décris l'ambiance en toutes
@@ -3262,9 +3740,10 @@ UTILISATION
   * Sélection fixe : choisis une durée (ou une heure d'arrivée) ; la
     courbe d'énergie s'étale sur toute la durée. « Enregistrer en
     playlist » crée une playlist privée dans ta bibliothèque.
-- Onglet En cours : le titre en cours, la suite, la courbe d'énergie,
-  la minuterie (le volume baisse sur la dernière minute) et les boutons
-  Passer, Pause, Arrêter. Tu peux retirer un titre de la suite avec la croix.
+- Onglet En cours : l'ambiance, la suite, la courbe d'énergie et la
+  minuterie (le volume baisse sur la dernière minute). Tu peux retirer un
+  titre de la suite avec la croix. Le titre en cours, ⏭, ⏸ et le drapeau
+  « Terminer l'émission » sont dans le lecteur du bas.
 - Onglet Son : fondu entre les titres, égaliseur, boost voiture, réglage
   automatique selon l'ambiance, tempo, saut des silences.
 - Onglet Réglages : clé API, modèle Claude, tes J'aime (actualiser, tout
