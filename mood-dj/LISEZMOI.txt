@@ -1,6 +1,31 @@
-MOOD DJ — version 2.69.0
+MOOD DJ — version 2.69.1
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.69.1 : QUAND LA VOIX GEMINI NE RÉPOND PLUS
+D'après le journal de Luc du 9 décembre (« problème sur la dernière
+version ») : la 2.69.0 n'y était pour rien. À 23 h 05, encore en 2.67,
+la voix Gemini a cessé de répondre, sans erreur. Chaque intervention
+attendait 25 à 40 s avant la voix de l'ordinateur ; trois demandes sont
+restées ouvertes 6 à 9 minutes ; en 2.69.0, l'intro sautait deux fois
+(27 s de texte, puis 40 s d'attente d'une voix qui ne venait pas, sur
+60 s ; puis 30 s de morceaux et une seconde demande).
+
+- Une demande de voix Gemini sans réponse est coupée au bout de 45 s.
+- Choix de Luc : après un délai dépassé, Gemini est en pause cinq
+  minutes. La voix de l'ordinateur parle tout de suite (le message le
+  dit), puis Gemini est réessayé. Le bilan de fin d'émission aussi. Les
+  boutons « Tester » des Réglages ne regardent pas la pause.
+- L'intro tient dans ses 60 s : l'attente de la voix se cale sur le
+  temps qui reste, et si Gemini est trop lent, l'intro est dite avec la
+  voix de l'ordinateur au lieu de sauter.
+- Des morceaux de voix sans réponse (distance au micro) : plus de
+  seconde demande d'un seul tenant, la voix de l'ordinateur prend le
+  relais.
+- Journal : « voix Gemini en pause 5 minutes », « voix Gemini en pause :
+  voix de l'ordinateur », « voix Gemini : plus le temps, voix de
+  l'ordinateur ».
+- Tests : tests/panne-gemini.test.js (4).
 
 2.69.0 : MOINS DE RÉPÉTITIONS, ET LA MUSIQUE ASIATIQUE À PART
 Deux remarques de Luc : le « larsen » de Jeff revenait si souvent que ce

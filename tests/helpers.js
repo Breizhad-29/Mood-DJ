@@ -25,7 +25,7 @@ function loadBackground(options) {
   const o = options || {};
   const store = { settings: Object.assign({}, o.settings || {}) };
   if (o.apiKey) store.apiKey = o.apiKey;
-  const ctx = { chrome: fakeChrome(store), console, setTimeout, clearTimeout, URL, URLSearchParams, TextEncoder, atob, btoa, fetch: o.fetch || (async () => { throw new Error('pas de réseau dans les tests'); }) };
+  const ctx = { chrome: fakeChrome(store), console, setTimeout, clearTimeout, URL, URLSearchParams, TextEncoder, atob, btoa, AbortController, fetch: o.fetch || (async () => { throw new Error('pas de réseau dans les tests'); }) };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(DIR, 'background.js'), 'utf8'), ctx, { filename: 'background.js' });
   if (o.fakeText !== false) {

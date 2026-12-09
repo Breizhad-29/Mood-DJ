@@ -2673,6 +2673,7 @@ function splitSpeech(text) {
   return out;
 }
 
+const GEMINI_TTS_ABORT_MS = 45000;
 async function speakGeminiWith(apiKey, p, settings) {
   const s = settings || {};
   const turns = (p.turns || []).filter((t) => t && t.text).slice(0, 12);
@@ -2688,18 +2689,31 @@ async function speakGeminiWith(apiKey, p, settings) {
   const speechConfig = duo
     ? { speakers: [{ speaker: 'A', voice: p.voiceA || 'Achird' }, { speaker: 'B', voice: p.voiceB || 'Sulafat' }] }
     : [{ voice: p.voiceA || 'Achird' }];
-  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
-    method: 'POST',
-    headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: s.geminiModel || 'gemini-3.8-flash-tts',
-      input: [{ type: 'user_input', content }],
-      response_format: { type: 'audio' },
-      generation_config: { speech_config: speechConfig }
-    })
-  });
+  // 2.69.1 (journal de Luc, 9 décembre, 23 h 05) : Gemini a cessé de répondre, sans erreur ; trois demandes sont
+  // restées ouvertes 6 à 9 minutes, jusqu'à ce que Chrome les coupe. Une demande sans réponse est coupée à 45 s.
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), GEMINI_TTS_ABORT_MS);
+  let res;
   let data = null;
-  try { data = await res.json(); } catch (e) { /* ignore */ }
+  try {
+    res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+      method: 'POST',
+      signal: ctl.signal,
+      headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: s.geminiModel || 'gemini-3.8-flash-tts',
+        input: [{ type: 'user_input', content }],
+        response_format: { type: 'audio' },
+        generation_config: { speech_config: speechConfig }
+      })
+    });
+    try { data = await res.json(); } catch (e) { if (ctl.signal.aborted) throw e; }
+  } catch (e) {
+    if (ctl.signal.aborted) { const err = new Error('Gemini ne répond pas (' + Math.round(GEMINI_TTS_ABORT_MS / 1000) + ' s)'); err.timeout = true; throw err; }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) throw geminiHttpError(res, data, 'voix');
   let audio = null;
   for (const step of (data && data.steps) || []) {

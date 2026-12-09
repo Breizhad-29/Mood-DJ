@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.69.0.
+Up to date with version 2.69.1.
 
 ---
 
@@ -210,7 +210,7 @@ Radio mode adds a host (or two) who talk between tracks. Most of it is in the **
 - **Host styles**: Warm, Quirky, Late-night voice, Pro FM, General-interest radio, Sports commentator, TV presenter, Rock'n'roll, Learned music buff, Hyped morning show, Nostalgic storyteller, Deadpan, Zen. The style changes how the AI writes and, with Gemini, the voice's tone and default voice. With the computer voice, only the text changes.
 - **What makes the hosts talk?**:
   - **Computer**: voices installed on your computer — free and instant, but more robotic, no duo. To add voices: Windows, Settings › Time & language › Speech; Mac, System Settings › Accessibility › Spoken Content › System voice.
-  - **Gemini**: 30 natural Google voices, male or female, solo or duo. Since 2.68, each voice menu gives the voice's character and pitch (low, lower-middle, middle, high, from AI Studio's labels). If Gemini doesn't answer or your credits run out, the computer voice takes over: the radio never goes silent. Since 2.66, saving your first Gemini key no longer switches the voices by itself: each spoken segment is one more request, which is what drains a free key fastest. A message offers it instead, with a **Switch to the Gemini voices** button.
+  - **Gemini**: 30 natural Google voices, male or female, solo or duo. Since 2.68, each voice menu gives the voice's character and pitch (low, lower-middle, middle, high, from AI Studio's labels). If Gemini doesn't answer or your credits run out, the computer voice takes over: the radio never goes silent. Since 2.69.1, a Gemini voice request with no answer is cut after 45 s; after a timeout, Mood DJ stops waiting for Gemini for 5 minutes (the computer voice speaks straight away), then tries again; the intro always fits in its 60 s, with the computer voice if Gemini is too slow. Since 2.66, saving your first Gemini key no longer switches the voices by itself: each spoken segment is one more request, which is what drains a free key fastest. A message offers it instead, with a **Switch to the Gemini voices** button.
 
 ### Personality and memories
 

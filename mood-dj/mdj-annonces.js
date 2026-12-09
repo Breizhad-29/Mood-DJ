@@ -249,6 +249,20 @@ function virageWay(s, duo) {
   v.virageWays = (free.length ? used : []).concat([w]);
   return w;
 }
+// 2.69.1 : la voix Gemini en panne (journal de Luc, 9 décembre : plus de réponse à partir de 23 h 05). Après un délai
+// dépassé, Gemini est mis en pause cinq minutes : la voix de l'ordinateur prend le relais sans attendre, puis Gemini
+// est réessayé. Les essais des Réglages (« Tester ») ne regardent pas la pause.
+const GEMINI_PAUSE_MS = 5 * 60000;
+// En dessous de ce temps, attendre Gemini n'a plus de sens (l'intro a 60 s en tout).
+const GEMINI_MIN_WAIT = 8000;
+let geminiPauseUntil = 0;
+const geminiPaused = () => Date.now() < geminiPauseUntil;
+const geminiTimedOut = (e) => !!(e && (e.timeout || /délai dépassé|ne répond pas/i.test(String(e.message || ''))));
+const clockOf = (t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+function pauseGemini(why) {
+  geminiPauseUntil = Date.now() + GEMINI_PAUSE_MS;
+  dlog('annonce', 'voix Gemini en pause ' + Math.round(GEMINI_PAUSE_MS / 60000) + ' minutes', { raison: why, reprise: clockOf(geminiPauseUntil) });
+}
 async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const now = atMs || Date.now();
   const tp = timeParts(new Date(now));
@@ -758,7 +772,14 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   let voiceInfo = "voix de l'ordinateur";
   const t1 = Date.now();
   if (settings.voiceEngine === 'gemini' && !hasGemini) voiceWarn(s, "Aucune clé Gemini enregistrée : colle-la dans Réglages › Clés API, puis clique sur Enregistrer.");
-  if (useGemini()) {
+  // 2.69.1 : le temps qu'il reste pour la voix (l'intro doit être prête en 60 s : s.voiceBy) ; trop peu, ou Gemini en
+  // pause après un délai dépassé : la voix de l'ordinateur, tout de suite.
+  const left = kind === 'intro' && s.voiceBy ? s.voiceBy - Date.now() : Infinity;
+  const paused = geminiPaused();
+  if (useGemini() && (paused || left < GEMINI_MIN_WAIT)) {
+    voiceInfo = "voix de l'ordinateur (" + (paused ? 'Gemini en pause après un délai dépassé, jusqu’à ' + clockOf(geminiPauseUntil) : 'pas le temps d’attendre Gemini') + ')';
+    dlog('annonce', paused ? 'voix Gemini en pause : voix de l’ordinateur' : 'voix Gemini : plus le temps, voix de l’ordinateur', { kind, reste_ms: Number.isFinite(left) ? Math.round(left) : undefined });
+  } else if (useGemini()) {
     engine = 'Gemini';
     try {
       const gv = geminiVoices();
@@ -786,7 +807,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       const runs = styled.length > 1 && settings.micDistance !== 'off' ? micRuns(styled, micBase(s, emo)) : null;
       if (runs && runs.length > 1) {
         try {
-          const parts = await Promise.all(runs.map((run) => withTimeout(claude('gemini-tts', ttsRun(run.turns, vA, vB)), 30000)));
+          const parts = await Promise.all(runs.map((run) => withTimeout(claude('gemini-tts', ttsRun(run.turns, vA, vB)), Math.min(30000, left))));
           const gaps = runs.slice(1).map((run) => (run.turns[0].cut ? 0.08 : 0.28));
           const joined = joinWavs(parts.map((x) => b64ToBuffer(x.b64)), gaps);
           if (!joined) throw new Error('morceaux de voix illisibles');
@@ -796,6 +817,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
           const cle = parts.map((x) => x.cle).filter(Boolean)[0];
           voiceInfo = 'Gemini' + (duo ? ' en duo' : '') + ', ' + runs.length + ' morceaux (' + secs(Date.now() - t1) + (cle && hasGemini2 ? ', clé ' + cle : '') + ')';
         } catch (e) {
+          // 2.69.1 : des morceaux sans réponse, c'est Gemini en panne : pas de seconde demande (elle attendait 40 s de
+          // plus), la voix de l'ordinateur prend le relais.
+          if (geminiTimedOut(e)) throw e;
           dlog('annonce', 'voix en morceaux impossible : voix d’un seul tenant', { raison: e.message });
           audio = null;
           segs = null;
@@ -803,13 +827,18 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       }
       if (!audio) {
         mic = micPlace(s, kind, turns, emo);
-        const r = await withTimeout(claude('gemini-tts', { turns: styled, voiceA: vA, voiceB: vB, style: asB ? gv.styleB : gv.styleA }), duo || kind === 'interlude' ? 40000 : 25000);
+        const r = await withTimeout(claude('gemini-tts', { turns: styled, voiceA: vA, voiceB: vB, style: asB ? gv.styleB : gv.styleA }), Math.min(duo || kind === 'interlude' ? 40000 : 25000, left));
         audio = b64ToBuffer(r.b64);
         voiceInfo = 'Gemini' + (duo ? ' en duo' : '') + ' (' + secs(Date.now() - t1) + (r.cle && hasGemini2 ? ', clé ' + r.cle : '') + ')';
       }
     } catch (e) {
       voiceInfo = "voix de l'ordinateur (Gemini : " + e.message + ')';
-      voiceWarn(s, 'Voix Gemini : ' + e.message);
+      // 2.69.1 : un délai dépassé met Gemini en pause cinq minutes (choix de Luc) : les interventions suivantes
+      // n'attendent plus une voix qui ne vient pas.
+      if (geminiTimedOut(e)) {
+        pauseGemini(e.message);
+        voiceWarn(s, 'Voix Gemini : ' + e.message + ' (pause de ' + Math.round(GEMINI_PAUSE_MS / 60000) + ' minutes).');
+      } else voiceWarn(s, 'Voix Gemini : ' + e.message);
     }
   }
   return { audio, engine, voiceInfo, mic, segs };
@@ -1089,6 +1118,8 @@ async function startRamp(s, next) {
 // secondes de la voix. « Suivant » coupe l'intro comme un interlude.
 const INTRO_LEAD = 4;
 const INTRO_WAIT = 60000;
+// Ce qu'il faut garder, sur les 60 s, pour que la voix de l'ordinateur prenne le relais à temps.
+const INTRO_VOICE_MARGIN = 3000;
 async function runIntro(s, first) {
   // De la musique passe déjà (nouvelle sélection lancée en cours d'écoute) : elle continue tout
   // doucement pendant la préparation, au lieu d'un long silence, puis s'efface quand l'intro est prête.
@@ -1125,8 +1156,12 @@ async function runIntro(s, first) {
     // le jingle, le fond sonore et la voix s'enchaînent ensuite sans blanc. 60 s au plus.
     s.note = "Les animateurs préparent l'émission…";
     render();
+    // 2.69.1 : la voix doit arriver avant la fin des 60 s ; sinon l'intro est dite avec la voix de l'ordinateur
+    // (avant, elle sautait : le 9 décembre, 27 s de texte puis 40 s d'attente d'une voix Gemini qui ne venait pas).
+    s.voiceBy = tI + INTRO_WAIT - INTRO_VOICE_MARGIN;
     const annP = getAnnouncement(s, 'intro', null, first);
     const ann = await Promise.race([annP, sleep(INTRO_WAIT).then(() => null), abortP]);
+    s.voiceBy = 0;
     dlog('intro', 'annonce ' + (ann ? 'prête' : 'absente') + ' après ' + (Date.now() - tI) + ' ms', ann ? { voix: ann.audio ? 'oui' : 'ordinateur' } : undefined);
     // Le fond sonore d'attente s'efface avant le jingle (ou avant la musique, si l'intro n'est pas venue).
     if (s.introBed) {

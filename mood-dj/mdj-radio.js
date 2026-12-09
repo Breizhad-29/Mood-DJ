@@ -2307,13 +2307,17 @@ async function prepareRecap(s, last) {
   const turns = takeMarks(parseTurns(String(text).split('\n@@MDJ@@')[0], duo)).turns;
   const plain = stripTags(turns.map((x) => x.text).join(' '));
   let audio = null;
-  if (useGemini()) {
+  // 2.69.1 : Gemini en pause après un délai dépassé : le bilan est dit avec la voix de l'ordinateur.
+  if (useGemini() && !geminiPaused()) {
     try {
       const gv = geminiVoices();
       const styled = turns.map((x) => Object.assign({}, x, { style: (x.speaker === 'B' ? gv.styleB : gv.styleA) + (x.emotion ? '. Delivery for this line: ' + x.emotion : '') }));
       const r = await withTimeout(claude('gemini-tts', { turns: styled, voiceA: gv.a, voiceB: gv.b, style: gv.styleA }), 40000);
       audio = b64ToBuffer(r.b64);
-    } catch (e) { dlog('annonce', 'bilan, voix : ' + e.message); }
+    } catch (e) {
+      dlog('annonce', 'bilan, voix : ' + e.message);
+      if (geminiTimedOut(e)) pauseGemini(e.message);
+    }
   }
   dlog('annonce', 'bilan prêt en ' + (Date.now() - t0) + ' ms', { titres: played.length, voix: audio ? 'Gemini' : 'ordinateur', pendant_le_dernier_titre: !!last });
   return { plain, audio, count: played.length, nx: !!nx };
