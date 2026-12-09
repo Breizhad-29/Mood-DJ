@@ -54,10 +54,21 @@ const REGIE_SETTINGS = {
 // D'après le Codex des personnages de l'auteur : seulement ce qu'un auditeur peut savoir d'eux (le métier, le lieu,
 // le caractère), rien de l'intrigue du roman. Le premier venait souvent ; le second était rare (jamais deux jours de
 // suite) et restait peu.
+// 2.68 : les directions de voix de Camille et d'Arthur, réécrites pour ne plus ressembler à celles de Laeti et de Jeff
+// (Arthur était calme, sec et sobre comme Jeff, avec une voix de la même hauteur). Chez qui les avait déjà, recopiées
+// en 2.50, elles sont remplacées si elles n'ont pas été retouchées (migrateCastVoices, mdj-animateurs.js), et la voix
+// d'Arthur avec, si c'était encore l'ancienne.
+const CAMILLE_VOICE_NOTE = 'bright, quick voice of a village barmaid in Brittany, higher and livelier than the hosts, a little loud as if over a busy counter, frank laugh, quick comebacks, plain everyday speech';
+const ARTHUR_VOICE_NOTE = 'deep, slightly gravelly voice of a man from the Breton countryside, slow storyteller with long pauses, caustic understatement, plain everyday speech, never a radio voice';
+const CAST_VOICE_UPDATES = [
+  { key: 'perso:camille', oldNote: 'lively barmaid of a village bar in Brittany, sparkling, frank humor, quick comeback, warm and direct, natural everyday spoken French', note: CAMILLE_VOICE_NOTE },
+  { key: 'perso:arthur', oldNote: 'calm man with dry, caustic humor, a natural storyteller who takes his time, understated, a hint of a smile in the voice, natural everyday spoken French',
+    note: ARTHUR_VOICE_NOTE, oldVoice: 'Schedar', voice: 'Algenib' }
+];
 const REGIE_CAST = [
   { key: 'perso:camille', name: 'Camille', gender: 'femme', voice: 'Laomedeia', weight: 5, restHours: 0, passages: [1, 2],
     role: 'la serveuse du Ty Loup, le bar de Locronan',
-    voiceStyle: 'lively barmaid of a village bar in Brittany, sparkling, frank humor, quick comeback, warm and direct, natural everyday spoken French',
+    voiceStyle: CAMILLE_VOICE_NOTE,
     fiche: 'Camille, que les habitués appellent Mimi. La trentaine. Serveuse au Ty Loup, le bar de Locronan, en Bretagne, depuis huit ans : elle connaît tout le monde, et tout le monde la connaît. ' +
       'Voix vive, tempérament pétillant, humour franc, de la répartie. Elle va droit au but : chaleureuse, rusée sans être sournoise. Elle voit tout de suite ce qui se joue entre les gens et entend les non-dits. ' +
       'Fière de ses racines bretonnes (elle cite volontiers le concours de lever de coude intercommunal). Derrière son comptoir en bois, elle sert « la bonne bière au bon moment » et garde son calme devant n’importe quelle situation. ' +
@@ -65,9 +76,10 @@ const REGIE_CAST = [
       'Très complice avec Arthur, un habitué sur qui elle veille : on ne lui fera jamais dire où il est ni ce qu’il fait. ' +
       'À l’antenne, elle parle de musique comme au comptoir : ce qui fait chanter la salle, ce qui la vide, ce qu’on passe en fin de service.' },
   // first : Arthur s'entend d'emblée avec Jeff, c'est lui qui le reçoit la première fois.
-  { key: 'perso:arthur', name: 'Arthur', gender: 'homme', voice: 'Schedar', weight: 1, restHours: 20, passages: [0, 1], first: 'Jeff',
+  // 2.68 : Algenib, grave et rocailleuse (Schedar avait la même hauteur et le même tempérament que la voix de Jeff).
+  { key: 'perso:arthur', name: 'Arthur', gender: 'homme', voice: 'Algenib', weight: 1, restHours: 20, passages: [0, 1], first: 'Jeff',
     role: 'un habitué du Ty Loup, qui vend des pièces de travaux publics à Douarnenez',
-    voiceStyle: 'calm man with dry, caustic humor, a natural storyteller who takes his time, understated, a hint of a smile in the voice, natural everyday spoken French',
+    voiceStyle: ARTHUR_VOICE_NOTE,
     fiche: 'Arthur. La trentaine. Il vend des pièces de travaux publics à Douarnenez et a grandi dans une ferme, à Plonévez-Porzay. ' +
       'Esprit frondeur, franc, humour caustique. Très bon conteur : il prend son temps, et retourne une question par un silence ou par l’autodérision. ' +
       'Il aime la science-fiction, la mécanique et la solitude. Il s’entend d’emblée avec Jeff sur les vieux pulps d’extraterrestres ; Laeti lui témoigne un respect instinctif. ' +

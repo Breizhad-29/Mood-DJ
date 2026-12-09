@@ -1741,6 +1741,7 @@ var MDJ_I18N_EN = {
 "Sa voix":"Their voice",
 "ex. : voix vive, répartie rapide, accent du coin":"e.g. lively voice, quick comebacks, local accent",
 "Avec les voix Gemini (carte Voix), chaque personnage a sa propre voix.":"With Gemini voices (Voices card), each character has their own voice.",
+"Une voix qu’on confondrait avec celle d’un animateur (même genre, même hauteur, même tempérament) n’est pas proposée : un personnage ne doit pas sonner comme eux.":"A voice that could be mistaken for a host’s (same gender, same pitch, same temperament) is not offered: a character must not sound like them.",
 "Retirer ce personnage":"Remove this character",
 "Pas encore de personnage dans cette équipe.":"No character in this team yet.",
 "Ajouter un personnage":"Add a character",

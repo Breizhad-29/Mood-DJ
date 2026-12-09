@@ -12,6 +12,8 @@ async function init() {
   try { migrateTeams(); } catch (e) { dlog('session', 'équipes : ' + e.message); }
   // 2.50 : les personnages d'une équipe livrée sont recopiés dans l'équipe qui les avait (une seule fois).
   try { migrateCast(); } catch (e) { dlog('session', 'personnages : ' + e.message); }
+  // 2.68 : les directions de voix revues des personnages d'une équipe livrée, là où elles n'ont pas été retouchées.
+  try { migrateCastVoices(); } catch (e) { dlog('session', 'voix des personnages : ' + e.message); }
   // 2.47 : les réglages de l'émission sont rattachés à une formule (celle qui leur correspond, sinon « Ma formule »).
   // Qui avait déjà ses réglages apprend une fois où ils sont passés.
   try {

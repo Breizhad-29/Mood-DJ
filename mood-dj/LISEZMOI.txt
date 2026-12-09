@@ -1,6 +1,58 @@
-MOOD DJ — version 2.67.0
+MOOD DJ — version 2.68.0
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.68.0 : LES INVITÉS NE SONNENT PLUS COMME LES ANIMATEURS
+Demandé par Luc : que les invités et les personnages de passage n'aient
+pas les mêmes voix ni les mêmes caractéristiques vocales que les
+animateurs.
+
+- Ce qui se passait : un spécialiste prenait la direction de voix d'un
+  animateur du même style (le guitariste de studio et l'ingénieur du son,
+  pince-sans-rire, avaient mot pour mot celle de Jeff ; les spécialistes
+  country, soul et latino celle de Laeti). Seule la voix identique était
+  écartée, et la première voix libre de la liste la remplaçait, sans
+  regarder si elle sonnait pareil (Achird, aussi grave et aussi calme
+  que Jeff). Arthur avait Schedar, de la même hauteur que la voix de
+  Jeff, et une direction presque identique à la sienne. Sans le duo, la
+  voix de Laeti n'était pas écartée.
+- Chaque voix Gemini a maintenant sa hauteur (grave, assez grave,
+  médium, aiguë), d'après les repères d'AI Studio, et un tempérament
+  tiré de son caractère (calme, vive, nette, avec du grain). Les menus
+  de voix disent la hauteur (« Umbriel · décontractée, assez grave »).
+- Une voix d'invité n'est jamais celle d'un des deux animateurs, avec ou
+  sans duo, ni une voix qu'on confond avec la leur : même genre, même
+  hauteur et même tempérament. (Une hauteur différente obligatoire aurait
+  laissé 4 voix de femme sur 14 à côté de Laeti : le tempérament compte
+  aussi.)
+- La voix de son style reste si elle convient. Sinon, Mood DJ en prend
+  une autre, d'une autre hauteur que l'animateur du même genre, tirée
+  d'après le prénom de l'invité (de préférence du même tempérament que
+  la voix de son style) : il la garde d'une visite à l'autre, et deux
+  invités ne tombent pas tous sur la même. Les spécialistes évitent
+  aussi les voix des personnages de l'équipe.
+- Personnages (choix de Luc) : une voix choisie à la main qui se
+  confond avec celle d'un animateur est écartée. Le menu « Sa voix » ne
+  la propose plus (« proche de Jeff »), et une voix choisie avant qui se
+  confond passe en Automatique à l'antenne (l'infobulle le dit). En
+  automatique, deux personnages n'ont pas la même voix.
+- Direction de voix : les spécialistes ont la leur, écrite pour des gens
+  qui passent au studio et pas pour des animateurs (13 directions, une
+  par style). Celui qui a le style d'un des animateurs prend, pour sa
+  voix seulement, un style voisin. Une ligne s'ajoute, pour eux comme
+  pour les personnages : pas une voix de présentateur, et un registre
+  plus haut ou plus grave que l'animateur qui le reçoit, selon sa voix.
+- Arthur et Camille (choix de Luc) : leurs directions de voix sont
+  réécrites, là où elles n'avaient pas été retouchées. Arthur : voix
+  grave et un peu rocailleuse d'un gars de la campagne bretonne, conteur
+  lent, et sa voix passe de Schedar à Algenib (grave, rocailleuse).
+  Camille : plus haute et plus vive que les animateurs, voix de comptoir.
+  Une direction retouchée, ou une autre voix choisie, ne change pas.
+- Journal : la voix de chaque invité et de chaque personnage prévu ;
+  « personnages : directions de voix mises à jour » une fois.
+- Guide (Animateurs) et GUIDE-EN mis à jour.
+- Tests : tests/voix-invites.test.js (9) ; tests des invités et des
+  personnages revus (Arthur : Algenib).
 
 2.67.0 : PLUSIEURS STYLES, UN GLISSEMENT DE L'UN À L'AUTRE
 Demandé par Luc : avec rock, électro et hip-hop choisis, ne pas passer

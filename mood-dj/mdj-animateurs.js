@@ -183,7 +183,7 @@ const castList = () => (Array.isArray(settings.cast) ? settings.cast : []);
 // Un personnage à l'antenne : sa fiche, avec de quoi le faire jouer (poids au tirage, repos, passages, voix).
 const castView = (c) => Object.assign({}, c, {
   weight: CAST_FREQ[c.freq].weight, restHours: CAST_FREQ[c.freq].rest, passages: CAST_STAY[c.stay],
-  voiceStyle: c.voiceNote || 'a regular of the radio station dropping by the studio, natural and warm, everyday spoken voice'
+  voiceStyle: c.voiceNote || 'a regular of the radio station dropping by the studio, natural everyday spoken voice'
 });
 // Les personnages qui peuvent passer : ceux qui ont un prénom.
 const teamCast = () => castList().map(castClean).filter((c) => c && c.name).map(castView);
@@ -203,6 +203,25 @@ function castPick(s) {
   return ok.find((c) => (r -= c.weight) <= 0) || ok[0];
 }
 const castOf = (g) => (g && g.cast ? teamCast().find((c) => c.key === g.cast) || null : null);
+// Les voix des personnages (2.68), clé → voix : d'abord celles choisies à la main qui ne se confondent pas avec un
+// animateur (guestVoice), puis, dans l'ordre de la liste, une voix automatique qui évite celles déjà données.
+function castVoices(list) {
+  const out = {};
+  const who = (c) => ({ name: c.name, gender: c.gender, style: 'chaleureux' });
+  const cast = list || teamCast();
+  for (const c of cast) {
+    const mine = c.voice || (settings.guestVoices && settings.guestVoices[c.name]) || '';
+    if (mine && guestVoice(who(c), mine) === mine) out[c.key] = mine;
+  }
+  for (const c of cast) if (!out[c.key]) out[c.key] = guestVoice(who(c), c.voice, Object.values(out));
+  return out;
+}
+// La voix d'un personnage, parmi ceux de l'équipe (c remplace sa fiche dans la liste, ou s'y ajoute).
+function castVoiceOf(c) {
+  const team = teamCast();
+  const list = team.some((x) => x.key === c.key) ? team.map((x) => (x.key === c.key ? c : x)) : team.concat([c]);
+  return castVoices(list)[c.key];
+}
 // Ce que les animateurs savent des personnages hors de leurs visites (avant la 2.50, une phrase de l'univers de
 // l'équipe livrée les nommait) : ajouté à l'univers de la station quand il est envoyé à l'IA.
 function castLore() {
@@ -256,6 +275,31 @@ function migrateCast() {
   dlog('session', 'personnages : recopiés dans leur équipe', { personnages: copied, a_l_antenne: onAir });
   if (onAir) setTimeout(() => { try { toast('Nouveau : les personnages ont leur menu, dans l’onglet Animateurs. Les tiens y sont : tu peux les modifier, en ajouter ou en retirer.', null, 14000); } catch (e) { /* ignore */ } }, 9000);
   return true;
+}
+// 2.68 : les directions de voix revues d'une équipe livrée (CAST_VOICE_UPDATES) remplacent les anciennes, dans les
+// réglages et les équipes rangées, seulement là où elles n'ont pas été retouchées ; la voix suit si c'était encore
+// l'ancienne. Renvoie le nombre de personnages mis à jour.
+function migrateCastVoices() {
+  let n = 0;
+  const fix = (st) => {
+    if (!st || typeof st !== 'object' || !Array.isArray(st.cast)) return false;
+    let changed = false;
+    st.cast = st.cast.map((c) => {
+      const u = c && CAST_VOICE_UPDATES.find((x) => x.key === c.key);
+      if (!u || castLine(c.voiceNote, 200) !== castLine(u.oldNote, 200)) return c;
+      changed = true;
+      n++;
+      return Object.assign({}, c, { voiceNote: u.note }, u.oldVoice && c.voice === u.oldVoice ? { voice: u.voice } : {});
+    });
+    return changed;
+  };
+  const onAir = fix(settings);
+  let stored = false;
+  for (const id of Object.keys(teamStore)) if (fix(teamStore[id] && teamStore[id].state)) stored = true;
+  if (onAir) saveSettings();
+  if (stored) saveTeams();
+  if (n) dlog('session', 'personnages : directions de voix mises à jour', { personnages: n, a_l_antenne: onAir });
+  return n;
 }
 // Conversation jouée avec un personnage au micro : il n'est pas spécialiste de musique, il n'y a donc pas de fiche.
 const CAST_ANGLES = {

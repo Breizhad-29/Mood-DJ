@@ -77,16 +77,49 @@ function roleFem(r) {
 // Émission à deux voix : les deux animateurs sont à l'antenne.
 const duoOnAir = () => useGemini() && !!settings.duo;
 const hostNames = () => ({ A: (settings.hostName || 'Alex').trim() || 'Alex', B: (settings.cohostName || 'Sam').trim() || 'Sam' });
-function guestVoice(g, own) {
+// La voix d'un invité ou d'un personnage. Ni celle d'un des deux animateurs (2.42 : l'un ou l'autre peut le recevoir ;
+// 2.68 : même sans duo, l'auditeur connaît la voix du second), ni une voix qu'on confond avec la leur (2.68 : même
+// genre, même hauteur, même tempérament, voicesClose). Avant, seule la voix identique était écartée, et la première
+// voix libre de la liste prenait sa place : un invité pince-sans-rire tombait sur Achird, aussi grave que l'animateur de l'équipe livrée.
+// own : la voix choisie à la main (menu d'un personnage, 2.50 ; avant, une voix retenue pour son prénom), gardée si
+// elle ne se confond pas avec un animateur. Sinon, la voix de son style si elle convient ; sinon, parmi celles qui
+// conviennent, une autre hauteur que l'animateur du même genre, tirée d'après son prénom (de préférence avec le
+// tempérament de la voix de son style) : le même invité garde sa voix d'une visite à l'autre, et deux invités ne
+// tombent pas tous sur la même. avoid : des voix à éviter si possible (celles des personnages de l'équipe).
+const guestVoiceFits = (v, hosts) => !!geminiVoiceRow(v) && !hosts.includes(v) && !hosts.some((hv) => voicesClose(v, hv));
+function guestVoice(g, own, avoid) {
   const gv = geminiVoices();
-  // Ni la voix de l'animateur qui reçoit l'invité, ni celle de l'absent : l'un ou l'autre peut le recevoir (2.42).
-  const taken = duoOnAir() ? [gv.a, gv.b] : [gv.a];
-  // own : la voix choisie pour un personnage de l'équipe, dans son menu (2.50 : elle passe avant une voix retenue
-  // pour son prénom).
-  let v = own || (settings.guestVoices && settings.guestVoices[g.name]);
-  if (!v) v = (GEMINI_DEFAULTS[g.style] || GEMINI_DEFAULTS.erudit)[g.gender];
-  if (!v || taken.includes(v)) v = (GEMINI_VOICES.find((x) => x[1] === g.gender && !taken.includes(x[0])) || [v])[0];
-  return v;
+  const hosts = [gv.a, gv.b];
+  const mine = own || (settings.guestVoices && settings.guestVoices[g.name]);
+  if (mine && guestVoiceFits(mine, hosts)) return mine;
+  const shun = (avoid || []).filter(Boolean);
+  const def = (GEMINI_DEFAULTS[g.style] || GEMINI_DEFAULTS.erudit)[g.gender];
+  if (def && guestVoiceFits(def, hosts) && !shun.includes(def)) return def;
+  const same = GEMINI_VOICES.filter((x) => x[1] === g.gender);
+  let pool = same.filter((x) => guestVoiceFits(x[0], hosts) && !shun.includes(x[0]));
+  if (!pool.length) pool = same.filter((x) => guestVoiceFits(x[0], hosts));
+  if (!pool.length) pool = same.filter((x) => !hosts.includes(x[0]));
+  if (!pool.length) return def || mine || '';
+  const hostPitches = hosts.filter((hv) => (geminiVoiceRow(hv) || [])[1] === g.gender).map(voicePitch);
+  const other = pool.filter((x) => hostPitches.every((p) => p !== voicePitch(x[0])));
+  const list = other.length ? other : pool;
+  // Tirée d'après son prénom, trois fois plus souvent quand elle a le tempérament de la voix de son style : sans ce
+  // tirage, toutes les invitées chaleureuses tombaient sur la même voix.
+  const w = (x) => (def && voiceMood(x[0]) === voiceMood(def) ? 3 : 1);
+  let r = (Number.parseInt(textPrint(g.name || ''), 36) || 0) % list.reduce((n, x) => n + w(x), 0);
+  for (const x of list) { r -= w(x); if (r < 0) return x[0]; }
+  return list[0][0];
+}
+// Un spécialiste invité : il évite aussi les voix des personnages de l'équipe (2.68 ; avant, une invitée chaleureuse
+// prenait Laomedeia, la voix d'un personnage).
+const specialistVoice = (g) => guestVoice(g, '', castOn() ? Object.values(castVoices()) : []);
+// Un animateur dont une voix d'invité est trop proche (menu d'un personnage) : son prénom, sinon ''.
+function voiceCloseTo(v) {
+  const gv = geminiVoices();
+  const n = hostNames();
+  if (v === gv.a || voicesClose(v, gv.a)) return n.A;
+  if (v === gv.b || voicesClose(v, gv.b)) return n.B;
+  return '';
 }
 // Qui reçoit l'invité (2.42) : 'A' ou 'B'. Jusque-là c'était toujours le premier animateur, et le second cédait sa
 // place à chaque fois. D'une visite à l'autre, un invité tombe maintenant sur l'un puis sur l'autre ; un nouveau venu
@@ -121,14 +154,14 @@ function guestPhaseFor(s, next) {
   if (c) {
     s.guest = castGuest(c, 'annonce');
     s.castSeen = (s.castSeen || []).concat([c.key]);
-    dlog('annonce', 'personnage prévu', { nom: c.name, visites: s.guest.visits, passages: s.guest.passages, recu_par: hostNames()[s.guest.stay] });
+    dlog('annonce', 'personnage prévu', { nom: c.name, voix: s.guest.voice, visites: s.guest.visits, passages: s.guest.passages, recu_par: hostNames()[s.guest.stay] });
     return 'annonce';
   }
   const role = guestRoleFor(s, next);
   const g = guestProfile(role);
   s.guest = { phase: 'annonce', key: role[0], name: g.name, gender: g.gender, style: g.style, role: g.role, quirk: g.quirk,
-    visits: g.visits || 0, voice: guestVoice(g), passages: Math.random() < 0.5 ? 1 : 2, done: 0, stay: guestStay(role[0]) };
-  dlog('annonce', 'invité prévu', { nom: g.name, specialite: g.role, style: g.style, visites: g.visits || 0, recu_par: hostNames()[s.guest.stay] });
+    visits: g.visits || 0, voice: specialistVoice(g), passages: Math.random() < 0.5 ? 1 : 2, done: 0, stay: guestStay(role[0]) };
+  dlog('annonce', 'invité prévu', { nom: g.name, specialite: g.role, style: g.style, voix: s.guest.voice, visites: g.visits || 0, recu_par: hostNames()[s.guest.stay] });
   return 'annonce';
 }
 // Un personnage de l'équipe en invité. Il est gardé comme les autres invités (nombre de passages, dernière venue).
@@ -137,7 +170,7 @@ function castGuest(c, phase) {
   const p = learn.guests[c.key] || (learn.guests[c.key] = { visits: 0 });
   Object.assign(p, { name: c.name, gender: c.gender, style: 'chaleureux', role: c.role, quirk: '' });
   return { phase, key: c.key, cast: c.key, name: c.name, gender: c.gender, style: 'chaleureux', role: c.role, quirk: '',
-    visits: p.visits || 0, voice: guestVoice({ name: c.name, gender: c.gender, style: 'chaleureux' }, c.voice), passages: pick(c.passages), done: 0,
+    visits: p.visits || 0, voice: castVoiceOf(c), passages: pick(c.passages), done: 0,
     stay: guestStay(c.key, c.first) };
 }
 const guestSpeaks = (phase) => phase === 'arrivee' || phase === 'passage' || phase === 'depart';
@@ -733,7 +766,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       const gVoice = gTalks && fromClaude;
       // Les répliques « A » sont alors celles du second animateur : sa voix et sa direction.
       const asB = soloB || (gVoice && stayB);
-      const styleB = gVoice ? (cast ? cast.voiceStyle : (GEMINI_STYLES[guest.style] || gv.styleB) + ', a guest expert visiting the studio') : gv.styleB;
+      // 2.68 : sa propre direction de voix, jamais celle d'un animateur (guestDirection).
+      const styleB = gVoice ? guestDirection(guest, cast, stayB) : gv.styleB;
       // Déchaîné : la voix elle-même est poussée (énergie, écarts de ton et de volume), pas seulement
       // le texte. Sans ça, l'indication de jeu de chaque réplique était lissée par le style de base, et
       // « Déchaîné » sonnait plus sage qu'« Expressif » (où les rares indications ressortent).
@@ -1455,7 +1489,7 @@ async function demoAnnouncement(what, castKey) {
       const role = guestRoleFor(fake, next);
       const g = guestProfile(role);
       fake.guest = { phase: 'arrivee', key: role[0], name: g.name, gender: g.gender, style: g.style, role: g.role, quirk: g.quirk,
-        visits: g.visits || 0, voice: guestVoice(g), passages: 1, done: 0, stay: guestStay(role[0]) };
+        visits: g.visits || 0, voice: specialistVoice(g), passages: 1, done: 0, stay: guestStay(role[0]) };
     }
     const ann = await prepareAnnouncement(fake, kind, prev, next);
     if (kind === 'interlude') {

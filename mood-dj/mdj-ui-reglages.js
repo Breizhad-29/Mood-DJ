@@ -287,9 +287,20 @@ function settingsParts() {
   // ---------------------------------------------------------- Animateurs
   const hg = hostGenderUi();
   const gv = engine === 'gemini' ? geminiVoices() : null;
-  const geminiSelect = (id, current, auto, gender, onPick) => h('select', { class: 'select', id, onchange: (e) => onPick(e.target.value) },
-    h('option', { value: '', selected: !current }, rawText(tr('Automatique (') + auto + ')')),
-    GEMINI_VOICES.filter((v) => v[1] === gender).map((v) => h('option', { value: v[0], selected: current === v[0] }, rawText(v[0] + ' · ' + geminiTrait(v[2])))));
+  // 2.68 : la hauteur de chaque voix est dite (« assez grave »). closeTo (menu d'un personnage) : le prénom de
+  // l'animateur avec qui une voix se confond ; elle n'est pas proposée, et une voix déjà choisie qui se confond
+  // repasse en Automatique.
+  const geminiSelect = (id, current, auto, gender, onPick, closeTo) => {
+    const near = (name) => (closeTo ? closeTo(name) : '');
+    const cur = current && !near(current) ? current : '';
+    return h('select', { class: 'select', id, onchange: (e) => onPick(e.target.value) },
+      h('option', { value: '', selected: !cur }, rawText(tr('Automatique (') + auto + ')')),
+      GEMINI_VOICES.filter((v) => v[1] === gender).map((v) => {
+        const who = near(v[0]);
+        return h('option', { value: v[0], selected: cur === v[0], disabled: !!who },
+          rawText(v[0] + ' · ' + geminiTrait(v[2]) + ', ' + pitchLabel(v[3]) + (who ? inLang(' · proche de ', ' · close to ') + who : '')));
+      }));
+  };
   let hostVoice;
   if (engine === 'gemini') {
     hostVoice = h('div', { class: 'voicepick' },
@@ -843,8 +854,11 @@ function settingsParts() {
         ' ', c.stay === 'peu' ? 'Peu de temps : il arrive, parfois une intervention de plus, et repart.' : 'Un moment : une ou deux interventions entre son arrivée et son départ.'),
       engine === 'gemini' ? h('label', { class: 'label', for: id + '-voice' }, 'Sa voix') : null,
       engine === 'gemini' ? h('div', { class: 'voicepick' },
-        geminiSelect(id + '-voice', c.voice, guestVoice({ name: c.name, gender: c.gender, style: 'chaleureux' }), c.gender, (v) => set({ voice: v }, true)),
+        geminiSelect(id + '-voice', c.voice, castVoiceOf(Object.assign({}, c, { voice: '' })), c.gender, (v) => set({ voice: v }, true), voiceCloseTo),
         hasGemini ? h('button', { class: 'btn small', type: 'button', disabled: !c.name || settings.castGuests === false, title: 'Écouter ce personnage arriver au micro', 'aria-label': 'Écouter ce personnage arriver au micro', onclick: () => demoAnnouncement('perso', c.key) }, 'Tester') : null) : null,
+      engine === 'gemini' ? h('div', { class: 'muted tiphint' }, 'Une voix qu’on confondrait avec celle d’un animateur (même genre, même hauteur, même tempérament) n’est pas proposée : un personnage ne doit pas sonner comme eux.',
+        c.voice && voiceCloseTo(c.voice) ? rawText(' ' + inLang(c.voice + ', choisie avant, se confond avec la voix de ' + voiceCloseTo(c.voice) + ' : à l’antenne, c’est la voix automatique.',
+          c.voice + ', chosen earlier, sounds too much like ' + voiceCloseTo(c.voice) + ': the automatic voice is used on air.')) : null) : null,
       engine === 'gemini' ? h('label', { class: 'label', for: id + '-vnote' }, 'Direction de la voix (Gemini)') : null,
       engine === 'gemini' ? h('input', { class: 'input', id: id + '-vnote', type: 'text', maxlength: '200', value: c.voiceNote, placeholder: 'ex. : voix vive, répartie rapide, accent du coin', onchange: (e) => set({ voiceNote: e.target.value }) }) : null,
       engine === 'gemini' ? null : h('div', { class: 'muted tiphint' }, 'Avec les voix Gemini (carte Voix), chaque personnage a sa propre voix.'),
