@@ -1209,7 +1209,7 @@ var MDJ_I18N_EN = {
 "Chill électro":"Chill electro",
 "Pop asiatique":"Asian pop",
 "Rock asiatique":"Asian rock",
-"Si Flash TTS ne répond pas (Google surchargé), Mood DJ passe tout seul sur Flash-Lite TTS pendant trente minutes, puis le réessaie. Le choix fait ici ne change pas.":"If Flash TTS doesn’t answer (Google overloaded), Mood DJ switches to Flash-Lite TTS on its own for thirty minutes, then tries it again. Your choice here stays the same.",
+"Si Flash TTS ne répond pas (Google surchargé), Mood DJ passe tout seul sur Flash-Lite TTS pendant trente minutes, puis le réessaie. Le choix fait ici ne change pas. Les dialogues passent toujours par Flash TTS, plus cher : Flash-Lite TTS y mélange parfois les voix des animateurs. Sans Flash TTS, Flash-Lite les dit réplique par réplique, une voix à la fois.":"If Flash TTS doesn’t answer (Google overloaded), Mood DJ switches to Flash-Lite TTS on its own for thirty minutes, then tries it again. Your choice here stays the same. Dialogues always go through Flash TTS, which costs more: in a dialogue, Flash-Lite TTS sometimes mixes up the hosts’ voices. Without Flash TTS, Flash-Lite speaks them line by line, one voice at a time.",
 "La Pop asiatique et les Musiques du monde ne passent que si tu les choisis (ou si ta description les demande) : « Tous les styles » ne les prend pas, et un titre asiatique n’entre pas dans une émission rock ou pop.":"Asian pop and World music only play when you choose them (or your description asks for them): “All styles” leaves them out, and an Asian track never slips into a rock or pop show.",
 "Raï / oriental":"Raï / Middle Eastern",
 "Brésil":"Brazil",

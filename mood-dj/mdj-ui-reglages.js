@@ -280,8 +280,8 @@ function settingsParts() {
         h('option', { value: 'gemini-3.8-flash-tts', selected: settings.geminiModel !== 'gemini-3.8-flash-lite-tts' }, 'Gemini 3.8 Flash TTS · meilleure qualité'),
         h('option', { value: 'gemini-3.8-flash-lite-tts', selected: settings.geminiModel === 'gemini-3.8-flash-lite-tts' }, 'Gemini 3.8 Flash-Lite TTS · plus économique')),
       h('div', { class: 'muted tiphint' }, "Dans l'offre gratuite, Google peut utiliser le texte des annonces pour améliorer ses produits. Si Gemini ne répond pas, ou si tes crédits du mois sont épuisés, la voix de l'ordinateur prend le relais : la radio ne devient jamais muette."),
-      // 2.69.2 : la bascule automatique sur Flash-Lite TTS.
-      h('div', { class: 'muted tiphint' }, 'Si Flash TTS ne répond pas (Google surchargé), Mood DJ passe tout seul sur Flash-Lite TTS pendant trente minutes, puis le réessaie. Le choix fait ici ne change pas.')]);
+      // 2.69.2 : la bascule automatique sur Flash-Lite TTS. 2.69.3 : les dialogues avec Flash TTS.
+      h('div', { class: 'muted tiphint' }, 'Si Flash TTS ne répond pas (Google surchargé), Mood DJ passe tout seul sur Flash-Lite TTS pendant trente minutes, puis le réessaie. Le choix fait ici ne change pas. Les dialogues passent toujours par Flash TTS, plus cher : Flash-Lite TTS y mélange parfois les voix des animateurs. Sans Flash TTS, Flash-Lite les dit réplique par réplique, une voix à la fois.')]);
   } else {
     voiceCard.appendChild(h('div', { class: 'muted tiphint' }, "La voix de Claude n'est pas disponible pour les extensions. Pour une voix vraiment humaine, choisis Gemini."));
   }
