@@ -58,9 +58,9 @@ test('recopie : les personnages d’avant la 2.50 restent dans l’équipe qui l
   assert.equal(p.run('migrateCast()'), true);
   const cast = J(p.run('settings.cast'));
   assert.deepEqual(cast.map((c) => [c.key, c.name, c.gender, c.voice, c.freq, c.stay, c.first]),
-    [['perso:camille', 'Camille', 'femme', 'Kore', 'souvent', 'moment', ''], ['perso:arthur', 'Arthur', 'homme', 'Schedar', 'rare', 'peu', 'Jeff']]);
+    [['perso:camille', 'Camille', 'femme', 'Kore', 'souvent', 'moment', ''], ['perso:arthur', 'Arthur', 'homme', 'Algenib', 'rare', 'peu', 'Jeff']]);
   assert.match(cast[0].fiche, /Serveuse au Ty Loup/);
-  assert.match(cast[0].voiceNote, /lively barmaid/);
+  assert.match(cast[0].voiceNote, /bright, quick voice of a village barmaid/);
   assert.equal(p.run('settings.teamCast'), '');
   // Le tirage est le même qu'avant : souvent (poids 5, sans repos), rare (poids 1, vingt heures de repos).
   assert.deepEqual(J(p.run('teamCast().map((c) => [c.weight, c.restHours, c.passages])')), [[5, 0, [1, 2]], [1, 20, [0, 1]]]);

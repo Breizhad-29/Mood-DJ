@@ -77,16 +77,49 @@ function roleFem(r) {
 // Émission à deux voix : les deux animateurs sont à l'antenne.
 const duoOnAir = () => useGemini() && !!settings.duo;
 const hostNames = () => ({ A: (settings.hostName || 'Alex').trim() || 'Alex', B: (settings.cohostName || 'Sam').trim() || 'Sam' });
-function guestVoice(g, own) {
+// La voix d'un invité ou d'un personnage. Ni celle d'un des deux animateurs (2.42 : l'un ou l'autre peut le recevoir ;
+// 2.68 : même sans duo, l'auditeur connaît la voix du second), ni une voix qu'on confond avec la leur (2.68 : même
+// genre, même hauteur, même tempérament, voicesClose). Avant, seule la voix identique était écartée, et la première
+// voix libre de la liste prenait sa place : un invité pince-sans-rire tombait sur Achird, aussi grave que l'animateur de l'équipe livrée.
+// own : la voix choisie à la main (menu d'un personnage, 2.50 ; avant, une voix retenue pour son prénom), gardée si
+// elle ne se confond pas avec un animateur. Sinon, la voix de son style si elle convient ; sinon, parmi celles qui
+// conviennent, une autre hauteur que l'animateur du même genre, tirée d'après son prénom (de préférence avec le
+// tempérament de la voix de son style) : le même invité garde sa voix d'une visite à l'autre, et deux invités ne
+// tombent pas tous sur la même. avoid : des voix à éviter si possible (celles des personnages de l'équipe).
+const guestVoiceFits = (v, hosts) => !!geminiVoiceRow(v) && !hosts.includes(v) && !hosts.some((hv) => voicesClose(v, hv));
+function guestVoice(g, own, avoid) {
   const gv = geminiVoices();
-  // Ni la voix de l'animateur qui reçoit l'invité, ni celle de l'absent : l'un ou l'autre peut le recevoir (2.42).
-  const taken = duoOnAir() ? [gv.a, gv.b] : [gv.a];
-  // own : la voix choisie pour un personnage de l'équipe, dans son menu (2.50 : elle passe avant une voix retenue
-  // pour son prénom).
-  let v = own || (settings.guestVoices && settings.guestVoices[g.name]);
-  if (!v) v = (GEMINI_DEFAULTS[g.style] || GEMINI_DEFAULTS.erudit)[g.gender];
-  if (!v || taken.includes(v)) v = (GEMINI_VOICES.find((x) => x[1] === g.gender && !taken.includes(x[0])) || [v])[0];
-  return v;
+  const hosts = [gv.a, gv.b];
+  const mine = own || (settings.guestVoices && settings.guestVoices[g.name]);
+  if (mine && guestVoiceFits(mine, hosts)) return mine;
+  const shun = (avoid || []).filter(Boolean);
+  const def = (GEMINI_DEFAULTS[g.style] || GEMINI_DEFAULTS.erudit)[g.gender];
+  if (def && guestVoiceFits(def, hosts) && !shun.includes(def)) return def;
+  const same = GEMINI_VOICES.filter((x) => x[1] === g.gender);
+  let pool = same.filter((x) => guestVoiceFits(x[0], hosts) && !shun.includes(x[0]));
+  if (!pool.length) pool = same.filter((x) => guestVoiceFits(x[0], hosts));
+  if (!pool.length) pool = same.filter((x) => !hosts.includes(x[0]));
+  if (!pool.length) return def || mine || '';
+  const hostPitches = hosts.filter((hv) => (geminiVoiceRow(hv) || [])[1] === g.gender).map(voicePitch);
+  const other = pool.filter((x) => hostPitches.every((p) => p !== voicePitch(x[0])));
+  const list = other.length ? other : pool;
+  // Tirée d'après son prénom, trois fois plus souvent quand elle a le tempérament de la voix de son style : sans ce
+  // tirage, toutes les invitées chaleureuses tombaient sur la même voix.
+  const w = (x) => (def && voiceMood(x[0]) === voiceMood(def) ? 3 : 1);
+  let r = (Number.parseInt(textPrint(g.name || ''), 36) || 0) % list.reduce((n, x) => n + w(x), 0);
+  for (const x of list) { r -= w(x); if (r < 0) return x[0]; }
+  return list[0][0];
+}
+// Un spécialiste invité : il évite aussi les voix des personnages de l'équipe (2.68 ; avant, une invitée chaleureuse
+// prenait Laomedeia, la voix d'un personnage).
+const specialistVoice = (g) => guestVoice(g, '', castOn() ? Object.values(castVoices()) : []);
+// Un animateur dont une voix d'invité est trop proche (menu d'un personnage) : son prénom, sinon ''.
+function voiceCloseTo(v) {
+  const gv = geminiVoices();
+  const n = hostNames();
+  if (v === gv.a || voicesClose(v, gv.a)) return n.A;
+  if (v === gv.b || voicesClose(v, gv.b)) return n.B;
+  return '';
 }
 // Qui reçoit l'invité (2.42) : 'A' ou 'B'. Jusque-là c'était toujours le premier animateur, et le second cédait sa
 // place à chaque fois. D'une visite à l'autre, un invité tombe maintenant sur l'un puis sur l'autre ; un nouveau venu
@@ -121,14 +154,14 @@ function guestPhaseFor(s, next) {
   if (c) {
     s.guest = castGuest(c, 'annonce');
     s.castSeen = (s.castSeen || []).concat([c.key]);
-    dlog('annonce', 'personnage prévu', { nom: c.name, visites: s.guest.visits, passages: s.guest.passages, recu_par: hostNames()[s.guest.stay] });
+    dlog('annonce', 'personnage prévu', { nom: c.name, voix: s.guest.voice, visites: s.guest.visits, passages: s.guest.passages, recu_par: hostNames()[s.guest.stay] });
     return 'annonce';
   }
   const role = guestRoleFor(s, next);
   const g = guestProfile(role);
   s.guest = { phase: 'annonce', key: role[0], name: g.name, gender: g.gender, style: g.style, role: g.role, quirk: g.quirk,
-    visits: g.visits || 0, voice: guestVoice(g), passages: Math.random() < 0.5 ? 1 : 2, done: 0, stay: guestStay(role[0]) };
-  dlog('annonce', 'invité prévu', { nom: g.name, specialite: g.role, style: g.style, visites: g.visits || 0, recu_par: hostNames()[s.guest.stay] });
+    visits: g.visits || 0, voice: specialistVoice(g), passages: Math.random() < 0.5 ? 1 : 2, done: 0, stay: guestStay(role[0]) };
+  dlog('annonce', 'invité prévu', { nom: g.name, specialite: g.role, style: g.style, voix: s.guest.voice, visites: g.visits || 0, recu_par: hostNames()[s.guest.stay] });
   return 'annonce';
 }
 // Un personnage de l'équipe en invité. Il est gardé comme les autres invités (nombre de passages, dernière venue).
@@ -137,7 +170,7 @@ function castGuest(c, phase) {
   const p = learn.guests[c.key] || (learn.guests[c.key] = { visits: 0 });
   Object.assign(p, { name: c.name, gender: c.gender, style: 'chaleureux', role: c.role, quirk: '' });
   return { phase, key: c.key, cast: c.key, name: c.name, gender: c.gender, style: 'chaleureux', role: c.role, quirk: '',
-    visits: p.visits || 0, voice: guestVoice({ name: c.name, gender: c.gender, style: 'chaleureux' }, c.voice), passages: pick(c.passages), done: 0,
+    visits: p.visits || 0, voice: castVoiceOf(c), passages: pick(c.passages), done: 0,
     stay: guestStay(c.key, c.first) };
 }
 const guestSpeaks = (phase) => phase === 'arrivee' || phase === 'passage' || phase === 'depart';
@@ -215,6 +248,38 @@ function virageWay(s, duo) {
   const w = pick(free.length ? free : list);
   v.virageWays = (free.length ? used : []).concat([w]);
   return w;
+}
+// 2.69.1 : la voix Gemini en panne (journal de Luc, 9 décembre : plus de réponse à partir de 23 h 05). Après un délai
+// dépassé, Gemini est mis en pause cinq minutes : la voix de l'ordinateur prend le relais sans attendre, puis Gemini
+// est réessayé. Les essais des Réglages (« Tester ») ne regardent pas la pause.
+const GEMINI_PAUSE_MS = 5 * 60000;
+// En dessous de ce temps, attendre Gemini n'a plus de sens (l'intro a 60 s en tout).
+const GEMINI_MIN_WAIT = 8000;
+let geminiPauseUntil = 0;
+const geminiPaused = () => Date.now() < geminiPauseUntil;
+const geminiTimedOut = (e) => !!(e && (e.timeout || /délai dépassé|ne répond pas/i.test(String(e.message || ''))));
+const clockOf = (t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+// 2.69.2 : la bascule sur Flash-Lite TTS. Le modèle choisi dans les Réglages reste le même ; pendant trente minutes, les
+// voix passent par Flash-Lite, puis Flash TTS est réessayé.
+const FLASH_TTS = 'gemini-3.8-flash-tts';
+const LITE_TTS = 'gemini-3.8-flash-lite-tts';
+const FLASH_WAIT = 22000;
+const LITE_RETRY_WAIT = 25000;
+const FLASH_DOWN_MS = 30 * 60000;
+let flashDownUntil = 0;
+const voiceModel = () => (settings.geminiModel === LITE_TTS || Date.now() < flashDownUntil ? LITE_TTS : FLASH_TTS);
+const ttsName = (model) => (model === LITE_TTS ? 'Gemini Flash-Lite' : 'Gemini');
+// Flash TTS qui ne répond pas : délai dépassé, demande coupée, ou surcharge annoncée par Google (code 503).
+const flashStalled = (e) => geminiTimedOut(e) || /\(code 503\)|high demand/i.test(String((e && e.message) || ''));
+function switchToLite(why) {
+  flashDownUntil = Date.now() + FLASH_DOWN_MS;
+  dlog('annonce', 'voix : Flash TTS ne répond pas, bascule sur Flash-Lite TTS', { raison: why, jusqu_a: clockOf(flashDownUntil) });
+  toast(rawText(inLang('Voix Gemini : Flash TTS ne répond pas. Mood DJ passe sur Flash-Lite TTS jusqu’à ' + clockOf(flashDownUntil) + ', puis réessaiera.',
+    'Gemini voice: Flash TTS isn’t answering. Mood DJ switches to Flash-Lite TTS until ' + clockOf(flashDownUntil) + ', then will try again.')), null, 12000);
+}
+function pauseGemini(why) {
+  geminiPauseUntil = Date.now() + GEMINI_PAUSE_MS;
+  dlog('annonce', 'voix Gemini en pause ' + Math.round(GEMINI_PAUSE_MS / 60000) + ' minutes', { raison: why, reprise: clockOf(geminiPauseUntil) });
 }
 async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const now = atMs || Date.now();
@@ -527,7 +592,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     const journal = s.demo ? null : airLinesFor(s, { subjects: lookKeys, angle: plan.angle ? plan.angle.id : '', cat: plan.cat, rub: rub ? rub.name : '', now, fams: famAllowed });
     if (!s.demo && (famImposed.length || famRest.length || mots.length || (lore && lore.pick))) {
       dlog('themes', 'familles de cette intervention', { sujet: famImposed.map(famName).join(', ') || (plan.angle && plan.angle.cb ? 'carte blanche' : ''),
-        univers: lore ? (lore.fams || []).map(famName).join(', ') : '', au_repos: famRest.map(famName).join(', '), motifs_epuises: mots.map((m) => m.name).join(', ') });
+        univers: lore ? (lore.fams || []).map(famName).join(', ') : '', au_repos: famRest.map(famName).join(', '), motifs_epuises: mots.map((m) => m.name + (m.prev ? ' (émission d’avant)' : '')).join(', ') });
     }
     if (journal) { payloadSeen.show = journal.show.length; payloadSeen.before = journal.before.length; }
     // Le nom de la rubrique n'ouvre l'intervention qu'une fois sur trois.
@@ -725,15 +790,25 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   let voiceInfo = "voix de l'ordinateur";
   const t1 = Date.now();
   if (settings.voiceEngine === 'gemini' && !hasGemini) voiceWarn(s, "Aucune clé Gemini enregistrée : colle-la dans Réglages › Clés API, puis clique sur Enregistrer.");
-  if (useGemini()) {
+  // 2.69.1 : le temps qu'il reste pour la voix (l'intro doit être prête en 60 s : s.voiceBy) ; trop peu, ou Gemini en
+  // pause après un délai dépassé : la voix de l'ordinateur, tout de suite.
+  const left = kind === 'intro' && s.voiceBy ? s.voiceBy - Date.now() : Infinity;
+  const paused = geminiPaused();
+  if (useGemini() && (paused || left < GEMINI_MIN_WAIT)) {
+    voiceInfo = "voix de l'ordinateur (" + (paused ? 'Gemini en pause après un délai dépassé, jusqu’à ' + clockOf(geminiPauseUntil) : 'pas le temps d’attendre Gemini') + ')';
+    dlog('annonce', paused ? 'voix Gemini en pause : voix de l’ordinateur' : 'voix Gemini : plus le temps, voix de l’ordinateur', { kind, reste_ms: Number.isFinite(left) ? Math.round(left) : undefined });
+  } else if (useGemini()) {
     engine = 'Gemini';
+    // 2.69.2 : le modèle de la dernière demande ; seul l'échec de Flash-Lite (ou du modèle choisi) met Gemini en pause.
+    let tried = '';
     try {
       const gv = geminiVoices();
       // L'invité parle avec sa propre voix, seulement si Claude a bien écrit son passage.
       const gVoice = gTalks && fromClaude;
       // Les répliques « A » sont alors celles du second animateur : sa voix et sa direction.
       const asB = soloB || (gVoice && stayB);
-      const styleB = gVoice ? (cast ? cast.voiceStyle : (GEMINI_STYLES[guest.style] || gv.styleB) + ', a guest expert visiting the studio') : gv.styleB;
+      // 2.68 : sa propre direction de voix, jamais celle d'un animateur (guestDirection).
+      const styleB = gVoice ? guestDirection(guest, cast, stayB) : gv.styleB;
       // Déchaîné : la voix elle-même est poussée (énergie, écarts de ton et de volume), pas seulement
       // le texte. Sans ça, l'indication de jeu de chaque réplique était lissée par le style de base, et
       // « Déchaîné » sonnait plus sage qu'« Expressif » (où les rares indications ressortent).
@@ -750,32 +825,61 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       // 2.55.2 : une réplique à distance dans un dialogue : la voix est demandée en morceaux (la réplique, et ce qui
       // l'entoure), en même temps, puis assemblée ; la page règle la distance de chaque morceau.
       const runs = styled.length > 1 && settings.micDistance !== 'off' ? micRuns(styled, micBase(s, emo)) : null;
-      if (runs && runs.length > 1) {
-        try {
-          const parts = await Promise.all(runs.map((run) => withTimeout(claude('gemini-tts', ttsRun(run.turns, vA, vB)), 30000)));
-          const gaps = runs.slice(1).map((run) => (run.turns[0].cut ? 0.08 : 0.28));
-          const joined = joinWavs(parts.map((x) => b64ToBuffer(x.b64)), gaps);
-          if (!joined) throw new Error('morceaux de voix illisibles');
-          audio = joined.buf;
-          segs = joined.segs.map((sg, i) => Object.assign(sg, { mic: runs[i].mic }));
-          mic = 'normal';
-          const cle = parts.map((x) => x.cle).filter(Boolean)[0];
-          voiceInfo = 'Gemini' + (duo ? ' en duo' : '') + ', ' + runs.length + ' morceaux (' + secs(Date.now() - t1) + (cle && hasGemini2 ? ', clé ' + cle : '') + ')';
-        } catch (e) {
-          dlog('annonce', 'voix en morceaux impossible : voix d’un seul tenant', { raison: e.message });
-          audio = null;
-          segs = null;
+      // La voix avec un modèle donné, en cap ms au plus par demande.
+      const speakWith = async (model, cap) => {
+        tried = model;
+        audio = null;
+        segs = null;
+        if (runs && runs.length > 1) {
+          try {
+            const parts = await Promise.all(runs.map((run) => withTimeout(claude('gemini-tts', Object.assign(ttsRun(run.turns, vA, vB), { model })), Math.min(30000, cap))));
+            const gaps = runs.slice(1).map((run) => (run.turns[0].cut ? 0.08 : 0.28));
+            const joined = joinWavs(parts.map((x) => b64ToBuffer(x.b64)), gaps);
+            if (!joined) throw new Error('morceaux de voix illisibles');
+            audio = joined.buf;
+            segs = joined.segs.map((sg, i) => Object.assign(sg, { mic: runs[i].mic }));
+            mic = 'normal';
+            const cle = parts.map((x) => x.cle).filter(Boolean)[0];
+            voiceInfo = ttsName(model) + (duo ? ' en duo' : '') + ', ' + runs.length + ' morceaux (' + secs(Date.now() - t1) + (cle && hasGemini2 ? ', clé ' + cle : '') + ')';
+            return;
+          } catch (e) {
+            // 2.69.1 : des morceaux sans réponse, c'est Gemini en panne : pas de seconde demande (elle attendait 40 s
+            // de plus). 2.69.2 : Flash TTS surchargé non plus (la bascule sur Flash-Lite s'en charge).
+            if (geminiTimedOut(e) || flashStalled(e)) throw e;
+            dlog('annonce', 'voix en morceaux impossible : voix d’un seul tenant', { raison: e.message });
+            audio = null;
+            segs = null;
+          }
         }
-      }
-      if (!audio) {
         mic = micPlace(s, kind, turns, emo);
-        const r = await withTimeout(claude('gemini-tts', { turns: styled, voiceA: vA, voiceB: vB, style: asB ? gv.styleB : gv.styleA }), duo || kind === 'interlude' ? 40000 : 25000);
+        const r = await withTimeout(claude('gemini-tts', { turns: styled, voiceA: vA, voiceB: vB, style: asB ? gv.styleB : gv.styleA, model }), Math.min(duo || kind === 'interlude' ? 40000 : 25000, cap));
         audio = b64ToBuffer(r.b64);
-        voiceInfo = 'Gemini' + (duo ? ' en duo' : '') + ' (' + secs(Date.now() - t1) + (r.cle && hasGemini2 ? ', clé ' + r.cle : '') + ')';
+        voiceInfo = ttsName(model) + (duo ? ' en duo' : '') + ' (' + secs(Date.now() - t1) + (r.cle && hasGemini2 ? ', clé ' + r.cle : '') + ')';
+      };
+      // 2.69.2 (Luc, 9 décembre : Flash TTS ne répondait plus, Flash-Lite TTS si) : Flash TTS a 22 s pour répondre (il
+      // répond d'habitude en 4 à 12 s) ; sans réponse, ou surchargé, Mood DJ bascule sur Flash-Lite TTS pour trente
+      // minutes et refait tout de suite la même demande, s'il reste le temps.
+      const first = voiceModel();
+      try {
+        await speakWith(first, first === FLASH_TTS ? Math.min(left, FLASH_WAIT) : left);
+      } catch (e) {
+        if (first !== FLASH_TTS || !flashStalled(e)) throw e;
+        switchToLite(e.message);
+        const left2 = kind === 'intro' && s.voiceBy ? s.voiceBy - Date.now() : Infinity;
+        if (left2 < GEMINI_MIN_WAIT) throw e;
+        await speakWith(LITE_TTS, Math.min(left2, LITE_RETRY_WAIT));
       }
     } catch (e) {
+      audio = null;
+      segs = null;
       voiceInfo = "voix de l'ordinateur (Gemini : " + e.message + ')';
-      voiceWarn(s, 'Voix Gemini : ' + e.message);
+      // 2.69.1 : un délai dépassé met Gemini en pause cinq minutes (choix de Luc) : les interventions suivantes
+      // n'attendent plus une voix qui ne vient pas. 2.69.2 : seulement si Flash-Lite (ou le modèle choisi) ne répond
+      // pas non plus ; après la seule bascule, la prochaine voix essaie Flash-Lite.
+      if (geminiTimedOut(e) && tried !== FLASH_TTS) {
+        pauseGemini(e.message);
+        voiceWarn(s, 'Voix Gemini : ' + e.message + ' (pause de ' + Math.round(GEMINI_PAUSE_MS / 60000) + ' minutes).');
+      } else voiceWarn(s, 'Voix Gemini : ' + e.message);
     }
   }
   return { audio, engine, voiceInfo, mic, segs };
@@ -1055,6 +1159,8 @@ async function startRamp(s, next) {
 // secondes de la voix. « Suivant » coupe l'intro comme un interlude.
 const INTRO_LEAD = 4;
 const INTRO_WAIT = 60000;
+// Ce qu'il faut garder, sur les 60 s, pour que la voix de l'ordinateur prenne le relais à temps.
+const INTRO_VOICE_MARGIN = 3000;
 async function runIntro(s, first) {
   // De la musique passe déjà (nouvelle sélection lancée en cours d'écoute) : elle continue tout
   // doucement pendant la préparation, au lieu d'un long silence, puis s'efface quand l'intro est prête.
@@ -1091,8 +1197,12 @@ async function runIntro(s, first) {
     // le jingle, le fond sonore et la voix s'enchaînent ensuite sans blanc. 60 s au plus.
     s.note = "Les animateurs préparent l'émission…";
     render();
+    // 2.69.1 : la voix doit arriver avant la fin des 60 s ; sinon l'intro est dite avec la voix de l'ordinateur
+    // (avant, elle sautait : le 9 décembre, 27 s de texte puis 40 s d'attente d'une voix Gemini qui ne venait pas).
+    s.voiceBy = tI + INTRO_WAIT - INTRO_VOICE_MARGIN;
     const annP = getAnnouncement(s, 'intro', null, first);
     const ann = await Promise.race([annP, sleep(INTRO_WAIT).then(() => null), abortP]);
+    s.voiceBy = 0;
     dlog('intro', 'annonce ' + (ann ? 'prête' : 'absente') + ' après ' + (Date.now() - tI) + ' ms', ann ? { voix: ann.audio ? 'oui' : 'ordinateur' } : undefined);
     // Le fond sonore d'attente s'efface avant le jingle (ou avant la musique, si l'intro n'est pas venue).
     if (s.introBed) {
@@ -1358,7 +1468,7 @@ async function testMicPlaces() {
   try {
     for (const [place, text, cue] of lines) {
       toast(rawText(tr('Micro : ') + tr(MIC_NAMES[place]) + ' · ' + tr(VOICE_SOUND_NAMES[voiceSound()])), null, 6000);
-      const r = await withTimeout(claude('gemini-tts', { turns: [{ speaker: 'A', text, style: gv.styleA + micLine(cue) }], voiceA: gv.a, voiceB: gv.b, style: gv.styleA }), 25000);
+      const r = await withTimeout(claude('gemini-tts', { turns: [{ speaker: 'A', text, style: gv.styleA + micLine(cue) }], voiceA: gv.a, voiceB: gv.b, style: gv.styleA, model: voiceModel() }), 25000);
       const p = await call('playVoice', b64ToBuffer(r.b64), { sound: voiceSound(), mic: place, far: micFar() }).catch(() => null);
       if (!p || !p.ok) { toast('Voix Gemini reçue mais pas lue : ' + (VOICE_REASONS[p && p.reason] || 'lecture impossible') + '.', null, 12000); break; }
       await sleep(500);
@@ -1408,11 +1518,21 @@ async function testGeminiVoice(which) {
   toast(rawText(tr('Test en cours… (') + label + ')'), null, 8000);
   await callSafe('initAudio');
   try {
-    const r = await withTimeout(claude('gemini-tts', {
-      turns, voiceA: which === 'B' ? gv.b : gv.a, voiceB: gv.b, style: turns[0].style
-    }), which === 'duo' ? 40000 : 25000);
+    // 2.69.2 : le modèle de l'antenne ; Flash TTS sans réponse : bascule sur Flash-Lite TTS, et le test est refait avec lui.
+    const ask = (model, ms) => withTimeout(claude('gemini-tts', { turns, voiceA: which === 'B' ? gv.b : gv.a, voiceB: gv.b, style: turns[0].style, model }), ms);
+    const first = voiceModel();
+    let used = first;
+    let r;
+    try {
+      r = await ask(first, first === FLASH_TTS ? FLASH_WAIT : which === 'duo' ? 40000 : 25000);
+    } catch (e) {
+      if (first !== FLASH_TTS || !flashStalled(e)) throw e;
+      switchToLite(e.message);
+      used = LITE_TTS;
+      r = await ask(LITE_TTS, LITE_RETRY_WAIT);
+    }
     const p = await call('playVoice', b64ToBuffer(r.b64), voiceOpts('normal')).catch(() => null);
-    if (p && p.ok) toast(rawText(label + '.'));
+    if (p && p.ok) toast(rawText(label + (used === LITE_TTS ? ' · Flash-Lite TTS' : '') + '.'));
     else toast('Voix Gemini reçue mais pas lue : ' + (VOICE_REASONS[p && p.reason] || 'lecture impossible') + '.', null, 12000);
   } catch (e) {
     toast('Voix Gemini : ' + e.message, null, 15000);
@@ -1455,7 +1575,7 @@ async function demoAnnouncement(what, castKey) {
       const role = guestRoleFor(fake, next);
       const g = guestProfile(role);
       fake.guest = { phase: 'arrivee', key: role[0], name: g.name, gender: g.gender, style: g.style, role: g.role, quirk: g.quirk,
-        visits: g.visits || 0, voice: guestVoice(g), passages: 1, done: 0, stay: guestStay(role[0]) };
+        visits: g.visits || 0, voice: specialistVoice(g), passages: 1, done: 0, stay: guestStay(role[0]) };
     }
     const ann = await prepareAnnouncement(fake, kind, prev, next);
     if (kind === 'interlude') {

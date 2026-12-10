@@ -140,10 +140,10 @@ test('invité reçu par la seconde animatrice : son prénom, sa fiche, ses souve
   if (b.pay.focus.tic) assert.equal(b.pay.focus.tic.who, 'A');
   // La voix : les répliques « A » sont dites par Laeti, avec sa direction ; « B » par Arthur.
   assert.equal(b.tts.voiceA, gv.b);
-  assert.equal(b.tts.voiceB, 'Schedar');
+  assert.equal(b.tts.voiceB, 'Algenib');
   assert.match(b.tts.turns.find((t) => t.speaker === 'A').style, /voix de Laeti/);
   assert.doesNotMatch(b.tts.turns.find((t) => t.speaker === 'A').style, /voix de Jeff/);
-  assert.match(b.tts.turns.find((t) => t.speaker === 'B').style, /calm man with dry, caustic humor/);
+  assert.match(b.tts.turns.find((t) => t.speaker === 'B').style, /deep, slightly gravelly voice/);
   // Reçu par le premier animateur : tout est comme avant.
   const a = await onAir(p, 1, 'A', 'arrivee');
   assert.equal(a.pay.host, 'Jeff');
@@ -156,6 +156,9 @@ test('invité reçu par la seconde animatrice : son prénom, sa fiche, ses souve
   assert.equal(aMood.pay.focus.mood.A, p.run('__s.variety.mood.A'));
   assert.equal(a.tts.voiceA, gv.a);
   assert.match(a.tts.turns.find((t) => t.speaker === 'A').style, /voix de Jeff/);
+  // 2.68 : reçu par Jeff, Arthur parle plus grave que lui (Algenib, grave ; Umbriel, assez grave).
+  assert.match(a.tts.turns.find((t) => t.speaker === 'B').style, /deeper, lower register than the host/);
+  assert.doesNotMatch(a.tts.turns.find((t) => t.speaker === 'B').style, /voix de Jeff|deadpan/);
 });
 
 test('invité reçu par la seconde animatrice : ses souvenirs lui reviennent, et seuls ses choix de titres sont évoqués', async () => {

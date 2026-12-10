@@ -23,7 +23,8 @@ var MDJ_CORE = (function () {
     { id: 'classique', label: 'Classique', subs: [['baroque', 'Baroque'], ['romantique', 'Classique et romantique'], ['moderne', 'Moderne / néo-classique'], ['lyrique', 'Opéra et chœurs']], live: 'nouveautés musique classique' },
     { id: 'bo', label: 'Films et jeux vidéo', subs: [['films', 'Films'], ['series', 'Séries'], ['jeux', 'Jeux vidéo'], ['epique', 'Épique']], live: 'nouvelles bandes originales' },
     { id: 'lofi', label: 'Lo-fi / chill', subs: [['lofi', 'Lo-fi hip-hop'], ['downtempo', 'Downtempo / trip-hop'], ['chillelectro', 'Chill électro']], live: 'lofi' },
-    { id: 'asie', label: 'Pop asiatique', subs: [['kpop', 'K-pop'], ['jpop', 'J-pop'], ['anime', 'Anime'], ['citypop', 'City pop']], live: { kpop: 'nouveautés k-pop', jpop: 'nouveautés j-pop', anime: 'anime hits', citypop: 'city pop', _: 'nouveautés k-pop' } },
+    // 2.69 : « Rock asiatique » (J-rock, K-rock), demandé par Luc : avant, un groupe de rock japonais était classé Rock.
+    { id: 'asie', label: 'Pop asiatique', subs: [['kpop', 'K-pop'], ['jpop', 'J-pop'], ['rock', 'Rock asiatique'], ['anime', 'Anime'], ['citypop', 'City pop']], live: { kpop: 'nouveautés k-pop', jpop: 'nouveautés j-pop', rock: 'j-rock', anime: 'anime hits', citypop: 'city pop', _: 'nouveautés k-pop' } },
     { id: 'monde', label: 'Musiques du monde', subs: [['afro', 'Afro'], ['orient', 'Raï / oriental'], ['bresil', 'Brésil'], ['inde', 'Inde / Bollywood'], ['zouk', 'Zouk / Antilles']], live: { afro: 'afrobeats hits', orient: 'raï', bresil: 'brazil hits', inde: 'bollywood hits', zouk: 'zouk', _: 'afrobeats hits' } }
   ];
 
@@ -114,7 +115,7 @@ var MDJ_CORE = (function () {
     'rock/punk': [3, 0, 3], 'rock/grunge': [3, 0, 2], 'rock/prog': [1, 1, 2], 'electro/dnb': [5, -1, 2], 'electro/trance': [4, -1, 3],
     'electro/ambient': [1, 0, 0], 'pop/synth': [3, 0, 2], 'pop/indie': [1, 0, 2], 'jazz/manouche': [0, 1, 2],
     'monde/zouk': [3, 0, 1],
-    'asie/citypop': [1, 1, 1], monde: [3, 0, 1], 'blues/folk': [0, 1, 1], 'soul/disco': [3, 0, 2],
+    'asie/citypop': [1, 1, 1], 'asie/rock': [3, 0, 3], monde: [3, 0, 1], 'blues/folk': [0, 1, 1], 'soul/disco': [3, 0, 2],
     'reggae/dancehall': [5, 0, 1], 'latino/reggaeton': [5, 0, 1]
   };
 
@@ -170,7 +171,27 @@ var MDJ_CORE = (function () {
     }
     return out;
   }
-  const styleFits = (t, sel) => { const l = styleList(sel && sel.style); return !l.length || l.includes(t.style); };
+  // 2.69 (Luc, 9 décembre : passer d'un rock occidental à une pop asiatique, « pour une radio c'est pas naturel ») :
+  // la musique asiatique et les musiques du monde sont à part. Elles ne passent que si leur style est choisi ;
+  // « Tous les styles » ne les prend pas. allow : les styles à part que la description demande (« spécial K-pop »).
+  const APART_STYLES = ['asie', 'monde'];
+  const apartOut = (t, sel, allow) => !!t && APART_STYLES.includes(t.style) && !styleList(sel && sel.style).includes(t.style) && !(allow && allow.includes(t.style));
+  const styleFits = (t, sel) => { const l = styleList(sel && sel.style); return l.length ? l.includes(t.style) : !APART_STYLES.includes(t.style); };
+  // Les styles à part qu'une description demande en toutes lettres (« Décris ton ambiance » a le dernier mot, 2.53).
+  const APART_WORDS = {
+    asie: /k-?pop|j-?pop|j-?rock|k-?rock|c-?pop|anim[eé]s?\b|asiat|japon|cor[ée]e|chin|ta[iï]wan|city ?pop|vocalo|\bkorea|japan|asian/i,
+    monde: /afro|\bra[iï]\b|oriental|br[ée]sil|brazil|bossa|samba|bollywood|indien|\bindia|zouk|antilles|musiques? du monde|world music|maghreb|africa/i
+  };
+  const apartAsked = (text) => APART_STYLES.filter((id) => APART_WORDS[id].test(String(text || '')));
+  // Un titre ou un artiste écrit en coréen, en japonais ou en chinois : de la musique asiatique, quoi qu'en dise un
+  // classement. Le sous-style qu'en dit l'écriture : le hangeul pour la K-pop, les kanas pour la J-pop.
+  const HANGUL = /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/;
+  const KANA = /[\u3040-\u30ff\uff66-\uff9f]/;
+  const HAN = /[\u3400-\u4dbf\u4e00-\u9fff]/;
+  function asianScript(text) {
+    const x = String(text || '');
+    return HANGUL.test(x) ? 'kpop' : KANA.test(x) ? 'jpop' : HAN.test(x) ? 'han' : '';
+  }
   function subFits(t, sel) {
     const mine = subPairs(sel).filter((p) => p[0] === t.style);
     return !mine.length || mine.some((p) => p[1] === t.sub);
@@ -327,9 +348,10 @@ var MDJ_CORE = (function () {
     return txt.charAt(0).toUpperCase() + txt.slice(1);
   }
 
-  // Niveaux de repli : du plus précis au plus large.
-  function catalogLevels(catalog, sel) {
-    const base = catalog.filter((t) => styleFits(t, sel));
+  // Niveaux de repli : du plus précis au plus large. allow (2.69) : les styles à part que la description demande.
+  const fitsOrAsked = (t, sel, allow) => styleFits(t, sel) || !!(allow && allow.includes(t.style));
+  function catalogLevels(catalog, sel, allow) {
+    const base = catalog.filter((t) => fitsOrAsked(t, sel, allow));
     const bySub = hasSubs(sel) ? base.filter((t) => subFits(t, sel)) : base;
     const era = (t) => eraMatch(t.year, sel.era);
     const levels = [];
@@ -341,13 +363,14 @@ var MDJ_CORE = (function () {
     return levels;
   }
 
-  // Même logique pour une liste déjà trouvée sur YouTube Music (J'aime, nouveautés).
-  function poolLevels(pool, sel) {
-    const st = pool.filter((t) => styleFits(t, sel));
+  // Même logique pour une liste déjà trouvée sur YouTube Music (J'aime, nouveautés). En dernier recours, toute la
+  // liste, sauf les styles à part que rien ne demande (2.69 ; allow : ceux que la description demande).
+  function poolLevels(pool, sel, allow) {
+    const st = pool.filter((t) => fitsOrAsked(t, sel, allow));
     const sub = hasSubs(sel) ? st.filter((t) => subFits(t, sel)) : st;
     const era = (t) => eraMatch(t.year, sel.era);
     const levels = [];
-    for (const l of [sub.filter(era), sub, st.filter(era), st, pool]) {
+    for (const l of [sub.filter(era), sub, st.filter(era), st, pool.filter((t) => !apartOut(t, sel, allow))]) {
       if (l.length && !levels.some((x) => x.length === l.length)) levels.push(l);
     }
     return levels;
@@ -532,6 +555,8 @@ var MDJ_CORE = (function () {
         if (ctx.banned && isBanned(ctx.banned, t.artist)) continue;
         if (ctx.failed && ctx.failed.has(t.key)) continue;
         if (ctx.capped && ctx.capped.has(artistKey(t.artist))) continue;
+        // 2.69 : un style à part (musique asiatique, musiques du monde) que ni le panneau ni la description ne demandent.
+        if (ctx.sel && apartOut(t, ctx.sel, ctx.apartOk) && !(ctx.focus && artistIn(ctx.focus, t.artist))) continue;
         // Découverte : tes J'aime et ton historique sont écartés, sauf les titres des artistes imposés (2.53).
         if (ctx.excluded && (ctx.excluded.has(t.key) || (t.videoId && ctx.excluded.has(t.videoId))) && !(ctx.focus && artistIn(ctx.focus, t.artist))) continue;
         const sc = scoreTrack(t, ctx);
@@ -692,7 +717,7 @@ var MDJ_CORE = (function () {
     soundKit, setStyleSet, slugId, BUILTIN_IDS, BUILTIN_LABELS, KIT_IDS,
     STYLES, MOMENTS, MOODS, ERAS, SOURCES, VOICE_GENDERS, ENERGY_LABELS, DURATIONS, CYCLES, TIMERS, MODELS, FREQS,
     clamp, styleById, momentById, moodFits, cycleMinutes, liveQuery, liveQueries, isBanned, artistIn,
-    styleList, subPairs, styleFits, subFits, hasSubs, mainStyle, subsOf, onlyStyle, onlySub, toggleStyle, toggleSub, cleanSubs, styleText, norm, tokens, keyOf, artistKey,
+    styleList, subPairs, styleFits, subFits, APART_STYLES, apartOut, apartAsked, asianScript, hasSubs, mainStyle, subsOf, onlyStyle, onlySub, toggleStyle, toggleSub, cleanSubs, styleText, norm, tokens, keyOf, artistKey,
     parseCatalog, eraMatch, eraList, toggleEra, eraText, catalogLevels, poolLevels, styleFlow, flowCost,
     curveDelta, targetEnergy, curvePath, curveY, CURVE_POINTS, CURVE_CHOICES, hasCustomCurve, curvePattern, resampleCurve,
     scoreTrack, pickTrack, matchScore, bestMatch,

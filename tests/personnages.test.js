@@ -32,7 +32,7 @@ test('personnages : ils viennent avec leur équipe, et seulement si l’auditeur
 test('personnages : fiches sans rien de l’intrigue du roman, voix choisies par l’auteur', () => {
   const p = loadPanel();
   const cast = JSON.parse(JSON.stringify(p.run('CAST_JEFF_LAETI')));
-  assert.deepEqual(cast.map((c) => [c.name, c.gender, c.voice]), [['Camille', 'femme', 'Laomedeia'], ['Arthur', 'homme', 'Schedar']]);
+  assert.deepEqual(cast.map((c) => [c.name, c.gender, c.voice]), [['Camille', 'femme', 'Laomedeia'], ['Arthur', 'homme', 'Algenib']]);
   const voices = new Set([...p.run('GEMINI_VOICES.map((v) => v[0] + "|" + v[1])')]);
   for (const c of cast) assert.ok(voices.has(c.voice + '|' + c.gender), c.voice);
   const all = cast.map((c) => c.fiche + ' ' + c.role).join('\n');
@@ -96,14 +96,15 @@ test('personnages : le passage complet, de l’annonce au départ, et Arthur qui
   const pass = new Set();
   for (let i = 0; i < 40; i++) pass.add(p.run('castGuest(CAST_JEFF_LAETI[1], "annonce").passages'));
   assert.deepEqual([...pass].sort(), [0, 1]);
-  assert.equal(p.run('castGuest(CAST_JEFF_LAETI[1], "annonce").voice'), 'Schedar');
+  // 2.68 : Algenib, grave et rocailleuse (Schedar se confondait avec la voix de Jeff, Umbriel).
+  assert.equal(p.run('castGuest(CAST_JEFF_LAETI[1], "annonce").voice'), 'Algenib');
   // 2.50 : la voix choisie dans son menu passe avant ; une voix retenue pour son prénom ne sert que si la sienne est
   // automatique. Jamais la même voix que l'animateur qui reste.
   p.run("settings.guestVoices = { Camille: 'Kore' };");
   assert.equal(p.run('castGuest(CAST_JEFF_LAETI[0], "annonce").voice'), 'Laomedeia');
   assert.equal(p.run('castGuest(Object.assign({}, CAST_JEFF_LAETI[0], { voice: "" }), "annonce").voice'), 'Kore');
-  p.run("settings.guestVoices = {}; settings.geminiVoice = 'Schedar';");
-  assert.notEqual(p.run('castGuest(CAST_JEFF_LAETI[1], "annonce").voice'), 'Schedar');
+  p.run("settings.guestVoices = {}; settings.geminiVoice = 'Algenib';");
+  assert.notEqual(p.run('castGuest(CAST_JEFF_LAETI[1], "annonce").voice'), 'Algenib');
 });
 
 test('personnages : au micro, une conversation à leur façon (pas de fiche du titre), avec leur voix et leur fiche', async () => {
@@ -135,7 +136,10 @@ test('personnages : au micro, une conversation à leur façon (pas de fiche du t
   // La voix : celle de Camille, avec sa direction à elle.
   const tts = JSON.parse(JSON.stringify(p.run('__tts')));
   assert.equal(tts.voiceB, 'Laomedeia');
-  assert.match(tts.turns.find((t) => t.speaker === 'B').style, /lively barmaid of a village bar in Brittany/);
+  assert.match(tts.turns.find((t) => t.speaker === 'B').style, /bright, quick voice of a village barmaid in Brittany/);
+  // 2.68 : pas une voix de présentatrice ; Jeff la reçoit (un homme) : pas de registre comparé.
+  assert.match(tts.turns.find((t) => t.speaker === 'B').style, /not a radio presenter/);
+  assert.doesNotMatch(tts.turns.find((t) => t.speaker === 'B').style, /register than the host/);
   assert.doesNotMatch(tts.turns.find((t) => t.speaker === 'B').style, /guest expert/);
   // Passage d'Arthur : une conversation autour de la musique qui n'a pas besoin de fiche, jouée avec lui.
   p.run("__pay = null; __s = __mk('passage', 1);");

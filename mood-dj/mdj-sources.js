@@ -176,10 +176,11 @@ function saveArtistCache() {
   }, 3000);
 }
 function learnedToTrack(r) {
-  return {
+  // 2.69 : un titre asiatique rangé ailleurs par le classement passe dans « Pop asiatique » (markApart).
+  return markApart({
     artist: r[0], title: r[1], style: r[2] || '', sub: r[3] || '', energy: r[4] || 3, year: r[5] || 0, flags: r[6] || '',
     videoId: r[7] || '', type: r[8] || '', key: C.keyOf(r[0], r[1]), learned: true
-  };
+  });
 }
 // Ajoute (ou retire) le catalogue personnel au catalogue utilisé par les sélections.
 function mergeLearnedIntoCatalog() {
@@ -421,7 +422,7 @@ async function expandSimilar(s, nArtists) {
     }
     if (session !== s) return 0;
     tgt.pool.push(...fresh);
-    tgt.levels = C.poolLevels(tgt.pool, s.sel);
+    tgt.levels = C.poolLevels(tgt.pool, s.sel, apartOk(s.sel));
     s.sim.done.push(...names);
     const added = addLearned(fresh.filter((t) => t.tagged));
     dlog('similaires', 'exploration', { artistes: names, titres: fresh.length, classes: fresh.filter((t) => t.tagged).length, catalogue_perso: learned.length, nouveaux: added, en_attente: s.sim.queue.length });

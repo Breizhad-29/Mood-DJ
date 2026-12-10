@@ -239,7 +239,7 @@ async function fetchAutoBlock(s, count) {
       instrumental: s.sel.moment === 'concentration' || s.sel.moment === 'meditation',
       last: seq.slice(-12).map(autoLine), thread: a.thread,
       whim: whim ? { cap: whim.cap, by: whim.by, idea: whim.idea, stay: rule ? rule.stay : 3 } : null,
-      count, exclude: autoExclude(s), avoidArtists, bannedArtists: Object.values(learn.banned || {}).slice(0, 60)
+      count, exclude: autoExclude(s), avoidArtists, bannedArtists: Object.values(learn.banned || {}).slice(0, 60), apartOff: apartOff(s.sel)
     });
     if (session !== s) return 0;
     if (consigne && !s.focus && r && r.focus) {
@@ -256,9 +256,11 @@ async function fetchAutoBlock(s, count) {
       const key = C.keyOf(t.artist, t.title);
       if (s.poolKeys.has(key) || s.usedKeys.has(key) || C.isBanned(bannedSet(), t.artist)) continue;
       s.poolKeys.add(key);
+      // 2.69 : pas de musique asiatique ni de musiques du monde que ni le format ni la consigne ne demandent.
+      const one = markApart({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: '', style: t.style || '', sub: '', key, why: t.why || '', block: a.blocks + 1 });
+      if (C.apartOut(one, s.sel, apartOk(s.sel))) { dlog('auto', 'titre écarté : style à part non demandé', { titre: t.artist + ' – ' + t.title, style: one.style }); continue; }
       const inTurn = !!whim && (marked ? t.virage === true : n < stay);
-      s.pool.push({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: '', style: t.style || '', sub: '', key, why: t.why || '', block: a.blocks + 1,
-        turn: whim && !n ? whim.cap : '', inTurn: inTurn ? whim.cap : '' });
+      s.pool.push(Object.assign(one, { turn: whim && !n ? whim.cap : '', inTurn: inTurn ? whim.cap : '' }));
       n++;
     }
     if (n) {
@@ -355,7 +357,7 @@ function autoDrop(s, removed) {
 // La programmation automatique ne répond plus : le catalogue intégré prend le relais, dans le style du format.
 function autoFallback(s, why) {
   s.source = 'catalog';
-  s.levels = C.catalogLevels(CATALOG, s.sel);
+  s.levels = C.catalogLevels(CATALOG, s.sel, apartOk(s.sel));
   if (s.auto && s.auto.whim && !s.auto.whim.landed) s.auto.whim.landed = true;
   if (s.ambianceChange && s.ambianceChange.auto && !s.ambianceChange.done) s.ambianceChange = null;
   dlog('auto', 'retour au catalogue intégré', { raison: why || '' });

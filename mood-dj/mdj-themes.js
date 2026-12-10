@@ -744,14 +744,28 @@ function motifClean(list, s) {
   return out.slice(0, 4);
 }
 // Les motifs épuisés de l'émission : ceux déjà passés à l'antenne, et ceux d'une intervention préparée mais pas encore
-// dite (v.motifPlan).
+// dite (v.motifPlan). 2.69 (Luc, 9 décembre : le « larsen » d'un animateur revenait à chaque émission) : ceux de l'émission
+// d'avant aussi, marqués prev. Un gag passe une fois dans une émission, se repose toute l'émission suivante, et peut
+// revenir dans celle d'après. Avant, chaque émission repartait de zéro.
 const MOTIF_PLAN_HOLD = 10 * 60e3;
+// L'émission d'avant : la dernière du journal d'antenne avant celle-ci (quelle que soit l'équipe : c'est ce que
+// l'auditeur a entendu).
+function prevShowId(s, now) {
+  const start = (s && s.startedAt) || now;
+  for (let i = airJournal.length - 1; i >= 0; i--) {
+    const e = airJournal[i];
+    if (e.sid && e.sid !== (s && s.id) && e.t <= start) return e.sid;
+  }
+  return '';
+}
 function motifsUsed(s, atMs) {
   const now = atMs || (s && s.variety && s.variety.planAt) || Date.now();
   const out = [];
-  const add = (name) => { const head = motifHead(name); if (head && !out.some((x) => x.head === head)) out.push({ name, head }); };
+  const add = (name, prev) => { const head = motifHead(name); if (head && !out.some((x) => x.head === head)) out.push(prev ? { name, head, prev: true } : { name, head }); };
   if (s && s.id) for (const e of airJournal) if (e.sid === s.id) for (const m of e.mot || []) add(m);
   for (const p of (s && s.variety && s.variety.motifPlan) || []) if (now - p.at < MOTIF_PLAN_HOLD) for (const m of p.m) add(m);
+  const before = s && s.id && !s.demo ? prevShowId(s, now) : '';
+  if (before) for (const e of airJournal) if (e.sid === before) for (const m of e.mot || []) add(m, true);
   return out;
 }
 function motifPlanNote(s, names, atMs) {

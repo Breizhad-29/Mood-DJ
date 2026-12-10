@@ -125,7 +125,7 @@ const GUIDE = [
         gMark(4, section(['Époque ', h('span', { class: 'light' }, '(facultatif)')], chips([['all', 'Toutes'], ['70', 'Années 70'], ['80', 'Années 80'], ['90', 'Années 90']], '80', gNoop)))),
       items: [
         // 2.67.0 : plusieurs styles glissent de l'un à l'autre.
-        ['Style : allumes-en un ou plusieurs. Plusieurs styles ne se croisent pas à chaque titre : Mood DJ en joue quelques-uns d’un style, puis glisse vers un autre, chacun à parts égales. « + Ajouter un style » en crée un nouveau, que l’IA décrit ; « + Ajouter un sous-style » en ajoute un dans un style existant (l’IA trouve ses titres).', 'Style: switch on one or several. Several styles don’t alternate every track: Mood DJ plays a few of one style, then glides to another, each with an equal share. “+ Add a style” creates a new one, described by the AI; “+ Add a sub-style” adds one inside an existing style (the AI finds its tracks).'],
+        ['Style : allumes-en un ou plusieurs. Plusieurs styles ne se croisent pas à chaque titre : Mood DJ en joue quelques-uns d’un style, puis glisse vers un autre, chacun à parts égales. La Pop asiatique et les Musiques du monde ne passent que si tu les choisis. « + Ajouter un style » en crée un nouveau, que l’IA décrit ; « + Ajouter un sous-style » en ajoute un dans un style existant (l’IA trouve ses titres).', 'Style: switch on one or several. Several styles don’t alternate every track: Mood DJ plays a few of one style, then glides to another, each with an equal share. Asian pop and World music only play when you choose them. “+ Add a style” creates a new one, described by the AI; “+ Add a sub-style” adds one inside an existing style (the AI finds its tracks).'],
         ['Sous-style : affine le style (Hard, Indé, Punk…). Sans sous-style choisi, le style est pris en entier.', 'Sub-style: narrows the style (Hard, Indie, Punk…). With none chosen, the whole style is used.'],
         ['Moment : il règle l’énergie de départ et la courbe d’énergie (Route : avec des relances ; Coucher : de plus en plus doux).', 'Moment: sets the starting energy and the energy curve (Drive: with boosts; Bedtime: softer and softer).'],
         ['Humeur et époque, facultatives. Plusieurs décennies peuvent être allumées à la fois.', 'Mood and era are optional. Several decades can be switched on at once.']],
@@ -194,7 +194,7 @@ const GUIDE = [
       items: [
         ['Équipe à l’antenne : une équipe toute prête, ou la tienne (« Enregistrer comme nouvelle équipe »). Elle garde ses animateurs, leurs voix et leurs personnages.', 'Team on air: a ready-made team, or your own (“Save as new team”). It keeps its hosts, their voices and their characters.'],
         ['Chaque animateur : prénom, style, personnalité et histoire. « Oublier ses souvenirs » le fait repartir de zéro.', 'Each host: name, style, personality and backstory. “Forget memories” makes them start fresh.'],
-        ['Sa voix (une voix Gemini, ou celle de l’ordinateur), et « Tester » pour l’écouter.', 'Their voice (a Gemini voice, or the computer’s), and “Test” to hear it.'],
+        ['Sa voix (une voix Gemini, dont le menu dit la hauteur, ou celle de l’ordinateur), et « Tester » pour l’écouter.', 'Their voice (a Gemini voice, with its pitch shown in the menu, or the computer’s), and “Test” to hear it.'],
         ['Duo : deux animateurs qui se répondent, se chambrent et ne sont pas toujours d’accord. Il demande les voix Gemini.', 'Duo: two hosts who answer each other, tease each other and don’t always agree. It needs the Gemini voices.']],
       go: { tab: 'animateurs' } },
     { t: ['L’univers et les personnages', 'The station’s world and characters'],
@@ -205,7 +205,7 @@ const GUIDE = [
         gMark(3, h('div', { class: 'section' }, h('span', { class: 'label white' }, 'Langue de la radio'), gSelect([['fr', 'Français']], 'fr')))),
       items: [
         ['L’univers de la station : son histoire, ses lieux, ses légendes, glissés de temps en temps (le curseur en règle la part).', 'The station’s world: its story, places and legends, slipped in now and then (the slider sets how often).'],
-        ['Personnages : des habitués qui passent au micro, avec leur caractère.', 'Characters: regulars who drop by the mic, each with their own personality.'],
+        ['Personnages : des habitués qui passent au micro, avec leur caractère, et une voix qu’on ne confond pas avec celle des animateurs.', 'Characters: regulars who drop by the mic, each with their own personality, and a voice you can’t mistake for the hosts’.'],
         ['Langue de la radio : les animateurs peuvent parler une autre langue que celle du panneau.', 'Radio language: the hosts can speak a different language from the panel’s.']],
       go: { tab: 'animateurs' } }] },
 

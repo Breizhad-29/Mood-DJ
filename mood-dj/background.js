@@ -225,6 +225,18 @@ function cleanFocus(l) {
   return f.sum || artists.length ? f : null;
 }
 
+// 2.69 : les styles à part que l'auditeur n'a pas demandés (Luc, 9 décembre : mélanger un rock occidental et une pop
+// asiatique, « pour une radio c'est pas naturel »). Le panneau en envoie la liste (apartOff) ; Mood DJ vérifie aussi
+// lui-même chaque titre reçu.
+const APART_LABELS = {
+  asie: 'de musique asiatique (artistes du Japon, de Corée, de Chine, de Taïwan… : K-pop, J-pop, rock japonais ou coréen, anime, quel que soit le genre)',
+  monde: 'de musiques du monde (afro, raï et musiques orientales, musique brésilienne, Bollywood, zouk)'
+};
+function apartLine(p) {
+  const off = (Array.isArray(p && p.apartOff) ? p.apartOff : []).filter((x, i, l) => APART_LABELS[x] && l.indexOf(x) === i);
+  return off.length ? 'Pas ' + off.map((x) => APART_LABELS[x]).join(', ni ') + " : une radio ne les mélange pas au reste, l'auditeur les choisit à part." : '';
+}
+
 function buildPlaylistPrompt(p) {
   const lines = [];
   // 2.53 : la description d'abord, puis la lecture déjà faite (les recharges gardent la même), puis les réglages
@@ -244,6 +256,7 @@ function buildPlaylistPrompt(p) {
   if (p.era) panel.push('Époque : ' + p.era);
   if (panel.length) lines.push((p.prompt ? 'Réglages du panneau, seulement pour ce que la description ne précise pas :' : 'Réglages du panneau :') + '\n- ' + panel.join('\n- '));
   if (p.instrumental) lines.push('Privilégie des morceaux instrumentaux ou avec peu de paroles.');
+  if (apartLine(p)) lines.push(apartLine(p));
   // 2.67.0 : plusieurs styles au panneau : chaque titre dit lequel il représente (Mood DJ glisse ensuite de l'un à
   // l'autre, sans croiser les styles à chaque titre), et les styles se partagent la sélection.
   const choices = styleChoicesOf(p);
@@ -388,6 +401,7 @@ function buildAutoPrompt(p) {
     if (f) lines.push('Lecture déjà faite de cette consigne, à garder : ' + f.sum + (imposed.length ? '. Artistes imposés : ' + imposed.join(', ') + (f.open ? ', et des artistes proches autour.' : ', et aucun autre.') : '.'));
   }
   lines.push('FORMAT DE LA RADIO : « ' + q(p.format, 60) + ' ». ' + q(p.brief, 500));
+  if (apartLine(p)) lines.push(apartLine(p));
   // 2.49 : le sous-format précise le format (une époque, une langue, une couleur) : il passe avant sa description.
   const sub = p.sub && typeof p.sub === 'object' ? p.sub : null;
   if (sub && q(sub.name, 60) && q(sub.brief, 400)) lines.push('SOUS-FORMAT : « ' + q(sub.name, 60) + ' » : ' + q(sub.brief, 400) + '. Le sous-format passe avant la description du format.');
@@ -559,7 +573,7 @@ const STYLE_GUIDE = [
   'classique : baroque, romantique, moderne, lyrique',
   'bo : films, series, jeux, epique',
   'lofi : lofi, downtempo, chillelectro',
-  'asie : kpop, jpop, anime, citypop',
+  "asie : kpop, jpop, rock (rock japonais, coréen…), anime, citypop. Tout artiste du Japon, de Corée, de Chine, de Taïwan ou de Hong Kong va ici, quel que soit le genre (rock, rap, ballade, électro)",
   'monde : afro, orient, bresil, inde, zouk (zouk et musiques des Antilles)',
   'autre : (aucun sous-style)'
 ].join('\n');
@@ -701,13 +715,55 @@ async function newStyle(p) {
   };
 }
 
+// 2.69 : un groupe de rock japonais était classé Rock, et passait dans une émission rock.
+const ASIA_RULE = '\nTout artiste du Japon, de Corée, de Chine, de Taïwan ou de Hong Kong va dans le style asie, quel que soit le genre (rock, rap, ballade, électro) : sous-style rock pour le rock et le métal, sinon kpop, jpop, anime ou citypop.';
+// 2.69 : revérification unique (choix de Luc) : parmi les artistes de tes J'aime déjà classés, ceux qui viennent
+// d'Asie de l'Est. Seulement des noms d'artistes, en une demande.
+const ASIAN_TOOL = {
+  name: 'artistes_asiatiques',
+  description: 'Renvoie les artistes de la liste qui viennent du Japon, de Corée, de Chine, de Taïwan ou de Hong Kong.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      asiatiques: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            artiste: { type: 'string', description: 'Le nom, exactement comme dans la liste.' },
+            sous_style: { type: 'string', enum: ['kpop', 'jpop', 'rock', 'anime', 'citypop'], description: 'rock pour le rock et le métal.' }
+          },
+          required: ['artiste', 'sous_style']
+        }
+      }
+    },
+    required: ['asiatiques']
+  }
+};
+async function asianArtists(p) {
+  const names = (Array.isArray(p.artists) ? p.artists : []).map((x) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 80)).filter(Boolean).slice(0, 400);
+  if (!names.length) return [];
+  const data = await callText({
+    max_tokens: 3000,
+    system: 'Tu reconnais des artistes de musique. Dans la liste, garde seulement ceux qui viennent du Japon, de Corée, de Chine, de Taïwan ou de Hong Kong (groupes et chanteurs, quel que soit le genre). Un artiste que tu ne connais pas, ou qui vient d\'ailleurs, n\'est pas renvoyé.',
+    tools: [ASIAN_TOOL],
+    tool_choice: { type: 'tool', name: 'artistes_asiatiques' },
+    messages: [{ role: 'user', content: 'Artistes :\n' + names.join('\n') }]
+  }, 'claude-haiku-5-5');
+  const block = (data.content || []).find((b) => b.type === 'tool_use');
+  const out = block && block.input && Array.isArray(block.input.asiatiques) ? block.input.asiatiques : [];
+  const asked = new Set(names);
+  return out.filter((r) => r && asked.has(String(r.artiste || '').trim()))
+    .map((r) => ({ artist: String(r.artiste).trim(), sub: ['kpop', 'jpop', 'rock', 'anime', 'citypop'].includes(r.sous_style) ? r.sous_style : '' }));
+}
+
 async function classifyTracks(p) {
   const items = (p.items || []).slice(0, 100);
   if (!items.length) return [];
   const list = items.map((t) => t.id + ' | ' + t.artist + ' – ' + t.title).join('\n');
   const data = await callText({
     max_tokens: 8000,
-    system: 'Tu classes des morceaux de musique pour une extension de DJ. Pour chaque morceau : le style et le sous-style (identifiants ci-dessous), l\'énergie de 1 (très calme) à 5 (à fond), l\'année de sortie estimée et les humeurs. Si tu ne connais pas le morceau, estime d\'après l\'artiste et le titre.\nStyles et sous-styles :\n' + (typeof p.styleGuide === 'string' && p.styleGuide.length < 4000 ? p.styleGuide : STYLE_GUIDE),
+    system: 'Tu classes des morceaux de musique pour une extension de DJ. Pour chaque morceau : le style et le sous-style (identifiants ci-dessous), l\'énergie de 1 (très calme) à 5 (à fond), l\'année de sortie estimée et les humeurs. Si tu ne connais pas le morceau, estime d\'après l\'artiste et le titre.\nStyles et sous-styles :\n' + (typeof p.styleGuide === 'string' && p.styleGuide.length < 4000 ? p.styleGuide : STYLE_GUIDE) + ASIA_RULE,
     tools: [CLASSIFY_TOOL],
     tool_choice: { type: 'tool', name: 'classer_titres' },
     messages: [{ role: 'user', content: (p.prompt ? 'Description de l\'ambiance recherchée : « ' + p.prompt + ' » (note la pertinence de chaque morceau).\n' : '') + 'Morceaux (id | artiste – titre) :\n' + list }]
@@ -726,18 +782,20 @@ async function classifyTracks(p) {
   }));
 }
 
+// 2.69 : plus de mots ni de formules en exemple : l'IA les recopiait d'une intervention à l'autre (le « larsen »
+// du style Rock'n'roll revenait sans cesse ; « quelle reprise ! », « et maintenant… », « à l'époque… » aussi).
 const HOST_STYLES = {
   chaleureux: 'chaleureux, souriant et proche, comme un ami qui partage sa musique',
   decale: "drôle et décalé : humour léger, petites images inattendues, second degré, jamais moqueur",
   nuit: "animateur de nuit : posé, intime, phrases calmes et imagées, ambiance late show",
   pro: 'animateur FM classique : dynamique, rythmé, concis, très radio',
   generaliste: "animateur de radio généraliste : passe d'un style de musique à l'autre avec aisance, curieux de tout, clair et accessible à tous, transitions soignées entre des titres très différents",
-  sport: "commentateur sportif : commente la musique comme un match, en direct et avec fougue (il accélère, il prend le refrain, quelle reprise !), suspense et emballement, sans jamais inventer de faits",
-  tele: "présentateur télé de plateau ou de jeu : grand sourire, emphase et suspense (« et maintenant… »), s'adresse au public, lance les titres comme on accueille un invité sur le plateau",
-  rock: "animateur rock'n'roll : brut, passionné, vocabulaire de musicien (riff, larsen, batterie), un brin rebelle, jamais vulgaire",
+  sport: "commentateur sportif : commente la musique comme un match, en direct et avec fougue, suspense et emballement, avec des formules à lui qui changent d'une fois à l'autre, sans jamais inventer de faits",
+  tele: "présentateur télé de plateau ou de jeu : grand sourire, emphase et suspense, s'adresse au public, lance les titres comme on accueille un invité sur le plateau",
+  rock: "animateur rock'n'roll : brut, passionné, parle de musique en musicien, un brin rebelle, jamais vulgaire",
   erudit: "mélomane érudit : cultivé et précis, aime le contexte, les influences et les liens entre artistes, sans jamais être pédant",
   morning: 'animateur de matinale survolté : énergie maximale, enthousiaste, phrases courtes et rebondissantes, un peu fou',
-  conteur: "conteur nostalgique : raconte comme un souvenir (« à l'époque… »), tendre, un peu rêveur, phrases imagées",
+  conteur: "conteur nostalgique : raconte comme un souvenir, tendre, un peu rêveur, phrases imagées",
   pince: "pince-sans-rire : humour froid, ironie discrète, faussement blasé, jamais méchant",
   zen: 'animateur zen : très doux, lent, apaisant, phrases courtes et respirées, pour la détente'
 };
@@ -986,7 +1044,7 @@ async function hostPick(p) {
   lines.push('CONTRAINTES : le titre doit coller à l’ambiance en cours, « ' + q(p.ambiance, 200) + ' »' + (q(p.styles, 200) ? ' (styles : ' + q(p.styles, 200) + ')' : '') + ', avec une énergie autour de ' + (Number(p.energy) || 3) + ' sur 5. ' +
     (fa.length && !fOpen ? 'L’émission est consacrée à ' + fa.join(', ') + ' : choisis un titre de l’un d’eux, et d’aucun autre artiste ; un morceau que tu aimes vraiment, de préférence pas leur tube le plus connu. ' : '') +
     (fa.length && fOpen ? 'L’émission tourne autour de ' + fa.join(', ') + ' : choisis un titre de l’un d’eux ou d’un artiste proche. ' : '') +
-    'Un vrai titre qui existe en version studio sur YouTube Music ; pas de live, de remix ni de karaoké. ' +
+    'Un vrai titre qui existe en version studio sur YouTube Music ; pas de live, de remix ni de karaoké. ' + (apartLine(p) ? apartLine(p) + ' ' : '') +
     (avoidList ? (fa.length && !fOpen ? 'Pas un de ces titres (déjà passés ou prévus) : '
       : fa.length ? 'Pas un de ces titres, ni un autre titre de ces artistes sauf ' + fa.join(', ') + ' (déjà passés ou prévus) : '
         : 'Pas un de ceux-ci, ni un titre de ces artistes (déjà passés ou prévus) : ') + avoidList + '. ' : ''));
@@ -1229,14 +1287,15 @@ async function writeAnnouncement(p) {
     lines.push(themeOn
       ? "CARNET (ligne cachée, jamais lue à l'antenne, hors du nombre de mots) : après le texte, sur sa propre ligne, écris « CARNET : … » : en quinze mots au plus, de qui ou de quoi vous venez de parler et l'idée ou la chute, " +
         "puis « | thèmes : » et la ou les familles de thèmes de la liste dont vous avez parlé (deux au plus), ou « aucun » pour une histoire sur un artiste ou un morceau, ou une simple présentation de titre, " +
-        "puis « | motifs : » et les choses concrètes que vous avez utilisées et qui pourraient revenir : un objet, un personnage, un surnom, un gag (trois au plus, un nom court, le nom d'abord : « pendule du camion », « arbitre imaginaire »), ou « aucun ». " +
+        "puis « | motifs : » et les choses que vous avez utilisées et qui pourraient devenir une manie : un objet, un personnage, un surnom, un gag, un bruit ou un incident du studio, une image ou une formule de votre invention (trois au plus, un nom court, le nom d'abord : « pendule du camion », « arbitre imaginaire »), ou « aucun ». " +
         "Exemples : « CARNET : The Police, la chanson d'amour qui parle en fait de surveillance | thèmes : aucun | motifs : aucun » ; « CARNET : le cinquième café de la matinée, l'autre tient les comptes | thèmes : Boissons chaudes | motifs : compteur de cafés »."
       : "CARNET (ligne cachée, jamais lue à l'antenne, hors du nombre de mots) : après le texte, sur sa propre ligne, écris « CARNET : … » : en quinze mots au plus, de qui ou de quoi vous venez de parler et l'idée ou la chute. " +
         "Exemple : « CARNET : The Police, la chanson d'amour qui parle en fait de surveillance ».");
   }
-  // 2.52.1 : les motifs épuisés de l'émission (objets, personnages, surnoms, gags déjà utilisés).
+  // 2.52.1 : les motifs épuisés de l'émission (objets, personnages, surnoms, gags déjà utilisés). 2.69 : et ceux de
+  // l'émission précédente (un gag ne revient pas deux émissions de suite).
   if (Array.isArray(p.motifs) && p.motifs.length && p.kind !== 'outro') {
-    lines.push("MOTIFS DÉJÀ UTILISÉS DANS CETTE ÉMISSION, épuisés : n'y fais plus allusion, ni en passant, ni transformés, ni comme clin d'œil : " +
+    lines.push("MOTIFS DÉJÀ UTILISÉS DANS CETTE ÉMISSION OU LA PRÉCÉDENTE, au repos : n'y fais plus allusion, ni en passant, ni transformés, ni comme clin d'œil : " +
       p.motifs.slice(0, 24).map((x) => String(x).replace(/[«»"\n]/g, ' ').trim().slice(0, 40)).join(', ') + '.');
   }
   // 2.55.2 : la distance au micro de cette intervention, décidée par Mood DJ.
@@ -1283,7 +1342,7 @@ async function writeAnnouncement(p) {
     lines.push('RÉÉCRITURE DEMANDÉE : ta première version ' +
       (p.retry.why === 'debut' ? 'commençait comme une intervention récente (« ' + q + '… »)' : p.retry.why === 'formule' ? 'reprenait presque mot pour mot une formule déjà dite (« ' + q + ' »)'
         : p.retry.why === 'theme' ? 'revenait sur un thème au repos, déjà abordé tout à l\'heure (« ' + q + ' »), même par un détour'
-          : p.retry.why === 'motif' ? 'reprenait un motif déjà utilisé dans l\'émission (« ' + q + ' ») : il ne doit plus apparaître du tout' : "redisait à peu près la même chose qu'une intervention récente") +
+          : p.retry.why === 'motif' ? 'reprenait un motif déjà utilisé dans l\'émission ou la précédente (« ' + q + ' ») : il ne doit plus apparaître du tout' : "redisait à peu près la même chose qu'une intervention récente") +
       ". Écris-la autrement : une autre attaque, une autre construction, une autre idée si besoin, avec les mêmes consignes." +
       (p.retry.first ? '\nPremière version, à ne pas reprendre : ' + String(p.retry.first).replace(/\n/g, ' / ').slice(0, 700) : ''));
   }
@@ -2546,33 +2605,50 @@ let freeKeyRestKind = '';
 // relais). Tant qu'une des deux répond, rien n'est dit. Quand aucune ne répond, le message dit laquelle est dans
 // quel état, sans jamais présenter la limite de la gratuite comme une fin.
 const FREE_BACK = { jour: 'elle se recharge sous 24 heures', minute: 'elle revient dans une minute' };
-function explainKeys(e, has, used) {
+// 2.69.2 : les limites de Google se comptent modèle par modèle. Pour les voix, le repos de la clé gratuite est noté par
+// modèle (scope) : à sa limite du jour avec Flash TTS, elle sert encore pour Flash-Lite TTS. Les textes gardent le repos
+// d'avant (freeKeyRestUntil, freeKeyRestKind).
+const freeRest = {};
+const restOf = (scope) => (scope ? freeRest[scope] || { until: 0, kind: '' } : { until: freeKeyRestUntil, kind: freeKeyRestKind });
+function setRest(scope, until, kind) {
+  if (scope) freeRest[scope] = { until, kind };
+  else { freeKeyRestUntil = until; freeKeyRestKind = kind; }
+}
+function explainKeys(e, has, used, scope) {
   if (!e || e.explained) return e;
+  const rest = restOf(scope);
   const free = FREE_BACK[e.limit] ? e.limit : '';
   // Seule la clé gratuite, à sa limite.
   if (used === 'gratuite' && free && !has.paid) {
     e.message = 'La clé Gemini gratuite a atteint sa limite ' + (free === 'jour' ? 'du jour' : 'par minute') + ' : ' + FREE_BACK[free] + '.' +
       (free === 'jour' ? ' Une clé payante peut prendre le relais entre-temps (Réglages › Clés API).' : '');
-  } else if (used === 'payante' && has.free && Date.now() < freeKeyRestUntil && FREE_BACK[freeKeyRestKind]) {
+  } else if (used === 'payante' && has.free && Date.now() < rest.until && FREE_BACK[rest.kind]) {
     // La gratuite se repose et la payante ne répond pas non plus : les deux sont à sec.
-    e.message = 'Les deux clés Gemini sont à sec. La gratuite a atteint sa limite ' + (freeKeyRestKind === 'jour' ? 'du jour' : 'par minute') + ' (' + FREE_BACK[freeKeyRestKind] +
+    e.message = 'Les deux clés Gemini sont à sec. La gratuite a atteint sa limite ' + (rest.kind === 'jour' ? 'du jour' : 'par minute') + ' (' + FREE_BACK[rest.kind] +
       '). La payante : ' + String(e.message || 'ne répond pas').replace(/\.$/, '') + '. Les voix Gemini reviendront toutes seules.';
   }
   e.explained = true;
   return e;
 }
+// 2.69.2 : le modèle de voix vient de la demande (le panneau bascule sur Flash-Lite quand Flash TTS ne répond pas),
+// sinon des Réglages.
+const TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
+const ttsModelOf = (p, settings) => (TTS_MODELS.includes(p && p.model) ? p.model : (settings && settings.geminiModel) || TTS_MODELS[0]);
 async function speakGemini(p) {
   const { settings } = await chrome.storage.local.get(['settings']);
-  return withGeminiKeys((key) => speakGeminiWith(key, p, settings));
+  const model = ttsModelOf(p, settings);
+  const r = await withGeminiKeys((key) => speakGeminiWith(key, Object.assign({}, p, { model }), settings), model);
+  if (r && typeof r === 'object') r.model = model;
+  return r;
 }
 
 // Essaie la clé gratuite, puis la payante en relais (limite atteinte, clé refusée). Sert aux voix et
 // aux textes. Le résultat (objet) reçoit « cle » : quelle clé a servi.
-async function withGeminiKeys(fn) {
+async function withGeminiKeys(fn, scope) {
   const { geminiKey, geminiKey2 } = await chrome.storage.local.get(['geminiKey', 'geminiKey2']);
   const keys = [];
   const freeDead = geminiKey && geminiKey === refusedFreeKey && geminiKey2;
-  if (geminiKey && !freeDead && (Date.now() >= freeKeyRestUntil || !geminiKey2)) keys.push({ id: 'gratuite', key: geminiKey });
+  if (geminiKey && !freeDead && (Date.now() >= restOf(scope).until || !geminiKey2)) keys.push({ id: 'gratuite', key: geminiKey });
   if (geminiKey2) keys.push({ id: 'payante', key: geminiKey2 });
   if (!keys.length) throw new Error('Aucune clé Gemini enregistrée.');
   const has = { free: !!geminiKey, paid: !!geminiKey2 };
@@ -2586,8 +2662,7 @@ async function withGeminiKeys(fn) {
     } catch (e) {
       last = e;
       if (e.limit && keys[i].id === 'gratuite' && geminiKey2) {
-        freeKeyRestUntil = Date.now() + (e.limit === 'jour' ? 3600000 : 60000);
-        freeKeyRestKind = e.limit;
+        setRest(scope, Date.now() + (e.limit === 'jour' ? 3600000 : 60000), e.limit);
         continue;
       }
       // On précise quelle clé est refusée ; si c'est la gratuite et qu'une payante existe, elle prend le relais.
@@ -2595,10 +2670,10 @@ async function withGeminiKeys(fn) {
         e.message = e.message.replace('Clé Gemini refusée', 'Clé Gemini ' + keys[i].id + ' refusée');
         if (i + 1 < keys.length) { if (keys[i].id === 'gratuite') refusedFreeKey = keys[i].key; continue; }
       }
-      throw explainKeys(e, has, keys[i].id);
+      throw explainKeys(e, has, keys[i].id, scope);
     }
   }
-  throw explainKeys(last, has, keys[keys.length - 1].id);
+  throw explainKeys(last, has, keys[keys.length - 1].id, scope);
 }
 
 // Découpe un texte à dire en morceaux de 700 caractères au plus, aux fins de phrase (sinon aux espaces).
@@ -2614,6 +2689,7 @@ function splitSpeech(text) {
   return out;
 }
 
+const GEMINI_TTS_ABORT_MS = 45000;
 async function speakGeminiWith(apiKey, p, settings) {
   const s = settings || {};
   const turns = (p.turns || []).filter((t) => t && t.text).slice(0, 12);
@@ -2629,18 +2705,31 @@ async function speakGeminiWith(apiKey, p, settings) {
   const speechConfig = duo
     ? { speakers: [{ speaker: 'A', voice: p.voiceA || 'Achird' }, { speaker: 'B', voice: p.voiceB || 'Sulafat' }] }
     : [{ voice: p.voiceA || 'Achird' }];
-  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
-    method: 'POST',
-    headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: s.geminiModel || 'gemini-3.8-flash-tts',
-      input: [{ type: 'user_input', content }],
-      response_format: { type: 'audio' },
-      generation_config: { speech_config: speechConfig }
-    })
-  });
+  // 2.69.1 (journal de Luc, 9 décembre, 23 h 05) : Gemini a cessé de répondre, sans erreur ; trois demandes sont
+  // restées ouvertes 6 à 9 minutes, jusqu'à ce que Chrome les coupe. Une demande sans réponse est coupée à 45 s.
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), GEMINI_TTS_ABORT_MS);
+  let res;
   let data = null;
-  try { data = await res.json(); } catch (e) { /* ignore */ }
+  try {
+    res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+      method: 'POST',
+      signal: ctl.signal,
+      headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: ttsModelOf(p, s),
+        input: [{ type: 'user_input', content }],
+        response_format: { type: 'audio' },
+        generation_config: { speech_config: speechConfig }
+      })
+    });
+    try { data = await res.json(); } catch (e) { if (ctl.signal.aborted) throw e; }
+  } catch (e) {
+    if (ctl.signal.aborted) { const err = new Error('Gemini ne répond pas (' + Math.round(GEMINI_TTS_ABORT_MS / 1000) + ' s)'); err.timeout = true; throw err; }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) throw geminiHttpError(res, data, 'voix');
   let audio = null;
   for (const step of (data && data.steps) || []) {
@@ -2906,7 +2995,7 @@ async function paidLimit(kind) {
 }
 // Plafond sur 24 heures glissantes, en plus du plafond par heure : huit heures au plafond, au plus.
 const DAY_FACTOR = 8;
-const PAID_ACTIONS = { tracks: 'texte', autoblock: 'texte', conducteur: 'texte', announce: 'texte', hostcities: 'texte', hostpick: 'texte', classify: 'texte', test: 'texte', testgeminitext: 'texte', newstyle: 'texte', 'gemini-tts': 'voix' };
+const PAID_ACTIONS = { tracks: 'texte', autoblock: 'texte', conducteur: 'texte', announce: 'texte', hostcities: 'texte', hostpick: 'texte', classify: 'texte', asianartists: 'texte', test: 'texte', testgeminitext: 'texte', newstyle: 'texte', 'gemini-tts': 'voix' };
 let paidLog = null;
 let paidLoad = null;
 async function paidGuard(action) {
@@ -2961,6 +3050,7 @@ function runAction(msg) {
       : msg.action === 'hostcities' ? hostCities(msg.payload || {})
       : msg.action === 'hostpick' ? hostPick(msg.payload || {})
       : msg.action === 'classify' ? classifyTracks(msg.payload || {})
+      : msg.action === 'asianartists' ? asianArtists(msg.payload || {})
         : msg.action === 'weather' ? getWeather(msg.payload || {})
           : msg.action === 'wiki' ? songFacts(msg.payload || {})
             : msg.action === 'wikipage' ? wikiPage(msg.payload || {})

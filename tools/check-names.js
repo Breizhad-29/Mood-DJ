@@ -64,11 +64,12 @@ for (const g of groups) {
     starts.push({ file: f, line: code.split('\n').length });
     code += fs.readFileSync(path.join(DIR, f), 'utf8') + '\n;\n';
   }
+  // 2.69.1 : AbortController existe dans le service worker de Chrome, mais manque à la liste du paquet « globals ».
   const env = g.env === 'worker' ? globals.serviceworker : globals.browser;
   const msgs = linter.verify(code, [{
     // Les commentaires « eslint-disable » d'un fichier (catalog.js) couperaient le contrôle des fichiers suivants.
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'off' },
-    languageOptions: { ecmaVersion: 2024, sourceType: 'script', globals: Object.assign({}, env, { chrome: 'readonly', module: 'readonly' }) },
+    languageOptions: { ecmaVersion: 2024, sourceType: 'script', globals: Object.assign({}, env, { chrome: 'readonly', module: 'readonly', AbortController: 'readonly' }) },
     rules: RULES
   }]);
   for (const m of msgs) {

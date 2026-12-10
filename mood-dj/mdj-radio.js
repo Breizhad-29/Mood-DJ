@@ -23,17 +23,42 @@ const ilPct = () => dose(settings.interludes, IL_OLD, IL_MAX, 25);
 // « Un titre sur N », pour dire une part à l'écran.
 const oneIn = (p) => (p > 0 ? Math.max(1, Math.round(100 / p)) : 0);
 
-// Voix Gemini (nom, genre, caractère).
+// Voix Gemini (nom, genre, caractère, hauteur). 2.68 : la hauteur vient des repères d'AI Studio (lower, lower middle,
+// middle, higher pitch) ; elle sert à donner aux invités une voix qu'on ne confond pas avec celle d'un animateur.
 const GEMINI_VOICES = [
-  ['Achird', 'homme', 'amicale'], ['Puck', 'homme', 'enjouée'], ['Sadachbia', 'homme', 'vive'], ['Fenrir', 'homme', 'enthousiaste'],
-  ['Algieba', 'homme', 'douce'], ['Enceladus', 'homme', 'soufflée'], ['Charon', 'homme', 'informative'], ['Orus', 'homme', 'ferme'],
-  ['Iapetus', 'homme', 'claire'], ['Umbriel', 'homme', 'décontractée'], ['Algenib', 'homme', 'rocailleuse'], ['Rasalgethi', 'homme', 'informative'],
-  ['Alnilam', 'homme', 'ferme'], ['Schedar', 'homme', 'posée'], ['Zubenelgenubi', 'homme', 'décontractée'], ['Sadaltager', 'homme', 'savante'],
-  ['Sulafat', 'femme', 'chaleureuse'], ['Laomedeia', 'femme', 'enjouée'], ['Zephyr', 'femme', 'lumineuse'], ['Autonoe', 'femme', 'lumineuse'],
-  ['Despina', 'femme', 'douce'], ['Achernar', 'femme', 'tendre'], ['Aoede', 'femme', 'légère'], ['Callirrhoe', 'femme', 'décontractée'],
-  ['Kore', 'femme', 'ferme'], ['Leda', 'femme', 'jeune'], ['Erinome', 'femme', 'claire'], ['Vindemiatrix', 'femme', 'douce'],
-  ['Pulcherrima', 'femme', 'directe'], ['Gacrux', 'femme', 'mûre']
+  ['Achird', 'homme', 'amicale', 'moyenne-basse'], ['Puck', 'homme', 'enjouée', 'moyenne'], ['Sadachbia', 'homme', 'vive', 'basse'], ['Fenrir', 'homme', 'enthousiaste', 'moyenne-basse'],
+  ['Algieba', 'homme', 'douce', 'basse'], ['Enceladus', 'homme', 'soufflée', 'basse'], ['Charon', 'homme', 'informative', 'basse'], ['Orus', 'homme', 'ferme', 'moyenne-basse'],
+  ['Iapetus', 'homme', 'claire', 'moyenne-basse'], ['Umbriel', 'homme', 'décontractée', 'moyenne-basse'], ['Algenib', 'homme', 'rocailleuse', 'basse'], ['Rasalgethi', 'homme', 'informative', 'moyenne'],
+  ['Alnilam', 'homme', 'ferme', 'moyenne-basse'], ['Schedar', 'homme', 'posée', 'moyenne-basse'], ['Zubenelgenubi', 'homme', 'décontractée', 'moyenne-basse'], ['Sadaltager', 'homme', 'savante', 'moyenne'],
+  ['Sulafat', 'femme', 'chaleureuse', 'moyenne'], ['Laomedeia', 'femme', 'enjouée', 'haute'], ['Zephyr', 'femme', 'lumineuse', 'haute'], ['Autonoe', 'femme', 'lumineuse', 'moyenne'],
+  ['Despina', 'femme', 'douce', 'moyenne'], ['Achernar', 'femme', 'tendre', 'haute'], ['Aoede', 'femme', 'légère', 'moyenne'], ['Callirrhoe', 'femme', 'décontractée', 'moyenne'],
+  ['Kore', 'femme', 'ferme', 'moyenne'], ['Leda', 'femme', 'jeune', 'haute'], ['Erinome', 'femme', 'claire', 'moyenne'], ['Vindemiatrix', 'femme', 'douce', 'moyenne'],
+  ['Pulcherrima', 'femme', 'directe', 'moyenne'], ['Gacrux', 'femme', 'mûre', 'moyenne']
 ];
+// La hauteur, du plus grave au plus aigu, et ce qu'on en dit dans un menu de voix.
+const VOICE_PITCHES = ['basse', 'moyenne-basse', 'moyenne', 'haute'];
+const PITCH_LABELS = { basse: 'grave', 'moyenne-basse': 'assez grave', moyenne: 'médium', haute: 'aiguë' };
+const PITCH_LABELS_EN = { basse: 'low', 'moyenne-basse': 'lower-middle', moyenne: 'middle', haute: 'high' };
+// Le tempérament d'une voix (2.68), d'après son caractère : calme, vive, nette, ou avec du grain. Deux voix du même
+// genre, de la même hauteur et du même tempérament se confondent à l'oreille (Umbriel et Schedar, Sulafat et Aoede).
+const VOICE_MOODS = {
+  amicale: 'calme', chaleureuse: 'calme', 'décontractée': 'calme', douce: 'calme', 'soufflée': 'calme', 'posée': 'calme', tendre: 'calme', 'légère': 'calme',
+  'enjouée': 'vive', vive: 'vive', enthousiaste: 'vive', jeune: 'vive', lumineuse: 'vive',
+  informative: 'nette', ferme: 'nette', claire: 'nette', directe: 'nette', savante: 'nette',
+  rocailleuse: 'grain', 'mûre': 'grain'
+};
+const geminiVoiceRow = (name) => GEMINI_VOICES.find((v) => v[0] === name) || null;
+const voicePitch = (name) => { const v = geminiVoiceRow(name); return v ? VOICE_PITCHES.indexOf(v[3]) : -1; };
+const voiceMood = (name) => { const v = geminiVoiceRow(name); return v ? VOICE_MOODS[v[2]] || '' : ''; };
+// Deux voix qu'on confond : même genre, même hauteur, même tempérament (une voix n'est pas « proche » d'elle-même :
+// la voix identique est écartée à part).
+function voicesClose(a, b) {
+  const x = geminiVoiceRow(a);
+  const y = geminiVoiceRow(b);
+  return !!(x && y && x[0] !== y[0] && x[1] === y[1] && x[3] === y[3] && VOICE_MOODS[x[2]] === VOICE_MOODS[y[2]]);
+}
+// La hauteur dite dans un menu de voix (« assez grave »), en anglais dans l'interface anglaise.
+const pitchLabel = (p) => (uiIsEnglish() ? PITCH_LABELS_EN[p] : PITCH_LABELS[p]) || '';
 // Le caractère d'une voix, en anglais dans l'interface (un mot seul n'est pas traduit par morceaux).
 const GEMINI_TRAITS_EN = { amicale: 'friendly', 'enjouée': 'playful', vive: 'lively', enthousiaste: 'enthusiastic', douce: 'soft', 'soufflée': 'breathy', informative: 'informative',
   ferme: 'firm', claire: 'clear', 'décontractée': 'relaxed', rocailleuse: 'gravelly', 'posée': 'composed', savante: 'knowledgeable', chaleureuse: 'warm', lumineuse: 'bright',
@@ -69,6 +94,54 @@ const GEMINI_STYLES = {
   pince: 'deadpan French radio host, dry humor, flat understated delivery, faintly ironic',
   zen: 'very soft, slow, soothing French voice, calm breathing, relaxing'
 };
+// La direction de voix d'un spécialiste invité (2.68). Avant, il reprenait celle d'un animateur du même style
+// (GEMINI_STYLES, « French radio host… ») : le guitariste de studio, pince-sans-rire, avait mot pour mot la direction
+// d'un animateur pince-sans-rire, et une invitée chaleureuse celle d'une animatrice chaleureuse. Ici, des gens qui passent au studio, pas des présentateurs ; la
+// langue n'y est pas nommée (le texte dit déjà laquelle).
+const GUEST_VOICE_STYLES = {
+  chaleureux: 'warm, open guest who loves talking about their passion, smiling, chatty everyday speech',
+  decale: 'quirky, cheeky guest with playful timing, jokes like a friend at the table',
+  nuit: 'soft-spoken, unhurried guest, low-key and intimate, thinks aloud between phrases',
+  pro: 'confident music-industry professional, crisp and practical, gets straight to the point',
+  generaliste: 'curious, articulate guest, clear and natural, conversational pace',
+  sport: 'excitable fan who gets carried away, fast bursts of enthusiasm, then catches their breath',
+  tele: 'expressive, animated guest who loves a good story, big emphasis, a touch theatrical',
+  rock: 'rough-edged musician, raw and passionate, a little gruff, speaks plainly and with conviction',
+  erudit: 'knowledgeable specialist, precise and thoughtful, measured, chooses words carefully',
+  morning: 'bubbly, very energetic guest, quick and bouncy, laughs easily',
+  conteur: 'old-school storyteller, slow and evocative, lingers on memories',
+  pince: 'dry, wry technician, few words, sardonic understatement, matter-of-fact',
+  zen: 'very calm, slow, soothing guest, relaxed breathing, gentle'
+};
+// Un spécialiste qui a le style d'un des animateurs prend, pour sa voix seulement, un style voisin (ce qu'il dit ne
+// change pas).
+const GUEST_STYLE_NEXT = { chaleureux: 'generaliste', decale: 'morning', nuit: 'conteur', pro: 'erudit', generaliste: 'chaleureux', sport: 'pro',
+  tele: 'decale', rock: 'tele', erudit: 'conteur', morning: 'tele', conteur: 'erudit', pince: 'erudit', zen: 'nuit' };
+function guestVoiceStyleId(style, hostStyles) {
+  let st = validStyle(style, 'erudit');
+  for (let i = 0; i < 4 && hostStyles.includes(st); i++) st = GUEST_STYLE_NEXT[st];
+  return hostStyles.includes(st) ? Object.keys(GUEST_VOICE_STYLES).find((k) => !hostStyles.includes(k)) : st;
+}
+// Ce qui sépare l'invité de l'animateur qui le reçoit : pas une voix de présentateur, et, entre deux voix du même
+// genre, un registre plus haut ou plus grave, selon la voix qu'il a reçue (guestVoice).
+function guestContrast(guestV, hostV) {
+  const parts = ['a guest visiting the studio, not a radio presenter: everyday speaking voice, no announcer polish'];
+  const g = geminiVoiceRow(guestV);
+  const hv = geminiVoiceRow(hostV);
+  if (g && hv && g[1] === hv[1]) {
+    const d = voicePitch(g[0]) - voicePitch(hv[0]);
+    parts.push(d > 0 ? 'a noticeably higher, lighter register than the host' : d < 0 ? 'a noticeably deeper, lower register than the host' : 'a timbre and rhythm clearly different from the host');
+  }
+  return parts.join('; ');
+}
+// La direction de voix de l'invité qui parle, reçu par l'animateur A, ou par B (onB). Un personnage garde la sienne
+// (sa fiche, onglet Animateurs) ; un spécialiste prend celle de son style d'invité.
+function guestDirection(guest, cast, onB) {
+  const gv = geminiVoices();
+  const hostStyles = [validStyle(settings.hostStyle, 'chaleureux'), validStyle(settings.cohostStyle, 'decale')];
+  const base = cast ? cast.voiceStyle : GUEST_VOICE_STYLES[guestVoiceStyleId(guest.style, hostStyles)];
+  return base + '; ' + guestContrast(guest.voice, onB ? gv.b : gv.a);
+}
 const genderOfGemini = (name) => (GEMINI_VOICES.find((v) => v[0] === name) || [])[1] || '';
 const validStyle = (x, d) => (GEMINI_DEFAULTS[x] ? x : d);
 // Langue parlée par la radio (les voix Gemini sont multilingues ; la voix de l'ordinateur doit exister dans la langue).
@@ -1727,7 +1800,10 @@ function planAnnouncement(s, kind, prev, next, atMs, role, progLen, noFree) {
   const own = [settings.hostName, settings.cohostName, s.guest && s.guest.name].concat(sayingsOf().map((x) => x.text));
   for (const w of own.filter(Boolean).join(' ').toLowerCase().split(/[^a-zàâçéèêëîïôûùüÿœ]+/)) if (w) skip.add(w);
   // Mots et images déjà entendus plusieurs fois dans toute l'émission (pas seulement les dernières annonces).
-  plan.avoid = overused((s.lastLines || []).slice(-24), skip);
+  // 2.69 : les motifs au repos (de l'émission ou de celle d'avant) d'abord : les mots ordinaires (« vraiment »,
+  // « franchement ») ne les chassent plus de la liste, qui s'arrête à 16 mots.
+  const rested = s.demo ? [] : motifsUsed(s, atMs).map((m) => m.head).filter((w) => !skip.has(w));
+  plan.avoid = rested.concat(overused((s.lastLines || []).slice(-24), skip).filter((w) => !rested.includes(w))).slice(0, 16);
   plan.openers = openings(lines.slice(-4));
   // Noté tout de suite : deux préparations simultanées ne tirent pas le même angle.
   plan.prevWeatherAt = v.weatherAt;
@@ -2231,13 +2307,20 @@ async function prepareRecap(s, last) {
   const turns = takeMarks(parseTurns(String(text).split('\n@@MDJ@@')[0], duo)).turns;
   const plain = stripTags(turns.map((x) => x.text).join(' '));
   let audio = null;
-  if (useGemini()) {
+  // 2.69.1 : Gemini en pause après un délai dépassé : le bilan est dit avec la voix de l'ordinateur.
+  if (useGemini() && !geminiPaused()) {
     try {
       const gv = geminiVoices();
       const styled = turns.map((x) => Object.assign({}, x, { style: (x.speaker === 'B' ? gv.styleB : gv.styleA) + (x.emotion ? '. Delivery for this line: ' + x.emotion : '') }));
-      const r = await withTimeout(claude('gemini-tts', { turns: styled, voiceA: gv.a, voiceB: gv.b, style: gv.styleA }), 40000);
+      const model = voiceModel();
+      const r = await withTimeout(claude('gemini-tts', { turns: styled, voiceA: gv.a, voiceB: gv.b, style: gv.styleA, model }), model === FLASH_TTS ? FLASH_WAIT : 40000);
       audio = b64ToBuffer(r.b64);
-    } catch (e) { dlog('annonce', 'bilan, voix : ' + e.message); }
+    } catch (e) {
+      dlog('annonce', 'bilan, voix : ' + e.message);
+      // 2.69.2 : Flash TTS sans réponse : bascule sur Flash-Lite pour la suite ; Flash-Lite sans réponse : pause.
+      if (voiceModel() === FLASH_TTS && flashStalled(e)) switchToLite(e.message);
+      else if (geminiTimedOut(e)) pauseGemini(e.message);
+    }
   }
   dlog('annonce', 'bilan prêt en ' + (Date.now() - t0) + ' ms', { titres: played.length, voix: audio ? 'Gemini' : 'ordinateur', pendant_le_dernier_titre: !!last });
   return { plain, audio, count: played.length, nx: !!nx };

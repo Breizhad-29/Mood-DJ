@@ -1,6 +1,171 @@
-MOOD DJ — version 2.67.0
+MOOD DJ — version 2.69.2
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.69.2 : LA BASCULE SUR FLASH-LITE TTS
+D'après le journal de Luc du 9 décembre (23 h 41) : la clé gratuite était
+à sa limite du jour pour Flash TTS, et avec la clé payante Flash TTS ne
+répondait plus (demandes coupées à 45 s), alors que la même clé répondait
+pour la recherche de concerts, et que Flash-Lite TTS marchait. Demande de
+Luc : que la bascule se fasse si Flash TTS ne répond pas.
+
+- Flash TTS a 22 s pour répondre (il répond d'habitude en 4 à 12 s ; 11,9 s
+  au plus sur les 50 voix du journal). Sans réponse, ou surchargé (code
+  503, « high demand »), Mood DJ passe sur Flash-Lite TTS pendant trente
+  minutes, et refait tout de suite la même voix avec lui (pour l'intro,
+  s'il reste le temps). Ensuite, Flash TTS est réessayé.
+- Le modèle choisi dans les Réglages ne change pas. Avec Flash-Lite TTS
+  choisi, rien ne bascule.
+- Une erreur ordinaire (clé refusée, quota) ne fait pas basculer.
+- Si Flash-Lite ne répond pas non plus : la voix de l'ordinateur, et la
+  pause de cinq minutes de la 2.69.1.
+- Les limites de Google se comptent par modèle : la clé gratuite à sa
+  limite du jour avec Flash TTS sert encore pour Flash-Lite TTS (avant,
+  elle se reposait une heure pour tous les modèles, et la clé payante
+  payait).
+- Le bouton « Tester » et le bilan de fin d'émission suivent la bascule.
+- Message à l'écran, infobulle du modèle de voix, journal « voix : Flash
+  TTS ne répond pas, bascule sur Flash-Lite TTS ». L'info d'une annonce
+  dit « Gemini Flash-Lite » quand c'est lui qui a parlé.
+- Tests : tests/bascule-flash-lite.test.js (4) ; panne-gemini revu.
+
+2.69.1 : QUAND LA VOIX GEMINI NE RÉPOND PLUS
+D'après le journal de Luc du 9 décembre (« problème sur la dernière
+version ») : la 2.69.0 n'y était pour rien. À 23 h 05, encore en 2.67,
+la voix Gemini a cessé de répondre, sans erreur. Chaque intervention
+attendait 25 à 40 s avant la voix de l'ordinateur ; trois demandes sont
+restées ouvertes 6 à 9 minutes ; en 2.69.0, l'intro sautait deux fois
+(27 s de texte, puis 40 s d'attente d'une voix qui ne venait pas, sur
+60 s ; puis 30 s de morceaux et une seconde demande).
+
+- Une demande de voix Gemini sans réponse est coupée au bout de 45 s.
+- Choix de Luc : après un délai dépassé, Gemini est en pause cinq
+  minutes. La voix de l'ordinateur parle tout de suite (le message le
+  dit), puis Gemini est réessayé. Le bilan de fin d'émission aussi. Les
+  boutons « Tester » des Réglages ne regardent pas la pause.
+- L'intro tient dans ses 60 s : l'attente de la voix se cale sur le
+  temps qui reste, et si Gemini est trop lent, l'intro est dite avec la
+  voix de l'ordinateur au lieu de sauter.
+- Des morceaux de voix sans réponse (distance au micro) : plus de
+  seconde demande d'un seul tenant, la voix de l'ordinateur prend le
+  relais.
+- Journal : « voix Gemini en pause 5 minutes », « voix Gemini en pause :
+  voix de l'ordinateur », « voix Gemini : plus le temps, voix de
+  l'ordinateur ».
+- Tests : tests/panne-gemini.test.js (4).
+
+2.69.0 : MOINS DE RÉPÉTITIONS, ET LA MUSIQUE ASIATIQUE À PART
+Deux remarques de Luc : le « larsen » de Jeff revenait si souvent que ce
+n'était plus naturel ; et passer d'un rock ou d'une pop occidentale à
+un rock ou une pop asiatique, « pour une radio c'est pas naturel ».
+
+Les gags et les mots qui reviennent
+- D'où venait le larsen : « larsen » n'est dans aucune fiche. Il était
+  dans la description du style Rock'n'roll envoyée à l'IA (« vocabulaire
+  de musicien (riff, larsen, batterie) »), qu'elle recopiait. Les styles
+  ne donnent plus de mots en exemple (Rock'n'roll, Commentateur sportif,
+  Présentateur télé, Conteur).
+- Les motifs : l'IA signale aussi, dans sa note cachée, les bruits et
+  incidents du studio, et les images ou formules de son invention.
+- Choix de Luc : un motif passe une fois dans une émission, puis se
+  repose toute l'émission suivante ; il peut revenir dans celle d'après.
+  Avant, chaque émission repartait de zéro. Au repos, il n'est plus
+  proposé à l'IA (souvenirs, sujets, univers), il lui est nommé, et Mood
+  DJ vérifie le texte : s'il revient, une réécriture.
+- Les mots à éviter : les motifs au repos passent en tête de la liste
+  (16 mots au plus), devant les mots ordinaires (« vraiment »,
+  « franchement ») qui les en chassaient.
+- Journal : « motifs_epuises » dit lesquels viennent de l'émission
+  d'avant.
+
+La musique asiatique et les musiques du monde à part
+- D'où venait le mélange : pas du catalogue intégré, qui range la
+  musique asiatique à part. De « Tous les styles », qui la prenait ; du
+  classement de tes J'aime, Similaires, Découverte et Nouveautés par
+  l'IA, qui rangeait un groupe de rock japonais en Rock ; et des titres
+  choisis par l'IA, sans consigne là-dessus.
+- Choix de Luc : la Pop asiatique et les Musiques du monde ne passent
+  que si tu les choisis. « Tous les styles » ne les prend plus, même en
+  dernier recours. Une description qui les demande (« spécial K-pop »,
+  « rock japonais », « afrobeats ») a le dernier mot, comme la consigne
+  de la radio automatique.
+- Un titre est asiatique s'il est écrit en coréen, en japonais ou en
+  chinois, s'il est d'un artiste asiatique du catalogue, ou d'un artiste
+  que l'IA a reconnu : il passe alors dans « Pop asiatique », quel que
+  soit son classement (un titre rock ou métal devient du rock
+  asiatique).
+- Le classement par l'IA range tout artiste du Japon, de Corée, de
+  Chine, de Taïwan ou de Hong Kong dans « Pop asiatique ».
+- Choix de Luc : un nouveau sous-style « Rock asiatique » (J-rock,
+  K-rock), avec sa recherche de nouveautés. Dans le catalogue intégré,
+  les 31 titres des groupes de rock japonais (ONE OK ROCK, L'Arc-en-Ciel,
+  FLOW, UVERworld, RADWIMPS…) y passent, dont 26 génériques d'anime :
+  l'Anime en garde 55.
+- Choix de Luc : une seule fois, au premier chargement de tes J'aime,
+  Mood DJ demande à l'IA lesquels des artistes déjà classés (J'aime et
+  catalogue personnel) viennent d'Asie de l'Est. Une demande, seulement
+  des noms d'artistes (400 au plus), sans retarder l'émission. Rien à
+  demander pour une installation neuve. Journal : « musique asiatique :
+  artistes revérifiés ».
+- Les titres choisis par l'IA (description, radio automatique, choix
+  des animateurs) : la consigne lui est donnée, et Mood DJ écarte un
+  titre asiatique que rien ne demande (journal : « style à part non
+  demandé »).
+- Infobulle des styles, guide (page Ambiance) et GUIDE-EN.
+
+- Tests : tests/repetitions-et-styles-a-part.test.js (7) ; motifs revus.
+
+2.68.0 : LES INVITÉS NE SONNENT PLUS COMME LES ANIMATEURS
+Demandé par Luc : que les invités et les personnages de passage n'aient
+pas les mêmes voix ni les mêmes caractéristiques vocales que les
+animateurs.
+
+- Ce qui se passait : un spécialiste prenait la direction de voix d'un
+  animateur du même style (le guitariste de studio et l'ingénieur du son,
+  pince-sans-rire, avaient mot pour mot celle de Jeff ; les spécialistes
+  country, soul et latino celle de Laeti). Seule la voix identique était
+  écartée, et la première voix libre de la liste la remplaçait, sans
+  regarder si elle sonnait pareil (Achird, aussi grave et aussi calme
+  que Jeff). Arthur avait Schedar, de la même hauteur que la voix de
+  Jeff, et une direction presque identique à la sienne. Sans le duo, la
+  voix de Laeti n'était pas écartée.
+- Chaque voix Gemini a maintenant sa hauteur (grave, assez grave,
+  médium, aiguë), d'après les repères d'AI Studio, et un tempérament
+  tiré de son caractère (calme, vive, nette, avec du grain). Les menus
+  de voix disent la hauteur (« Umbriel · décontractée, assez grave »).
+- Une voix d'invité n'est jamais celle d'un des deux animateurs, avec ou
+  sans duo, ni une voix qu'on confond avec la leur : même genre, même
+  hauteur et même tempérament. (Une hauteur différente obligatoire aurait
+  laissé 4 voix de femme sur 14 à côté de Laeti : le tempérament compte
+  aussi.)
+- La voix de son style reste si elle convient. Sinon, Mood DJ en prend
+  une autre, d'une autre hauteur que l'animateur du même genre, tirée
+  d'après le prénom de l'invité (de préférence du même tempérament que
+  la voix de son style) : il la garde d'une visite à l'autre, et deux
+  invités ne tombent pas tous sur la même. Les spécialistes évitent
+  aussi les voix des personnages de l'équipe.
+- Personnages (choix de Luc) : une voix choisie à la main qui se
+  confond avec celle d'un animateur est écartée. Le menu « Sa voix » ne
+  la propose plus (« proche de Jeff »), et une voix choisie avant qui se
+  confond passe en Automatique à l'antenne (l'infobulle le dit). En
+  automatique, deux personnages n'ont pas la même voix.
+- Direction de voix : les spécialistes ont la leur, écrite pour des gens
+  qui passent au studio et pas pour des animateurs (13 directions, une
+  par style). Celui qui a le style d'un des animateurs prend, pour sa
+  voix seulement, un style voisin. Une ligne s'ajoute, pour eux comme
+  pour les personnages : pas une voix de présentateur, et un registre
+  plus haut ou plus grave que l'animateur qui le reçoit, selon sa voix.
+- Arthur et Camille (choix de Luc) : leurs directions de voix sont
+  réécrites, là où elles n'avaient pas été retouchées. Arthur : voix
+  grave et un peu rocailleuse d'un gars de la campagne bretonne, conteur
+  lent, et sa voix passe de Schedar à Algenib (grave, rocailleuse).
+  Camille : plus haute et plus vive que les animateurs, voix de comptoir.
+  Une direction retouchée, ou une autre voix choisie, ne change pas.
+- Journal : la voix de chaque invité et de chaque personnage prévu ;
+  « personnages : directions de voix mises à jour » une fois.
+- Guide (Animateurs) et GUIDE-EN mis à jour.
+- Tests : tests/voix-invites.test.js (9) ; tests des invités et des
+  personnages revus (Arthur : Algenib).
 
 2.67.0 : PLUSIEURS STYLES, UN GLISSEMENT DE L'UN À L'AUTRE
 Demandé par Luc : avec rock, électro et hip-hop choisis, ne pas passer
