@@ -1,6 +1,36 @@
-MOOD DJ — version 2.69.2
+MOOD DJ — version 2.69.3
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.69.3 : LES DUOS AVEC FLASH TTS
+D'après le journal de Luc du 10 décembre (22 h 21). Au duel de 22 h 20,
+Laeti a posé la question, donné la réponse, puis s'est donné le point,
+alors que Jeff devait répondre. La voix était faite par Flash-Lite TTS
+(choisi dans les Réglages), en une demande pour les deux animateurs. Ce
+modèle fait parfois dire les répliques d'un animateur avec la voix de
+l'autre dans un dialogue (défaut connu, signalé sur le forum de Google, qui
+le conseille pour une seule voix et Flash TTS pour les dialogues). Choix de
+Luc : les duos avec Flash TTS.
+
+- Un dialogue (les deux animateurs, ou un animateur et un invité) passe
+  par Flash TTS, en une demande, même avec Flash-Lite TTS choisi. Flash
+  TTS coûte plus cher que Flash-Lite TTS : seuls les dialogues l'utilisent.
+- Les annonces à une voix gardent le modèle choisi dans les Réglages.
+- Si Flash TTS ne répond pas, est surchargé ou à sa limite du jour (elle
+  se compte par modèle), Mood DJ passe sur Flash-Lite TTS pendant trente
+  minutes (la bascule de la 2.69.2), et le dialogue est dit réplique par
+  réplique : une demande par animateur qui parle, une seule voix par
+  demande (deux demandes à la fois au plus), puis les morceaux assemblés.
+  Les voix ne peuvent plus se mélanger.
+- Une clé refusée ne fait pas basculer (Flash-Lite n'y changerait rien).
+- Avec la distance au micro, chaque morceau garde sa place (près, loin,
+  en arrivant…).
+- Le bouton « Tester » du duo et le bilan de fin d'émission font pareil.
+- L'info d'une annonce dit « Gemini Flash-Lite en duo, N morceaux un par
+  un » quand le dialogue a été fait réplique par réplique. Infobulle du
+  modèle de voix complétée.
+- Tests : tests/duos-flash.test.js (6) ; bascule-flash-lite et
+  panne-gemini faits avec une seule voix (les dialogues ont leurs tests).
 
 2.69.2 : LA BASCULE SUR FLASH-LITE TTS
 D'après le journal de Luc du 9 décembre (23 h 41) : la clé gratuite était

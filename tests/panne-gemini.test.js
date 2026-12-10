@@ -26,9 +26,9 @@ test('arrière-plan : une demande de voix sans réponse est coupée à 45 s', as
 });
 
 const STUDIO = "var __tts = 0; var __ttsFail = null; var __logs = [];" +
-  "claude = async (action, payload) => { if (action === 'announce') return 'A: Bonsoir, on lance la suite.\\nB: Et quelle suite !'; if (action === 'gemini-tts') { __tts++; if (__ttsFail) throw new Error(__ttsFail); return { b64: 'QUJD' }; } return {}; };" +
+  "claude = async (action, payload) => { if (action === 'announce') return settings.duo ? 'A: Bonsoir, on lance la suite.\\nB: Et quelle suite !' : 'Bonsoir, on lance la suite, et quelle suite !'; if (action === 'gemini-tts') { __tts++; if (__ttsFail) throw new Error(__ttsFail); return { b64: 'QUJD' }; } return {}; };" +
   "factsFor = async () => ({ text: '', src: '' }); genreFacts = async () => null; weatherLine = async () => ''; dlog = (a, b, c) => __logs.push(b); toast = () => {};" +
-  "Object.assign(settings, { radio: true, programme: false, claudeAnnounce: true, radioFreq: 'every', rhythm: 'regulier', guestFreq: 0, hostPicks: 0, loreLevel: 0, voiceEngine: 'gemini', duo: true, micDistance: 'off', hostName: 'Alex', cohostName: 'Sam' });" +
+  "Object.assign(settings, { radio: true, programme: false, claudeAnnounce: true, radioFreq: 'every', rhythm: 'regulier', guestFreq: 0, hostPicks: 0, loreLevel: 0, voiceEngine: 'gemini', duo: false, micDistance: 'off', hostName: 'Alex', cohostName: 'Sam' });" +
   "hasKey = true; hasGemini = true; hasGemini1 = true; airJournal = []; store = () => {};" +
   "var __t = (k) => ({ key: 'k' + k, title: 'Titre ' + k, artist: 'Artiste ' + k, energy: 3 });" +
   "var __s = { id: 's1', sel: clone(DEFAULT_SEL), queue: [], played: [], lastLines: [], startedAt: Date.now(), transitions: 3 };";
@@ -87,7 +87,8 @@ test('des morceaux sans réponse : pas de seconde demande, la voix de l’ordina
   const p = loadPanel();
   p.run(STUDIO);
   // La distance au micro réglée pour qu'une réplique de loin demande la voix en morceaux.
-  p.run("settings.micDistance = 'varie'; micRuns = () => [{ turns: [{ speaker: 'A', text: 'x' }], mic: 'loin' }, { turns: [{ speaker: 'B', text: 'y' }], mic: 'normal' }]; __ttsFail = 'délai dépassé';");
+  // 2.69.3 : un dialogue (les annonces à une voix n'ont pas de morceaux).
+  p.run("settings.duo = true; settings.micDistance = 'varie'; micRuns = () => [{ turns: [{ speaker: 'A', text: 'x' }], mic: 'loin' }, { turns: [{ speaker: 'B', text: 'y' }], mic: 'normal' }]; __ttsFail = 'délai dépassé';");
   const ann = await p.run("prepareAnnouncement(__s, 'interlude', __t(1), __t(2), Date.now() + 6e4)");
   assert.equal(ann.audio, null);
   // 2.69.2 : les deux morceaux avec Flash TTS, puis les deux avec Flash-Lite TTS ; jamais de demande entière ensuite.

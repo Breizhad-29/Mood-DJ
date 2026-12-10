@@ -3,16 +3,16 @@
 // avec la clé payante Flash TTS ne répondait plus (demandes coupées à 45 s), alors que Flash-Lite TTS répondait. Demande
 // de Luc : que la bascule se fasse si Flash TTS ne répond pas. Flash TTS a 22 s ; sans réponse, ou surchargé (503), Mood DJ
 // passe sur Flash-Lite TTS pendant trente minutes et refait tout de suite la même demande. Les limites de la clé gratuite
-// se comptent par modèle.
+// se comptent par modèle. 2.69.3 : ces essais sont faits avec un seul animateur (les dialogues : duos-flash.test.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadPanel, loadBackground } = require('./helpers');
 
 const J = (x) => JSON.parse(JSON.stringify(x));
 const STUDIO = "var __asked = []; var __down = { 'gemini-3.8-flash-tts': 'délai dépassé' }; var __logs = []; var __toasts = [];" +
-  "claude = async (action, payload) => { if (action === 'announce') return 'A: Bonsoir, on lance la suite.\\nB: Et quelle suite !'; if (action === 'gemini-tts') { __asked.push(payload.model); if (__down[payload.model]) throw new Error(__down[payload.model]); return { b64: 'QUJD', cle: 'payante' }; } return {}; };" +
+  "claude = async (action, payload) => { if (action === 'announce') return settings.duo ? 'A: Bonsoir, on lance la suite.\\nB: Et quelle suite !' : 'Bonsoir, on lance la suite, et quelle suite !'; if (action === 'gemini-tts') { __asked.push(payload.model); if (__down[payload.model]) throw new Error(__down[payload.model]); return { b64: 'QUJD', cle: 'payante' }; } return {}; };" +
   "factsFor = async () => ({ text: '', src: '' }); genreFacts = async () => null; weatherLine = async () => ''; dlog = (a, b, c) => __logs.push([b, c]); toast = (m) => __toasts.push(isRaw(m) ? m.raw : String(m));" +
-  "Object.assign(settings, { radio: true, programme: false, claudeAnnounce: true, radioFreq: 'every', rhythm: 'regulier', guestFreq: 0, hostPicks: 0, loreLevel: 0, voiceEngine: 'gemini', duo: true, micDistance: 'off', hostName: 'Alex', cohostName: 'Sam', geminiModel: 'gemini-3.8-flash-tts', uiLang: 'fr' });" +
+  "Object.assign(settings, { radio: true, programme: false, claudeAnnounce: true, radioFreq: 'every', rhythm: 'regulier', guestFreq: 0, hostPicks: 0, loreLevel: 0, voiceEngine: 'gemini', duo: false, micDistance: 'off', hostName: 'Alex', cohostName: 'Sam', geminiModel: 'gemini-3.8-flash-tts', uiLang: 'fr' });" +
   "hasKey = true; hasGemini = true; hasGemini1 = true; airJournal = []; store = () => {};" +
   "var __t = (k) => ({ key: 'k' + k, title: 'Titre ' + k, artist: 'Artiste ' + k, energy: 3 });" +
   "var __s = { id: 's1', sel: clone(DEFAULT_SEL), queue: [], played: [], lastLines: [], startedAt: Date.now(), transitions: 3 };";
@@ -26,7 +26,7 @@ test('Flash TTS sans réponse : la même voix refaite avec Flash-Lite TTS, puis 
   const ann = await p.run("prepareAnnouncement(__s, 'interlude', __t(1), __t(2), Date.now() + 6e4)");
   assert.deepEqual(J(p.run('__asked')), ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts']);
   assert.ok(ann.audio, 'la voix est là, avec Flash-Lite');
-  assert.match(ann.info, /Gemini Flash-Lite en duo \(/);
+  assert.match(ann.info, /Gemini Flash-Lite \(/);
   assert.equal(p.run('voiceModel()'), 'gemini-3.8-flash-lite-tts');
   assert.equal(p.run('geminiPaused()'), false, 'pas de pause : Flash-Lite répond');
   assert.ok(J(p.run('__logs')).some((l) => l[0] === 'voix : Flash TTS ne répond pas, bascule sur Flash-Lite TTS'));
