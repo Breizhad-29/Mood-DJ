@@ -277,6 +277,71 @@ function switchToLite(why) {
   toast(rawText(inLang('Voix Gemini : Flash TTS ne répond pas. Mood DJ passe sur Flash-Lite TTS jusqu’à ' + clockOf(flashDownUntil) + ', puis réessaiera.',
     'Gemini voice: Flash TTS isn’t answering. Mood DJ switches to Flash-Lite TTS until ' + clockOf(flashDownUntil) + ', then will try again.')), null, 12000);
 }
+// 2.69.3 (Luc, 10 décembre : l'animatrice a posé la question, donné la réponse, puis s'est donné le point) : Flash-Lite
+// TTS fait parfois dire les répliques d'un animateur avec la voix de l'autre, dans un dialogue (défaut connu, signalé
+// sur le forum de Google ; Google le réserve à la voix d'un seul interlocuteur). Choix de Luc : les dialogues passent
+// par Flash TTS, en une demande ; sans lui, Flash-Lite TTS réplique par réplique, une voix par demande. Les annonces à
+// une voix gardent le modèle des Réglages.
+const isDialog = (turns) => (turns || []).some((t) => t.speaker === 'B') && (turns || []).some((t) => t.speaker !== 'B');
+const flashUp = () => Date.now() >= flashDownUntil;
+// Pour un dialogue, Flash-Lite réplique par réplique sert après tout échec de Flash TTS (limite du jour de ce modèle,
+// surcharge, délai…), sauf une clé refusée ou absente : Flash-Lite n'y changerait rien.
+const liteHelps = (e) => !/refusée|aucune clé/i.test(String((e && e.message) || ''));
+// Deux demandes à la fois au plus (la clé gratuite a aussi une limite par minute).
+const LINE_BY_LINE_AT_ONCE = 2;
+// Les répliques qui se suivent du même animateur : un seul morceau.
+function speakerRuns(turns) {
+  const out = [];
+  for (const t of turns || []) {
+    const last = out[out.length - 1];
+    if (last && (last.turns[0].speaker === 'B') === (t.speaker === 'B')) last.turns.push(t);
+    else out.push({ turns: [t] });
+  }
+  return out;
+}
+// Les morceaux d'un dialogue (chacun d'un seul animateur, avec sa place au micro) demandés à part, puis assemblés.
+// Rend { buf, segs, cle } ; segs : seulement si la place au micro change d'un morceau à l'autre (la page en garde 6).
+async function ttsLineByLine(pieces, vA, vB, model, cap) {
+  const parts = new Array(pieces.length);
+  // cap : pour l'ensemble des demandes (30 s au plus chacune).
+  const until = Date.now() + cap;
+  let next = 0;
+  const worker = async () => {
+    while (next < pieces.length) {
+      const i = next++;
+      const wait = Math.min(30000, until - Date.now());
+      if (!(wait > 0)) throw new Error('délai dépassé');
+      parts[i] = await withTimeout(claude('gemini-tts', Object.assign(ttsRun(pieces[i].turns, vA, vB), { model })), wait);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(LINE_BY_LINE_AT_ONCE, pieces.length) }, worker));
+  const gaps = pieces.slice(1).map((pc) => (pc.turns[0].cut ? 0.08 : 0.28));
+  const joined = joinWavs(parts.map((x) => b64ToBuffer(x.b64)), gaps);
+  if (!joined) throw new Error('morceaux de voix illisibles');
+  const merged = [];
+  joined.segs.forEach((sg, i) => {
+    const mic = pieces[i].mic || 'normal';
+    const last = merged[merged.length - 1];
+    if (last && last.mic === mic) last.dur = Math.round((sg.at + sg.dur - last.at) * 1000) / 1000;
+    else merged.push({ at: sg.at, dur: sg.dur, mic });
+  });
+  return { buf: joined.buf, segs: merged.length > 1 ? merged : null, mic: merged.length === 1 ? merged[0].mic : 'normal', cle: parts.map((x) => x.cle).filter(Boolean)[0] || '' };
+}
+// Un dialogue en entier (test du duo, bilan) : Flash TTS d'abord, sinon Flash-Lite TTS réplique par réplique.
+async function speakDialog(turns, vA, vB, style, cap) {
+  if (flashUp()) {
+    try {
+      const r = await withTimeout(claude('gemini-tts', { turns, voiceA: vA, voiceB: vB, style, model: FLASH_TTS }), Math.min(FLASH_WAIT, cap));
+      return { buf: b64ToBuffer(r.b64), segs: null, model: FLASH_TTS, lines: 0, cle: r.cle || '' };
+    } catch (e) {
+      if (!liteHelps(e)) throw e;
+      switchToLite(e.message);
+    }
+  }
+  const pieces = speakerRuns(turns).map((run) => ({ turns: run.turns, mic: 'normal' }));
+  const r = await ttsLineByLine(pieces, vA, vB, LITE_TTS, cap);
+  return { buf: r.buf, segs: r.segs, model: LITE_TTS, lines: pieces.length, cle: r.cle };
+}
 function pauseGemini(why) {
   geminiPauseUntil = Date.now() + GEMINI_PAUSE_MS;
   dlog('annonce', 'voix Gemini en pause ' + Math.round(GEMINI_PAUSE_MS / 60000) + ' minutes', { raison: why, reprise: clockOf(geminiPauseUntil) });
@@ -826,10 +891,25 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       // l'entoure), en même temps, puis assemblée ; la page règle la distance de chaque morceau.
       const runs = styled.length > 1 && settings.micDistance !== 'off' ? micRuns(styled, micBase(s, emo)) : null;
       // La voix avec un modèle donné, en cap ms au plus par demande.
-      const speakWith = async (model, cap) => {
+      const dialog = isDialog(styled);
+      const speakWith = async (model, cap, perLine) => {
         tried = model;
         audio = null;
         segs = null;
+        // 2.69.3 : un dialogue réplique par réplique (Flash-Lite TTS), chaque morceau avec sa place au micro.
+        if (perLine) {
+          const place = micPlace(s, kind, turns, emo);
+          const pieces = [];
+          for (const run of runs && runs.length > 1 ? runs : [{ turns: styled, mic: place }]) {
+            for (const sr of speakerRuns(run.turns)) pieces.push({ turns: sr.turns, mic: run.mic || place });
+          }
+          const r = await ttsLineByLine(pieces, vA, vB, model, cap);
+          audio = r.buf;
+          segs = r.segs;
+          mic = r.segs ? 'normal' : r.mic;
+          voiceInfo = ttsName(model) + ' en duo, ' + pieces.length + ' morceaux un par un (' + secs(Date.now() - t1) + (r.cle && hasGemini2 ? ', clé ' + r.cle : '') + ')';
+          return;
+        }
         if (runs && runs.length > 1) {
           try {
             const parts = await Promise.all(runs.map((run) => withTimeout(claude('gemini-tts', Object.assign(ttsRun(run.turns, vA, vB), { model })), Math.min(30000, cap))));
@@ -859,15 +939,17 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       // 2.69.2 (Luc, 9 décembre : Flash TTS ne répondait plus, Flash-Lite TTS si) : Flash TTS a 22 s pour répondre (il
       // répond d'habitude en 4 à 12 s) ; sans réponse, ou surchargé, Mood DJ bascule sur Flash-Lite TTS pour trente
       // minutes et refait tout de suite la même demande, s'il reste le temps.
-      const first = voiceModel();
+      // 2.69.3 (choix de Luc) : un dialogue passe par Flash TTS, même avec Flash-Lite choisi ; s'il est en panne, ou
+      // échoue (sauf clé refusée), Flash-Lite TTS réplique par réplique.
+      const first = dialog ? (flashUp() ? FLASH_TTS : LITE_TTS) : voiceModel();
       try {
-        await speakWith(first, first === FLASH_TTS ? Math.min(left, FLASH_WAIT) : left);
+        await speakWith(first, first === FLASH_TTS ? Math.min(left, FLASH_WAIT) : left, dialog && first === LITE_TTS);
       } catch (e) {
-        if (first !== FLASH_TTS || !flashStalled(e)) throw e;
+        if (first !== FLASH_TTS || !(dialog ? liteHelps(e) : flashStalled(e))) throw e;
         switchToLite(e.message);
         const left2 = kind === 'intro' && s.voiceBy ? s.voiceBy - Date.now() : Infinity;
         if (left2 < GEMINI_MIN_WAIT) throw e;
-        await speakWith(LITE_TTS, Math.min(left2, LITE_RETRY_WAIT));
+        await speakWith(LITE_TTS, Math.min(left2, dialog ? 40000 : LITE_RETRY_WAIT), dialog);
       }
     } catch (e) {
       audio = null;
@@ -1520,18 +1602,30 @@ async function testGeminiVoice(which) {
   try {
     // 2.69.2 : le modèle de l'antenne ; Flash TTS sans réponse : bascule sur Flash-Lite TTS, et le test est refait avec lui.
     const ask = (model, ms) => withTimeout(claude('gemini-tts', { turns, voiceA: which === 'B' ? gv.b : gv.a, voiceB: gv.b, style: turns[0].style, model }), ms);
-    const first = voiceModel();
-    let used = first;
-    let r;
-    try {
-      r = await ask(first, first === FLASH_TTS ? FLASH_WAIT : which === 'duo' ? 40000 : 25000);
-    } catch (e) {
-      if (first !== FLASH_TTS || !flashStalled(e)) throw e;
-      switchToLite(e.message);
-      used = LITE_TTS;
-      r = await ask(LITE_TTS, LITE_RETRY_WAIT);
+    let used = '';
+    let buf = null;
+    let segs = null;
+    if (which === 'duo') {
+      // 2.69.3 : le duo comme à l'antenne (Flash TTS, sinon Flash-Lite réplique par réplique).
+      const d = await speakDialog(turns, gv.a, gv.b, turns[0].style, 40000);
+      used = d.model;
+      buf = d.buf;
+      segs = d.segs;
+    } else {
+      const first = voiceModel();
+      used = first;
+      let r;
+      try {
+        r = await ask(first, first === FLASH_TTS ? FLASH_WAIT : 25000);
+      } catch (e) {
+        if (first !== FLASH_TTS || !flashStalled(e)) throw e;
+        switchToLite(e.message);
+        used = LITE_TTS;
+        r = await ask(LITE_TTS, LITE_RETRY_WAIT);
+      }
+      buf = b64ToBuffer(r.b64);
     }
-    const p = await call('playVoice', b64ToBuffer(r.b64), voiceOpts('normal')).catch(() => null);
+    const p = await call('playVoice', buf, Object.assign(voiceOpts('normal'), segs ? { segs } : {})).catch(() => null);
     if (p && p.ok) toast(rawText(label + (used === LITE_TTS ? ' · Flash-Lite TTS' : '') + '.'));
     else toast('Voix Gemini reçue mais pas lue : ' + (VOICE_REASONS[p && p.reason] || 'lecture impossible') + '.', null, 12000);
   } catch (e) {

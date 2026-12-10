@@ -2312,9 +2312,15 @@ async function prepareRecap(s, last) {
     try {
       const gv = geminiVoices();
       const styled = turns.map((x) => Object.assign({}, x, { style: (x.speaker === 'B' ? gv.styleB : gv.styleA) + (x.emotion ? '. Delivery for this line: ' + x.emotion : '') }));
-      const model = voiceModel();
-      const r = await withTimeout(claude('gemini-tts', { turns: styled, voiceA: gv.a, voiceB: gv.b, style: gv.styleA, model }), model === FLASH_TTS ? FLASH_WAIT : 40000);
-      audio = b64ToBuffer(r.b64);
+      if (isDialog(styled)) {
+        // 2.69.3 : un bilan à deux voix comme les annonces (Flash TTS, sinon Flash-Lite réplique par réplique).
+        // Toutes les répliques à la même place au micro : l'audio assemblé suffit (pas de morceaux à placer).
+        audio = (await speakDialog(styled, gv.a, gv.b, gv.styleA, 40000)).buf;
+      } else {
+        const model = voiceModel();
+        const r = await withTimeout(claude('gemini-tts', { turns: styled, voiceA: gv.a, voiceB: gv.b, style: gv.styleA, model }), model === FLASH_TTS ? FLASH_WAIT : 40000);
+        audio = b64ToBuffer(r.b64);
+      }
     } catch (e) {
       dlog('annonce', 'bilan, voix : ' + e.message);
       // 2.69.2 : Flash TTS sans réponse : bascule sur Flash-Lite pour la suite ; Flash-Lite sans réponse : pause.
