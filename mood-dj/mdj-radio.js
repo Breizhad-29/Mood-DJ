@@ -465,10 +465,17 @@ function commitProgramme(s, t) {
 function announceKind(s, idx, reason, peek, nextTrack) {
   let k = announceKindBase(s, idx, reason, peek, nextTrack);
   if (!k && settings.radio && idx > 0 && nextTrack && (nextTrack.dedic || (nextTrack.pick && settings.claudeAnnounce && hasKey))) k = 'talkover';
+  // 2.70.0 (choix de Luc) : un spécialiste invité au micro parle à chaque titre, en interlude (sans interludes dans
+  // les Réglages : sur le début du titre) ; son annonce est toujours dite, pour que sa visite s'enchaîne.
+  if (settings.radio && idx > 0 && nextTrack && k !== 'intro' && !SKIP_REASONS.includes(reason)) {
+    if (guestOnStage(s)) k = ilPct() > 0 ? 'interlude' : k || 'talkover';
+    else if (!k && guestVisiting(s) && s.guest.phase === 'annonce') k = 'talkover';
+  }
   // 2.58 : au choix de l'IA, chaque enchaînement réel compte pour le garde-fou et pour le conducteur suivant.
   if (!peek && iaMode() && s && s.queue) iaNote(s, idx, nextTrack, k);
   return k;
 }
+const SKIP_REASONS = ['skip', 'failed', 'takeover', 'guest'];
 function announceKindBase(s, idx, reason, peek, nextTrack) {
   if (!settings.radio) return null;
   // 2.58 : au choix de l'IA (le faux état de nextRadioPlanBase n'a pas de file : il passe par iaNextText).

@@ -589,7 +589,10 @@ function toast(msg, action, ms) {
   dlog('message', isRaw(msg) ? msg.raw : String(msg));
   if (!toastEl) return;
   toastEl.replaceChildren(h('div', { class: 'grow' }, msg));
-  if (action) toastEl.appendChild(h('button', { type: 'button', onclick: () => { toastEl.hidden = true; action.fn(); } }, action.label));
+  // 2.70.0 : un ou plusieurs boutons (« Passer » et « Plus jamais … » après un « Je n'aime pas »).
+  for (const a of (Array.isArray(action) ? action : [action]).filter(Boolean)) {
+    toastEl.appendChild(h('button', { type: 'button', onclick: () => { toastEl.hidden = true; a.fn(); } }, a.label));
+  }
   toastEl.classList.toggle('shift', !panelEl.hidden);
   toastEl.hidden = false;
   clearTimeout(toastTimer);
@@ -1153,23 +1156,26 @@ async function toggleDislike() {
     toast('« Je n\'aime pas » retiré : ce titre peut de nouveau passer.', null, 3500);
     return;
   }
-  noteDislike(np, true);
+  // 2.70.0 (choix de Luc) : le titre n'est plus coupé : il va jusqu'au bout, et le message propose « Passer ».
+  noteDislike(np, false, true);
   updateLive();
-  ctl.next();
 }
 function forgetDislike(np) {
   const key = C.keyOf(np.artist, np.title);
   if (!learn.disliked || !learn.disliked[key]) return;
   delete learn.disliked[key];
+  dislikedCache = null;
   saveLearn();
   updateLive();
 }
 // Le titre rejoint la liste des « Je n'aime pas » (et quitte celle des J'aime), sort de la file, et le message propose
-// la liste noire pour l'artiste. Le passage au titre suivant est laissé à l'appelant (passed : il le fait).
-function noteDislike(np, passed) {
+// la liste noire pour l'artiste. 2.70.0 : le titre en cours n'est plus passé ; skippable : le message propose aussi
+// « Passer », tant que c'est lui qui joue.
+function noteDislike(np, passed, skippable) {
   learn.disliked = learn.disliked || {};
   const key = C.keyOf(np.artist, np.title);
   learn.disliked[key] = (np.artist || '') + ' — ' + (np.title || '');
+  dislikedCache = null;
   const keys = Object.keys(learn.disliked);
   if (keys.length > 3000) for (const k of keys.slice(0, keys.length - 3000)) delete learn.disliked[k];
   if (likedIds.has(np.videoId)) {
@@ -1182,12 +1188,18 @@ function noteDislike(np, passed) {
   const s = session;
   if (s) {
     s.failedKeys.add(key);
-    for (let i = s.queue.length - 1; i >= 0; i--) if (s.queue[i].key === key) s.queue.splice(i, 1);
+    // 2.70.0 : aussi le même titre sous un autre nom (C.looseKey).
+    const loose = C.looseKey(np.artist, np.title);
+    for (let i = s.queue.length - 1; i >= 0; i--) if (s.queue[i].key === key || C.looseKey(s.queue[i].artist, s.queue[i].title) === loose) s.queue.splice(i, 1);
     if (s.status === 'playing') ensureQueue();
   }
   const who = np.artist ? mainArtist(np.artist) : '';
-  toast(passed ? "Je n'aime pas : titre passé, il ne reviendra plus." : "Je n'aime pas : ce titre ne reviendra plus dans Mood DJ.",
-    who ? { label: rawText(tr('Plus jamais ') + who), fn: () => banArtist(who) } : null, 8000);
+  const acts = [];
+  const vid = np.videoId;
+  if (skippable && session && session.status === 'playing') acts.push({ label: tr('Passer'), fn: () => { if (nowPlaying().videoId === vid) ctl.next(); } });
+  if (who) acts.push({ label: rawText(tr('Plus jamais ') + who), fn: () => banArtist(who) });
+  toast(passed ? "Je n'aime pas : titre passé, il ne reviendra plus." : skippable && session && session.status === 'playing'
+    ? "Je n'aime pas : le titre va jusqu'au bout, puis il ne reviendra plus." : "Je n'aime pas : ce titre ne reviendra plus dans Mood DJ.", acts, 10000);
 }
 // 2.61.0 : J'aime et Je n'aime pas donnés dans la barre de YouTube Music hors émission (ou 👍 pendant) : YouTube
 // Music les enregistre lui-même ; Mood DJ met juste ses listes à jour (sans passer le titre).

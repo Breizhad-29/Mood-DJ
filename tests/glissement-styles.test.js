@@ -41,7 +41,7 @@ test('où en est le glissement : dernier style, depuis combien de titres, parts 
   assert.equal(C.styleFlow([{ style: 'rock' }], { style: 'rock' }), null, 'un seul style : rien à faire');
   const seq = [{ style: 'rock', energy: 2 }, { style: 'electro', energy: 3 }, { style: 'electro', energy: 3 }, { style: '' }, { style: 'electro', energy: 4 }];
   const f = C.styleFlow(seq, { style: 'rock,electro,hiphop' }, () => 0.25);
-  assert.deepEqual(J(f), { styles: ['rock', 'electro', 'hiphop'], last: 'electro', run: 3, lastEnergy: 4, counts: { rock: 1, electro: 3 }, total: 4, urge: 0.25 });
+  assert.deepEqual(J(f), { styles: ['rock', 'electro', 'hiphop'], all: false, last: 'electro', run: 3, lastEnergy: 4, counts: { rock: 1, electro: 3 }, total: 4, urge: 0.25 });
 });
 
 test('le prix d’un changement de style : cher juste après une arrivée, de moins en moins ensuite', () => {

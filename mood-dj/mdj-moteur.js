@@ -174,10 +174,26 @@ function pickCtx(s, target) {
     skips: learn.skips, recent: recentSet(), sel: s.sel, apartOk: apartOk(s.sel),
     excluded: s.discover ? discoverExcluded() : null,
     focus: focusSet(s),
-    // 2.67.0 : plusieurs styles choisis : glissement de l'un à l'autre (C.styleFlow, C.flowCost).
-    flow: C.styleFlow(seq, s.sel)
+    // 2.67.0 : plusieurs styles choisis : glissement de l'un à l'autre (C.styleFlow, C.flowCost). 2.70.0 : aussi avec
+    // « Tous les styles », vers les styles voisins.
+    flow: C.styleFlow(seq, s.sel),
+    // 2.70.0 : un invité en studio : la musique de sa visite (guestStyles) ; les « Je n'aime pas » sous un autre nom.
+    guestStyles: guestStyles(s), disliked: dislikedSet()
   };
 }
+// 2.70.0 : les « Je n'aime pas » sous leur clé large (C.looseKey) : le même titre sous un autre nom (« – Remastered »,
+// « (Live) », un featuring de plus) ne revient pas non plus. Refait quand la liste change (dislikedCache = null).
+let dislikedCache = null;
+function dislikedSet() {
+  const all = learn.disliked || {};
+  const n = Object.keys(all).length;
+  if (!dislikedCache || dislikedCache.n !== n) {
+    const keyOf = (label) => { const l = String(label || ''); const i = l.indexOf(' — '); return i < 0 ? '' : C.looseKey(l.slice(0, i), l.slice(i + 3)); };
+    dislikedCache = { n, set: new Set(Object.values(all).map(keyOf).filter((k) => k && !k.endsWith('|'))) };
+  }
+  return dislikedCache.set;
+}
+const isDislikedTrack = (t) => !!t && (Object.prototype.hasOwnProperty.call(learn.disliked || {}, t.key) || dislikedSet().has(C.looseKey(t.artist, t.title)));
 
 // 2.53 : artistes imposés par la description (« spécial ZZ Top et AC/DC »), d'après la lecture de l'IA.
 // Ils échappent à l'espacement entre artistes, aux zaps passés et au filtre de Découverte.
@@ -303,7 +319,12 @@ function availableMix(s) {
 
 function pickFor(s, target) {
   // Radio automatique : l'ordre est celui voulu par l'IA, pas un tirage selon la courbe d'énergie.
-  if (s.source === 'auto') return autoWaiting(s).find((t) => !C.isBanned(bannedSet(), t.artist)) || null;
+  // 2.70.0 : sans les « Je n'aime pas » ; pendant la visite d'un invité, un titre de son style passe devant.
+  if (s.source === 'auto') {
+    const w = autoWaiting(s).filter((t) => !C.isBanned(bannedSet(), t.artist) && !isDislikedTrack(t));
+    const gs = guestStyles(s);
+    return (gs && w.find((t) => gs.has(t.style))) || w[0] || null;
+  }
   if (s.source === 'claude') return C.pickTrack([s.pool], pickCtx(s, target));
   if (s.mix) {
     const m = pickMix(s, target);

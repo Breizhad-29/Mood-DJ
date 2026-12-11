@@ -599,10 +599,10 @@ function settingsParts() {
     doseRow('mdj-guest', 'Spécialiste invité', guestIdx, {
       max: GUEST_STEPS.length - 1, step: 1, test: 'guest', ends: ['Jamais', 'Souvent'],
       text: (i) => GUEST_TEXT[GUEST_STEPS[i]], set: (i) => { settings.guestFreq = GUEST_STEPS[i]; },
-      note: (i) => (GUEST_STEPS[i] ? "Un spécialiste du style qui passe (critique de jazz, producteur de beats, DJ, musicologue…) vient en studio pour deux ou trois interventions" +
+      note: (i) => (GUEST_STEPS[i] ? "Un spécialiste du style qui passe (critique de jazz, producteur de beats, DJ, musicologue…) vient en studio pour trois ou quatre interventions, une à chaque titre" +
         // 2.42 : l'invité ne prend plus toujours la place du second animateur.
         (duoOnAir() ? ', à la place de l’un des deux animateurs : chacun le reçoit à son tour' : '') +
-        ". L'animateur l'annonce, l'accueille, puis il repart en lançant un titre. Chaque spécialité garde son invité d'une émission à l'autre." : "Pas d'invité dans l'émission.") +
+        ". L'animateur l'annonce, l'accueille, puis il repart en lançant un titre. Il parle le plus, en interlude, et à chaque passage il explique une notion de son domaine, jamais deux fois la même. Pendant sa visite, la musique reste dans son style ou un style voisin. Ses textes sont écrits à pleine puissance, quel que soit ton réglage (avec une clé gratuite seule, en puissance Normale) : un peu plus d'IA, seulement pendant sa visite. Chaque spécialité garde son invité d'une émission à l'autre." : "Pas d'invité dans l'émission.") +
         (useGemini() && hasKey ? '' : ' Il faut les voix Gemini.')
     }),
     // Les personnages d'une équipe partagent ce créneau : leur réglage est avec l'équipe (onglet Animateurs).
@@ -743,7 +743,7 @@ function settingsParts() {
       }, "Effacer l'apprentissage"),
       Object.keys(learn.disliked || {}).length ? h('button', {
         class: 'btn small', type: 'button',
-        onclick: () => { learn.disliked = {}; store({ learn }); toast("Les titres « Je n'aime pas » peuvent de nouveau passer."); render(); }
+        onclick: () => { learn.disliked = {}; dislikedCache = null; store({ learn }); toast("Les titres « Je n'aime pas » peuvent de nouveau passer."); render(); }
       }, "Oublier mes « Je n'aime pas » (" + Object.keys(learn.disliked).length + ')') : null,
       h('button', {
         class: 'btn small', type: 'button',
@@ -770,7 +770,7 @@ function settingsParts() {
       h('div', { class: 'qtext' }, h('span', { class: 'qa' }, rawText(label))),
       h('button', {
         class: 'x', type: 'button', 'aria-label': rawText(tr('Ne plus détester ') + label), title: 'Ce titre peut de nouveau passer',
-        onclick: () => { delete learn.disliked[k]; saveLearn(); toast(rawText(inLang('« ' + label + ' » peut de nouveau passer.', '“' + label + '” can play again.')), null, 3000); render(); }
+        onclick: () => { delete learn.disliked[k]; dislikedCache = null; saveLearn(); toast(rawText(inLang('« ' + label + ' » peut de nouveau passer.', '“' + label + '” can play again.')), null, 3000); render(); }
       }, icon('x', 14))))) : null);
 
   // ----------------------------------------------------- Journal technique

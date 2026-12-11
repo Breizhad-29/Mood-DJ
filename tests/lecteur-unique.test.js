@@ -20,7 +20,9 @@ function panel(x) {
     call = (...a) => { __log.push(a.join(' ')); return Promise.resolve(); };
     ensureQueue = () => Promise.resolve(); store = () => {}; render = () => {};
     skip = () => { __log.push('skip'); };
-    toast = (msg, action) => { __toasts.push({ msg: String(msg && msg.raw !== undefined ? msg.raw : msg), action: action ? String(action.label && action.label.raw !== undefined ? action.label.raw : action.label) : '' }); };
+    var __lab = (a) => String(a.label && a.label.raw !== undefined ? a.label.raw : a.label);
+    var __acts = [];
+    toast = (msg, action) => { const l = (Array.isArray(action) ? action : [action]).filter(Boolean); __acts = l; __toasts.push({ msg: String(msg && msg.raw !== undefined ? msg.raw : msg), action: l.map(__lab).join(' | ') }); };
     var __t = (k) => ({ key: C.keyOf('Artiste ' + k, k), videoId: 'v' + k, title: k, artist: 'Artiste ' + k, energy: 3, duration: 200, lastTime: 0 });
     session = Object.assign({ id: 's1', status: 'playing', source: 'catalog', mode: 'continu', sel: clone(DEFAULT_SEL), current: __t('A'),
       queue: [__t('B'), __t('C')], timer: { kind: 'off' }, played: [], playedSec: 0, transitions: 3, usedKeys: new Set(), failedKeys: new Set(),
@@ -115,17 +117,22 @@ test('pendant une émission, le précédent ne fait plus rien (barre, Maj+P, tou
   assert.deepEqual(J(p.run('__log')), ['ytPrev']);
 });
 
-test('👎 : le titre est noté, passé, sort de la file, et le message propose « Plus jamais … »', async () => {
+// 2.70.0 (choix de Luc) : le titre n'est plus coupé ; il va jusqu'au bout, et le message propose « Passer ».
+test('👎 : le titre est noté, va jusqu’au bout, sort de la file, et le message propose « Passer » et « Plus jamais … »', async () => {
   const p = panel();
-  p.run("session.queue.push(__t('A'));");
+  p.run("session.queue.push(__t('A'), Object.assign(__t('x'), { title: 'A - Remastered 2011', artist: 'Artiste A, Invité', key: 'autre' }));");
   await p.run('toggleDislike()');
   assert.ok(J(p.run('__log')).includes('rate vA dislike'));
-  assert.ok(J(p.run('__log')).includes('skip'));
+  assert.ok(!J(p.run('__log')).includes('skip'), 'pas coupé');
   assert.equal(p.run("!!learn.disliked[C.keyOf('Artiste A', 'A')]"), true);
   assert.equal(p.run("session.queue.some((t) => t.key === C.keyOf('Artiste A', 'A'))"), false);
+  assert.equal(p.run("session.queue.some((t) => t.key === 'autre')"), false, 'le même titre sous un autre nom aussi');
   const t = J(p.run('__toasts')).pop();
-  assert.equal(t.msg, "Je n'aime pas : titre passé, il ne reviendra plus.");
-  assert.equal(t.action, 'Plus jamais Artiste A');
+  assert.equal(t.msg, "Je n'aime pas : le titre va jusqu'au bout, puis il ne reviendra plus.");
+  assert.equal(t.action, 'Passer | Plus jamais Artiste A');
+  // « Passer » : le titre est coupé, s'il joue encore.
+  p.run('__acts[0].fn();');
+  assert.ok(J(p.run('__log')).includes('skip'));
 });
 
 test('👍 et 👎 donnés dans la barre de YouTube Music : les listes de Mood DJ suivent (sans passer le titre)', () => {

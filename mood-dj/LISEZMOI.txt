@@ -1,6 +1,82 @@
-MOOD DJ — version 2.69.3
+MOOD DJ — version 2.70.0
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.70.0 : DES INVITÉS PÉDAGOGUES, DES ENCHAÎNEMENTS COHÉRENTS, ET UN
+« JE N'AIME PAS » QUI NE COUPE PLUS
+Demandes de Luc du 11 décembre. D'après le journal du 10 décembre :
+Paul (DJ électro) n'a parlé que par-dessus le début des titres, en 3 ou
+4 répliques courtes partagées avec l'animateur, s'est tu pendant 14
+minutes de sa visite, et a vu passer Chris Stapleton et Jason Isbell
+(de la country). Avec « Tous les styles », le style changeait au hasard
+presque à chaque titre.
+
+Les invités (spécialistes ; les personnages de l'équipe ne changent pas)
+- Plus de temps de parole (choix de Luc) : pendant sa visite, l'invité
+  parle à chaque titre, en interlude (sur le début du titre si les
+  interludes sont à 0 %), et son annonce est toujours dite. C'est lui
+  qui parle le plus : au moins les deux tiers des mots, l'animateur pose
+  des questions courtes. 5 répliques (4 au départ) au lieu de 3 ou 4.
+- Pédagogue (choix de Luc : une notion par passage) : à chaque passage,
+  il explique simplement une notion de son domaine, comme un bon prof
+  passionné ; l'animateur pose la question de l'auditeur. Mood DJ tire
+  la piste (un instrument, une technique, un moment d'histoire, un mot
+  de spécialiste, un secret de métier, une façon d'écouter), sans
+  reprendre celle d'un passage de la visite ; l'IA choisit la notion
+  avec la fiche du titre et, nouveau, la fiche Wikipédia du style, et la
+  note sur une ligne cachée (« NOTION : … »). Les notions de chaque
+  invité sont gardées (40) : il n'explique jamais deux fois la même.
+  Consigne : l'IA n'entend pas la musique, elle ne décrit pas le son
+  d'un morceau que la fiche ne décrit pas.
+- Pleine puissance (Luc : « les invités ne passent que de temps en
+  temps, on peut consommer plus d'IA ») : leurs textes sont écrits par
+  le meilleur modèle (Claude Opus, ou Gemini 4 Argon), jusqu'à 7
+  répliques et environ 200 mots, quel que soit le réglage de puissance.
+  Avec une clé Gemini gratuite seule : puissance Normale (5 répliques,
+  environ 125 mots). Le texte a jusqu'à 45 s pour s'écrire (il est
+  préparé pendant le titre). Flash TTS a 0,1 s de plus par mot au-delà
+  de 100 pour la voix.
+- La musique raccord (choix de Luc : son style pendant la visite) : de
+  l'annonce de son arrivée à son départ, Mood DJ ne passe que son style
+  ou un style voisin (une disquaire rock entend aussi du pop-rock, du
+  metal ou du blues ; jamais de musique de film), parmi les styles de la
+  sélection ; s'il n'y a plus rien, comme d'habitude. Quand il est
+  annoncé, les titres prévus d'un autre style quittent la file (sauf le
+  prochain, ceux annoncés au programme, les dédicaces, les demandes et
+  les choix des animateurs) ; en sélection fixe, ceux de son style
+  passent devant. Radio automatique : un titre de son style passe
+  devant.
+- Journal : « invité prévu … musique », « invité : titres prévus
+  rechoisis », « invité : sa part de parole » (mots, part, notion).
+
+Des enchaînements cohérents (choix de Luc : les styles voisins)
+- Une carte des styles voisins : rock – pop-rock, metal, blues,
+  country ; hip-hop – rap, soul, lo-fi, reggae ; soul – blues, jazz… ;
+  la musique de film n'est voisine que du classique et de l'électro.
+- « Tous les styles » : le glissement de la 2.67 joue aussi (quelques
+  titres d'un style, puis un autre), vers un style voisin ; un saut de
+  trois styles ou plus n'arrive que s'il n'y a rien d'autre. Pas de
+  parts égales : chaque style passe selon ce que la sélection contient.
+  Sur le catalogue (4 × 60 titres) : 39 changements de style au lieu de
+  214, tous vers un voisin direct (avant : 86 sauts de trois styles ou
+  plus).
+- Plusieurs styles choisis : le passage se fait d'abord vers le plus
+  proche, chacun gardant une part (rock, jazz et musique de film : du
+  rock au film, presque toujours par le jazz).
+- Infobulles du style.
+
+« Je n'aime pas » (choix de Luc : jusqu'au bout, avec « Passer »)
+- Le titre n'est plus coupé : il va jusqu'au bout. Le message dit qu'il
+  ne reviendra plus, avec « Passer » (le coupe, s'il joue encore) et
+  « Plus jamais … » pour l'artiste.
+- Il ne revient jamais : ni sous un autre nom (« – Remastered 2011 »,
+  « (Live) », un featuring de plus : clé large, C.looseKey), ni comme
+  choix d'un animateur (avant, un animateur pouvait le choisir), ni par
+  la radio automatique.
+- Guide (page du lecteur) et GUIDE-EN.
+
+- Tests : tests/invites-pedagogues.test.js (7), tests/styles-voisins.test.js
+  (5) ; lecteur-unique, invites, background et glissement-styles revus.
 
 2.69.3 : LES DUOS AVEC FLASH TTS
 D'après le journal de Luc du 10 décembre (22 h 21). Au duel de 22 h 20,
