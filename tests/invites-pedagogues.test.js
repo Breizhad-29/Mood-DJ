@@ -58,7 +58,8 @@ test('le passage d’un spécialiste : pleine puissance, plus de répliques, une
   const ann = await p.run("prepareAnnouncement(__s, 'interlude', __t('a'), __s.queue[0], Date.now() + 6e4, { voice: 'later' })");
   const pay = J(p.run('__pay'));
   assert.equal(pay.power, 'max');
-  assert.equal(pay.turns, 7, '5 répliques, plus 2 à pleine puissance');
+  // 5 répliques au moins (le tirage de l'intervention peut en donner plus), plus 2 à pleine puissance, 8 au plus.
+  assert.ok(pay.turns >= 7 && pay.turns <= 8, 'répliques : ' + pay.turns);
   assert.ok(pay.guest.lesson && pay.guest.lesson.hint, 'une piste de notion');
   assert.deepEqual(pay.guest.lesson.done, []);
   assert.match(pay.facts, /Fiche du style « Rock » \(Wikipédia\), pour la notion de l'invité/);
