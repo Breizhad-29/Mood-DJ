@@ -298,6 +298,9 @@ input[type=range].cyclebar.auto { accent-color: var(--text-3); }
   .subnav { position: static; flex-direction: row; flex-wrap: wrap; }
   .subnav .hint, .navfoot { display: none; }
 }
+/* 2.70.0 : deux boutons (« Passer » et « Plus jamais … ») passent sous le texte. */
+.toast { flex-wrap: wrap; }
+.toast > .grow { flex: 1 1 150px; }
 .toast button { flex: none; height: 34px; padding: 0 12px; border-radius: 17px; border: none; background: var(--inv); color: var(--on-inv);
   font-size: 13px; font-weight: 500; cursor: pointer; }
 .empty { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }

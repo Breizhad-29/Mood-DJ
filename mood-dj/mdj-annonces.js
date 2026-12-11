@@ -159,9 +159,13 @@ function guestPhaseFor(s, next) {
   }
   const role = guestRoleFor(s, next);
   const g = guestProfile(role);
+  // 2.70.0 : music, le style du titre qui l'a fait venir : la musique de sa visite (guestStyles).
   s.guest = { phase: 'annonce', key: role[0], name: g.name, gender: g.gender, style: g.style, role: g.role, quirk: g.quirk,
-    visits: g.visits || 0, voice: specialistVoice(g), passages: Math.random() < 0.5 ? 1 : 2, done: 0, stay: guestStay(role[0]) };
-  dlog('annonce', 'invité prévu', { nom: g.name, specialite: g.role, style: g.style, voix: s.guest.voice, visites: g.visits || 0, recu_par: hostNames()[s.guest.stay] });
+    visits: g.visits || 0, voice: specialistVoice(g), passages: Math.random() < 0.5 ? 1 : 2, done: 0, stay: guestStay(role[0]),
+    music: (next && next.style) || C.onlyStyle(s.sel) || '', lessons: [] };
+  dlog('annonce', 'invité prévu', { nom: g.name, specialite: g.role, style: g.style, voix: s.guest.voice, visites: g.visits || 0, recu_par: hostNames()[s.guest.stay],
+    musique: s.guest.music ? [...guestStyles(s)].join(', ') : 'sans contrainte' });
+  guestQueue(s);
   return 'annonce';
 }
 // Un personnage de l'équipe en invité. Il est gardé comme les autres invités (nombre de passages, dernière venue).
@@ -180,6 +184,78 @@ const guestSpeaks = (phase) => phase === 'arrivee' || phase === 'passage' || pha
 // 9 secondes de la fin du titre, annonce refaite, interlude coupé après 20 secondes d'attente ; trois invités
 // prévus dans le journal, trois annonces jetées). L'invité est maintenant prévu à la préparation suivante.
 const guestPhaseNow = (s) => (s && s.guest ? s.guest.phase : '');
+// 2.70.0 (Luc, 11 décembre : des invités qui parlent plus, qui apprennent quelque chose aux auditeurs, avec une
+// musique raccord). Un spécialiste invité (pas un personnage de l'équipe) est au micro : son arrivée, ses passages,
+// son départ. Choix de Luc : chacune de ces interventions est un interlude, et il y en a une à chaque titre
+// (announceKind) ; son annonce aussi est toujours dite, pour que la visite s'enchaîne.
+const guestOnStage = (s) => !!(s && s.guest && !s.guest.cast && guestSpeaks(s.guest.phase));
+const guestVisiting = (s) => !!(s && s.guest && !s.guest.cast);
+// Choix de Luc (« les invités ne passent que de temps en temps : on peut consommer plus d'IA ») : la pleine puissance
+// (le meilleur modèle, plus de répliques et de mots) quel que soit le réglage. Avec une clé gratuite seulement (la
+// démonstration bridée), la puissance Normale, ou la pleine si elle est choisie.
+const guestPower = () => (hasClaude || hasGemini2 || aiPower() === 'max' ? 'max' : 'normal');
+// La musique de sa visite : le style qui l'a fait venir, et les styles voisins (une disquaire rock entend aussi du
+// pop-rock, du metal ou du blues ; jamais de la musique de film). Seulement parmi les styles de la sélection : les
+// réserves de titres n'en contiennent pas d'autres.
+const GUEST_NEAR_STYLES = {
+  rock: ['poprock', 'metal', 'blues'], poprock: ['rock', 'pop'], pop: ['poprock'], metal: ['rock'], blues: ['rock', 'soul', 'jazz'],
+  soul: ['blues', 'jazz'], jazz: ['blues', 'soul'], rap: ['hiphop'], hiphop: ['rap'], classique: ['bo'], bo: ['classique']
+};
+function guestStyles(s) {
+  if (!guestVisiting(s) || !s.guest.music) return null;
+  return new Set([s.guest.music].concat(GUEST_NEAR_STYLES[s.guest.music] || []));
+}
+// Les titres déjà prévus quand l'invité est annoncé. Le prochain et ceux annoncés au programme restent (pas les titres
+// verrouillés d'un changement d'ambiance : le deuxième serait celui de son arrivée) ; les dédicaces, les demandes et
+// les choix des animateurs aussi. En continu, les autres d'un autre style quittent la file (ils pourront revenir plus
+// tard) et Mood DJ en choisit d'autres, dans son style. En sélection fixe, la liste ne change pas : ceux de son style
+// passent devant.
+function guestQueue(s) {
+  const gs = guestStyles(s);
+  if (!gs || s !== session || s.demo || !s.queue || !s.queue.length) return;
+  const prog = (s.programme && s.programme.keys) || [];
+  let keepN = 1;
+  while (keepN < s.queue.length && prog.includes(s.queue[keepN].key)) keepN++;
+  const kept = (t) => (t.dedic && !t.dedic.done) || t.pick || t.guest || t.request;
+  const rest = s.queue.slice(keepN);
+  const fits = (t) => gs.has(t.style) || kept(t);
+  if (rest.every(fits)) return;
+  const fixe = s.mode === 'fixe';
+  const off = rest.filter((t) => !fits(t));
+  s.queue = s.queue.slice(0, keepN).concat(rest.filter(fits), fixe ? off : []);
+  if (!fixe && s.usedKeys) for (const t of off) s.usedKeys.delete(t.key);
+  dlog('annonce', 'invité : titres prévus ' + (fixe ? 'remis dans l’ordre' : 'rechoisis') + ' pour sa visite', { styles: [...gs].join(', '), ecartes: off.map((t) => t.title + ' — ' + t.artist) });
+  if (!fixe) ensureQueue();
+}
+// Une notion par passage (choix de Luc) : la piste est tirée par Mood DJ, sans revenir sur celles déjà prises dans la
+// visite ; l'IA choisit la notion, la dit, et la note sur une ligne cachée (« NOTION : … »). Les notions de chaque invité
+// sont gardées d'une visite à l'autre : il n'explique jamais deux fois la même.
+const LESSON_KINDS = {
+  instrument: "un instrument ou une voix typique du style : comment il sonne, comment on en joue, ce qu'il apporte",
+  technique: 'une technique de jeu, de chant ou de studio du style : comment on obtient ce son',
+  histoire: "un moment de l'histoire du style : d'où il vient, un lieu, une date, un disque ou un label qui a tout changé",
+  vocabulaire: 'un mot de spécialiste (du style ou du métier de l\'invité), expliqué simplement, avec un exemple',
+  metier: "un secret de son métier (ce que l'invité fait ou a fait), qui aide à mieux écouter la musique",
+  oreille: "une façon d'écouter : à quoi prêter l'oreille dans ce style (la structure d'un morceau, un détail du son, un tic de production)"
+};
+const LESSONS_KEPT = 40;
+function guestLesson(s) {
+  const g = s.guest;
+  const used = (g.lessons || []).map((x) => x.kind);
+  const ids = Object.keys(LESSON_KINDS).filter((k) => !used.includes(k));
+  const kind = pick(ids.length ? ids : Object.keys(LESSON_KINDS));
+  const p = learn.guests && learn.guests[g.key];
+  const before = (p && Array.isArray(p.notions) ? p.notions : []).concat((g.lessons || []).map((x) => x.text)).filter((x, i, l) => x && l.indexOf(x) === i);
+  return { kind, hint: LESSON_KINDS[kind], done: before.slice(-25) };
+}
+// La notion dite à l'antenne : gardée pour la visite et pour l'invité.
+function guestLessonAired(s, lesson) {
+  if (!lesson || !lesson.key) return;
+  const g = s && s.guest && s.guest.key === lesson.key ? s.guest : null;
+  if (g) g.lessons = (g.lessons || []).concat([{ kind: lesson.kind, text: lesson.text }]);
+  const p = learn.guests && learn.guests[lesson.key];
+  if (p && lesson.text) { p.notions = (Array.isArray(p.notions) ? p.notions : []).concat([lesson.text]).slice(-LESSONS_KEPT); saveLearn(); }
+}
 // Une intervention avec l'invité a été dite : on passe à l'étape suivante.
 function guestAdvance(s, phase) {
   const g = s && s.guest;
@@ -220,10 +296,11 @@ function guestListView() {
         onclick: () => { delete learn.guests[key]; saveLearn(); toast(rawText(g.name + tr(g.gender === 'femme' ? ' oubliée.' : ' oublié.')), null, 3000); render(); }
       }, icon('x', 14)))));
 }
+// 2.70.0 : l'invité vient apprendre quelque chose aux auditeurs (la notion du passage, voir writeAnnouncement).
 const GUEST_ANGLES = {
-  arrivee: "Un invité arrive en studio : A l'accueille, l'invité se présente en une phrase avec sa spécialité, puis donne tout de suite son regard d'expert sur le titre suivant, à partir de la fiche.",
-  passage: "L'invité donne son avis de spécialiste et une anecdote d'expert tirée de la fiche ; A réagit, n'est pas forcément d'accord.",
-  depart: "Dernière intervention de l'invité : un dernier mot d'expert sur le titre suivant, A le remercie, et c'est l'invité qui lance le titre (« je vous laisse avec… »)."
+  arrivee: "Un invité arrive en studio : A l'accueille, l'invité se présente en une phrase avec sa spécialité, puis explique tout de suite une première notion, et la relie au titre suivant à partir de la fiche.",
+  passage: "L'invité explique une notion de son domaine, comme un bon prof passionné ; A pose la question que se pose l'auditeur, réagit, n'est pas forcément d'accord.",
+  depart: "Dernière intervention de l'invité : une dernière notion courte, ou ce qu'il faut retenir, A le remercie, et c'est l'invité qui lance le titre (« je vous laisse avec… »)."
 };
 
 // opts.voice === 'later' : le texte est écrit tout de suite, la voix seulement quand on la demande (ann.voice()).
@@ -388,10 +465,14 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     // Pas de vrai ou faux pendant qu'un invité parle (2.42) : le pari et le score sont ceux des deux animateurs.
     if (plan.angle && plan.angle.id !== 'jeu' && (plan.angle.id === 'programme' || plan.angle.facts)) plan.angle = Object.assign({}, plan.angle, { txt: plan.angle.txt + ' ' + GUEST_ANGLES[gPhase] });
     else plan.angle = { id: 'invite_' + gPhase, txt: GUEST_ANGLES[gPhase], facts: 'next' };
-    plan.turns = Math.max(plan.turns || 0, gPhase === 'arrivee' ? 4 : 3);
-    if (gPhase === 'arrivee') plan.long = true;
+    // 2.70.0 : plus de place pour l'invité (avant : 3 ou 4 répliques, la place longue seulement à son arrivée).
+    plan.turns = Math.max(plan.turns || 0, gPhase === 'depart' ? 4 : 5);
+    plan.long = true;
     if (plan.opener === 'B' && gPhase === 'arrivee') plan.opener = 'A';
   }
+  // 2.70.0 : un spécialiste au micro : la pleine puissance (guestPower), et la notion de ce passage.
+  const gStage = gTalks && !cast;
+  const power = gStage ? guestPower() : aiPower();
   if (dedic && plan.duo) plan.turns = Math.max(plan.turns || 0, 3);
   const duo = plan.duo;
   const v = s.variety;
@@ -403,6 +484,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   if (!duo && duoShow && !s.demo) v.soloLast = soloB ? 'B' : 'A';
   const speakers = duo ? (gTalks ? [stayB ? 'B' : 'A'] : ['A', 'B']) : [soloB ? 'B' : 'A'];
   const live = !!(settings.claudeAnnounce && hasKey);
+  const lesson = gStage && live && !s.demo ? guestLesson(s) : null;
   const desc = (t) => spokenTitle(t.title) + ' de ' + t.artist + (t.year ? ' (' + t.year + ')' : '');
   // La rubrique du programme (chronique, culture courte) n'existe que si elle raconte bien une anecdote (2.45).
   let inProg = programmeOn() && (role === 'chronique' || role === 'culture') && !plan.free && plan.cat === 'anecdotes';
@@ -515,6 +597,11 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         subjects.push(styleSubject(who));
       }
     }
+  }
+  // 2.70.0 : la notion de l'invité s'appuie aussi sur la fiche du style (Wikipédia), en plus de celle du titre.
+  if (lesson && facts !== 'AUCUNE FICHE') {
+    const gf = await genreFacts(next || prev, s.sel).catch(() => null);
+    if (gf && gf.text) { facts = (facts ? facts + '\n' : '') + 'Fiche du style « ' + gf.title + ' » (Wikipédia), pour la notion de l\'invité : ' + gf.text; factSrc = (factSrc ? factSrc + ' + ' : '') + 'style'; }
   }
   // Anecdote sans aucune fiche (2.39) : ni le titre, ni l'artiste, ni le style. L'IA recevait alors « raconte un
   // fait de culture générale vrai et connu » : elle inventait, ou décrivait le son d'un morceau qu'elle n'entend
@@ -637,6 +724,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   let memory = null;
   // 2.52 : ce que l'IA rapporte d'une carte blanche ou d'une case laissée libre (gardé quand l'intervention passe).
   let create = null;
+  // 2.70.0 : la notion de l'invité, gardée quand l'intervention passe (guestLessonAired).
+  let lessonAired = null;
   let famAired = famImposed.slice();
   let famRest = [];
   let motAired = [];
@@ -686,11 +775,11 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         change: ch ? Object.assign({ from: ch.from, to: ch.to, auto: !!ch.auto, by: ch.by || '' }, ch.teased ? { teased: true } : {}) : null, auto: s.demo ? null : autoPayload(s, next, whimDue),
         changeSoon: soon ? { from: soon.ch.from, to: soon.ch.to, left: soon.left } : null,
         previous: prev ? desc(prev) : '', next: desc(next), trend: c.trend,
-        weather: c.weather, recent: (s.lastLines || []).slice(aiPower() === 'max' ? -8 : aiPower() === 'eco' ? -3 : -5),
+        weather: c.weather, recent: (s.lastLines || []).slice(power === 'max' ? -8 : power === 'eco' ? -3 : -5),
         angle: plan.angle ? plan.angle.txt : '', sayTime: plan.sayTime, sayStation: plan.sayStation,
         momentOk: plan.momentOk, yearOk: plan.yearOk, avoid: plan.avoid, openers: plan.openers,
         // 2.59.0 : l'intro reste courte, même à pleine puissance (journal du 2 décembre : 49 s d'ouverture).
-        turns: duo && aiPower() === 'max' && kind !== 'talkover' && kind !== 'intro' ? Math.min(8, (plan.turns || 4) + 2) : kind === 'intro' && duo ? Math.min(4, plan.turns || 4) : plan.turns, opener: plan.opener, facts, long: plan.long,
+        turns: duo && power === 'max' && kind !== 'talkover' && kind !== 'intro' ? Math.min(8, (plan.turns || 4) + 2) : kind === 'intro' && duo ? Math.min(4, plan.turns || 4) : plan.turns, opener: plan.opener, facts, long: plan.long,
         role: formOf(plan), programme: progShown ? progShown.map(desc) : null, upcoming: upcoming ? upcoming.map(desc) : null, chatMode: !!plan.free, chatShow: !!(plan.free && chatAlways()), pivot: plan.pivot === PIVOT_CARTE ? '' : plan.pivot || '', programmeCycle: settings.radioFreq === 'every', told,
         nameOk, journal, rubFirst,
         rubrique: rub ? rub.name : '', hook: pub(hook), hookFacts, hookAnswer: pub(hookAnswer), express, ephemeride: eph, episode, stats, local,
@@ -698,11 +787,12 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         hostGender: me.gender, cohostGender: gTalks ? guest.gender : hostGenders().cohost,
         show: s.show ? { name: s.show.name, wake: !!s.show.wake } : null,
         dedic: dedic ? { to: dedic.to, msg: dedic.msg, from: dedic.from || c.listener, request: dedic.request } : null,
-        guest: guest ? { phase: gPhase, name: guest.name, gender: guest.gender, role: guest.role, quirk: guest.quirk, visits: guest.visits, away: stayB ? c.host : c.cohost, cast: !!cast, fiche: cast ? cast.fiche : '' } : null,
+        guest: guest ? { phase: gPhase, name: guest.name, gender: guest.gender, role: guest.role, quirk: guest.quirk, visits: guest.visits, away: stayB ? c.host : c.cohost, cast: !!cast, fiche: cast ? cast.fiche : '',
+          lesson: lesson ? { hint: lesson.hint, done: lesson.done } : null } : null,
         tags: settings.voiceEngine === 'gemini' && hasGemini, emotion: emo, sfx: settings.sfx !== false, sing: !!settings.sing || s.demo === 'chant', singNow: s.demo === 'chant',
         mic: settings.voiceEngine === 'gemini' && hasGemini && settings.micDistance !== 'off',
         micPlan: micPlan ? { cue: micPlan.cue, who: micPlan.who, guest: !!micPlan.guest } : null,
-        power: aiPower(), persona: personaPayload(duo, gTalks, s, team, stayB), lore,
+        power, persona: personaPayload(duo, gTalks, s, team, stayB), lore,
         // 2.52 : les familles de thèmes (pour la ligne CARNET), et celles qui sont au repos.
         themes: themeNamesForPrompt(), themeRest: famRest.map(famName).filter(Boolean), motifs: mots.map((m) => m.name),
         focus: focusView, dynamic: dyn ? dyn.txt : '', cuts: duo && !gTalks ? plan.cuts : undefined,
@@ -723,13 +813,15 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       return { text: t, hidden: h };
     };
     try {
-      let out = readOut(await withTimeout(claude('announce', payload), aiTimeout(12000)));
+      // 2.70.0 : l'invité écrit avec le meilleur modèle, plus lent : jusqu'à 45 s (il est préparé pendant le titre).
+      const wait = power === 'max' ? Math.max(45000, aiTimeout(12000)) : aiTimeout(12000);
+      let out = readOut(await withTimeout(claude('announce', payload), wait));
       // 2.64.0 : des paroles recopiées (six mots d'affilée) : réécrit une fois, sans les paroles.
       const copied = lyr && out.text ? quotesLyrics(out.text, [prev, next].map((t) => (t && lyricsCache.get(t.videoId)) || null)) : '';
       if (copied) {
         dlog('annonce', 'paroles recopiées dans le texte : réécrit sans les paroles', { extrait: copied.split(' ').slice(0, 3).join(' ') + '…' });
         payload.lyrics = null;
-        out = readOut(await withTimeout(claude('announce', payload), aiTimeout(12000)));
+        out = readOut(await withTimeout(claude('announce', payload), wait));
       }
       // Contrôle après écriture (2.46) : trop proche de ce qui vient d'être dit ? Une seule réécriture, s'il reste le
       // temps avant l'antenne ; sinon, ou si elle échoue, la première version passe.
@@ -750,16 +842,24 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         const redo = dup ? { why: dup.why, quote: dup.quote, cat: 'annonce', msg: 'trop proche d’une intervention récente', data: { raison: dup.why, extrait: dup.quote } }
           : motHit.length ? { why: 'motif', quote: motHit.map((m) => m.name).join(', '), cat: 'themes', msg: 'motif épuisé revenu', data: { motifs: motHit.map((m) => m.name).join(', ') } }
             : drift.length ? { why: 'theme', quote: drift.map(famName).join(', '), cat: 'themes', msg: 'thème au repos abordé', data: { themes: drift.map(famName).join(', ') } } : null;
-        if (redo && (!atMs || atMs - Date.now() > 20000)) {
+        if (redo && (!atMs || atMs - Date.now() > (power === 'max' ? 45000 : 20000))) {
           dlog(redo.cat, redo.msg + ' : réécriture demandée', redo.data);
           try {
-            const again = readOut(await withTimeout(claude('announce', Object.assign({}, payload, { retry: { why: redo.why, quote: redo.quote, first } })), aiTimeout(12000)));
+            const again = readOut(await withTimeout(claude('announce', Object.assign({}, payload, { retry: { why: redo.why, quote: redo.quote, first } })), Math.min(wait, atMs ? atMs - Date.now() - 5000 : wait)));
             if (again.text) { out = again; rewritten = redo.why; }
           } catch (e) { dlog('annonce', 'réécriture impossible, la première version passe : ' + e.message); }
         } else if (redo) dlog(redo.cat, redo.msg + ', mais plus le temps de réécrire', redo.data);
       }
       text = out.text;
       hidden = out.hidden;
+      if (lesson && text) {
+        lessonAired = { key: guest.key, kind: lesson.kind, text: String(hidden.notion || '').replace(/\s+/g, ' ').trim().slice(0, 120) };
+        // Sa part de parole (choix de Luc : l'invité parle le plus), notée au journal.
+        const words = (who) => parseTurns(text, true).filter((x) => (x.speaker === 'B') === (who === 'B')).map((x) => stripTags(x.text)).join(' ').split(/\s+/).filter(Boolean).length;
+        const wb = words('B');
+        const wa = words('A');
+        dlog('annonce', 'invité : sa part de parole', { invite: guest.name, mots_invite: wb, mots_animateur: wa, part: wa + wb ? Math.round((wb / (wa + wb)) * 100) + ' %' : '', notion: lessonAired.text || '(non rendue)' });
+      }
       // 2.52.1 : les motifs utilisés, épuisés jusqu'à la fin de l'émission (comptés tout de suite pour l'intervention
       // suivante, préparée avant que celle-ci passe).
       motAired = s.demo ? [] : motifClean(hidden.motifs, s).map((m) => m.name);
@@ -942,8 +1042,11 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       // 2.69.3 (choix de Luc) : un dialogue passe par Flash TTS, même avec Flash-Lite choisi ; s'il est en panne, ou
       // échoue (sauf clé refusée), Flash-Lite TTS réplique par réplique.
       const first = dialog ? (flashUp() ? FLASH_TTS : LITE_TTS) : voiceModel();
+      // 2.70.0 : un long dialogue (un invité au micro) laisse plus de temps à Flash TTS : 0,1 s par mot au-delà de 100.
+      const nWords = stripTags(styled.map((t) => t.text).join(' ')).split(/\s+/).filter(Boolean).length;
+      const flashWait = FLASH_WAIT + Math.max(0, nWords - 100) * 100;
       try {
-        await speakWith(first, first === FLASH_TTS ? Math.min(left, FLASH_WAIT) : left, dialog && first === LITE_TTS);
+        await speakWith(first, first === FLASH_TTS ? Math.min(left, flashWait) : left, dialog && first === LITE_TTS);
       } catch (e) {
         if (first !== FLASH_TTS || !(dialog ? liteHelps(e) : flashStalled(e))) throw e;
         switchToLite(e.message);
@@ -985,7 +1088,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     guestPhase: fromClaude ? gPhase : '', guestName: guest ? guest.name : '', sfx, dedic,
     memory: fromClaude ? memory : null, told: toldNote, pickRefs: fromClaude && picks ? picks.refs : null, solo: duo ? '' : soloB ? 'B' : 'A', air, create: fromClaude ? create : null,
     autoCap: fromClaude ? autoCap : null, nextKey: next ? next.key : '', changeSoon: fromClaude && soon ? soon.ch : null,
-    micStaged: micStage.staged >= 0 };
+    micStaged: micStage.staged >= 0, lesson: fromClaude ? lessonAired : null };
   // ann.voice() : fabrique la voix (une seule fois, même demandée de plusieurs endroits) et rend l'annonce complète.
   ann.voice = () => ann.voiceP || (ann.voiceP = synth().then((v) => {
     ann.audio = v.audio; ann.engine = v.engine; ann.mic = v.mic || 'normal'; ann.segs = v.audio ? v.segs || null : null;
@@ -1028,6 +1131,8 @@ async function sayIt(ann, opts) {
     s.hook = null;
   }
   if (s && ann.express && ann.express.score) s.score = ann.express.score;
+  // 2.70.0 : la notion expliquée par l'invité, gardée maintenant qu'elle passe à l'antenne (avant son départ).
+  if (s && !s.demo && ann.lesson) guestLessonAired(s, ann.lesson);
   if (s && ann.guestPhase) guestAdvance(s, ann.guestPhase);
   if (s && ann.dedic && !ann.dedic.done) {
     ann.dedic.done = true;

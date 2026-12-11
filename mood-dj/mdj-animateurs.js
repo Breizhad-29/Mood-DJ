@@ -589,7 +589,8 @@ async function maybePlanPick(s) {
     const it = C.bestMatch({ artist: r.artist, title: r.title }, items || [], false);
     if (!it) { dlog('annonce', 'choix de ' + name + ' introuvable', { artiste: r.artist, titre: r.title }); return; }
     const t = trackFromItem(it, { energy: r.energy || 3 });
-    if (C.isBanned(bannedSet(), t.artist) || s.usedKeys.has(t.key)) { dlog('annonce', 'choix de ' + name + ' écarté (liste noire ou déjà passé)', { titre: t.title }); return; }
+    // 2.70.0 : un « Je n'aime pas » non plus (avant, un animateur pouvait le choisir).
+    if (C.isBanned(bannedSet(), t.artist) || s.usedKeys.has(t.key) || s.failedKeys.has(t.key) || isDislikedTrack(t)) { dlog('annonce', 'choix de ' + name + ' écarté (liste noire, je n’aime pas ou déjà passé)', { titre: t.title }); return; }
     // 2.69 : un titre de musique asiatique ou des musiques du monde que rien ne demande.
     if (C.apartOut(t, s.sel, apartOk(s.sel))) { dlog('annonce', 'choix de ' + name + ' écarté : style à part non demandé', { titre: t.title + ' — ' + t.artist, style: t.style }); return; }
     // 2.53 : émission consacrée à quelques artistes : un choix hors de ce cadre est écarté.

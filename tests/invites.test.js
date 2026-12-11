@@ -195,7 +195,7 @@ test('pas de pari pendant qu’un invité parle : ni vrai ou faux avec lui, ni q
   let pay = JSON.parse(JSON.stringify(p.run('__pay')));
   assert.equal(pay.express, null);
   assert.equal(pay.hook, null);
-  assert.match(pay.angle, /avis de spécialiste/);
+  assert.match(pay.angle, /explique une notion de son domaine/);
   assert.equal(pay.host, 'Laeti');
   assert.equal(ann.express, null);
   // Un invité seulement annoncé (les deux animateurs sont là) : pas de question en suspens, sa réponse tomberait

@@ -972,15 +972,17 @@ const splitThemes = (t) => {
   return out;
 };
 function splitMemory(raw) {
-  const mem = { souvenirs: [], suivi: '', lore: [], carnet: '', themes: [], motifs: [], cap: '', capWho: '', sujet: '', famNew: null, cases: {}, dyn: '', twist: '', pivot: '' };
+  const mem = { souvenirs: [], suivi: '', lore: [], carnet: '', themes: [], motifs: [], cap: '', capWho: '', sujet: '', famNew: null, cases: {}, dyn: '', twist: '', pivot: '', notion: '' };
   // 2.57 : « DYNAMIQUE NEUVE : … », « VARIANTE NEUVE : … » et « RETOUR NEUF : … », la façon de jouer inventée par l'IA.
-  const spoken = String(raw || '').replace(/^[ \t]*(?:[AB]\s*:\s*)?[«"*]*\s*(SOUVENIR\s*([AB])|[ÀA] SUIVRE|LORE|CARNET|SUJET|FAMILLE NEUVE|DYNAMIQUE NEUVE|VARIANTE NEUVE|RETOUR NEUF|CASE\s+([a-z_]+)|CAP(?:\s+([AB]))?)\s*[»"*]*\s*:\s*(.+)$/gm, (m, k, who, slot, capWho, v) => {
+  const spoken = String(raw || '').replace(/^[ \t]*(?:[AB]\s*:\s*)?[«"*]*\s*(SOUVENIR\s*([AB])|[ÀA] SUIVRE|LORE|CARNET|SUJET|NOTION|FAMILLE NEUVE|DYNAMIQUE NEUVE|VARIANTE NEUVE|RETOUR NEUF|CASE\s+([a-z_]+)|CAP(?:\s+([AB]))?)\s*[»"*]*\s*:\s*(.+)$/gm, (m, k, who, slot, capWho, v) => {
     const t = v.replace(/[«»"*]/g, '').trim().slice(0, 240);
     if (t && /^(DYNAMIQUE|VARIANTE|RETOUR) NEU/.test(k)) { mem[k[0] === 'D' ? 'dyn' : k[0] === 'V' ? 'twist' : 'pivot'] = t.replace(/[.!\s]+$/, '').slice(0, 200); return ''; }
     if (t && who) { const x = splitThemes(t); mem.souvenirs.push({ who, text: x.text.slice(0, 200), themes: x.themes }); }
     else if (t && k === 'LORE') mem.lore.push(t.slice(0, 200));
     else if (t && k === 'CARNET') { const x = splitThemes(t); mem.carnet = x.text.slice(0, 160); mem.themes = x.themes; mem.motifs = x.motifs; }
     else if (t && k === 'SUJET') mem.sujet = t.replace(/[.!\s]+$/, '').slice(0, 140);
+    // 2.70.0 : la notion expliquée par un invité.
+    else if (t && k === 'NOTION') mem.notion = t.replace(/[.!\s]+$/, '').slice(0, 120);
     else if (t && k === 'FAMILLE NEUVE') { const x = t.split(/\s+[—–-]\s+/); mem.famNew = { name: x[0].replace(/[.!\s]+$/, '').slice(0, 40), desc: x.slice(1).join(' — ').slice(0, 160) }; }
     else if (t && slot) mem.cases[slot] = t.replace(/[.!\s]+$/, '').slice(0, 60);
     else if (t && /^CAP/.test(k)) { mem.cap = t.replace(/[.!\s]+$/, '').slice(0, 100); mem.capWho = capWho || ''; }
@@ -1164,11 +1166,14 @@ async function writeAnnouncement(p) {
     const cstyle = HOST_STYLES[p.cohostStyle] || HOST_STYLES.decale;
     // 2.59.0 : l'intro, quatre répliques au plus, quelle que soit la puissance.
     const n = Math.max(2, Math.min(p.kind === 'intro' ? 4 : power === 'max' ? 8 : power === 'eco' ? 3 : 6, Number(p.turns) || (p.kind === 'talkover' ? 2 : 4)));
+    const guestTalk = !!(p.guest && p.guest.name && !p.guest.cast && ['arrivee', 'passage', 'depart'].includes(p.guest.phase));
     // 2.59.0 : intro en duo, 60 mots au plus avec le programme, 50 sans (environ 25 s à l'antenne).
     const words0 = (isProg ? ({ talkover: 75, intro: 60, interlude: 110 }[p.kind] || 80)
       : recall ? ({ talkover: 55, interlude: 85 }[p.kind] || 60) + recallWords
       : p.chatMode && !p.long && p.kind === 'talkover' ? 55
       : p.kind === 'intro' ? 50
+      // 2.70.0 : un spécialiste invité au micro a plus de place (choix de Luc).
+      : guestTalk ? (p.kind === 'talkover' ? 60 : p.guest.phase === 'depart' ? Math.min(110, n * 20) : Math.min(150, n * 25))
       : p.long ? (p.kind === 'talkover' ? (p.role === 'culture' ? 45 : 55) : p.role === 'chronique' ? Math.min(135, n * 24) : Math.min(115, n * 22)) : p.kind === 'talkover' ? 35 : Math.min(90, n * 20)) +
       hookWords + answerWords + expressWords;
     const words = Math.round(words0 * (power === 'max' && p.kind !== 'talkover' && p.kind !== 'intro' ? 1.35 : power === 'eco' ? 0.8 : 1));
@@ -1398,6 +1403,16 @@ async function writeAnnouncement(p) {
     const keep = ' ' + gn + " n'est pas spécialiste de musique : " + (fem ? 'elle' : 'il') + " parle avec son caractère et son métier, sans rien affirmer sur un artiste ou un morceau. N'invente rien sur sa vie au-delà de sa fiche, et ne " +
       (fem ? 'la' : 'le') + " fais jamais révéler ce qu'" + (fem ? 'elle' : 'il') + ' garde pour ' + (fem ? 'elle' : 'lui') + '.';
     const known = Number(g.visits) > 0 ? ' ' + gn + " est déjà venu" + (fem ? 'e' : '') + " dans l'émission : inutile de " + (fem ? 'la' : 'le') + ' présenter longuement.' : '';
+    // 2.70.0 (choix de Luc, 11 décembre) : le spécialiste parle le plus, et apprend quelque chose aux auditeurs : une
+    // notion par passage, dont la piste est tirée par Mood DJ ; celles qu'il a déjà expliquées ne reviennent pas.
+    const share = ' RÉPARTITION : ' + gn + ' (B) parle le plus : au moins les deux tiers des mots sont les siens, dans des répliques plus longues ; celles de A sont courtes (une question, une relance, un étonnement, une petite pique).';
+    const ls = !g.cast && g.lesson && typeof g.lesson === 'object' ? g.lesson : null;
+    const done = ls && Array.isArray(ls.done) ? ls.done.map((x) => String(x || '').replace(/[«»"\n]/g, ' ').trim().slice(0, 100)).filter(Boolean).slice(-25) : [];
+    const teach = !ls ? '' : ' À APPRENDRE AUX AUDITEURS : ' + gn + ' explique UNE notion, simplement, comme un bon prof passionné, jamais comme un cours : ce que c\'est, un exemple concret, et pourquoi ça aide à mieux écouter. Piste pour cette fois : ' +
+      String(ls.hint || '').replace(/[«»"\n]/g, ' ').slice(0, 220) + '. A pose la question que se pose l\'auditeur (« c\'est quoi, au juste… ? »), et la notion vient en réponse. ' +
+      "Tu n'entends pas la musique : ne décris jamais le son d'un morceau précis (pas de « écoutez la basse à la deuxième minute ») si la fiche ne le dit pas ; relie la notion au style, à l'artiste ou au titre par ce que dit la fiche, ou par une connaissance certaine. " +
+      (done.length ? 'Notions déjà expliquées par ' + gn + ', à ne pas reprendre, même dites autrement : ' + done.join(' ; ') + '. ' : '') +
+      'Après le texte, sur sa propre ligne cachée (jamais lue, hors du nombre de mots), écris « NOTION : … », la notion expliquée, en quelques mots.';
     if (g.cast && g.phase === 'annonce') {
       lines.push('PERSONNAGE À VENIR : glisse que dans quelques minutes, ' + gn + ', ' + gr + ', passe au micro. Une demi-phrase qui donne envie, sans ' + (fem ? 'la' : 'le') + ' faire parler : ' + (fem ? 'elle' : 'il') + ' n\'est pas encore là.');
     } else if (g.cast && g.phase === 'arrivee') {
@@ -1411,11 +1426,11 @@ async function writeAnnouncement(p) {
       lines.push('INVITÉ À VENIR : glisse que dans quelques minutes, l\'émission reçoit ' + gn + ', ' + gr + (again ? ', qui revient nous voir' : '') + '. Une demi-phrase qui donne envie, sans ' + (fem ? 'la' : 'le') + ' faire parler : ' + (fem ? 'elle' : 'il') + ' n\'est pas encore là.');
     } else if (g.phase === 'arrivee') {
       lines.push('ARRIVÉE DE L\'INVITÉ : pour ce passage, B n\'est pas ' + away + ' : B = ' + gn + ', ' + (fem ? 'une femme' : 'un homme') + ', ' + gr + ', ' + (fem ? 'invitée' : 'invité') + ' en studio. ' +
-        away + ' a quitté le micro quelques minutes : A le dit avec humour en une demi-phrase. A accueille ' + gn + ', qui se présente en une phrase, puis donne tout de suite son regard d\'expert sur le titre suivant.' + again + quirk + sure);
+        away + ' a quitté le micro quelques minutes : A le dit avec humour en une demi-phrase. A accueille ' + gn + ', qui se présente en une phrase, puis donne tout de suite son regard d\'expert sur le titre suivant.' + again + quirk + sure + share + teach);
     } else if (g.phase === 'passage') {
-      lines.push('INVITÉ EN STUDIO : B = ' + gn + ', ' + gr + ', toujours en studio à la place de ' + away + '. ' + gn + ' parle en spécialiste : un détail que seul un connaisseur remarque, une anecdote tirée de la fiche, un avis tranché ; A réagit et peut ne pas être d\'accord.' + quirk + sure);
+      lines.push('INVITÉ EN STUDIO : B = ' + gn + ', ' + gr + ', toujours en studio à la place de ' + away + '. ' + gn + ' parle en spécialiste qui aime transmettre : ' + (ls ? 'la notion ci-dessous d\'abord, avec un détail tiré de la fiche si elle en donne' : 'un détail que seul un connaisseur remarque, une anecdote tirée de la fiche, un avis tranché') + ' ; A réagit, relance et peut ne pas être d\'accord.' + quirk + sure + share + teach);
     } else if (g.phase === 'depart') {
-      lines.push('DÉPART DE L\'INVITÉ : dernière intervention de ' + gn + ' (B), ' + gr + '. Un dernier mot d\'expert sur le titre suivant, A ' + (fem ? 'la' : 'le') + ' remercie chaleureusement, et c\'est ' + gn + ' qui lance le titre suivant, comme on rend l\'antenne. ' + away + ' reviendra à la prochaine intervention.' + sure);
+      lines.push('DÉPART DE L\'INVITÉ : dernière intervention de ' + gn + ' (B), ' + gr + '. ' + (ls ? 'Une dernière notion, courte, ou ce qu\'il faut retenir de sa visite' : 'Un dernier mot d\'expert sur le titre suivant') + ', A ' + (fem ? 'la' : 'le') + ' remercie chaleureusement, et c\'est ' + gn + ' qui lance le titre suivant, comme on rend l\'antenne. ' + away + ' reviendra à la prochaine intervention.' + sure + share + teach);
     }
   }
   // « Tout le temps » : le ton de toute l'émission.
@@ -1607,6 +1622,7 @@ async function writeAnnouncement(p) {
   if (split.mem.themes.length) hidden.themes = split.mem.themes;
   if (split.mem.motifs.length) hidden.motifs = split.mem.motifs;
   if (split.mem.sujet) hidden.sujet = split.mem.sujet;
+  if (split.mem.notion && p.guest && p.guest.lesson) hidden.notion = split.mem.notion;
   if (split.mem.famNew && split.mem.famNew.name) hidden.famNew = split.mem.famNew;
   if (Object.keys(split.mem.cases).length) hidden.cases = split.mem.cases;
   // 2.57 : la façon de jouer inventée, seulement quand elle était demandée cette fois.
@@ -1619,7 +1635,7 @@ async function writeAnnouncement(p) {
   // Mots-jetons lus depuis le cache des consignes (Claude) : pour le journal technique.
   const u = data.usage || {};
   if (u.cache_read_input_tokens || u.cache_creation_input_tokens) hidden.cache = { lus: u.cache_read_input_tokens || 0, ecrits: u.cache_creation_input_tokens || 0, autres: u.input_tokens || 0 };
-  return out + (hidden.question || hidden.answer || hidden.souvenirs || hidden.suivi || hidden.lore || hidden.cache || hidden.carnet || hidden.cap || hidden.themes || hidden.motifs || hidden.sujet || hidden.famNew || hidden.cases || hidden.dyn || hidden.twist || hidden.pivot ? '\n@@MDJ@@' + JSON.stringify(hidden) : '');
+  return out + (hidden.question || hidden.answer || hidden.souvenirs || hidden.suivi || hidden.lore || hidden.cache || hidden.carnet || hidden.cap || hidden.themes || hidden.motifs || hidden.sujet || hidden.famNew || hidden.cases || hidden.dyn || hidden.twist || hidden.pivot || hidden.notion ? '\n@@MDJ@@' + JSON.stringify(hidden) : '');
 }
 // Lignes « QUESTION : » et « RÉPONSE : » du jeu : retirées du texte lu, gardées pour la suite.
 // 2.60.0 : les autres jeux des animateurs (mdj-jeux.js). L'issue est tirée par Mood DJ ; l'IA joue la scène.

@@ -498,6 +498,31 @@ var MDJ_CORE = (function () {
   const FLOW_TIRE = 0.7;
   const FLOW_SHARE = 4;
   const FLOW_WINDOW = 24;
+  // 2.70.0 (Luc, 11 décembre : « éviter de mettre de la musique de film après un morceau de hip-hop et avant un rock ou
+  // une country outlaw ») : les styles voisins. Le glissement passe d'abord vers un voisin du style qui joue ; plus
+  // loin coûte plus. Avec « Tous les styles » (qui changeait de style à chaque titre, au hasard), le glissement joue
+  // aussi, sans parts égales, et un saut de trois styles ou plus n'arrive que s'il n'y a rien d'autre. Avec des
+  // styles choisis, le coût reste modéré : chacun garde sa part. La musique de film n'est voisine que du classique et
+  // de l'électro.
+  const STYLE_EDGES = [['rock', 'poprock'], ['rock', 'metal'], ['rock', 'blues'], ['rock', 'country'], ['rock', 'asie'], ['poprock', 'pop'],
+    ['pop', 'electro'], ['pop', 'soul'], ['pop', 'latino'], ['pop', 'asie'], ['electro', 'lofi'], ['electro', 'bo'], ['rap', 'hiphop'],
+    ['hiphop', 'soul'], ['hiphop', 'lofi'], ['hiphop', 'reggae'], ['soul', 'blues'], ['soul', 'jazz'], ['soul', 'reggae'], ['blues', 'jazz'],
+    ['blues', 'country'], ['jazz', 'lofi'], ['jazz', 'classique'], ['classique', 'bo'], ['reggae', 'latino'], ['latino', 'monde'], ['reggae', 'monde']];
+  const STYLE_DIST = (() => {
+    const near = {};
+    for (const [a, b] of STYLE_EDGES) { (near[a] = near[a] || []).push(b); (near[b] = near[b] || []).push(a); }
+    const out = {};
+    for (const from of Object.keys(near)) {
+      const d = { [from]: 0 };
+      const todo = [from];
+      while (todo.length) { const x = todo.shift(); for (const y of near[x]) if (!(y in d)) { d[y] = d[x] + 1; todo.push(y); } }
+      out[from] = d;
+    }
+    return out;
+  })();
+  const styleDist = (a, b) => (a === b ? 0 : (STYLE_DIST[a] && STYLE_DIST[a][b]) || 4);
+  const FLOW_FAR_ALL = [0, 0, 2.5, 9];
+  const FLOW_FAR_PICKED = 0.5;
   function flowCost(style, f, target) {
     if (!f || !f.styles.includes(style)) return 0;
     let c = 0;
@@ -508,17 +533,24 @@ var MDJ_CORE = (function () {
       if (f.run < 2) sw += FLOW_FIRST;
       if (typeof target === 'number' && f.lastEnergy && Math.abs(target - f.lastEnergy) >= 1) sw -= FLOW_TURN;
       c += Math.max(0, sw);
+      const d = styleDist(f.last, style);
+      if (d > 1) c += f.all ? FLOW_FAR_ALL[Math.min(d, 3)] : FLOW_FAR_PICKED * (d - 1);
     }
     if (f.last && style === f.last && f.run >= FLOW_LONG) c += (f.run - FLOW_LONG + 1) * FLOW_TIRE;
-    // Part lissée : un titre fictif par style, pour que les tout premiers titres ne fassent pas tout basculer.
+    // Part lissée : un titre fictif par style, pour que les tout premiers titres ne fassent pas tout basculer. Pas avec
+    // « Tous les styles » : chaque style y passe selon ce que la sélection en contient.
+    if (f.all) return c;
     const n = f.styles.length;
     const share = ((f.counts[style] || 0) + 1) / (f.total + n);
     c -= (1 / n - share) * FLOW_SHARE;
     return c;
   }
   // Où en est le glissement, d'après les titres joués, en cours et prévus (dans l'ordre). Null avec un seul style.
+  // 2.70.0 : aussi avec « Tous les styles » (all : tous les styles connus).
   function styleFlow(seq, sel, rnd) {
-    const styles = styleList(sel && sel.style);
+    const picked = styleList(sel && sel.style);
+    const all = !picked.length || picked.includes('all');
+    const styles = all ? STYLES.map((x) => x.id).filter((id) => id !== 'all') : picked;
     if (styles.length < 2) return null;
     const tagged = (seq || []).filter((t) => t && styles.includes(t.style));
     const recent = tagged.slice(-FLOW_WINDOW);
@@ -528,7 +560,7 @@ var MDJ_CORE = (function () {
     const last = lastT ? lastT.style : '';
     let run = 0;
     for (let i = tagged.length - 1; i >= 0 && tagged[i].style === last; i--) run++;
-    return { styles, last, run, lastEnergy: lastT ? Number(lastT.energy) || 0 : 0, counts, total: recent.length, urge: rnd ? rnd() : Math.random() };
+    return { styles, all, last, run, lastEnergy: lastT ? Number(lastT.energy) || 0 : 0, counts, total: recent.length, urge: rnd ? rnd() : Math.random() };
   }
 
   // Un artiste fait-il partie d'une liste (clés artistKey), seul ou en featuring (« X feat. Y », « X & Y ») ?
@@ -546,7 +578,19 @@ var MDJ_CORE = (function () {
     return artistIn(banned, artist);
   }
 
+  // 2.70.0 : le même titre sous un autre nom (« – Remastered 2011 », « (Live) », un featuring de plus) : une clé large,
+  // pour qu'un « Je n'aime pas » ne revienne jamais.
+  function looseKey(artist, title) {
+    const a = norm(String(artist || '').split(/\s*(?:,|&|\bfeat\.?\s|\bft\.?\s|\sx\s|\swith\s|\set\s|\sand\s)\s*/i)[0]);
+    return a + '|' + norm(String(title || '').replace(/\s+[-–—]\s+.*$/, ''));
+  }
   function pickTrack(levels, ctx) {
+    // 2.70.0 : un invité en studio (ctx.guestStyles) : son style ou un voisin d'abord, dans chaque réserve ; sinon,
+    // comme d'habitude.
+    if (ctx.guestStyles && ctx.guestStyles.size) {
+      const t = pickTrack(levels.map((pool) => pool.filter((x) => ctx.guestStyles.has(x.style))), Object.assign({}, ctx, { guestStyles: null }));
+      if (t) return t;
+    }
     for (const pool of levels) {
       let best = null;
       let bestScore = Infinity;
@@ -554,6 +598,7 @@ var MDJ_CORE = (function () {
         if (ctx.used && ctx.used.has(t.key)) continue;
         if (ctx.banned && isBanned(ctx.banned, t.artist)) continue;
         if (ctx.failed && ctx.failed.has(t.key)) continue;
+        if (ctx.disliked && ctx.disliked.size && ctx.disliked.has(looseKey(t.artist, t.title))) continue;
         if (ctx.capped && ctx.capped.has(artistKey(t.artist))) continue;
         // 2.69 : un style à part (musique asiatique, musiques du monde) que ni le panneau ni la description ne demandent.
         if (ctx.sel && apartOut(t, ctx.sel, ctx.apartOk) && !(ctx.focus && artistIn(ctx.focus, t.artist))) continue;
@@ -718,7 +763,7 @@ var MDJ_CORE = (function () {
     STYLES, MOMENTS, MOODS, ERAS, SOURCES, VOICE_GENDERS, ENERGY_LABELS, DURATIONS, CYCLES, TIMERS, MODELS, FREQS,
     clamp, styleById, momentById, moodFits, cycleMinutes, liveQuery, liveQueries, isBanned, artistIn,
     styleList, subPairs, styleFits, subFits, APART_STYLES, apartOut, apartAsked, asianScript, hasSubs, mainStyle, subsOf, onlyStyle, onlySub, toggleStyle, toggleSub, cleanSubs, styleText, norm, tokens, keyOf, artistKey,
-    parseCatalog, eraMatch, eraList, toggleEra, eraText, catalogLevels, poolLevels, styleFlow, flowCost,
+    parseCatalog, eraMatch, eraList, toggleEra, eraText, catalogLevels, poolLevels, styleFlow, flowCost, styleDist, looseKey,
     curveDelta, targetEnergy, curvePath, curveY, CURVE_POINTS, CURVE_CHOICES, hasCustomCurve, curvePattern, resampleCurve,
     scoreTrack, pickTrack, matchScore, bestMatch,
     autoEq, autoFade, describeAuto,
