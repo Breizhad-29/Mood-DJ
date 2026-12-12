@@ -31,8 +31,9 @@ test('le niveau d’émotion suit le titre qui finit, puis celui qui commence', 
   assert.equal(emo('fete', 'interlude', doux, envoie, 'motivant'), 'expressif');
   // Pas morne après un titre joyeux, même au travail.
   assert.equal(emo('travail', 'interlude', joyeux, { energy: 3 }), 'expressif');
-  // Entre deux titres doux : posé.
-  assert.equal(emo('soiree', 'interlude', doux, doux), 'sobre');
+  // Entre deux titres doux : la voix est posée (consigne TON DE LA MUSIQUE), mais le ton des répliques reste, pour
+  // que les vannes entre eux se jouent (2.70.3 ; en 2.70.2, « sobre »).
+  assert.equal(emo('soiree', 'interlude', doux, doux), 'expressif');
   // Sur le début d'un titre : c'est lui qui compte.
   assert.equal(emo('fete', 'talkover', envoie, doux), 'expressif', 'la voix sur le début d’un titre doux ne s’emballe pas');
   assert.equal(emo('travail', 'talkover', doux, joyeux), 'expressif', 'ni morne sur le début d’un titre joyeux');
@@ -47,8 +48,9 @@ test('la demande dit le ton des titres et la courbe à suivre ; une humeur incon
   const joyeux = { label: 'enlevé, joyeux', known: true, calm: false, bright: true };
   const inconnu = { label: 'énergie moyenne', known: false, calm: false, bright: false };
   const il = line({ kind: 'interlude', tone: { prev: doux, next: joyeux } });
-  assert.match(il, /^TON DE LA MUSIQUE : le titre qui vient de finir est calme, mélancolique ; celui qui arrive est enlevé, joyeux\. Commencez dans le ton du titre qui s’achève \(voix posées, pas d’exclamation ni d’éclat de rire\), puis laissez le ton aller vers celui du titre qui arrive \(de l’entrain, jamais mornes\)/);
-  assert.match(line({ kind: 'talkover', tone: { prev: joyeux, next: doux } }), /la voix passe sur le début du titre qui arrive, calme, mélancolique : son ton suit ce titre \(voix posées/);
+  assert.match(il, /^TON DE LA MUSIQUE : le titre qui vient de finir est calme, mélancolique ; celui qui arrive est enlevé, joyeux\. Commencez dans le ton du titre qui s’achève \(à voix posée, sans crier ni s’exclamer fort ; les vannes et les piques restent les bienvenues, avec des sourires et de petits rires\), puis laissez le ton aller vers celui du titre qui arrive \(de l’entrain, jamais mornes\)/);
+  assert.match(il, /Le ton de la musique règle la façon de dire, pas l’envie de blaguer : leurs vannes entre eux, leurs piques et leurs running gags ont leur place après un titre doux comme après un titre joyeux\.$/);
+  assert.match(line({ kind: 'talkover', tone: { prev: joyeux, next: doux } }), /la voix passe sur le début du titre qui arrive, calme, mélancolique : son ton suit ce titre \(à voix posée/);
   assert.match(line({ kind: 'intro', tone: { prev: null, next: joyeux } }), /^TON DE LA MUSIQUE : le titre qui arrive est enlevé, joyeux/);
   assert.match(line({ kind: 'interlude', tone: { prev: inconnu, next: doux } }), /énergie moyenne \(Mood DJ ne connaît que son énergie : si tu connais ce titre, fie-toi à ce que tu sais de lui\)/);
   assert.equal(line({ kind: 'interlude' }), '');
@@ -71,4 +73,23 @@ test('l’humeur des titres donnés par l’IA est gardée (sans appel en plus)'
   const p = loadPanel();
   assert.match(String(p.run('fetchClaudePool')), /flags: t\.flags \|\| ''/);
   assert.match(String(p.run('maybePlanPick')), /flags: r\.flags \|\| ''/);
+});
+
+test('2.70.3 : leurs blagues restent, même entre deux titres doux', () => {
+  // La consigne sur l'ambiance laisse les vannes entre animateurs.
+  const bg = loadBackground();
+  assert.match(String(bg.run('writeAnnouncement')), /Les vannes entre animateurs restent permises, y compris sur leurs goûts/);
+  // Les mots de leurs blagues à eux ne sont jamais mis au repos d'une émission à l'autre.
+  const p = loadPanel();
+  p.run("settings.duoRelation = 'Comment ils se parlent : tutoiement.\\nQui taquine : Jeff souvent ; Laeti avec ses munitions : l’accoutrement, le chewing-gum.\\nRunning gags, un seul par émission : l’accoutrement ; le compteur de cafés.';");
+  const t0 = Date.now() - 3 * 3600e3;
+  p.run('airJournal = ' + JSON.stringify([
+    { t: t0, sid: 'avant', idea: 'l’accoutrement de Jeff, le camion' },
+    { t: t0 + 1, sid: 'avant', idea: 'encore l’accoutrement, et le camion' },
+    { t: t0 + 2, sid: 'avant', idea: 'le compteur de cafés, les cafés de Laeti' },
+    { t: t0 + 3, sid: 'avant', idea: 'les cafés du matin' }
+  ]) + ';');
+  const words = J(p.run("prevShowWords({ id: 'maintenant', startedAt: Date.now() }, Date.now(), new Set())"));
+  assert.ok(words.includes('camion'), words.join(','));
+  assert.ok(!words.includes('accoutrement') && !words.includes('cafés'), 'leurs blagues à eux : ' + words.join(','));
 });

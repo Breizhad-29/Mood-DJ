@@ -1,6 +1,33 @@
-MOOD DJ — version 2.70.2
+MOOD DJ — version 2.70.3
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.70.3 : LEURS BLAGUES RESTENT
+Question de Luc du 12 décembre : « regarde si ces modifications ne
+suppriment pas leur private joke. On peut avoir deux morceaux doux, et
+ils peuvent blaguer entre eux, entre chaque morceau. » Vérification des
+2.70.1 et 2.70.2 : trois endroits pouvaient éteindre leurs vannes.
+- Entre deux titres doux, le niveau d'émotion passait à « sobre », qui
+  ôte le ton des répliques (pas de « taquin », de « faussement outré ») :
+  c'est fini, il reste expressif, sans jamais s'emballer.
+- La consigne « TON DE LA MUSIQUE » disait « pas d'éclat de rire » après
+  un titre doux. Elle dit maintenant : à voix posée, sans crier, les
+  vannes et les piques restent les bienvenues, avec des sourires et de
+  petits rires ; le ton de la musique règle la façon de dire, pas
+  l'envie de blaguer, et leurs running gags ont leur place après un
+  titre doux comme après un titre joyeux.
+- Les mots revenus dans l'émission d'avant (2.70.1) pouvaient mettre au
+  repos les mots de leurs blagues à eux (l'accoutrement, le chewing-gum,
+  les cafés…) : les running gags et les munitions de la fiche du duo
+  (paragraphes « Running gags » et « Qui taquine »), et leurs
+  expressions fétiches, n'y entrent plus.
+- La consigne sur l'ambiance choisie précise que les vannes entre
+  animateurs restent permises, y compris sur leurs goûts (« toi et tes
+  ballades ») ; seuls les reproches faits aux auditeurs sont exclus.
+- Inchangé : les running gags tournent (un par émission), et un motif
+  repéré par l'IA se repose l'émission suivante (2.69, choix de Luc
+  pour le « larsen »).
+- Infobulle des émotions (Auto), GUIDE-EN. Test : ton-des-titres (5).
 
 2.70.2 : DES ÉMOTIONS RACCORD AVEC LES TITRES
 Demande de Luc du 12 décembre : que les animateurs et les invités ne

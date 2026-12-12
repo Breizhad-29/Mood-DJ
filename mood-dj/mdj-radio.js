@@ -1658,10 +1658,18 @@ function overused(lines, skip) {
 // 2.70.1 (journal du 12 décembre : « les retours de tournage », « le camion », « le GPS » d'une émission à l'autre, sans
 // être des motifs notés) : les mots revenus plusieurs fois dans l'émission d'avant (son journal d'antenne) se reposent
 // aussi dans celle-ci.
+// 2.70.3 (Luc : « regarde si ces modifications ne suppriment pas leur private joke ») : les mots de leurs blagues à eux
+// (les running gags et les munitions de la fiche du duo, les expressions fétiches) ne sont jamais mis au repos ici.
 function prevShowWords(s, atMs, skip) {
   const sid = s && s.id && !s.demo ? prevShowId(s, atMs || Date.now()) : '';
   if (!sid) return [];
-  return overused(airJournal.filter((e) => e.sid === sid).map((e) => e.idea), skip || new Set());
+  const not = new Set([...(skip || []), ...privateJokeWords()]);
+  return overused(airJournal.filter((e) => e.sid === sid).map((e) => e.idea), not);
+}
+function privateJokeWords() {
+  const paras = String(settings.duoRelation || '').split('\n').filter((p) => /^\s*(running gags?|qui taquine)\b/i.test(p));
+  const said = typeof sayingsOf === 'function' ? sayingsOf().map((x) => x.text) : [];
+  return new Set(paras.concat(said).join(' ').toLowerCase().split(/[^a-zàâçéèêëîïôûùüÿœ-]+/).map((w) => w.replace(/^-+|-+$/g, '')).filter((w) => w.length >= 4));
 }
 // 2.70.1 : des formules toutes faites qui revenaient d'une émission à l'autre (journal du 12 décembre : « J'arrive,
 // j'arrive… voilà » quatre fois en une journée, « je vous ai gardé quelque chose » six fois en trois jours). Le contrôle

@@ -1283,12 +1283,13 @@ function emotionFor(s, kind, prev, next, ev) {
   if (e.won || e.guestPhase === 'arrivee' || e.change) lv += 1;
   // 2.70.2 (choix de Luc : le titre qui finit, puis le suivant) : raccord avec les titres. Le ton part du titre qui
   // vient de finir (sur le début d'un titre ou à l'intro, de celui qui commence) : jamais excité après un titre doux,
-  // jamais morne après un titre joyeux ; entre deux titres doux, posé.
+  // jamais morne après un titre joyeux. 2.70.3 (Luc : « on peut avoir deux morceaux doux, et ils peuvent blaguer entre
+  // eux ») : entre deux titres doux, plus de passage à « sobre » (qui ôtait le ton des répliques, donc le jeu des vannes) ;
+  // c'est la consigne « TON DE LA MUSIQUE » qui demande une voix posée.
   const pt = trackTone(prev);
   const nt = trackTone(next);
   const lead = kind === 'talkover' || kind === 'intro' || !pt ? nt : pt;
   if (lead && lead.calm) lv = Math.min(lv, 1);
-  if (pt && nt && pt.calm && nt.calm) lv = Math.min(lv, 0);
   if (lead && lead.bright) lv = Math.max(lv, 1);
   // 2.70.1 : déchaîné seulement sur un titre qui envoie (énergie 4 ou 5), quelle que soit l'intervention ; avant,
   // seule la voix sur le début d'un titre était retenue, pas les interludes ni l'intro. Et jamais dans un moment calme.

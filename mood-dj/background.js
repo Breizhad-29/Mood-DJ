@@ -853,13 +853,15 @@ function toneLine(p) {
   if (!t || (!t.prev && !t.next)) return '';
   const q = (x) => String((x && x.label) || '').replace(/[«»"\n]/g, ' ').slice(0, 80).trim() || 'énergie moyenne';
   const desc = (x) => q(x) + (x && x.known ? '' : ' (Mood DJ ne connaît que son énergie : si tu connais ce titre, fie-toi à ce que tu sais de lui)');
-  const how = (x) => (x && x.calm ? 'voix posées, pas d’exclamation ni d’éclat de rire' : x && x.bright ? 'de l’entrain, jamais mornes' : 'un ton naturel');
-  if (p.kind === 'intro' || !t.prev) return 'TON DE LA MUSIQUE : le titre qui arrive est ' + desc(t.next) + ' : le ton de l’intervention lui va (' + how(t.next) + ').';
-  if (!t.next) return 'TON DE LA MUSIQUE : le titre qui vient de finir est ' + desc(t.prev) + ' : le ton le prolonge (' + how(t.prev) + ').';
+  // 2.70.3 : le ton règle la façon de dire, pas l'envie de blaguer (avant : « pas d'éclat de rire » après un titre doux).
+  const how = (x) => (x && x.calm ? 'à voix posée, sans crier ni s’exclamer fort ; les vannes et les piques restent les bienvenues, avec des sourires et de petits rires' : x && x.bright ? 'de l’entrain, jamais mornes' : 'un ton naturel');
+  const jokes = ' Le ton de la musique règle la façon de dire, pas l’envie de blaguer : leurs vannes entre eux, leurs piques et leurs running gags ont leur place après un titre doux comme après un titre joyeux.';
+  if (p.kind === 'intro' || !t.prev) return 'TON DE LA MUSIQUE : le titre qui arrive est ' + desc(t.next) + ' : le ton de l’intervention lui va (' + how(t.next) + ').' + jokes;
+  if (!t.next) return 'TON DE LA MUSIQUE : le titre qui vient de finir est ' + desc(t.prev) + ' : le ton le prolonge (' + how(t.prev) + ').' + jokes;
   if (p.kind === 'talkover') {
-    return 'TON DE LA MUSIQUE : la voix passe sur le début du titre qui arrive, ' + desc(t.next) + ' : son ton suit ce titre (' + how(t.next) + '), sans casser d’un coup celui qui s’achève (' + q(t.prev) + ').';
+    return 'TON DE LA MUSIQUE : la voix passe sur le début du titre qui arrive, ' + desc(t.next) + ' : son ton suit ce titre (' + how(t.next) + '), sans casser d’un coup celui qui s’achève (' + q(t.prev) + ').' + jokes;
   }
-  return 'TON DE LA MUSIQUE : le titre qui vient de finir est ' + desc(t.prev) + ' ; celui qui arrive est ' + desc(t.next) + '. Commencez dans le ton du titre qui s’achève (' + how(t.prev) + '), puis laissez le ton aller vers celui du titre qui arrive (' + how(t.next) + '). Les indications de ton suivent cette courbe.';
+  return 'TON DE LA MUSIQUE : le titre qui vient de finir est ' + desc(t.prev) + ' ; celui qui arrive est ' + desc(t.next) + '. Commencez dans le ton du titre qui s’achève (' + how(t.prev) + '), puis laissez le ton aller vers celui du titre qui arrive (' + how(t.next) + '). Les indications de ton suivent cette courbe.' + jokes;
 }
 // Émotions des animateurs (voix Gemini) : balises sonores, ton de chaque réplique, bruitages, chant.
 // Sobre = comme avant ; Expressif = plus de rires et un ton par réplique ; Déchaîné = grands éclats.
@@ -1150,7 +1152,8 @@ async function writeAnnouncement(p) {
     "LES FICHES SE JOUENT, ELLES NE SE DISENT PAS : une manie, une réaction ou une façon d'être décrite dans une fiche s'entend dans ce que le personnage fait et dit, jamais en la nommant (un animateur qui minimise ce qu'il adore le minimise, il ne dit pas « je le sous-estime exprès » ; une gourmande de ragots en cherche, elle ne dit pas « j'adore les ragots »).",
     // 2.70.1 (journal du 12 décembre, en Concentration : « ça fait deux titres au ralenti, j'ai les doigts qui fourmillent »,
     // « trois titres tout doux d'affilée, vous êtes encore là ? ») : l'ambiance est celle que l'auditeur a choisie.
-    "L'AMBIANCE EST CELLE QUE L'AUDITEUR A CHOISIE : ne la critique jamais et ne réclame pas autre chose (pas de « ça manque de rythme », « deux titres au ralenti », « réveillez-vous »), et n'annonce pas une montée ou une descente d'énergie que le titre suivant ne confirme pas.",
+    // 2.70.3 : les vannes entre eux restent permises, même sur leurs goûts.
+    "L'AMBIANCE EST CELLE QUE L'AUDITEUR A CHOISIE : ne la critique jamais devant les auditeurs et ne leur réclame pas autre chose (pas de « ça manque de rythme », « deux titres au ralenti », « réveillez-vous »), et n'annonce pas une montée ou une descente d'énergie que le titre suivant ne confirme pas. Les vannes entre animateurs restent permises, y compris sur leurs goûts (« toi et tes ballades »).",
     // Noms (2.45.1). Les fiches sont pleines de crédits (producteur, manager, patron de label, musiciens de studio) et
     // l'IA les récitait ; elle redonnait aussi le nom complet d'un artiste à chaque phrase. Le nom « de plus » est dosé
     // par Mood DJ, intervention par intervention (voir « NOMS, cette fois » dans la demande).
