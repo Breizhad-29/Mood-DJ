@@ -789,7 +789,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         dedic: dedic ? { to: dedic.to, msg: dedic.msg, from: dedic.from || c.listener, request: dedic.request } : null,
         guest: guest ? { phase: gPhase, name: guest.name, gender: guest.gender, role: guest.role, quirk: guest.quirk, visits: guest.visits, away: stayB ? c.host : c.cohost, cast: !!cast, fiche: cast ? cast.fiche : '',
           lesson: lesson ? { hint: lesson.hint, done: lesson.done } : null } : null,
-        tags: settings.voiceEngine === 'gemini' && hasGemini, emotion: emo, sfx: settings.sfx !== false, sing: !!settings.sing || s.demo === 'chant', singNow: s.demo === 'chant',
+        tags: settings.voiceEngine === 'gemini' && hasGemini, emotion: emo, tone: toneView(prev, next), sfx: settings.sfx !== false, sing: !!settings.sing || s.demo === 'chant', singNow: s.demo === 'chant',
         mic: settings.voiceEngine === 'gemini' && hasGemini && settings.micDistance !== 'off',
         micPlan: micPlan ? { cue: micPlan.cue, who: micPlan.who, guest: !!micPlan.guest } : null,
         power, persona: personaPayload(duo, gTalks, s, team, stayB), lore,
@@ -1228,6 +1228,29 @@ const emotionLevel = () => { const x = emotionSetting(); return x === 'auto' ? '
 // de l'animateur et ce qui se passe à l'antenne. ev : { dedic, guestPhase, won, change }.
 const CALM_HOSTS = new Set(['zen', 'nuit']);
 const CALM_MOMENTS = new Set(['travail', 'matinee', 'concentration', 'detente']);
+// 2.70.2 (Luc, 12 décembre : « pas excités après un morceau calme, pas mornes après un morceau joyeux ; raccord avec le
+// type de morceau, pas que le moment ») : le caractère d'un titre, d'après son énergie (1 à 5) et ses humeurs (j joyeux,
+// d dansant, m mélancolique, r romantique, n nostalgique, i instrumental), celles du catalogue, du classement des J'aime
+// ou données par l'IA avec le titre. known : une humeur est connue (sinon, l'énergie seule ; l'IA qui écrit est invitée
+// à se fier à ce qu'elle sait du titre).
+const TONE_WORDS = { j: 'joyeux', d: 'dansant', m: 'mélancolique', r: 'romantique', n: 'nostalgique', i: 'instrumental' };
+const ENERGY_WORDS = ['', 'très calme', 'calme', 'énergie moyenne', 'enlevé', 'qui envoie'];
+// Ce qui part avec la demande : le caractère du titre qui finit et de celui qui arrive.
+function toneView(prev, next) {
+  const v = (t) => { const x = trackTone(t); return x ? { label: x.label, known: x.known, calm: x.calm, bright: x.bright } : null; };
+  const o = { prev: v(prev), next: v(next) };
+  return o.prev || o.next ? o : null;
+}
+function trackTone(t) {
+  if (!t) return null;
+  const f = String(t.flags || '').replace(/[^jdmrni]/g, '');
+  const en = Math.max(1, Math.min(5, Number(t.energy) || 3));
+  const sad = /[mrn]/.test(f) && !/[jd]/.test(f);
+  const calm = en <= 2 || (sad && en <= 3);
+  const bright = !calm && (/[jd]/.test(f) || en >= 4);
+  const label = [ENERGY_WORDS[en]].concat([...new Set(f.split(''))].map((c) => TONE_WORDS[c])).filter(Boolean).join(', ');
+  return { calm, bright, label, known: /[jdmrn]/.test(f) };
+}
 const HOT_HOSTS = new Set(['morning', 'sport', 'rock', 'tele']);
 function emotionFor(s, kind, prev, next, ev) {
   const set = emotionSetting();
@@ -1258,6 +1281,15 @@ function emotionFor(s, kind, prev, next, ev) {
   else if (pe - en >= 2) lv -= 1;
   // Les temps forts de l'émission montent d'un cran, le temps d'une intervention.
   if (e.won || e.guestPhase === 'arrivee' || e.change) lv += 1;
+  // 2.70.2 (choix de Luc : le titre qui finit, puis le suivant) : raccord avec les titres. Le ton part du titre qui
+  // vient de finir (sur le début d'un titre ou à l'intro, de celui qui commence) : jamais excité après un titre doux,
+  // jamais morne après un titre joyeux ; entre deux titres doux, posé.
+  const pt = trackTone(prev);
+  const nt = trackTone(next);
+  const lead = kind === 'talkover' || kind === 'intro' || !pt ? nt : pt;
+  if (lead && lead.calm) lv = Math.min(lv, 1);
+  if (pt && nt && pt.calm && nt.calm) lv = Math.min(lv, 0);
+  if (lead && lead.bright) lv = Math.max(lv, 1);
   // 2.70.1 : déchaîné seulement sur un titre qui envoie (énergie 4 ou 5), quelle que soit l'intervention ; avant,
   // seule la voix sur le début d'un titre était retenue, pas les interludes ni l'intro. Et jamais dans un moment calme.
   if (lv >= 2 && (en < 4 || CALM_MOMENTS.has(moment))) lv = 1;

@@ -1,6 +1,38 @@
-MOOD DJ — version 2.70.1
+MOOD DJ — version 2.70.2
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.70.2 : DES ÉMOTIONS RACCORD AVEC LES TITRES
+Demande de Luc du 12 décembre : que les animateurs et les invités ne
+soient pas excités après un morceau calme ou doux, ni mornes après un
+morceau joyeux ; raccord avec le type de morceau, pas seulement avec le
+moment. Choix de Luc : le titre qui finit, puis le suivant ; l'énergie
+et les humeurs connues, et l'IA quand il en manque.
+
+- Le caractère d'un titre (trackTone) : son énergie (1 à 5) et ses
+  humeurs (joyeux, dansant, mélancolique, romantique, nostalgique,
+  instrumental). Doux : énergie 1 ou 2, ou mélancolique, romantique ou
+  nostalgique sans être joyeux, jusqu'à l'énergie 3. Joyeux : joyeux ou
+  dansant, ou énergie 4 ou 5.
+- Le niveau d'émotion (Auto) : entre deux titres, il part du titre qui
+  vient de finir ; sur le début d'un titre ou à l'intro, de celui qui
+  commence. Après un titre doux, jamais au-dessus d'expressif (jamais
+  déchaîné) ; entre deux titres doux, sobre ; après un titre joyeux,
+  jamais sobre, même au travail.
+- La demande dit le ton des titres (« TON DE LA MUSIQUE ») : commencer
+  dans le ton du titre qui s'achève (voix posées, pas d'exclamation ni
+  d'éclat de rire après un titre doux ; de l'entrain, jamais mornes,
+  après un titre joyeux), puis aller vers celui du titre qui arrive ;
+  sur le début d'un titre, son ton suit ce titre. Les indications de
+  ton suivent cette courbe.
+- L'IA quand il en manque, sans appel en plus : les titres qu'elle
+  propose (sélection par l'IA, radio automatique) et les choix des
+  animateurs arrivent maintenant avec leur humeur (avant, l'humeur de
+  la sélection par l'IA était même effacée) ; pour un titre dont Mood
+  DJ ne connaît que l'énergie, l'IA qui écrit l'intervention est
+  invitée à se fier à ce qu'elle sait de lui.
+- Infobulle des émotions (Auto), GUIDE-EN.
+- Tests : tests/ton-des-titres.test.js (4) ; api et auto revus.
 
 2.70.1 : DES ANIMATEURS PLUS NATURELS
 D'après le journal de Luc du 12 décembre (54 interventions, du 10 au 12

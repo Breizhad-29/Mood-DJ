@@ -97,7 +97,7 @@ test('Gemini : un schéma demandé devient une réponse JSON imposée', () => {
   const g = bg.run("geminiTextBody({ max_tokens: 600, messages: [{ role: 'user', content: 'x' }], output_config: { format: { type: 'json_schema', schema: PICK_SCHEMA } } }, false)");
   assert.equal(g.generationConfig.responseMimeType, 'application/json');
   assert.equal(g.generationConfig.responseSchema.type, 'OBJECT');
-  assert.deepEqual(Object.keys(g.generationConfig.responseSchema.properties), ['artiste', 'titre', 'energie', 'pourquoi']);
+  assert.deepEqual(Object.keys(g.generationConfig.responseSchema.properties), ['artiste', 'titre', 'energie', 'humeurs', 'pourquoi']);
 });
 
 test('choix d’un animateur : schéma JSON, énergie visée et choix précédents (zappé ou non) envoyés', async () => {

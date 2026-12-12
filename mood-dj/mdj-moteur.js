@@ -292,7 +292,8 @@ async function fetchClaudePool(s, count) {
       const key = C.keyOf(t.artist, t.title);
       if (s.poolKeys.has(key) || s.usedKeys.has(key) || C.isBanned(bannedSet(), t.artist)) continue;
       // 2.69 : un titre asiatique que ni le panneau ni la description ne demandent est écarté.
-      const one = markApart({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: '', style: t.style || '', sub: '', key });
+      // 2.70.2 : l'humeur donnée par l'IA est gardée (avant, effacée), pour le ton des animateurs.
+      const one = markApart({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: t.flags || '', style: t.style || '', sub: '', key });
       s.poolKeys.add(key);
       if (C.apartOut(one, s.sel, apartOk(s.sel))) { dlog('piste', 'titre de l’IA écarté : style à part non demandé', { titre: t.artist + ' – ' + t.title, style: one.style }); continue; }
       s.pool.push(one);

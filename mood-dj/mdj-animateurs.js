@@ -588,7 +588,7 @@ async function maybePlanPick(s) {
     if (session !== s) return;
     const it = C.bestMatch({ artist: r.artist, title: r.title }, items || [], false);
     if (!it) { dlog('annonce', 'choix de ' + name + ' introuvable', { artiste: r.artist, titre: r.title }); return; }
-    const t = trackFromItem(it, { energy: r.energy || 3 });
+    const t = trackFromItem(it, { energy: r.energy || 3, flags: r.flags || '' });
     // 2.70.0 : un « Je n'aime pas » non plus (avant, un animateur pouvait le choisir).
     if (C.isBanned(bannedSet(), t.artist) || s.usedKeys.has(t.key) || s.failedKeys.has(t.key) || isDislikedTrack(t)) { dlog('annonce', 'choix de ' + name + ' écarté (liste noire, je n’aime pas ou déjà passé)', { titre: t.title }); return; }
     // 2.69 : un titre de musique asiatique ou des musiques du monde que rien ne demande.

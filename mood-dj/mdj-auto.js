@@ -257,7 +257,7 @@ async function fetchAutoBlock(s, count) {
       if (s.poolKeys.has(key) || s.usedKeys.has(key) || C.isBanned(bannedSet(), t.artist)) continue;
       s.poolKeys.add(key);
       // 2.69 : pas de musique asiatique ni de musiques du monde que ni le format ni la consigne ne demandent.
-      const one = markApart({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: '', style: t.style || '', sub: '', key, why: t.why || '', block: a.blocks + 1 });
+      const one = markApart({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: t.flags || '', style: t.style || '', sub: '', key, why: t.why || '', block: a.blocks + 1 });
       if (C.apartOut(one, s.sel, apartOk(s.sel))) { dlog('auto', 'titre écarté : style à part non demandé', { titre: t.artist + ' – ' + t.title, style: one.style }); continue; }
       const inTurn = !!whim && (marked ? t.virage === true : n < stay);
       s.pool.push(Object.assign(one, { turn: whim && !n ? whim.cap : '', inTurn: inTurn ? whim.cap : '' }));

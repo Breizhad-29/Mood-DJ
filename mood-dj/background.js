@@ -153,6 +153,8 @@ const PLAYLIST_TOOL = {
             titre: { type: 'string', description: 'Titre exact du morceau, sans mention de version' },
             energie: { type: 'integer', minimum: 1, maximum: 5, description: '1 très calme, 5 à fond' },
             annee: { type: 'integer' },
+            // 2.70.2 : l'humeur du titre, pour le ton des animateurs (sans appel d'IA en plus).
+            humeurs: { type: 'string', description: 'Lettres parmi j (joyeux), r (romantique), m (mélancolique), n (nostalgique), i (instrumental), d (dansant)' },
             // 2.67.0 : plusieurs styles choisis : celui que ce titre représente, pour glisser de l'un à l'autre.
             style: { type: 'string', description: 'Quand plusieurs styles sont proposés : l\'identifiant de celui que ce morceau représente. Vide sinon.' }
           },
@@ -308,6 +310,7 @@ async function proposeTracks(p) {
         title: String(t.titre).trim(),
         energy: Math.max(1, Math.min(5, Math.round(Number(t.energie) || 3))),
         year: Number(t.annee) || 0,
+        flags: String(t.humeurs || '').replace(/[^jrmnid]/g, '').slice(0, 4),
         style: allowed.includes(String(t.style || '').trim()) ? String(t.style).trim() : ''
       })),
     focus: p.prompt ? cleanFocus(block.input.lecture) : null
@@ -335,6 +338,8 @@ const AUTO_TOOL = {
             titre: { type: 'string', description: 'Titre exact du morceau, sans mention de version' },
             energie: { type: 'integer', minimum: 1, maximum: 5, description: '1 très calme, 5 à fond' },
             annee: { type: 'integer' },
+            // 2.70.2 : l'humeur du titre, pour le ton des animateurs.
+            humeurs: { type: 'string', description: 'Lettres parmi j (joyeux), r (romantique), m (mélancolique), n (nostalgique), i (instrumental), d (dansant)' },
             style: { type: 'string', description: 'Famille du morceau : ' + AUTO_STYLES.join(', ') },
             pourquoi: { type: 'string', description: "Une phrase courte : pourquoi ce titre à cet endroit (l'enchaînement, l'époque, l'humeur). Se comprend seule ; aucun fait incertain sur l'artiste." },
             virage: { type: 'boolean', description: "Seulement quand un virage est demandé : true pour les titres du virage (le pont d'entrée compris), false pour le titre qui ramène au format et ceux qui suivent." }
@@ -459,6 +464,7 @@ async function programBlock(p) {
       title: line(t.titre, 160),
       energy: Math.max(1, Math.min(5, Math.round(Number(t.energie) || 3))),
       year: Number(t.annee) || 0,
+      flags: String(t.humeurs || '').replace(/[^jrmnid]/g, '').slice(0, 4),
       style: AUTO_STYLES.includes(String(t.style || '').toLowerCase().trim()) ? String(t.style).toLowerCase().trim() : '',
       why: line(t.pourquoi, 220),
       // 2.48.1 : les titres du virage, quand l'IA les marque (sinon, le panneau prend les premiers du bloc).
@@ -839,6 +845,22 @@ const awayWay = () => AWAY_WAYS[Math.floor(Math.random() * AWAY_WAYS.length)] + 
 const MIC_PLACES = ['la régie', 'la machine à café', 'la porte du studio', 'la fenêtre', 'la discothèque, une pile de disques dans les bras', 'un coup de fil dans le couloir', "l'autre bout de la console"];
 const micWhere = () => MIC_PLACES[Math.floor(Math.random() * MIC_PLACES.length)];
 const MIC_NO_STOCK = "reprendre ce qu'on disait, réagir à ce qu'on vient d'entendre, ou lancer le sujet ; pas de formule toute faite (pas de « j'arrive, j'arrive », ni de « me voilà »).";
+// 2.70.2 (choix de Luc) : le ton suit les titres. Entre deux titres, il part du titre qui vient de finir et va vers
+// celui qui arrive ; sur le début d'un titre ou à l'intro, il suit celui qui commence. Une humeur que Mood DJ ne connaît
+// pas : l'IA se fie à ce qu'elle sait du titre (sans appel en plus).
+function toneLine(p) {
+  const t = p.tone && typeof p.tone === 'object' ? p.tone : null;
+  if (!t || (!t.prev && !t.next)) return '';
+  const q = (x) => String((x && x.label) || '').replace(/[«»"\n]/g, ' ').slice(0, 80).trim() || 'énergie moyenne';
+  const desc = (x) => q(x) + (x && x.known ? '' : ' (Mood DJ ne connaît que son énergie : si tu connais ce titre, fie-toi à ce que tu sais de lui)');
+  const how = (x) => (x && x.calm ? 'voix posées, pas d’exclamation ni d’éclat de rire' : x && x.bright ? 'de l’entrain, jamais mornes' : 'un ton naturel');
+  if (p.kind === 'intro' || !t.prev) return 'TON DE LA MUSIQUE : le titre qui arrive est ' + desc(t.next) + ' : le ton de l’intervention lui va (' + how(t.next) + ').';
+  if (!t.next) return 'TON DE LA MUSIQUE : le titre qui vient de finir est ' + desc(t.prev) + ' : le ton le prolonge (' + how(t.prev) + ').';
+  if (p.kind === 'talkover') {
+    return 'TON DE LA MUSIQUE : la voix passe sur le début du titre qui arrive, ' + desc(t.next) + ' : son ton suit ce titre (' + how(t.next) + '), sans casser d’un coup celui qui s’achève (' + q(t.prev) + ').';
+  }
+  return 'TON DE LA MUSIQUE : le titre qui vient de finir est ' + desc(t.prev) + ' ; celui qui arrive est ' + desc(t.next) + '. Commencez dans le ton du titre qui s’achève (' + how(t.prev) + '), puis laissez le ton aller vers celui du titre qui arrive (' + how(t.next) + '). Les indications de ton suivent cette courbe.';
+}
 // Émotions des animateurs (voix Gemini) : balises sonores, ton de chaque réplique, bruitages, chant.
 // Sobre = comme avant ; Expressif = plus de rires et un ton par réplique ; Déchaîné = grands éclats.
 const SFX_NAMES = ['applaudissements', 'acclamations', 'badumtss', 'roulement', 'buzzer', 'victoire'];
@@ -1010,7 +1032,8 @@ function splitMemory(raw) {
 
 // Réponses structurées (JSON garanti conforme) pour les villes et le choix des animateurs.
 const CITIES_SCHEMA = { type: 'object', properties: { pays: { type: 'string' }, villeA: { type: 'string' }, villeB: { type: 'string' } }, required: ['pays', 'villeA', 'villeB'], additionalProperties: false };
-const PICK_SCHEMA = { type: 'object', properties: { artiste: { type: 'string' }, titre: { type: 'string' }, energie: { type: 'integer' }, pourquoi: { type: 'string' } }, required: ['artiste', 'titre', 'energie', 'pourquoi'], additionalProperties: false };
+// 2.70.2 : humeurs, l'humeur du titre choisi (lettres j r m n i d), pour le ton des animateurs.
+const PICK_SCHEMA = { type: 'object', properties: { artiste: { type: 'string' }, titre: { type: 'string' }, energie: { type: 'integer' }, humeurs: { type: 'string' }, pourquoi: { type: 'string' } }, required: ['artiste', 'titre', 'energie', 'humeurs', 'pourquoi'], additionalProperties: false };
 // Villes des animateurs : deux villes réelles à moins de 50 km environ de celle de l'auditeur.
 async function hostCities(p) {
   const city = String(p.city || '').replace(/[«»"\n]/g, ' ').slice(0, 80).trim();
@@ -1068,7 +1091,7 @@ async function hostPick(p) {
         : 'Pas un de ceux-ci, ni un titre de ces artistes (déjà passés ou prévus) : ') + avoidList + '. ' : ''));
   // 2.70.1 : la raison était écrite avec les consignes de la fiche (« que je sous-estime exprès »), puis dite à l'antenne.
   lines.push("LES FICHES SE JOUENT, ELLES NE SE DISENT PAS : une manie, une réaction ou une façon d'être décrite dans une fiche s'entend dans ce que le personnage fait et dit, jamais en la nommant (un animateur qui minimise ce qu'il adore le minimise, il ne dit pas « je le sous-estime exprès » ; une gourmande de ragots en cherche, elle ne dit pas « j'adore les ragots »).");
-  lines.push('Réponds uniquement avec ce JSON, sans rien autour : {"artiste": "…", "titre": "…", "energie": 1 à 5, "pourquoi": "en une phrase, à la première personne, ce que tu vas raconter pour l\'amener : un ressenti, un souvenir de ta vie, un lien avec l\'univers ; aucun fait inventé sur l\'artiste"}');
+  lines.push('Réponds uniquement avec ce JSON, sans rien autour : {"artiste": "…", "titre": "…", "energie": 1 à 5, "humeurs": "lettres parmi j (joyeux), r (romantique), m (mélancolique), n (nostalgique), i (instrumental), d (dansant), ou vide", "pourquoi": "en une phrase, à la première personne, ce que tu vas raconter pour l\'amener : un ressenti, un souvenir de ta vie, un lien avec l\'univers ; aucun fait inventé sur l\'artiste"}');
   const data = await callText({ max_tokens: 600, messages: [{ role: 'user', content: lines.join('\n') }], output_config: { format: { type: 'json_schema', schema: PICK_SCHEMA } } },
     power === 'max' ? OPUS_MODEL : undefined, power === 'max' ? { geminiModel: 'gemini-4-argon', thinkingLevel: 'medium' } : undefined);
   const raw = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join(' ');
@@ -1077,7 +1100,7 @@ async function hostPick(p) {
   try { j = m ? JSON.parse(m[0]) : null; } catch (e) { j = null; }
   const clean = (x, n) => String(x || '').replace(/[\n{}<>]/g, ' ').replace(/\s+/g, ' ').slice(0, n).trim();
   if (!j || !clean(j.artiste, 80) || !clean(j.titre, 120)) throw new Error("L'IA n'a pas proposé de titre.");
-  return { artist: clean(j.artiste, 80), title: clean(j.titre, 120), energy: Math.max(1, Math.min(5, Math.round(Number(j.energie) || 3))), why: clean(j.pourquoi, 300) };
+  return { artist: clean(j.artiste, 80), title: clean(j.titre, 120), energy: Math.max(1, Math.min(5, Math.round(Number(j.energie) || 3))), flags: String(j.humeurs || '').replace(/[^jrmnid]/g, '').slice(0, 4), why: clean(j.pourquoi, 300) };
 }
 
 async function writeAnnouncement(p) {
@@ -1332,6 +1355,8 @@ async function writeAnnouncement(p) {
       p.motifs.slice(0, 24).map((x) => String(x).replace(/[«»"\n]/g, ' ').trim().slice(0, 40)).join(', ') + '.');
   }
   // 2.55.2 : la distance au micro de cette intervention, décidée par Mood DJ.
+  // 2.70.2 : le ton suit le titre qui finit, puis celui qui arrive.
+  if (toneLine(p)) lines.push(toneLine(p));
   lines.push(...micPlanLines(p));
   // 2.52 : les familles de thèmes au repos, déjà abordées dans l'heure (ou dans l'émission).
   if (Array.isArray(p.themeRest) && p.themeRest.length && p.kind !== 'outro') {
