@@ -901,24 +901,51 @@ function fileFacets(text, who) {
     .filter((x) => x.length >= 28 && x.length <= 420 && !/^(tics?|catchphrases?|expressions?|r[ée]actions?|dans le duo|in the duo)\b/i.test(x))
     .map((x) => ({ who, text: x }));
 }
-// Running gags de la relation du duo : la ligne « Running gags… : a ; b ; c », découpée aux points-virgules
-// (hors parenthèses et guillemets).
-function fileGags(relation) {
-  const para = String(relation || '').split('\n').find((p) => /^\s*running gags?\b/i.test(p));
-  if (!para || para.indexOf(':') < 0) return [];
+// Rubriques de la relation du duo (2.70.4, pour toutes les équipes, celles des auditeurs comprises : avant, seul le
+// titre « Running gags » était reconnu). Le titre peut être en gras ou après un tiret ; sous un titre sans rien après
+// les deux-points, une liste (un tiret ou un numéro par ligne).
+const GAG_HEAD = /^[\s\-–—•*#>_]*(?:running[- ]?gags?|running[- ]?jokes?|recurring[- ]?jokes?|inside[- ]?jokes?|private[- ]?jokes?|blagues?\s+(?:r[ée]currentes?|entre eux|maison|privées)|leurs blagues|gags?(?:\s+r[ée]currents?)?)\b/i;
+const TEASE_HEAD = /^[\s\-–—•*#>_]*(?:qui taquine|taquineries?|leurs taquineries|leurs piques|who teases|teasing)\b/i;
+const LIST_ITEM = /^\s*(?:[-–—•*]|\d+[.)])\s+/;
+function headedBlocks(text, head) {
+  const lines = String(text || '').split('\n');
+  const blocks = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].replace(/\*\*|__/g, '');
+    if (!head.test(line)) continue;
+    const c = line.indexOf(':');
+    const inline = c < 0 ? '' : line.slice(c + 1).trim();
+    const items = [];
+    // La liste n'est lue que sous un titre seul : sinon, les lignes à tiret qui suivent sont d'autres rubriques.
+    let j = i + 1;
+    if (!inline) for (; j < lines.length && LIST_ITEM.test(lines[j]); j++) items.push(lines[j].replace(LIST_ITEM, '').replace(/\*\*|__/g, '').trim());
+    if (inline || items.length) blocks.push({ inline, items });
+    i = j - 1;
+  }
+  return blocks;
+}
+// Coupe aux points-virgules, hors parenthèses et guillemets.
+function splitGags(text) {
   const out = [];
   let depth = 0;
   let quote = 0;
   let cur = '';
-  for (const ch of para.slice(para.indexOf(':') + 1)) {
+  for (const ch of String(text || '')) {
     if (ch === '(') depth++;
     else if (ch === ')') depth = Math.max(0, depth - 1);
-    else if (ch === '«') quote++;
-    else if (ch === '»') quote = Math.max(0, quote - 1);
+    else if (ch === '«' || ch === '“') quote++;
+    else if (ch === '»' || ch === '”') quote = Math.max(0, quote - 1);
     if (ch === ';' && !depth && !quote) { out.push(cur); cur = ''; } else cur += ch;
   }
   out.push(cur);
-  return out.map((x) => x.trim().replace(/\.$/, '')).filter((x) => x.length > 8).slice(0, 8);
+  return out;
+}
+// Running gags de la relation du duo : la rubrique « Running gags… : a ; b ; c » (ou sa liste).
+function fileGags(relation) {
+  const b = headedBlocks(relation, GAG_HEAD)[0];
+  if (!b) return [];
+  return splitGags(b.inline).concat(b.items)
+    .map((x) => x.trim().replace(/\.$/, '')).filter((x) => x.length > 8).slice(0, 8);
 }
 // Humeur du jour de chaque animateur : tirée une fois par émission, elle fait varier les émissions entre elles.
 const DAY_MOODS = ['en pleine forme, envie de parler', 'd’humeur taquine', 'd’humeur rêveuse, un peu dans la lune', 'petite fatigue assumée, économie de mots', 'd’humeur nostalgique',

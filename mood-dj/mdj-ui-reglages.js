@@ -465,7 +465,8 @@ function settingsParts() {
           style: { height: 'auto', minHeight: '130px', padding: '8px 10px', resize: 'vertical', fontFamily: 'inherit', lineHeight: '1.4' },
           onchange: (e) => { settings.duoRelation = e.target.value.trim(); saveSettings(); }
         }),
-        h('div', { class: 'muted tiphint' }, 'Facultatif : la « bible » du duo, envoyée à l’IA à chaque dialogue.')) : null,
+        h('div', { class: 'muted tiphint' }, 'Facultatif : la « bible » du duo, envoyée à l’IA à chaque dialogue.'),
+        h('div', { class: 'muted tiphint' }, 'Leurs running gags : une ligne qui commence par « Running gags : », les gags séparés par des points-virgules (ou, sous ce titre, une liste avec un tiret par gag ; « Blagues récurrentes » ou « Private jokes » marchent aussi). Mood DJ en place un par émission, à tour de rôle, et leurs mots ne sont jamais mis au repos. Les piques de chacun : une ligne « Qui taquine : … ». Une expression entre guillemets est reconnue partout.')) : null,
       duoPossible ? h('label', { class: 'label', for: 'mdj-gvoiceb' }, rawText(tr('Voix de ') + coName)) : null,
       duoPossible ? h('div', { class: 'voicepick' },
         geminiSelect('mdj-gvoiceb', settings.geminiVoiceB, gv.b, cg, (v) => { settings.geminiVoiceB = v; saveSettings(); render(); }),

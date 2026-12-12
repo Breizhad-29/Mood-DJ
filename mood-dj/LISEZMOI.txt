@@ -1,6 +1,28 @@
-MOOD DJ — version 2.70.3
+MOOD DJ — version 2.70.4
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.70.4 : LES RUNNING GAGS DE TOUTES LES ÉQUIPES
+Question de Luc du 12 décembre : « est-ce que les modifications ne
+concernent que l'équipe livrée, ou l'ensemble des animateurs que les
+utilisateurs pourraient créer ? » Les règles des 2.70.1 à 2.70.3 valent
+pour tous les animateurs et les invités ; seuls les running gags
+dépendaient de la façon d'écrire la relation du duo (une ligne
+« Running gags : … » ou « Qui taquine : … », le format de l'équipe
+livrée). Pour les équipes des auditeurs :
+- D'autres titres sont reconnus : « Blagues récurrentes », « Blagues
+  entre eux », « Leurs blagues », « Gags », « Private jokes », « Inside
+  jokes », « Running jokes » ; pour les piques : « Taquineries »,
+  « Leurs piques », « Who teases ». Le titre peut être en gras ou après
+  un tiret.
+- Sous un titre seul (rien après les deux-points), une liste : un tiret
+  ou un numéro par gag.
+- Les gags reconnus tournent (un par émission) et leurs mots ne sont
+  jamais mis au repos, comme pour l'équipe livrée. Écrits autrement,
+  l'IA les lit toujours dans la relation, sans rotation.
+- Infobulle de « Relation du duo » : comment écrire les running gags et
+  les piques (traduite). GUIDE-EN.
+- Test : blagues-du-duo (3).
 
 2.70.3 : LEURS BLAGUES RESTENT
 Question de Luc du 12 décembre : « regarde si ces modifications ne

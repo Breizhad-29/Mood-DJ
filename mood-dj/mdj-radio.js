@@ -1666,8 +1666,11 @@ function prevShowWords(s, atMs, skip) {
   const not = new Set([...(skip || []), ...privateJokeWords()]);
   return overused(airJournal.filter((e) => e.sid === sid).map((e) => e.idea), not);
 }
+// 2.70.4 : mêmes rubriques que pour les running gags (GAG_HEAD, TEASE_HEAD), pour toutes les équipes.
 function privateJokeWords() {
-  const paras = String(settings.duoRelation || '').split('\n').filter((p) => /^\s*(running gags?|qui taquine)\b/i.test(p));
+  const rel = settings.duoRelation || '';
+  const paras = [];
+  for (const b of headedBlocks(rel, GAG_HEAD).concat(headedBlocks(rel, TEASE_HEAD))) paras.push(b.inline, ...b.items);
   const said = typeof sayingsOf === 'function' ? sayingsOf().map((x) => x.text) : [];
   return new Set(paras.concat(said).join(' ').toLowerCase().split(/[^a-zàâçéèêëîïôûùüÿœ-]+/).map((w) => w.replace(/^-+|-+$/g, '')).filter((w) => w.length >= 4));
 }
