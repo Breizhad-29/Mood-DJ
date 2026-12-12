@@ -639,9 +639,11 @@ function pickPayload(s, prev, next, duo, guestTalks, soloB, stayB) {
   if (!afterRef && s && s.pickPending && ok(s.pickPending) && !s.pickPending.discussed) afterRef = s.pickPending;
   const after = afterRef ? view(afterRef, Object.assign(afterRef === (prev && prev.pick) ? {} : { earlier: afterRef.title || '' }, { skipped: !!afterRef.skipped || !!(prev && prev.pick === afterRef && prev.skipped) })) : null;
   let teaseRef = null;
+  const TEASE_CHANCE = 0.35;
   if (!now && s && s.queue) {
     const later = s.queue.find((t) => t !== next && t.pick && !t.pick.teased && ok(t.pick));
-    if (later && Math.random() < 0.7) teaseRef = later.pick;
+    // 2.70.1 : une fois sur trois (avant : sept sur dix ; la promesse revenait sans cesse).
+    if (later && Math.random() < TEASE_CHANCE) teaseRef = later.pick;
   }
   return { view: { hostPick: now, hostPickAfter: after, hostPickTease: teaseRef ? view(teaseRef) : null }, refs: { after: afterRef, tease: teaseRef } };
 }

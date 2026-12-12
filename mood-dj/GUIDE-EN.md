@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.70.0.
+Up to date with version 2.70.1.
 
 ---
 
@@ -370,8 +370,9 @@ Since 2.58.1, the **Sound branding and listening** card of the Show tab is split
 
 Show tab › **Host emotions** (with the Gemini voices), with a **Test** button:
 
-- **Subdued**, **Intimate** (close to the mic, soft and tender, short sentences, silences, no sound effects), **Expressive** (real laughs, surprise, emotion), **Wild** (big bursts of laughter, shared giggles, shouted exclamations).
-- **Auto** (default for a new install) picks the level for each segment: Intimate for bedtime, meditation, a soft track at night, a romantic mood; Subdued for work, morning, and melancholic, nostalgic, dark, dreamy or comforting moods; Wild for parties, workouts, very high energy. One notch up for a won true-or-false, a guest's arrival or a change of mood. Zen and Late-night voice never get carried away; Hyped morning show, Sports commentator, Rock'n'roll and TV presenter never go Subdued.
+- **Subdued**, **Intimate** (close to the mic, soft and tender, short sentences, silences, no sound effects), **Expressive** (real laughs, surprise, emotion), **Wild** (a very lively studio: real giggle fits, exclamations, excitement, when the moment calls for it; since 2.70.1 there are no quotas any more, and the emotions follow what is said).
+- The tone cues written for the synthetic voice describe the voice only (tone, laugh, breath, pace, volume); since 2.70.1, a cue describing a gesture or an object ("arms wide", "chewing gum") is dropped.
+- **Auto** (default for a new install) picks the level for each segment: Intimate for bedtime, meditation, a soft track at night, a romantic mood; Subdued for work, morning, focus and relaxing (since 2.70.1), and melancholic, nostalgic, dark, dreamy or comforting moods; Wild for parties and workouts, and since 2.70.1 only on a high-energy track (4 or 5), never in a calm moment. One notch up for a won true-or-false, a guest's arrival or a change of mood. Zen and Late-night voice never get carried away; Hyped morning show, Sports commentator, Rock'n'roll and TV presenter never go Subdued.
 - The level used is shown under the setting ("Last segment"). The synthetic voice interprets it, so the result can vary.
 
 ### Studio sound effects and singing
