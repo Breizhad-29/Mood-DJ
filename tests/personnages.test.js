@@ -47,7 +47,10 @@ test('personnages : fiches sans rien de l’intrigue du roman, voix choisies par
   assert.doesNotMatch(all, /zinc/i, 'le comptoir du Ty Loup est en bois');
   // 2.50 : l'univers livré ne les nomme plus. Ceux qui les ont les retrouvent dans l'univers envoyé à l'IA, ajoutés
   // d'après leurs personnages : les animateurs peuvent parler d'eux hors de leurs visites.
-  assert.doesNotMatch(p.run('PRESET_JEFF_LAETI.stationLore'), /Camille|Arthur|Ty Loup|Locronan/);
+  // 2.70.5 (choix de l'auteur) : l'univers livré nomme de nouveau leurs proches, sans dire qu'ils passent au micro :
+  // ça, c'est la phrase ajoutée d'après les personnages de l'équipe, qui disparaît s'ils sont coupés.
+  assert.match(p.run('PRESET_JEFF_LAETI.stationLore'), /Leurs proches : Marielle[^]*Camille, la serveuse du Ty Loup, à Locronan/);
+  assert.doesNotMatch(p.run('PRESET_JEFF_LAETI.stationLore'), /passent parfois au micro/);
   p.run("Object.assign(settings, PRESET_JEFF_LAETI, { castGuests: true });");
   assert.match(p.run('loreWithCast()'), /Personnages qui passent parfois au micro : Camille \(la serveuse du Ty Loup, le bar de Locronan\) ; Arthur \(un habitué du Ty Loup, qui vend des pièces de travaux publics à Douarnenez\)\.$/);
   p.run('settings.castGuests = false;');
@@ -191,8 +194,8 @@ test('mise à jour des textes d’une équipe livrée : remplacés s’ils n’o
   const p = loadPanel();
   // Les textes des versions 2.35 à 2.40, reconstitués : leurs empreintes sont reconnues.
   p.run("var __toasts = []; toast = (m) => { __toasts.push(String(m)); }; render = () => {}; hostProfiles = []; loreProfiles = []; teamStore = {}; hostMemory = { A: [], B: [], L: [] };" +
-    "var __oldHost = PRESET_JEFF_LAETI.hostPersona.replace('Cheffe, c’est le titre', 'Chef, c’est le titre');" +
-    "var __oldLore = PRESET_JEFF_LAETI.stationLore.replace('appelle cheffe', 'appelle chef').replace('sale mine, cheffe', 'sale mine, chef').replace('Annaëlle', 'Annaelle').replace(/ Deux autres passent parfois au micro.*$/, '');");
+    "var __oldHost = V2704.hostPersona.replace('Cheffe, c’est le titre', 'Chef, c’est le titre');" +
+    "var __oldLore = V2704.stationLore.replace('appelle cheffe', 'appelle chef').replace('sale mine, cheffe', 'sale mine, chef').replace('Annaëlle', 'Annaelle').replace(/ Deux autres passent parfois au micro.*$/, '');");
   assert.equal(p.run('PRESET_OLD_PRINTS[textPrint(__oldHost)]'), 'hostPersona');
   assert.equal(p.run('PRESET_OLD_PRINTS[textPrint(__oldLore)]'), 'stationLore');
   p.run("Object.assign(settings, PRESET_JEFF_LAETI, { hostPersona: __oldHost, stationLore: __oldLore, presetRev: 2, geminiVoice: 'Puck' }); migrateTeams();");

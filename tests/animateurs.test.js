@@ -19,8 +19,9 @@ test('duo Jeff & Laeti : « chef » réservé à Marielle, plus d’image à tou
   assert.doesNotMatch(J.cohostPersona, /appelle l’auditeur/);
   // 2.41 : les graphies du Codex de l'auteur (« cheffe », « Annaëlle »).
   assert.match(J.hostPersona, /Cheffe, c’est le titre qu’il réserve à Marielle/);
-  assert.match(J.stationLore, /Marielle, la journaliste/);
-  assert.match(J.stationLore, /« T’as une sale mine, cheffe »/);
+  // 2.70.5 : Marielle passe au micro ; ses détails sont dans sa fiche de personnage.
+  assert.match(J.stationLore, /Marielle, la patronne, la seule que Jeff appelle cheffe/);
+  assert.match(p.run("teamPack('jefflaeti').settings.cast.find((c) => c.name === 'Marielle').fiche"), /« T’as une sale mine, cheffe »/);
   assert.match(J.stationLore, /Annaëlle, dite Anna, l’éclairagiste/);
   assert.doesNotMatch(all, /Annaelle/);
   // « Cheffe » n'est pas entre guillemets dans la fiche : ce n'est pas une expression fétiche que Mood DJ pourrait proposer.
@@ -67,7 +68,7 @@ test('fiches : expressions fétiches, détails personnels et running gags sont e
   assert.ok(by('Whoa !').offer && by('Whoa !').rare);
   assert.ok(by('Bordel…').rare);
   assert.ok(!by('Hum. Ouais. Bref.').offer, 'une réaction citée est surveillée, pas proposée');
-  assert.equal(p.run('fileGags(PRESET_JEFF_LAETI.duoRelation).length'), 3);
+  assert.equal(p.run('fileGags(PRESET_JEFF_LAETI.duoRelation).length'), 4);
   assert.match(p.run('fileGags(PRESET_JEFF_LAETI.duoRelation)[0]'), /^l’accoutrement \(.*insiste\)$/);
   const facets = p.run('fileFacets(PRESET_JEFF_LAETI.hostPersona, "A").map((x) => x.text)');
   assert.ok(facets.some((x) => /^Manies/.test(x)) && facets.some((x) => /Marielle/.test(x)));

@@ -311,7 +311,8 @@ const CAST_ANGLES = {
 // Quand les fiches d'une équipe livrée changent (2.35, 2.41), les anciens textes sont remplacés par les nouveaux,
 // sans toucher aux voix choisies ni aux souvenirs. Un texte retouché par l'auditeur n'est jamais écrasé : la mise à
 // jour lui est seulement proposée.
-const PRESET_TEXT_KEYS = ['hostPersona', 'cohostPersona', 'duoRelation', 'stationLore'];
+// 2.70.5 : les parcours aussi (hostLore, cohostLore).
+const PRESET_TEXT_KEYS = ['hostPersona', 'cohostPersona', 'duoRelation', 'stationLore', 'hostLore', 'cohostLore'];
 function textPrint(t) {
   const x = String(t || '');
   let hsh = 2166136261;
@@ -346,6 +347,45 @@ function refreshPackTexts(pack, force) {
     saveTeams();
   }
   return { updated, edited };
+}
+// 2.70.5 : les personnages d'une équipe livrée (pack.settings.cast), une fois, chez qui a cette équipe, à l'antenne
+// ou rangée. Un personnage déjà là (même clé) garde tout ce que l'auditeur a choisi ; seule sa fiche et son rôle
+// changent, et seulement s'ils sont encore ceux d'avant (pack.oldCast, recopiés en 2.50). Un personnage absent est
+// ajouté (six au plus). Renvoie les prénoms ajoutés et le nombre de fiches mises à jour.
+function refreshPackCast(pack) {
+  const fresh = (pack.settings && Array.isArray(pack.settings.cast) ? pack.settings.cast : []).map(castClean).filter(Boolean);
+  const added = [];
+  let updated = 0;
+  if (!fresh.length) return { added, updated };
+  const old = (key) => (pack.oldCast || []).find((c) => c.key === key);
+  const fix = (st) => {
+    if (!st || typeof st !== 'object') return false;
+    let list = Array.isArray(st.cast) ? st.cast.map(castClean).filter(Boolean) : [];
+    let changed = false;
+    for (const c of fresh) {
+      const i = list.findIndex((x) => x.key === c.key);
+      if (i >= 0) {
+        const o = old(c.key);
+        if (o && castLine(list[i].fiche, 1600) === castLine(o.fiche, 1600)) {
+          list[i] = castClean(Object.assign({}, list[i], { fiche: c.fiche, role: castLine(list[i].role, 120) === castLine(o.role, 120) ? c.role : list[i].role }));
+          updated++;
+          changed = true;
+        }
+      } else if (list.length < CAST_MAX) {
+        list = list.concat([clone(c)]);
+        if (!added.includes(c.name)) added.push(c.name);
+        changed = true;
+      }
+    }
+    if (changed) st.cast = list;
+    return changed;
+  };
+  const onAir = settings.team === pack.id && fix(settings);
+  const kept = teamStore[pack.id] && fix(teamStore[pack.id].state);
+  if (onAir) saveSettings();
+  if (kept) saveTeams();
+  if (onAir || kept) dlog('session', 'équipe livrée : personnages', { equipe: pack.name, ajoutes: added, fiches_mises_a_jour: updated });
+  return { added, updated };
 }
 // Au démarrage. 1) Première fois avec les équipes (2.44) : à quelle équipe correspondent les réglages d'aujourd'hui ?
 // Une équipe livrée si ce sont ses animateurs ; l'équipe de la maison si rien n'a été renommé ; sinon une équipe de
@@ -383,8 +423,14 @@ function migrateTeams() {
     const from = settings.presetRev || 0;
     if (from >= pack.rev) continue;
     const r = refreshPackTexts(pack, false);
+    const rc = from < 5 ? refreshPackCast(pack) : { added: [] };
     settings.presetRev = pack.rev;
     saveSettings();
+    if (rc.added.length) {
+      setTimeout(() => {
+        try { toast(rawText(tr('L’équipe « ') + pack.name + tr(' » a maintenant ses personnages : ') + rc.added.join(', ') + tr('. Tu peux les modifier ou les retirer dans l’onglet Animateurs.')), null, 16000); } catch (e) { /* ignore */ }
+      }, 9000);
+    }
     if (r.updated) {
       dlog('session', 'équipe livrée : textes mis à jour', Object.assign({ equipe: pack.name, depuis: from }, r));
       toast('L’équipe « ' + pack.name + ' » a été mise à jour. Tes voix et leurs souvenirs sont gardés.', null, 12000);

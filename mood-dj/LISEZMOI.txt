@@ -1,6 +1,48 @@
-MOOD DJ — version 2.70.4
+MOOD DJ — version 2.70.5
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.70.5 : JEFF & LAETI D'APRÈS LE ROMAN
+Demande de Luc du 12 décembre : revoir les personnalités de Jeff et
+Laeti, leur histoire et leur relation, d'après son roman « Le Voyage »
+(Codex des personnages, résumés des chapitres, manuscrit). Fiches
+relues et validées par Luc dans un document, avant d'entrer dans le
+code.
+- Fidélité : l'accoutrement comme dans le roman. Laeti ne sait pas ce
+  que c'est ; Anna le sait et a fixé son prix (plus de chewing-gum
+  pendant les prises de son, et Jeff doit tout raconter à Laeti). Il
+  repousse ce récit ; elle relance ou tente une supposition absurde.
+- Traits du roman. Jeff : le vertige, 2001 et Mass Effect, la prudence
+  sous la nonchalance, les vannes à références. Laeti : le base jump,
+  l'oreille qui n'oublie aucune voix, Hisaishi, la faim, la vraie
+  question.
+- Relation : elle saute dans le vide, il a le vertige ; Anna, absente,
+  pèse sur eux. Nouveau running gag : le grand saut, raconté une fois
+  de trop. Les SMS de Laeti à Camille dans les piques de Jeff.
+- Gestes plutôt que mots : les réactions se voient sans se dire (le
+  « je la sous-estime exprès » du journal du 12 décembre). 26 petites
+  facettes au lieu de 16, pour que l'antenne varie.
+- L'histoire du roman entre dans l'univers : la radio se place après le
+  premier stream de l'interview d'Arthur ; à sa demande, l'équipe reste
+  casual avec lui. Ce que le stream a révélé reste flou (le roman ne
+  l'a pas encore écrit) et les animateurs n'y reviennent pas. Le studio
+  est dans un camping-car poids lourd (tracteur et remorque, côtés
+  extensibles), avec des bibelots de voyages ; un invité y est reçu
+  comme chez eux.
+- Quatre personnages livrés avec l'équipe (aucun depuis la 2.50) :
+  Arthur (rare), Camille (souvent ; sa relation naissante avec Laeti,
+  leurs SMS et leurs piques), Marielle (rare, en coup de vent) et
+  Annaëlle (de temps en temps). Chacun sa voix Gemini ; Arthur et
+  Camille gardent celles de la 2.68.
+- Mise à jour : les textes de la 2.70.4 (fiches, parcours, relation,
+  univers) sont remplacés s'ils n'ont pas été retouchés ; chez qui a
+  Jeff & Laeti, les fiches d'Arthur et de Camille recopiées en 2.50 sont
+  remplacées si elles n'ont pas été retouchées, et Marielle et Annaëlle
+  arrivent (un message le dit). Les copies de l'équipe faites par
+  l'auditeur reçoivent les textes, pas de nouveaux personnages.
+- Pas encore : un personnage qui passe le temps d'une seule annonce,
+  avec Jeff et Laeti tous les deux au micro (trois voix) ; à proposer.
+- Test : fiches-voyage (5) ; équipes, personnages, animateurs revus.
 
 2.70.4 : LES RUNNING GAGS DE TOUTES LES ÉQUIPES
 Question de Luc du 12 décembre : « est-ce que les modifications ne

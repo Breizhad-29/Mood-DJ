@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.70.4.
+Up to date with version 2.70.5.
 
 ---
 
@@ -223,7 +223,7 @@ With a Claude or Gemini key, each host has a **Personality**: tastes, a quirk, a
 
 ### Teams, relationship and voice direction
 
-- **Team on air** (top of the Hosts tab): a drop-down menu chooses who is on air. **Mood DJ** is the house team, with no customisation: two hosts whose short profile is drawn at random. **Jeff & Laeti** is a ready-made team: a former camera operator and a former sound engineer, two friends from a film crew, with their relationship, their world and their voice direction. Below come **My teams**, the ones you saved. Choosing a team shows all its settings in the tab; each team keeps its hosts, relationship, world, characters, voices and memories, and you get them back by choosing it again. **Save as a new team** keeps the current state under a name of yours; **Reset** restores a ready-made team to its original state; **Delete this team** removes one of yours. **Undo** in the message restores the previous team. Outside this menu, nothing in the extension names the hosts of a ready-made team.
+- **Team on air** (top of the Hosts tab): a drop-down menu chooses who is on air. **Mood DJ** is the house team, with no customisation: two hosts whose short profile is drawn at random. **Jeff & Laeti** is a ready-made team: a former camera operator and a former sound engineer, two friends from a film crew, with their relationship, their world, their voice direction and four characters from their story who drop by the mic (since 2.70.5: the author's novel, after the first stream of the interview; the profiles follow the novel's character bible). Below come **My teams**, the ones you saved. Choosing a team shows all its settings in the tab; each team keeps its hosts, relationship, world, characters, voices and memories, and you get them back by choosing it again. **Save as a new team** keeps the current state under a name of yours; **Reset** restores a ready-made team to its original state; **Delete this team** removes one of yours. **Undo** in the message restores the previous team. Outside this menu, nothing in the extension names the hosts of a ready-made team.
 - **Duo relationship** (co-host card): the duo's "bible", sent to the AI with every dialogue: how they talk, who teases whom, who leads when, their running gags, what they must never do. Optional, for any duo. To have their running gags rotate (one per show) and their words never rested, write them on a line starting with "Running gags:" separated by semicolons, or as a list (one dash per gag) under that heading alone; "Inside jokes", "Private jokes" or "Blagues récurrentes" work too, in bold or after a dash. Each one's teasing goes on a line "Who teases:" (or "Qui taquine :"). An expression in quotes is recognised anywhere. Since 2.70.4 this works for every team, including the ones you create.
 - **Voice direction (Gemini)**, for each host: a short note added to the voice style (e.g. "measured pace, a beat before the punchline").
 - **The hosts' towns**: when you give your city (for the weather), Mood DJ asks the AI once for two real towns within about 50 km, one for each host. They mention it in passing ("back home in…"). The towns stay the same as long as you stay in the same country.

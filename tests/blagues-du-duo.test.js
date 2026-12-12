@@ -13,7 +13,7 @@ const gagsOf = (p, rel) => J(p.run('fileGags(' + JSON.stringify(rel) + ')'));
 test('les running gags sous d’autres titres, en gras ou en liste', () => {
   const p = loadPanel();
   // Le format de l'équipe livrée marche toujours.
-  assert.equal(p.run('fileGags(PRESET_JEFF_LAETI.duoRelation).length'), 3);
+  assert.equal(p.run('fileGags(PRESET_JEFF_LAETI.duoRelation).length'), 4);
   // D'autres titres.
   assert.deepEqual(gagsOf(p, 'Ils se tutoient.\nBlagues récurrentes : la plante verte du studio ; le vélo crevé de Sam.'),
     ['la plante verte du studio', 'le vélo crevé de Sam']);

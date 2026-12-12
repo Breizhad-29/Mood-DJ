@@ -1463,6 +1463,8 @@ var MDJ_I18N_EN = {
 "Nom de cette équipe :":"Name of this team:",
 "L’équipe « ":"The “",
 " » a été mise à jour. Tes voix et leurs souvenirs sont gardés.":"” team has been updated. Your voices and their memories are kept.",
+" » a maintenant ses personnages : ":"” team now has its characters: ",
+". Tu peux les modifier ou les retirer dans l’onglet Animateurs.":". You can edit or remove them in the Hosts tab.",
 "Tu as retouché les fiches de l’équipe « ":"You edited the profiles of the “",
 " » : je ne les ai pas changées. Une nouvelle version existe.":"” team, so I left them as they are. A new version is available.",
 "Fiches de l’équipe mises à jour.":"Team profiles updated.",
