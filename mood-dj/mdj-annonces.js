@@ -787,7 +787,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         hostGender: me.gender, cohostGender: gTalks ? guest.gender : hostGenders().cohost,
         show: s.show ? { name: s.show.name, wake: !!s.show.wake } : null,
         dedic: dedic ? { to: dedic.to, msg: dedic.msg, from: dedic.from || c.listener, request: dedic.request } : null,
-        guest: guest ? { phase: gPhase, name: guest.name, gender: guest.gender, role: guest.role, quirk: guest.quirk, visits: guest.visits, away: stayB ? c.host : c.cohost, cast: !!cast, fiche: cast ? cast.fiche : '',
+        guest: guest ? { phase: gPhase, name: guest.name, gender: guest.gender, role: guest.role, quirk: guest.quirk, visits: guest.visits, away: stayB ? c.host : c.cohost, cast: !!cast, fiche: cast ? cast.fiche : '', place: gPhase === 'arrivee' ? stationPlaceText() : '',
           lesson: lesson ? { hint: lesson.hint, done: lesson.done } : null } : null,
         tags: settings.voiceEngine === 'gemini' && hasGemini, emotion: emo, tone: toneView(prev, next), sfx: settings.sfx !== false, sing: !!settings.sing || s.demo === 'chant', singNow: s.demo === 'chant',
         mic: settings.voiceEngine === 'gemini' && hasGemini && settings.micDistance !== 'off',

@@ -1,6 +1,33 @@
-MOOD DJ — version 2.70.5
+MOOD DJ — version 2.70.6
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.70.6 : BIENVENUE À BORD
+Demande de Luc du 12 décembre : « saluer les invités quand ils arrivent
+dans le camping-car, leur demander de se mettre à l'aise ou de se servir
+un café ou un thé » ; puis « vas-y, lâche-toi ».
+- Nouveau réglage, onglet Animateurs, sous l'univers : « Le lieu »
+  (facultatif, 600 signes) : d'où ils animent, ce qu'on y trouve,
+  comment on y reçoit. Il est gardé avec l'équipe.
+- À chaque arrivée d'un invité ou d'un personnage, l'accueil s'y fait,
+  d'une façon tirée à chaque fois, jamais la même deux fois de suite :
+  un café ou un thé, la meilleure place, un objet du lieu qui intrigue
+  l'invité (et son histoire en une phrase), les honneurs du lieu avec une
+  pique sur ce qui ne marche jamais, un invité qui arrive à bout de
+  souffle, ou l'accueil sans cérémonie. Jamais avec les mêmes mots, un
+  ou deux détails seulement. Pas au passage ni au départ, et rien sans
+  lieu (l'équipe de la maison n'en a pas).
+- Jeff & Laeti ont le leur : le camping-car poids lourd, trois marches
+  qui grincent, deux micros sur une table pliante, le coin canapé, la
+  machine à café, la bouilloire de Laeti, et des bibelots de voyages et
+  de rencontres (un sous-bock du Ty Loup, une harpe celtique miniature,
+  une boule à neige sans neige, un vieux pulp d'extraterrestres
+  dédicacé, la cassette de la première playlist du retour, un carnet de
+  haïkus oublié par Anna). Chez qui a déjà l'équipe, le lieu est ajouté
+  s'il est vide.
+- Le lieu ne part avec la demande qu'à l'arrivée d'un invité : pas de
+  texte en plus le reste du temps, et aucun appel d'IA en plus.
+- GUIDE-EN. Test : accueil-a-bord (3).
 
 2.70.5 : JEFF & LAETI D'APRÈS LE ROMAN
 Demande de Luc du 12 décembre : revoir les personnalités de Jeff et

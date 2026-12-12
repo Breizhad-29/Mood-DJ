@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.70.5.
+Up to date with version 2.70.6.
 
 ---
 
@@ -250,6 +250,7 @@ Show tab › **The hosts' picks**: a slider, **Share of tracks**, from Never to 
 With a Claude or Gemini key, Hosts › **The station’s universe** gives the hosts a small world of their own: where the station broadcasts from (a top-floor studio with a lift that never works, a houseboat…), an object of the studio, characters you never hear (the grumbling sound engineer, the station manager who texts during the show, the studio cat), a station legend, the hosts' shared story and an ongoing plot.
 
 - It is drawn at random the first time; rewrite it as you like, or click **New universe**.
+- **The place** (2.70.6, under the universe): where they broadcast from, what you find there, how guests are welcomed. Optional. Whenever a guest or a character arrives, they welcome them there, differently each time (a coffee or a tea, the best seat, an object that catches the guest's eye, a quick tour, a joke about the place…), never twice the same way in a row, with one or two details only. Jeff & Laeti come with theirs: a heavy-duty motorhome full of trinkets from their travels; if you already had the team, it is filled in unless you wrote your own.
 - **References to the universe**: a slider from Never to 60 % of breaks and conversations (default 15 %). From 50 %, references also come over track intros. Never twice in a row, and the music stays the main topic.
 - What the hosts make up on air (a studio mishap, the plot moving on) is kept and stays consistent from show to show. **Forget events** clears it.
 - Not used in **Economy** mode.

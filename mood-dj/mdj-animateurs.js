@@ -69,7 +69,7 @@ function ensurePersonas() {
 // quel au retour.
 const TEAM_KEYS = ['hostName', 'voiceGender', 'hostStyle', 'hostPersona', 'hostLore', 'hostVoiceNote', 'geminiVoice', 'voiceURI',
   'cohostName', 'cohostGender', 'cohostStyle', 'cohostPersona', 'cohostLore', 'cohostVoiceNote', 'geminiVoiceB',
-  'duo', 'duoRelation', 'stationLore', 'loreLevel', 'castGuests', 'cast', 'presetRev', 'hostCities'];
+  'duo', 'duoRelation', 'stationLore', 'stationPlace', 'loreLevel', 'castGuests', 'cast', 'presetRev', 'hostCities'];
 let teamStore = {};
 const cleanTeams = (x) => {
   const out = {};
@@ -387,6 +387,24 @@ function refreshPackCast(pack) {
   if (onAir || kept) dlog('session', 'équipe livrée : personnages', { equipe: pack.name, ajoutes: added, fiches_mises_a_jour: updated });
   return { added, updated };
 }
+// 2.70.6 : un réglage nouveau d'une équipe livrée (pack.newFields[révision]) est donné à qui a cette équipe, à l'antenne
+// ou rangée, s'il ne l'a pas déjà rempli lui-même. Renvoie le nombre de réglages remplis.
+function fillPackFields(pack, from) {
+  const keys = [].concat(...Object.keys(pack.newFields || {}).filter((r) => Number(r) > from).map((r) => pack.newFields[r]));
+  let n = 0;
+  const fill = (st) => {
+    if (!st || typeof st !== 'object') return false;
+    let changed = false;
+    for (const k of keys) if (!String(st[k] || '').trim() && pack.settings[k] !== undefined) { st[k] = clone(pack.settings[k]); n++; changed = true; }
+    return changed;
+  };
+  if (settings.team === pack.id && fill(settings)) saveSettings();
+  if (teamStore[pack.id] && fill(teamStore[pack.id].state)) saveTeams();
+  if (n) dlog('session', 'équipe livrée : réglages ajoutés', { equipe: pack.name, reglages: keys, remplis: n });
+  return n;
+}
+// Le lieu d'où l'équipe anime, tel qu'envoyé à l'IA quand un invité arrive ({A} et {B} : les prénoms).
+const stationPlaceText = () => loreNames(String(settings.stationPlace || '')).replace(/\s+/g, ' ').trim().slice(0, 600);
 // Au démarrage. 1) Première fois avec les équipes (2.44) : à quelle équipe correspondent les réglages d'aujourd'hui ?
 // Une équipe livrée si ce sont ses animateurs ; l'équipe de la maison si rien n'a été renommé ; sinon une équipe de
 // l'auditeur, créée à son nom. 2) Textes d'une équipe livrée mis à jour depuis la dernière fois.
@@ -424,6 +442,7 @@ function migrateTeams() {
     if (from >= pack.rev) continue;
     const r = refreshPackTexts(pack, false);
     const rc = from < 5 ? refreshPackCast(pack) : { added: [] };
+    fillPackFields(pack, from);
     settings.presetRev = pack.rev;
     saveSettings();
     if (rc.added.length) {

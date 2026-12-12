@@ -396,6 +396,15 @@ function settingsParts() {
         onchange: (e) => { settings.stationLore = e.target.value.trim(); saveSettings(); }
       }),
       h('div', { class: 'muted tiphint' }, 'Tu peux tout réécrire : c’est toi l’auteur de cet univers. {A} et {B} sont remplacés par les prénoms des animateurs.'),
+      // 2.70.6 : le lieu d'où ils animent, où chaque invité est accueilli.
+      h('label', { class: 'label', for: 'mdj-place' }, 'Le lieu'),
+      h('textarea', {
+        class: 'input', id: 'mdj-place', rows: '3', maxlength: '600', spellcheck: 'true', value: settings.stationPlace || '',
+        placeholder: 'D’où ils animent : le studio, ce qu’on y trouve, comment on y reçoit…',
+        style: { height: 'auto', minHeight: '80px', padding: '8px 10px', resize: 'vertical', fontFamily: 'inherit', lineHeight: '1.4' },
+        onchange: (e) => { settings.stationPlace = e.target.value.trim(); saveSettings(); }
+      }),
+      h('div', { class: 'muted tiphint' }, 'Facultatif : le lieu d’où ils animent. À chaque arrivée d’un invité ou d’un personnage, ils l’y accueillent, chaque fois autrement : un café ou un thé, la meilleure place, un objet du lieu qui l’intrigue… Un ou deux détails suffisent à l’antenne.'),
       aiPower() === 'eco' ? h('div', { class: 'muted' }, 'En mode Économe, l’univers de la station n’est pas utilisé.')
         : doseRow('mdj-lore-dose', 'Allusions à l’univers', lorePct(), {
           max: LORE_MAX, text: pctText, set: (v) => { settings.loreLevel = v; },

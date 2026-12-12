@@ -142,6 +142,9 @@ const REGIE_PERSOS = [
     fiche: "Annaëlle, dite Anna. La trentaine passée. Régisseuse lumière, cheffe éclairage : la troisième du trio avec Jeff et Laeti. Calme, posée, observatrice ; elle parle peu, mais ses mots comptent, et elle sent tout de suite ce qui sonne faux. Empathique de façon détournée : elle montre peu ses émotions, mais agit toujours pour préserver les autres. Carnet de terrain et crayon toujours sur elle ; elle y glisse des haïkus en comptant les syllabes en silence, et relit Voyage au bout de la nuit, un exemplaire aux pages élimées. Née à Locronan, partie à Paris adolescente ; elle a connu Arthur à l’école primaire, voisins de tablée, et rougit quand il raconte ses dessins dans la marge. C’est elle qui sait ce qu’est l’accoutrement de Jeff, et elle s’en sert avec une douceur redoutable ; elle reprend Laeti sur son langage (« Ton langage, Laet’ » / « Oui, maman »). Son fou rire est rare et incontrôlable : quand il part, c’est un événement. Elle passe dans le camping-car pour régler une lumière, rendre un carnet ou trancher un désaccord, et ne reste jamais longtemps." }
 ];
 REGIE_SETTINGS.cast = REGIE_PERSOS;
+// 2.70.6 (Luc, 12 décembre : « saluer les invités quand ils arrivent dans le camping-car, leur demander de se mettre à
+// l'aise ou de se servir un café ou un thé » ; « lâche-toi ») : le lieu d'où ils animent, où chaque invité est accueilli.
+REGIE_SETTINGS.stationPlace = "Leur camping-car poids lourd : un tracteur et sa remorque, dont les côtés s’écartent à l’arrêt. On monte par trois marches qui grincent. Le studio est dans la zone de vie : deux micros sur une table pliante, le coin canapé, la machine à café, la bouilloire de Laeti. Partout, des bibelots ramenés de voyages et de rencontres : un sous-bock du Ty Loup punaisé au-dessus de la console, une harpe celtique miniature, une boule à neige sans neige, un vieux pulp d’extraterrestres dédicacé, la cassette de la toute première playlist du retour, un carnet de haïkus oublié par Anna.";
 // Par équipe livrée, les personnages qu'elle avait avant la 2.50 (pour la recopie).
 const LEGACY_CASTS = { jefflaeti: REGIE_CAST };
 
@@ -166,7 +169,9 @@ const TEAM_PACKS = [
     // 2.70.5 : rev 5, les textes de la 2.70.4 (fiches, parcours, relation, univers) ; les personnages suivent
     // (refreshPackCast, mdj-animateurs.js), et les fiches d'Arthur et de Camille recopiées en 2.50 (oldCast) sont
     // remplacées si elles n'ont pas été retouchées.
-    rev: 5,
+    rev: 6,
+    // 2.70.6 : rev 6, le lieu (stationPlace) donné à qui a l'équipe et ne l'a pas encore rempli (fillPackFields).
+    newFields: { 6: ['stationPlace'] },
     oldPrints: { 'asaoop:1491': 'hostPersona', '141sles:1770': 'cohostPersona', '1vebjva:3540': 'duoRelation', '1so2n3c:1091': 'stationLore',
   '2olbjp:1540': 'hostPersona', 'hxzpyg:1094': 'stationLore', '1xarbn2:1312': 'stationLore',
   '1u7x0zo:1542': 'hostPersona', '1wvgvg7:1690': 'cohostPersona', 'yslnbi:3498': 'duoRelation', '1rhzkgs:1098': 'stationLore', '12ymip:454': 'hostLore', 'dvuzdp:536': 'cohostLore' },

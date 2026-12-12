@@ -97,7 +97,7 @@ test('mise à jour d’une installation en 2.70.4 : textes et personnages, sans 
     assert.equal(p.run('settings.' + k), p.run("teamPack('jefflaeti').settings." + k), k);
     assert.equal(p.run('teamStore.u1.state.' + k), p.run("teamPack('jefflaeti').settings." + k), 'copie rangée : ' + k);
   }
-  assert.equal(p.run('settings.presetRev'), 5);
+  assert.equal(p.run('settings.presetRev'), p.run('PRESET_REV'));
   // Camille et Arthur : nouvelles fiches et nouveaux rôles, voix et rythme gardés ; Marielle et Annaëlle arrivent.
   const cast = J(p.run('settings.cast'));
   assert.deepEqual(cast.map((c) => c.name), ['Camille', 'Arthur', 'Marielle', 'Annaëlle']);

@@ -841,6 +841,27 @@ const AWAY_WAYS = [
   'A le dit avec une petite pique, sans comparaison'
 ];
 const awayWay = () => AWAY_WAYS[Math.floor(Math.random() * AWAY_WAYS.length)] + " (pas de comparaison du genre « avec la discrétion d'un… », « avec l'élégance d'un… »)";
+// 2.70.6 (Luc : « saluer les invités quand ils arrivent dans le camping-car, leur demander de se mettre à l'aise ou de se
+// servir un café ou un thé ») : à chaque arrivée d'un invité ou d'un personnage, s'il y a un lieu (onglet Animateurs,
+// « Le lieu »), l'accueil s'y fait, d'une façon tirée à chaque fois, jamais la même deux fois de suite.
+const WELCOME_WAYS = [
+  'A lui propose un café ou un thé, ou ce que le lieu a de mieux à offrir',
+  "A lui laisse la meilleure place et lui dit de se mettre à l'aise",
+  "{g} remarque un objet du lieu (un bibelot, s'il y en a) et A en raconte l'origine en une phrase",
+  'A lui fait les honneurs du lieu en deux mots, avec une pique sur ce qui ne marche jamais',
+  "{g} arrive les mains pleines ou à bout de souffle, et A met {g} à l'aise d'une blague sur le lieu",
+  "A l'accueille sans cérémonie, comme quelqu'un de la maison, et c'est {g} qui commente le lieu"
+];
+let welcomeLast = -1;
+function welcomeLine(place, gn) {
+  const where = String(place || '').replace(/[«»"\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600);
+  if (!where) return '';
+  let i = Math.floor(Math.random() * WELCOME_WAYS.length);
+  if (i === welcomeLast) i = (i + 1) % WELCOME_WAYS.length;
+  welcomeLast = i;
+  return "ACCUEIL À BORD : " + gn + " arrive dans votre lieu : " + where + " A l'accueille comme chez vous, en une ou deux répliques, cette fois ainsi : " +
+    WELCOME_WAYS[i].replace(/\{g\}/g, gn) + ". Jamais avec les mêmes mots qu'un autre accueil, et sans décrire tout le lieu : un détail suffit.";
+}
 // 2.70.1 : d'où revient l'animateur qui arrive au micro (tiré à chaque fois), et pas de phrase toute faite.
 const MIC_PLACES = ['la régie', 'la machine à café', 'la porte du studio', 'la fenêtre', 'la discothèque, une pile de disques dans les bras', 'un coup de fil dans le couloir', "l'autre bout de la console"];
 const micWhere = () => MIC_PLACES[Math.floor(Math.random() * MIC_PLACES.length)];
@@ -1474,6 +1495,7 @@ async function writeAnnouncement(p) {
     } else if (g.cast && g.phase === 'arrivee') {
       lines.push('PERSONNAGE AU MICRO : pour ce passage, B n\'est pas ' + away + ' : B = ' + gn + ', ' + (fem ? 'une femme' : 'un homme') + ', ' + gr + '. ' +
         away + ' a quitté le micro quelques minutes : ' + awayWay() + ', puis A accueille ' + gn + ' comme une vieille connaissance. Fiche de ' + gn + ' : ' + fiche + known + keep);
+      if (g.place) lines.push(welcomeLine(g.place, gn));
     } else if (g.cast && g.phase === 'passage') {
       lines.push('PERSONNAGE AU MICRO : B = ' + gn + ', ' + gr + ', toujours au micro à la place de ' + away + '. Fiche de ' + gn + ' : ' + fiche + keep);
     } else if (g.cast && g.phase === 'depart') {
@@ -1483,6 +1505,7 @@ async function writeAnnouncement(p) {
     } else if (g.phase === 'arrivee') {
       lines.push('ARRIVÉE DE L\'INVITÉ : pour ce passage, B n\'est pas ' + away + ' : B = ' + gn + ', ' + (fem ? 'une femme' : 'un homme') + ', ' + gr + ', ' + (fem ? 'invitée' : 'invité') + ' en studio. ' +
         away + ' a quitté le micro quelques minutes : ' + awayWay() + '. A accueille ' + gn + ', qui se présente en une phrase, puis donne tout de suite son regard d\'expert sur le titre suivant.' + again + quirk + sure + share + teach);
+      if (g.place) lines.push(welcomeLine(g.place, gn));
     } else if (g.phase === 'passage') {
       lines.push('INVITÉ EN STUDIO : B = ' + gn + ', ' + gr + ', toujours en studio à la place de ' + away + '. ' + gn + ' parle en spécialiste qui aime transmettre : ' + (ls ? 'la notion ci-dessous d\'abord, avec un détail tiré de la fiche si elle en donne' : 'un détail que seul un connaisseur remarque, une anecdote tirée de la fiche, un avis tranché') + ' ; A réagit, relance et peut ne pas être d\'accord.' + quirk + sure + share + teach);
     } else if (g.phase === 'depart') {
