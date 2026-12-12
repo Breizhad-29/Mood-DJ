@@ -441,12 +441,52 @@ function madeExamples(what, list, solo) {
 function twistCarteText(list, solo) {
   const ex = madeExamples('t', list, solo);
   return " Variante de cette fois : invente-la toi-même, un petit détail qui change la façon de traiter ce sujet. Pas une de celles-ci, ni une qui leur ressemble : " +
-    ex.map((x) => '« ' + x + ' »').join(', ') + ". Après le texte, sur sa propre ligne cachée, écris « VARIANTE NEUVE : … », cette variante en quelques mots, comme une entrée de liste.";
+    ex.map((x) => '« ' + x + ' »').join(', ') + ". Après le texte, sur sa propre ligne cachée, écris « VARIANTE NEUVE : … », cette variante en quelques mots, comme une entrée de liste, générale : sans prénom ni allusion à ce qui se passe cette fois, pour resservir dans n'importe quelle émission.";
 }
 // Une variante à inventer cette fois ? Rend la liste de variantes du sujet, ou ''.
 function twistCarte(s, family) {
   const list = TWIST_OF[family];
   return list && madeCarte(s, 't') ? list : '';
+}
+// 2.70.1 (journal du 12 décembre) : une façon de revenir à la musique inventée pendant la visite d'un personnage
+// (« [l'animateur] lance le titre en répondant à la question de [la serveuse] ») était gardée et resservie les jours
+// suivants : l'animateur répondait à une absente. Ce que l'IA invente pour resservir ne nomme personne ni un moment.
+function madeNames() {
+  const states = [settings].concat(Object.keys(teamStore || {}).map((id) => teamStore[id] && teamStore[id].state).filter(Boolean));
+  const out = [];
+  for (const st of states) {
+    out.push(st.hostName, st.cohostName);
+    for (const c of Array.isArray(st.cast) ? st.cast : []) out.push(c && c.name);
+  }
+  for (const g of Object.values(learn.guests || {})) out.push(g && g.name);
+  return [...new Set(out.filter((n) => typeof n === 'string' && n.trim().length >= 3).map((n) => n.trim()))];
+}
+const MADE_MOMENT = /\b(tout à l[’']heure|hier|ce soir|ce matin|la question d[e’']|comme promis|comme prévu)\b/i;
+// Rend ce qui empêche de resservir ce texte (un prénom, un moment précis), ou ''.
+function madeNamed(text) {
+  const t = String(text || '');
+  const plain = themeNorm(t);
+  const name = madeNames().find((n) => new RegExp('(^|[^a-z0-9])' + themeNorm(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])').test(plain));
+  if (name) return 'un prénom (' + name + ')';
+  const cap = t.slice(1).match(/(?:^|[\s'’(])([A-ZÀ-Ý][a-zà-ÿ]{2,})/);
+  if (cap) return 'un prénom (' + cap[1] + ')';
+  const m = t.match(MADE_MOMENT);
+  return m ? 'un moment précis (« ' + m[0] + ' »)' : '';
+}
+// Au démarrage : celles déjà gardées qui nomment quelqu'un ou un moment précis sont retirées (une seule fois suffit :
+// les nouvelles sont refusées par madeAdd).
+function cleanMadeNamed() {
+  let n = 0;
+  for (const what of Object.keys(MADE_KINDS)) {
+    for (const x of madeList(what).slice()) {
+      const why = madeNamed(x.t);
+      if (!why) continue;
+      madeRemove(what, x.t);
+      n++;
+      dlog('themes', MADE_KINDS[what].name + ' inventée par l’IA retirée : ' + why, { texte: x.t });
+    }
+  }
+  return n;
 }
 // Ce que l'IA a inventé, gardé quand l'intervention passe à l'antenne. extra : { list, duo } pour une variante,
 // { duo, solo } pour un retour.
@@ -458,6 +498,8 @@ function madeAdd(s, what, text, extra) {
   const why = (r) => { dlog('themes', K.name + ' inventée par l’IA, pas gardée : ' + r, { texte: t.slice(0, 200) }); return null; };
   if (t.length < K.min) return why('trop courte');
   if (t.length > K.len) return why('trop longue');
+  const named = madeNamed(raw);
+  if (named) return why('elle parle d’' + named + ' : elle ne resservirait pas');
   if (!themeCanCreate(s, what)) return why('déjà une cette émission, ou la liste est pleine');
   const twin = madeKnown(what).find((x) => themeAlike(x, t, 0.6));
   if (twin) return why('elle ressemble à « ' + twin + ' »');

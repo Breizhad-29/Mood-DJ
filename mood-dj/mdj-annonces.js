@@ -829,7 +829,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         const said = (t) => stripTags(takeMarks(parseTurns(t, duo)).turns.map((x) => x.text).join(' '));
         const first = said(out.text);
         const skipWords = airSkipWords(s, prev, next, rub ? [rub.name] : []);
-        let dup = tooClose(first, s.lastLines || [], skipWords);
+        // 2.70.1 : et une formule toute faite encore au repos (stockFormula), d'une émission à l'autre.
+        let dup = tooClose(first, s.lastLines || [], skipWords) || stockFormula(first);
         // La rubrique avait le droit d'ouvrir l'intervention cette fois : son nom en premiers mots n'est pas une redite.
         if (dup && dup.why === 'debut' && rub && rubFirst && simWords(first).slice(0, 2).join(' ') === simWords(rub.name).slice(0, 2).join(' ')) dup = null;
         // 2.52.1 : un motif épuisé de l'émission revenu dans le texte (le mot lui-même, vérifié sur l'ordinateur ; les
@@ -941,7 +942,11 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   // Mémoire des anecdotes : pour un vrai ou faux, c'est le vrai fait qui est retenu, jamais la version modifiée.
   // Elle est notée « déjà racontée » quand l'annonce passe à l'antenne (sayIt), plus dès sa préparation (2.39) :
   // une annonce préparée puis jamais dite faisait perdre son histoire pour 90 jours.
-  const toldNote = fromClaude && subjects.length ? { subjects: subjects.slice(), text: express ? hidden.answer || '' : plain } : null;
+  // 2.70.1 : le résumé de l'IA (ligne CARNET) d'abord : il garde les faits racontés, même quand ils viennent après les
+  // 400 premiers signes du texte (journal du 11 décembre : la même anecdote, racontée tard dans une arrivée d'invité,
+  // revenue une heure après).
+  const toldText = (hidden.carnet ? String(hidden.carnet).replace(/[.\s]+$/, '') + ' : ' : '') + plain;
+  const toldNote = fromClaude && subjects.length ? { subjects: subjects.slice(), text: express ? hidden.answer || '' : toldText } : null;
   if (plan.angle) dlog('annonce', 'angle : ' + plan.angle.id + (plan.cat ? ' (' + plan.cat + ')' : '') + (plan.role ? ' [' + plan.role + ']' : '') + (duo ? ' (duo, ' + plan.turns + ' répliques, ' + plan.opener + ' ouvre)' : ''),
     { heure: plan.sayTime, meteo: plan.sayWeather, station: plan.sayStation, moment: plan.momentOk, annee: plan.yearOk, fiche: factSrc || false, deja_raconte: told.length, nom_de_plus: withFacts ? nameOk : undefined,
       rubrique: rub ? rub.name : '', jeu: hook ? hook.type + ' (' + hook.truth + ')' : express ? (express.game === 'vraifaux' ? 'express (' + express.truth + ')' : express.name + (express.won ? ' (gagné)' : ' (perdu)')) : hookAnswer ? 'réponse' : '', feuilleton: episode ? episode.n : 0,
@@ -1131,6 +1136,8 @@ async function sayIt(ann, opts) {
     s.hook = null;
   }
   if (s && ann.express && ann.express.score) s.score = ann.express.score;
+  // 2.70.1 : ses formules toutes faites partent au repos deux jours.
+  if (s && !s.demo && ann.text) noteFormulas(ann.text);
   // 2.70.0 : la notion expliquée par l'invité, gardée maintenant qu'elle passe à l'antenne (avant son départ).
   if (s && !s.demo && ann.lesson) guestLessonAired(s, ann.lesson);
   if (s && ann.guestPhase) guestAdvance(s, ann.guestPhase);
@@ -1166,7 +1173,7 @@ async function sayIt(ann, opts) {
     s.hook = Object.assign({}, ann.hook, { said: ann.text.slice(0, 600) });
     dlog('annonce', 'jeu lancé : ' + (ann.hook.type === 'pari' ? 'vrai ou faux' : 'question en suspens'), { sur: ann.hook.title, vrai: ann.hook.truth, pari: ann.hook.bet || '' });
   }
-  dlog('annonce', 'texte', { kind: ann.kind, role: ann.role || '', rubrique: ann.rubrique || '', texte: ann.text });
+  dlog('annonce', 'texte', { kind: ann.kind, role: ann.role || '', rubrique: ann.rubrique || '', texte_complet: ann.text });
   radioLog(ann.s, (ann.kind === 'intro' ? 'Intro' : ROLE_NAMES[ann.role] || KIND_NAMES[ann.kind] || 'Annonce') +
     (ann.role && ann.kind === 'interlude' ? ' (interlude)' : '') + (ann.rubrique ? ' « ' + ann.rubrique + ' »' : '') + ' : ' + (ann.info || ''));
   // Petit jingle de la rubrique, juste avant la voix.
@@ -1220,6 +1227,7 @@ const emotionLevel = () => { const x = emotionSetting(); return x === 'auto' ? '
 // Auto : le niveau de chaque intervention selon le moment, l'humeur, l'énergie des titres, le style
 // de l'animateur et ce qui se passe à l'antenne. ev : { dedic, guestPhase, won, change }.
 const CALM_HOSTS = new Set(['zen', 'nuit']);
+const CALM_MOMENTS = new Set(['travail', 'matinee', 'concentration', 'detente']);
 const HOT_HOSTS = new Set(['morning', 'sport', 'rock', 'tele']);
 function emotionFor(s, kind, prev, next, ev) {
   const set = emotionSetting();
@@ -1238,8 +1246,10 @@ function emotionFor(s, kind, prev, next, ev) {
   if (mood === 'romantique' && en <= 3 && !e.won) return 'intime';
   if (e.dedic && !e.dedic.request && en <= 2) return 'intime';
   let lv = 1; // 0 sobre, 1 expressif, 2 déchaîné
+  // 2.70.1 (journal de Luc du 12 décembre : des invités « déchaînés » en Concentration, sur des titres d'énergie 2) :
+  // la concentration et la détente calment aussi.
   if (moment === 'fete' || moment === 'sport') lv = 2;
-  else if (moment === 'travail' || moment === 'matinee') lv = 0;
+  else if (CALM_MOMENTS.has(moment)) lv = 0;
   if (['melancolique', 'nostalgique', 'sombre', 'planant', 'reconfortant'].includes(mood)) lv -= 1;
   if (['epique', 'rageur', 'motivant'].includes(mood)) lv += 1;
   if (en >= 5) lv += 1;
@@ -1248,8 +1258,9 @@ function emotionFor(s, kind, prev, next, ev) {
   else if (pe - en >= 2) lv -= 1;
   // Les temps forts de l'émission montent d'un cran, le temps d'une intervention.
   if (e.won || e.guestPhase === 'arrivee' || e.change) lv += 1;
-  if (kind === 'intro' || kind === 'interlude') lv += 0; // la place de s'exprimer, sans pousser
-  else if (kind === 'talkover' && lv >= 2 && en < 4) lv = 1;
+  // 2.70.1 : déchaîné seulement sur un titre qui envoie (énergie 4 ou 5), quelle que soit l'intervention ; avant,
+  // seule la voix sur le début d'un titre était retenue, pas les interludes ni l'intro. Et jamais dans un moment calme.
+  if (lv >= 2 && (en < 4 || CALM_MOMENTS.has(moment))) lv = 1;
   if (CALM_HOSTS.has(hostSt)) lv = Math.min(lv, 1);
   if (HOT_HOSTS.has(hostSt)) lv = Math.max(lv, 1);
   lv = Math.max(0, Math.min(2, lv));

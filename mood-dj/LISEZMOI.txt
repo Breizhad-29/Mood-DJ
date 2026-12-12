@@ -1,6 +1,81 @@
-MOOD DJ — version 2.70.0
+MOOD DJ — version 2.70.1
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.70.1 : DES ANIMATEURS PLUS NATURELS
+D'après le journal de Luc du 12 décembre (54 interventions, du 10 au 12
+décembre), analysé à sa demande (« des loupés, des émotions forcées ou
+mal ajustées, des animateurs qui improvisent »). Luc a validé les cinq
+corrections proposées.
+
+A. Émotions
+- Auto : la concentration et la détente calment comme le travail (avant,
+  Concentration + « motivant » + l'arrivée d'un invité donnait déchaîné,
+  sur des titres d'énergie 2 : 21 interventions sur 54 étaient
+  déchaînées). Déchaîné seulement sur un titre d'énergie 4 ou 5, pour
+  tous les genres d'intervention (avant, seulement la voix sur le début
+  d'un titre), et jamais dans un moment calme.
+- La consigne « déchaîné » n'impose plus de quotas (au moins un fou
+  rire, six à huit balises, une indication extrême sur presque chaque
+  réplique) : les émotions suivent ce qui se dit.
+- Une indication de ton décrit la voix, jamais un geste ou un objet ;
+  Mood DJ retire ce qui n'est pas vocal (« arms wide », « chewing-gum
+  clicking », « bouncing in his chair »), la distance au micro reste.
+- Infobulles du réglage des émotions.
+
+B. Ce que l'IA invente et que Mood DJ garde
+- Une façon de finir, une dynamique ou une variante qui nomme quelqu'un
+  (animateurs, personnages, invités, ou un prénom quelconque) ou un
+  moment précis (« tout à l'heure », « la question de… ») n'est plus
+  gardée ; celles déjà gardées sont retirées au démarrage. Cas du
+  journal : « [l'animateur] lance le titre en répondant à la question
+  de [la serveuse] », inventée pendant sa visite et resservie deux fois
+  les jours suivants : l'animateur répondait à une absente.
+- La consigne de création le dit : générale, sans prénom ni allusion à
+  ce qui se passe cette fois.
+- Un détail personnel ne vient que s'il a un vrai lien avec ce qui se
+  dit, jamais pour décrire ou comparer un morceau (journal : un souvenir
+  sur les génériques d'anime ressorti sur une chanson de Sardou).
+
+C. Les formules
+- Plus d'exemple de phrase à recopier dans les consignes : « J'arrive,
+  j'arrive… voilà » (4 fois en une journée), « Je file en régie »,
+  « Reviens au micro, on t'entend à peine », « tout à l'heure, je vous
+  ai gardé quelque chose » (6 fois en trois jours), « bon, pour revenir
+  à… », et « c'est quoi, au juste… ? » de la 2.70.0. L'endroit d'où
+  revient l'animateur qui arrive au micro change à chaque fois.
+- Une formule toute faite dite à l'antenne se repose deux jours, d'une
+  émission à l'autre (le contrôle des huit dernières interventions ne
+  voyait pas plus loin) : réécriture demandée si elle revient.
+- La promesse d'un titre gardé : une fois sur trois (avant : sept sur
+  dix), et le titre promis reste quand l'ambiance change (journal : un
+  titre promis, puis l'ambiance changée une minute après).
+- L'arrivée d'un invité : quatre façons de dire que l'autre animateur
+  est sorti, tirées au hasard, sans comparaison (« avec la discrétion
+  d'un chat… », « avec l'élégance d'un pigeon… »).
+- Les mots revenus plusieurs fois dans l'émission d'avant (« retours de
+  tournage », « camion », « GPS ») se reposent aussi (jusqu'à six).
+- Une anecdote déjà racontée est reconnue par le résumé de l'IA, et ne
+  sert pas non plus pour un jeu (journal : la même anecdote dans une
+  arrivée d'invité puis dans un jeu, une heure après).
+
+D. Jouer plutôt que dire
+- Les traits des fiches se jouent, ils ne s'annoncent pas (journal :
+  « Celle-là, je la sous-estime exprès, mais c'est mon coup de cœur ») ;
+  aussi pour les choix de titres des animateurs.
+- L'ambiance est celle que l'auditeur a choisie : pas de remarque
+  contre elle, pas de montée annoncée que le titre suivant ne confirme
+  pas (journal, en Concentration : « deux titres au ralenti, j'ai les
+  doigts qui fourmillent »).
+- Pas de description ni de comparaison du son d'un morceau sans fiche.
+
+E. Le journal
+- Le texte entier de chaque intervention (avant : coupé à 220 signes),
+  avec ses indications de ton et ses lignes cachées.
+- La demande envoyée à Gemini pour chaque voix : le modèle, les voix,
+  chaque réplique avec sa direction (jamais la clé).
+
+- Tests : tests/emissions-naturelles.test.js (9) ; voix-son revu.
 
 2.70.0 : DES INVITÉS PÉDAGOGUES, DES ENCHAÎNEMENTS COHÉRENTS, ET UN
 « JE N'AIME PAS » QUI NE COUPE PLUS

@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.70.0';
+const VERSION = '2.70.1';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -133,10 +133,14 @@ function store(obj) {
 const DEBUG_MAX = 4000;
 let dbgBuf = [];
 let dbgDirty = false;
+// 2.70.1 (demande de Luc, 12 décembre) : le texte entier de chaque intervention et la demande envoyée à Gemini sont
+// gardés en entier (jusqu'à 6 000 signes) ; le reste est coupé à 220 signes, comme avant.
+const FULL_LOG_KEYS = new Set(['texte_complet', 'demande']);
 function short(v) {
   try {
     return JSON.stringify(v, (k, x) => {
       if (x instanceof ArrayBuffer) return '<' + x.byteLength + ' octets>';
+      if (typeof x === 'string' && FULL_LOG_KEYS.has(k)) return x.length > 6000 ? x.slice(0, 6000) + '…' : x;
       if (typeof x === 'string' && x.length > 220) return x.slice(0, 220) + '…';
       if (typeof x === 'number' && !Number.isInteger(x)) return Math.round(x * 100) / 100;
       return x;

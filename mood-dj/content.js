@@ -14,6 +14,8 @@ async function init() {
   try { migrateCast(); } catch (e) { dlog('session', 'personnages : ' + e.message); }
   // 2.68 : les directions de voix revues des personnages d'une équipe livrée, là où elles n'ont pas été retouchées.
   try { migrateCastVoices(); } catch (e) { dlog('session', 'voix des personnages : ' + e.message); }
+  // 2.70.1 : ce que l'IA a inventé et qui nomme quelqu'un ou un moment précis ne resservira plus.
+  try { cleanMadeNamed(); } catch (e) { dlog('session', 'créations de l’IA : ' + e.message); }
   // 2.47 : les réglages de l'émission sont rattachés à une formule (celle qui leur correspond, sinon « Ma formule »).
   // Qui avait déjà ses réglages apprend une fois où ils sont passés.
   try {

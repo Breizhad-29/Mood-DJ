@@ -198,6 +198,15 @@ function voiceWarn(s, msg) {
 // Ils sont retirés du texte dit ; le ton va à la voix Gemini, les bruitages sont joués au bon moment, et
 // la coupure est notée sur la réplique (t.cut) pour le jeu de la voix.
 const SFX_OK = new Set(['applaudissements', 'acclamations', 'badumtss', 'roulement', 'buzzer', 'victoire']);
+// 2.70.1 (journal du 12 décembre : « arms wide », « chewing-gum clicking », « bouncing in his chair ») : seul ce que la
+// voix peut jouer reste dans le ton d'une réplique. Les morceaux qui décrivent un geste, une posture ou un objet sont
+// retirés ; la distance au micro (« coming up to the mic ») reste.
+const NOT_VOICE = /\b(arms?|hands?|fingers?|chair|seat|table|desk|console|chewing|gum|click\w*|lean\w*|nod\w*|shrug\w*|sip\w*|squint\w*|wink\w*|point\w*|bounc\w*|stand\w*|sitting|sits|eyes?|eyebrows?|clap\w*|wav(e|es|ing)|tapping|drumming|head|stretch\w*|jump\w*|danc\w*|pacing|mug|cup|coffee|tea|glass|paper|cable|headphones?)\b/i;
+function vocalTone(raw) {
+  const parts = String(raw || '').split(/\s*,\s*|\s+and\s+(?=[a-z]+ing\b)/i).map((x) => x.trim()).filter(Boolean);
+  const keep = parts.filter((x) => /\bmic\b/i.test(x) || !NOT_VOICE.test(x));
+  return keep.join(', ');
+}
 function takeMarks(turns) {
   const sfx = [];
   let pos = 0;
@@ -208,7 +217,7 @@ function takeMarks(turns) {
     const cut = /^>\s*>+/.test(txt.replace(/<[^<>]{1,25}>|\{(?!\{)[^{}]{0,80}\}/g, ' ').trimStart());
     txt = txt.replace(/>\s*>+/g, ' ').replace(/^\s+/, '');
     const em = txt.match(/^\s*\{(?!\{)([^{}]{2,80})\}\s*/);
-    if (em) { t.emotion = em[1].trim(); txt = txt.slice(em[0].length); }
+    if (em) { t.emotion = vocalTone(em[1]); txt = txt.slice(em[0].length); }
     // On ne se coupe pas la parole à soi-même, et la première réplique ne coupe personne.
     if (cut && before && before !== t.speaker) t.cut = true;
     before = t.speaker;
@@ -1646,6 +1655,47 @@ function overused(lines, skip) {
   // Un mot court ne devient suspect qu'à partir de trois interventions.
   return [...count.entries()].filter((e) => e[1] >= (e[0].length >= 5 ? 2 : 3)).sort((a, b) => b[1] - a[1]).slice(0, 16).map((e) => e[0]);
 }
+// 2.70.1 (journal du 12 décembre : « les retours de tournage », « le camion », « le GPS » d'une émission à l'autre, sans
+// être des motifs notés) : les mots revenus plusieurs fois dans l'émission d'avant (son journal d'antenne) se reposent
+// aussi dans celle-ci.
+function prevShowWords(s, atMs, skip) {
+  const sid = s && s.id && !s.demo ? prevShowId(s, atMs || Date.now()) : '';
+  if (!sid) return [];
+  return overused(airJournal.filter((e) => e.sid === sid).map((e) => e.idea), skip || new Set());
+}
+// 2.70.1 : des formules toutes faites qui revenaient d'une émission à l'autre (journal du 12 décembre : « J'arrive,
+// j'arrive… voilà » quatre fois en une journée, « je vous ai gardé quelque chose » six fois en trois jours). Le contrôle
+// des huit dernières interventions ne voit pas d'une émission à l'autre : une fois dite, chacune se repose deux jours.
+const STOCK_FORMULAS = [
+  { id: 'jarrive', re: /\bj'?arrive\W{1,4}j'?arrive\b/i },
+  { id: 'garde', re: /\b(je vous ai|j'vous ai|je t'ai|on vous a) gard[ée]e?s? (quelque chose|un (petit )?(titre|truc|morceau))/i },
+  { id: 'secret', re: /\b(titre|morceau) secret\b/i },
+  { id: 'entend', re: /\bon t'entend à peine\b/i },
+  { id: 'regie', re: /\bje file en r[ée]gie\b/i },
+  { id: 'revenir', re: /\bbon,? pour revenir à\b/i },
+  { id: 'aujuste', re: /\bc'est quoi,? au juste\b/i },
+  { id: 'comparaison', re: /\bavec (la discrétion|l'élégance|la grâce|la souplesse) d'une? /i }
+];
+const STOCK_REST_MS = 48 * 3600 * 1000;
+const stockText = (t) => String(t || '').replace(/[’‘]/g, "'");
+function stockFormula(text, atMs) {
+  const t = stockText(text);
+  const now = atMs || Date.now();
+  for (const f of STOCK_FORMULAS) {
+    const m = t.match(f.re);
+    if (m && now - ((learn.formulas || {})[f.id] || 0) < STOCK_REST_MS) return { why: 'formule', quote: m[0] };
+  }
+  return null;
+}
+// Une intervention passe à l'antenne : ses formules toutes faites partent au repos.
+function noteFormulas(text) {
+  const t = stockText(text);
+  const hits = STOCK_FORMULAS.filter((f) => f.re.test(t));
+  if (!hits.length) return;
+  learn.formulas = Object.assign({}, learn.formulas || {});
+  for (const f of hits) learn.formulas[f.id] = Date.now();
+  saveLearn();
+}
 function openings(lines) {
   return lines.map((l) => String(l).split(/\s+/).slice(0, 4).join(' ')).filter((x) => x.length > 6);
 }
@@ -1810,7 +1860,9 @@ function planAnnouncement(s, kind, prev, next, atMs, role, progLen, noFree) {
   // 2.69 : les motifs au repos (de l'émission ou de celle d'avant) d'abord : les mots ordinaires (« vraiment »,
   // « franchement ») ne les chassent plus de la liste, qui s'arrête à 16 mots.
   const rested = s.demo ? [] : motifsUsed(s, atMs).map((m) => m.head).filter((w) => !skip.has(w));
-  plan.avoid = rested.concat(overused((s.lastLines || []).slice(-24), skip).filter((w) => !rested.includes(w))).slice(0, 16);
+  const now16 = rested.concat(overused((s.lastLines || []).slice(-24), skip).filter((w) => !rested.includes(w))).slice(0, 16);
+  // 2.70.1 : et jusqu'à six mots revenus plusieurs fois dans l'émission d'avant (prevShowWords).
+  plan.avoid = now16.concat(prevShowWords(s, atMs, skip).filter((w) => !now16.includes(w)).slice(0, 6));
   plan.openers = openings(lines.slice(-4));
   // Noté tout de suite : deux préparations simultanées ne tirent pas le même angle.
   plan.prevWeatherAt = v.weatherAt;

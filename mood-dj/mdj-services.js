@@ -80,6 +80,12 @@ window.addEventListener('message', (e) => {
 function claude(action, payload) {
   const t0 = Date.now();
   const info = payload && payload.kind ? ' (' + payload.kind + (payload.duo ? ', duo' : '') + ')' : payload && payload.turns ? ' (' + payload.turns.length + ' réplique' + (payload.turns.length > 1 ? 's' : '') + ')' : '';
+  // 2.70.1 : ce qui part vers la voix Gemini, réplique par réplique, avec la direction de chacune (jamais la clé).
+  if (action === 'gemini-tts' && payload && Array.isArray(payload.turns)) {
+    const two = payload.turns.some((t) => t && t.speaker === 'B');
+    dlog('voix', 'demande à Gemini', { modele: payload.model || 'réglage', voix: two ? (payload.voiceA || '') + ' (A), ' + (payload.voiceB || '') + ' (B)' : payload.voiceA || '',
+      demande: payload.turns.map((t) => (two ? (t.speaker === 'B' ? 'B' : 'A') + ' ' : '') + '[' + String(t.style || payload.style || '').replace(/\s+/g, ' ').trim() + '] ' + String(t.text || '')).join('\n') });
+  }
   return new Promise((resolve, reject) => {
     try {
       chrome.runtime.sendMessage({ type: 'mdj-claude', action, payload }, (res) => {
@@ -89,7 +95,8 @@ function claude(action, payload) {
         if (!res) { dlog('api', action + info + ' sans réponse ' + ms + ' ms'); reject(new Error('pas de réponse')); return; }
         if (res.ok) {
           const d = res.data;
-          dlog('api', action + info + ' ok ' + ms + ' ms', typeof d === 'string' ? { texte: d } : d && d.b64 ? { audio: Math.round(d.b64.length * 0.75) + ' octets', type: d.mime } : undefined);
+          // 2.70.1 : le texte d'une intervention, en entier (avec ses indications de ton et ses lignes cachées).
+          dlog('api', action + info + ' ok ' + ms + ' ms', typeof d === 'string' ? (action === 'announce' ? { texte_complet: d } : { texte: d }) : d && d.b64 ? { audio: Math.round(d.b64.length * 0.75) + ' octets', type: d.mime } : undefined);
           resolve(d);
         } else { dlog('api', action + info + ' échec ' + ms + ' ms : ' + res.error); reject(new Error(res.error)); }
       });

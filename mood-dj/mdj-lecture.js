@@ -357,13 +357,16 @@ function tightSegueOk(s, nx) {
 // « Changer maintenant » : la nouvelle ambiance commence dès le titre suivant, sans attendre les
 // 3 titres déjà prévus. Restent seulement le prochain titre si son annonce est déjà en route, et
 // les titres demandés ou dédicacés.
+// 2.70.1 : gardés quand l'ambiance change : les dédicaces et les demandes, et le titre qu'un animateur a promis à
+// l'antenne (journal du 12 décembre : un titre promis, puis l'ambiance changée une minute après, et il n'est jamais venu).
+const keepOnChange = (t) => !!((t.dedic && !t.dedic.done) || (t.pick && t.pick.teased));
 function changeAmbianceNow() {
   const s = session;
   if (!s || s.status !== 'playing' || !s.ambianceChange || s.ambianceChange.done || s.switching) return;
   const keep = s.fadeVoice ? 1 : 0;
   const head = s.queue.slice(0, keep);
   const rest = s.queue.slice(keep);
-  const asked = rest.filter((t) => t.dedic && !t.dedic.done);
+  const asked = rest.filter(keepOnChange);
   for (const t of rest) if (!asked.includes(t)) s.usedKeys.delete(t.key);
   // Pour « Annuler » : les titres de l'ancienne ambiance retirés ici reviendraient.
   if (s.ambUndo) {
@@ -453,7 +456,7 @@ function applyAmbiance(now) {
   const keepN = lockedCount(s);
   const cut = s.queue.splice(keepN);
   for (const t of cut) {
-    if (t.dedic && !t.dedic.done) { s.queue.push(t); continue; }
+    if (keepOnChange(t)) { s.queue.push(t); continue; }
     s.usedKeys.delete(t.key);
     undo.removed.push(t);
   }
@@ -509,7 +512,7 @@ async function switchSource(now) {
   const lockedKeys = s.queue.slice(0, keepN).map((t) => t.key);
   const removed = [];
   for (const t of s.queue.splice(keepN)) {
-    if (t.dedic && !t.dedic.done) { s.queue.push(t); continue; }
+    if (keepOnChange(t)) { s.queue.push(t); continue; }
     s.usedKeys.delete(t.key);
     removed.push(t);
   }
