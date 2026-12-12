@@ -1247,7 +1247,7 @@ async function writeAnnouncement(p) {
       // 2.70.0 : un spécialiste invité au micro a plus de place (choix de Luc).
       : guestTalk ? (p.kind === 'talkover' ? 60 : p.guest.phase === 'depart' ? Math.min(110, n * 20) : Math.min(150, n * 25))
       : p.long ? (p.kind === 'talkover' ? (p.role === 'culture' ? 45 : 55) : p.role === 'chronique' ? Math.min(135, n * 24) : Math.min(115, n * 22)) : p.kind === 'talkover' ? 35 : Math.min(90, n * 20)) +
-      hookWords + answerWords + expressWords;
+      hookWords + answerWords + expressWords + (p.flash && p.flash.name ? 30 : 0);
     const words = Math.round(words0 * (power === 'max' && p.kind !== 'talkover' && p.kind !== 'intro' ? 1.35 : power === 'eco' ? 0.8 : 1));
     lines.push("FORMAT DUO : l'émission est animée à deux. A = " + host + (who(p.hostGender) ? ', ' + who(p.hostGender) : '') + ', style ' + style + '. ' +
       'B = ' + cohost + (who(p.cohostGender) ? ', ' + who(p.cohostGender) : '') + ', style ' + cstyle + '. ' +
@@ -1259,7 +1259,20 @@ async function writeAnnouncement(p) {
           : "Ils se chambrent, s'envoient des vannes gentilles, se coupent un peu et ne sont pas toujours d'accord : une petite divergence vaut mieux qu'un consensus mou. ") +
       "Pas deux monologues à la suite, et jamais de méchanceté envers les auditeurs ou les artistes. " +
       'Écris ' + n + ' répliques, ' + words + ' mots au plus au total. ' + (p.opener === 'B' ? "Cette fois, c'est B qui ouvre. " : '') +
-      'Une réplique par ligne, chaque ligne commence par « A: » ou « B: ».' + (p.kind === 'outro' ? ' Ils se disent au revoir tous les deux.' : ' Le titre suivant et son artiste doivent être clairement annoncés.'));
+      'Une réplique par ligne, chaque ligne commence par « A: » ou « B: »' + (p.flash && p.flash.name ? ' (ou « C: » pour ' + String(p.flash.name).slice(0, 30) + ', voir PASSAGE ÉCLAIR)' : '') + '.' + (p.kind === 'outro' ? ' Ils se disent au revoir tous les deux.' : ' Le titre suivant et son artiste doivent être clairement annoncés.'));
+    // 2.70.7 (choix de Luc) : le passage éclair, un personnage le temps de cette intervention, A et B au micro.
+    if (p.flash && p.flash.name) {
+      const f = p.flash;
+      const fn = String(f.name).slice(0, 30);
+      const ffem = f.gender === 'femme';
+      const ffiche = String(f.fiche || '').replace(/\s+/g, ' ').slice(0, 1600);
+      const fwhere = String(f.place || '').replace(/[«»"\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600);
+      lines.push('PASSAGE ÉCLAIR : pendant cette intervention, ' + fn + ', ' + String(f.role || '').slice(0, 120) + ', passe en coup de vent' + (fwhere ? ' dans votre lieu (' + fwhere + ')' : ' au studio') +
+        ', alors que A et B sont tous les deux au micro. C = ' + fn + ', ' + (ffem ? 'une femme' : 'un homme') + '. A et B commencent ; ' + fn + ' arrive pour une raison simple, tirée de sa fiche, dit une ou deux répliques à la suite, à sa façon, puis repart ; A et B reprennent et lancent le titre. ' +
+        'Les répliques de ' + fn + ' commencent par « C: », toutes à la suite, au milieu de l\'échange, jamais en premier ni en dernier ; elles s\'ajoutent aux ' + n + ' répliques d\'A et B (le nombre de mots en tient déjà compte). ' +
+        'Pas de présentation en règle : A et B ' + (ffem ? 'la' : 'le') + ' connaissent bien, et l\'un des deux peut ' + (ffem ? 'la' : 'le') + ' chambrer, ou se faire chambrer. Fiche de ' + fn + ' : ' + ffiche + ' ' +
+        "N'invente rien sur sa vie au-delà de sa fiche, et ne " + (ffem ? 'la' : 'le') + " fais jamais révéler ce qu'" + (ffem ? 'elle' : 'il') + ' garde pour ' + (ffem ? 'elle' : 'lui') + '.');
+    }
     const some = (list, k) => list.slice().sort(() => Math.random() - 0.5).slice(0, k);
     lines.push("NATUREL DU DIALOGUE : chaque réplique dit quelque chose, en une ou deux vraies phrases qui s'enchaînent, et elles n'ont pas toutes la même longueur. Les petites réactions (" + some(SHORT_REACTIONS, 4).join(', ') + ", un rire…) sont les bienvenues : elles ouvrent la réplique de celui qui réagit, qui enchaîne aussitôt sur ce qu'il a à dire (« Non ! Attends, tu veux dire que… »). Une seule fois au plus dans l'intervention, une réaction peut tenir seule sur sa ligne ; jamais d'échange en ping-pong de deux ou trois mots. " +
       (p.cuts === 1 ? "Cette fois, l'un coupe la parole à l'autre, une seule fois : la phrase coupée s'arrête net sur des points de suspension, et la réplique qui coupe commence par « >> » juste après « A: » ou « B: » (ce signe n'est jamais lu), puis enchaîne directement, sans points de suspension. "

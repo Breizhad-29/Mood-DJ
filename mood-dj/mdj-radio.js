@@ -263,12 +263,13 @@ function voiceCutText(turns, i) {
   return text;
 }
 
-// Découpe un dialogue « A: … / B: … » en répliques.
-function parseTurns(text, duo) {
+// Découpe un dialogue « A: … / B: … » en répliques. withC (2.70.7) : pendant un passage éclair, « C: » aussi.
+function parseTurns(text, duo, withC) {
   if (!duo) return [{ speaker: 'A', text }];
   const turns = [];
+  const re = withC ? /^\s*([ABC])\s*[:：]\s*(.+)$/ : /^\s*([AB])\s*[:：]\s*(.+)$/;
   for (const line of String(text).split('\n')) {
-    const m = line.match(/^\s*([AB])\s*[:：]\s*(.+)$/);
+    const m = line.match(re);
     if (m) turns.push({ speaker: m[1], text: m[2].trim() });
     else if (line.trim() && turns.length) turns[turns.length - 1].text += ' ' + line.trim();
   }

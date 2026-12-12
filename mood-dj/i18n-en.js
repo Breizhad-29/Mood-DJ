@@ -1756,6 +1756,7 @@ var MDJ_I18N_EN = {
 "Ajouter un personnage":"Add a character",
 "Il leur faut une clé pour les textes et les voix Gemini.":"They need a key for the scripts and the Gemini voices.",
 "Une visite par émission au plus, chacun à son rythme ; les autres passages restent aux spécialistes.":"One visit per show at most, each at their own pace; the other slots stay with the specialists.",
+"Passage éclair : avec une clé payante (Claude, ou Gemini avec facturation) et le duo, l’un d’eux peut aussi monter le temps d’une seule intervention, une fois par émission au plus. Sa voix est demandée à part : deux ou trois demandes à Gemini au lieu d’une pour cette intervention.":"Quick drop-in: with a paid key (Claude, or Gemini with billing) and the duo, one of them can also stop by for a single segment, at most once per show. Their voice is requested separately: two or three Gemini requests instead of one for that segment.",
 "Préparation de la nouvelle ambiance… La musique continue.":"Preparing the new vibe… The music keeps playing.",
 "La nouvelle ambiance se prépare encore : un instant.":"The new vibe is still being prepared: just a moment.",
 "En sélection fixe, la liste est déjà prête : ce changement demande de relancer la sélection.":"In a fixed selection, the list is already set: this change needs the selection to be restarted.",

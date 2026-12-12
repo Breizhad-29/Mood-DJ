@@ -360,6 +360,68 @@ function switchToLite(why) {
 // par Flash TTS, en une demande ; sans lui, Flash-Lite TTS réplique par réplique, une voix par demande. Les annonces à
 // une voix gardent le modèle des Réglages.
 const isDialog = (turns) => (turns || []).some((t) => t.speaker === 'B') && (turns || []).some((t) => t.speaker !== 'B');
+// 2.70.7 (choix de Luc, 13 décembre) : le passage éclair. Un personnage de l'équipe passe au studio le temps d'une
+// seule intervention, les deux animateurs au micro : trois voix. Réservé aux clés payantes (Claude, ou Gemini avec
+// facturation : la voix se demande en deux ou trois morceaux au lieu d'un), une fois par émission au plus, dans un
+// interlude, après les premiers titres ; jamais pendant la visite d'un invité, ni avec une dédicace ou un jeu.
+const FLASH_CHANCE = 0.25;
+const FLASH_AFTER = 3;
+const flashOn = () => castOn() && !!settings.duo && useGemini() && hasGemini && (hasClaude || hasGemini2) && !!settings.claudeAnnounce;
+function flashPick(s, kind, busy) {
+  if (!s || s.demo || s.flashDone || kind !== 'interlude' || !flashOn()) return null;
+  if (s.guest || (busy && (busy.dedic || busy.game))) return null;
+  if ((s.played || []).length < FLASH_AFTER || Math.random() >= FLASH_CHANCE) return null;
+  // Un personnage pas encore venu dans l'émission, d'après sa fréquence (souvent, parfois, rare).
+  const all = teamCast();
+  const fresh = all.filter((c) => !(s.castSeen || []).includes(c.key));
+  const list = fresh.length ? fresh : all;
+  if (!list.length) return null;
+  let r = Math.random() * list.reduce((n, c) => n + (c.weight || 1), 0);
+  const c = list.find((x) => (r -= x.weight || 1) <= 0) || list[list.length - 1];
+  const voice = castVoiceOf(c);
+  return { key: c.key, name: c.name, gender: c.gender, role: c.role, fiche: c.fiche, voice, direction: guestDirection({ voice, style: 'chaleureux' }, c, false) };
+}
+// Les morceaux de la voix d'un passage éclair : les répliques d'A et B qui se suivent (un dialogue en une demande à
+// Flash TTS ; avec lite, Flash-Lite réplique par réplique), et celles de C, avec sa voix seule.
+function flashPieces(turns, voices, lite) {
+  const groups = [];
+  for (const t of turns) {
+    const c = t.speaker === 'C';
+    const last = groups[groups.length - 1];
+    if (last && last.c === c) last.turns.push(t);
+    else groups.push({ c, turns: [t] });
+  }
+  const pieces = [];
+  for (const g of groups) {
+    if (g.c) {
+      pieces.push({ turns: g.turns, model: lite ? LITE_TTS : voiceModel(),
+        req: { turns: g.turns.map((t) => Object.assign({}, t, { speaker: 'A' })), voiceA: voices.C, voiceB: voices.C, style: g.turns[0].style } });
+    } else if (!lite && isDialog(g.turns)) {
+      pieces.push({ turns: g.turns, model: FLASH_TTS, req: { turns: g.turns, voiceA: voices.A, voiceB: voices.B, style: g.turns[0].style } });
+    } else {
+      for (const sr of speakerRuns(g.turns)) pieces.push({ turns: sr.turns, model: lite ? LITE_TTS : voiceModel(), req: ttsRun(sr.turns, voices.A, voices.B) });
+    }
+  }
+  return pieces;
+}
+// Les morceaux demandés deux à la fois (cap : pour l'ensemble, 30 s au plus chacun), puis assemblés.
+async function ttsPieces(pieces, cap) {
+  const parts = new Array(pieces.length);
+  const until = Date.now() + cap;
+  let next = 0;
+  const worker = async () => {
+    while (next < pieces.length) {
+      const i = next++;
+      const wait = Math.min(30000, until - Date.now());
+      if (!(wait > 0)) throw new Error('délai dépassé');
+      parts[i] = await withTimeout(claude('gemini-tts', Object.assign({}, pieces[i].req, { model: pieces[i].model })), wait);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(LINE_BY_LINE_AT_ONCE, pieces.length) }, worker));
+  const joined = joinWavs(parts.map((x) => b64ToBuffer(x.b64)), pieces.slice(1).map((pc) => (pc.turns[0].cut ? 0.08 : 0.28)));
+  if (!joined) throw new Error('morceaux de voix illisibles');
+  return { buf: joined.buf, cle: parts.map((x) => x.cle).filter(Boolean)[0] || '' };
+}
 const flashUp = () => Date.now() >= flashDownUntil;
 // Pour un dialogue, Flash-Lite réplique par réplique sert après tout échec de Flash TTS (limite du jour de ce modèle,
 // surcharge, délai…), sauf une clé refusée ou absente : Flash-Lite n'y changerait rien.
@@ -721,6 +783,12 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   // Émission à deux sans invité au micro : les deux fiches partent toujours, que l'annonce soit un dialogue ou dite
   // par un seul. La partie fixe des consignes est alors la même pour toutes les annonces, et son cache sert à chacune.
   const team = duoShow && !gTalks;
+  // 2.70.7 : un personnage en coup de vent, le temps de cette intervention (flashPick).
+  const flash = live && duo && !gTalks ? flashPick(s, kind, { dedic: !!dedic, game: !!(hook || hookAnswer || express) }) : null;
+  if (flash) {
+    plan.turns = Math.max(plan.turns || 0, 4);
+    dlog('annonce', 'passage éclair prévu', { nom: flash.name, voix: flash.voice });
+  }
   let memory = null;
   // 2.52 : ce que l'IA rapporte d'une carte blanche ou d'une case laissée libre (gardé quand l'intervention passe).
   let create = null;
@@ -789,6 +857,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         dedic: dedic ? { to: dedic.to, msg: dedic.msg, from: dedic.from || c.listener, request: dedic.request } : null,
         guest: guest ? { phase: gPhase, name: guest.name, gender: guest.gender, role: guest.role, quirk: guest.quirk, visits: guest.visits, away: stayB ? c.host : c.cohost, cast: !!cast, fiche: cast ? cast.fiche : '', place: gPhase === 'arrivee' ? stationPlaceText() : '',
           lesson: lesson ? { hint: lesson.hint, done: lesson.done } : null } : null,
+        flash: flash ? { name: flash.name, gender: flash.gender, role: flash.role, fiche: flash.fiche, place: stationPlaceText() } : null,
         tags: settings.voiceEngine === 'gemini' && hasGemini, emotion: emo, tone: toneView(prev, next), sfx: settings.sfx !== false, sing: !!settings.sing || s.demo === 'chant', singNow: s.demo === 'chant',
         mic: settings.voiceEngine === 'gemini' && hasGemini && settings.micDistance !== 'off',
         micPlan: micPlan ? { cue: micPlan.cue, who: micPlan.who, guest: !!micPlan.guest } : null,
@@ -826,7 +895,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       // Contrôle après écriture (2.46) : trop proche de ce qui vient d'être dit ? Une seule réécriture, s'il reste le
       // temps avant l'antenne ; sinon, ou si elle échoue, la première version passe.
       if (out.text && !s.demo && kind !== 'intro') {
-        const said = (t) => stripTags(takeMarks(parseTurns(t, duo)).turns.map((x) => x.text).join(' '));
+        const said = (t) => stripTags(takeMarks(parseTurns(t, duo, !!flash)).turns.map((x) => x.text).join(' '));
         const first = said(out.text);
         const skipWords = airSkipWords(s, prev, next, rub ? [rub.name] : []);
         // 2.70.1 : et une formule toute faite encore au repos (stockFormula), d'une émission à l'autre.
@@ -922,8 +991,14 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   }
   if (!fromClaude) { hook = null; express = null; }
   if (hook) { hook.question = hidden.question || ''; hook.answer = hidden.answer || ''; }
-  const marks = takeMarks(parseTurns(text, duo));
+  const marks = takeMarks(parseTurns(text, duo, !!flash));
   const turns = marks.turns;
+  // 2.70.7 : le passage éclair a bien eu lieu dans le texte : une fois par émission, c'est fait.
+  const flashAired = !!(flash && fromClaude && turns.some((t) => t.speaker === 'C'));
+  if (flashAired) {
+    s.flashDone = flash.key;
+    radioLog(s, 'Passage éclair : ' + flash.name + ' (' + flash.role + ').');
+  } else if (flash) dlog('annonce', 'passage éclair prévu, mais l’IA n’a pas écrit de réplique pour ' + flash.name);
   // 2.55.2 : une seule réplique à distance par intervention : celle qui était prévue (posée par Mood DJ si l'IA l'a
   // oubliée) ; une autre, venue de l'IA, n'est gardée qu'en dehors de la pause de 20 minutes.
   const micStage = fromClaude && useGemini() && settings.micDistance !== 'off'
@@ -989,9 +1064,31 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       const cutIn = '. This line interrupts the other speaker: jump in immediately, no pause before it';
       const cutOff = '. This line gets cut off by the other speaker: stop abruptly on the last word, no falling intonation, no trailing pause';
       // 2.54 : une réplique jouée près du micro, de loin, ou en arrivant : la position est dite en clair à la voix.
-      const styled = turns.map((t, i) => Object.assign({}, t, { text: voiceCutText(turns, i), style: base(t.speaker === 'B' ? styleB : asB ? gv.styleB : gv.styleA) + line(t.emotion) + micLine(t.emotion) + (t.cut ? cutIn : '') + (turns[i + 1] && turns[i + 1].cut ? cutOff : '') }));
+      const styled = turns.map((t, i) => Object.assign({}, t, { text: voiceCutText(turns, i), style: base(t.speaker === 'C' && flashAired ? flash.direction : t.speaker === 'B' ? styleB : asB ? gv.styleB : gv.styleA) + line(t.emotion) + micLine(t.emotion) + (t.cut ? cutIn : '') + (turns[i + 1] && turns[i + 1].cut ? cutOff : '') }));
       const vA = asB ? gv.b : gv.a;
       const vB = gVoice ? guest.voice : gv.b;
+      // 2.70.7 : passage éclair : A et B ensemble, C avec sa voix seule, puis assemblés. Flash TTS en panne ou en échec
+      // (sauf clé refusée) : tout en Flash-Lite, réplique par réplique.
+      if (flashAired) {
+        const voices = { A: vA, B: vB, C: flash.voice };
+        const say = async (lite) => {
+          const pieces = flashPieces(styled, voices, lite);
+          tried = lite ? LITE_TTS : FLASH_TTS;
+          const r = await ttsPieces(pieces, Math.min(left, 45000));
+          audio = r.buf;
+          segs = null;
+          mic = 'normal';
+          voiceInfo = 'Gemini en passage éclair, ' + pieces.length + ' morceaux' + (lite ? ' (Flash-Lite)' : '') + ' (' + secs(Date.now() - t1) + (r.cle && hasGemini2 ? ', clé ' + r.cle : '') + ')';
+        };
+        try {
+          await say(!flashUp());
+        } catch (e) {
+          if (!flashUp() || !liteHelps(e)) throw e;
+          switchToLite(e.message);
+          await say(true);
+        }
+        return { audio, engine, voiceInfo, mic, segs };
+      }
       // 2.55.2 : une réplique à distance dans un dialogue : la voix est demandée en morceaux (la réplique, et ce qui
       // l'entoure), en même temps, puis assemblée ; la page règle la distance de chaque morceau.
       const runs = styled.length > 1 && settings.micDistance !== 'off' ? micRuns(styled, micBase(s, emo)) : null;

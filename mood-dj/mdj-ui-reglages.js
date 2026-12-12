@@ -887,7 +887,9 @@ function settingsParts() {
         h('span', { class: 'muted' }, !guestEvery() ? 'Règle « Spécialiste invité » ailleurs que sur Jamais (onglet Émission) pour qu’ils passent.'
           : !hasKey || engine !== 'gemini' ? 'Il leur faut une clé pour les textes et les voix Gemini.'
             : 'Une visite par émission au plus, chacun à son rythme ; les autres passages restent aux spécialistes.')),
-      switchBtn('Ils passent au micro', settings.castGuests !== false, (v) => { settings.castGuests = v; saveSettings(); render(); })) : null);
+      switchBtn('Ils passent au micro', settings.castGuests !== false, (v) => { settings.castGuests = v; saveSettings(); render(); })) : null,
+    // 2.70.7 : le passage éclair.
+    castRaw.length ? h('div', { class: 'muted tiphint' }, 'Passage éclair : avec une clé payante (Claude, ou Gemini avec facturation) et le duo, l’un d’eux peut aussi monter le temps d’une seule intervention, une fois par émission au plus. Sa voix est demandée à part : deux ou trois demandes à Gemini au lieu d’une pour cette intervention.') : null);
   // 2.47 : la formule d'émission. Même menu que les équipes : les formules livrées, puis celles de l'auditeur.
   const fid = formulaId();
   const fpack = formulaPack(fid);

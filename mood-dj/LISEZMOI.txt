@@ -1,6 +1,37 @@
-MOOD DJ — version 2.70.6
+MOOD DJ — version 2.70.7
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.70.7 : LE PASSAGE ÉCLAIR
+Idée proposée à Luc le 12 décembre (« va y. lâche toi »), réglée par ses
+choix : clé payante seulement, une fois par émission au plus, tous les
+personnages.
+- Un personnage de l'équipe peut monter le temps d'une seule
+  intervention, Jeff et Laeti (ou les deux animateurs de l'équipe) au
+  micro tous les deux : trois voix. Il arrive pour une raison simple,
+  tirée de sa fiche, dit une ou deux répliques à sa façon au milieu de
+  l'échange, puis repart ; les deux animateurs reprennent et lancent le
+  titre. Pas de présentation en règle : ils le connaissent, l'un d'eux
+  peut le chambrer ou se faire chambrer. Rien d'inventé au-delà de sa
+  fiche, et il ne révèle jamais ce qu'il garde pour lui.
+- Quand : dans un interlude, après les trois premiers titres, une chance
+  sur quatre à chaque interlude tant qu'il n'a pas eu lieu, une fois par
+  émission au plus. Jamais pendant la visite d'un invité, ni avec une
+  dédicace ou un jeu. Le personnage qui n'est pas encore venu dans
+  l'émission passe d'abord, d'après sa fréquence (souvent, parfois,
+  rare).
+- Ce qu'il faut : le duo, les voix Gemini, des personnages à l'antenne
+  (« Ils passent au micro ») et une clé payante (Claude, ou Gemini avec
+  facturation).
+- La voix : le duo en une demande à Flash TTS, le personnage avec sa
+  voix et sa direction à lui, puis le duo : trois demandes au lieu d'une
+  pour cette intervention, assemblées. Flash TTS en panne : tout en
+  Flash-Lite, une réplique par demande. Le texte demande une trentaine
+  de mots de plus ; aucun autre appel d'IA.
+- Si l'IA n'écrit pas de réplique pour lui, rien n'est consommé : le
+  passage peut revenir plus tard dans l'émission.
+- Onglet Animateurs, sous les personnages : une ligne d'aide le dit.
+- GUIDE-EN, traduction. Test : passage-eclair (5).
 
 2.70.6 : BIENVENUE À BORD
 Demande de Luc du 12 décembre : « saluer les invités quand ils arrivent
