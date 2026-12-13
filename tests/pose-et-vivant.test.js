@@ -19,9 +19,13 @@ test('le niveau calme du mode Auto est « posé », plus « sobre »', () => {
   // Un invité qui arrive monte d'un cran, comme avant ; le coucher reste intime.
   assert.equal(emo('concentration', calme, calme, { guestPhase: 'arrivee' }), 'expressif');
   assert.equal(emo('coucher', calme, calme), 'intime');
-  // « Sobre » reste le réglage fixe de qui le choisit.
+  // 2.71.0 : « Posé » est aussi un réglage fixe, à la place de « Sobre » ; qui avait choisi Sobre passe en Posé.
+  p.run("settings.emotion = 'pose';");
+  assert.equal(emo('fete', { energy: 5 }, { energy: 5 }), 'pose');
   p.run("settings.emotion = 'sobre';");
-  assert.equal(emo('fete', { energy: 5 }, { energy: 5 }), 'sobre');
+  assert.equal(p.run('emotionSetting()'), 'pose');
+  assert.equal(emo('fete', { energy: 5 }, { energy: 5 }), 'pose');
+  assert.deepEqual(JSON.parse(JSON.stringify(p.run('EMO_SETTINGS'))), ['auto', 'pose', 'intime', 'expressif', 'dechaine']);
   assert.equal(p.run("EMO_NAMES.pose"), 'posé');
 });
 

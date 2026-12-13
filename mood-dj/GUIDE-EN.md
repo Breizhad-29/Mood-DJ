@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.70.8.
+Up to date with version 2.71.0.
 
 ---
 
@@ -52,7 +52,15 @@ Good to know:
 
 **Tooltips** (2.55): explanations no longer sit under every setting. A small **i** next to a setting's title shows them in a bubble when you hover it, reach it with Tab, or click it (a click keeps it open; Esc or a click elsewhere closes it). What changes during a show (what the AI understood, the programming, the host log, counters) and warnings stay on screen.
 
-The panel has five tabs: **Vibe**, **Now playing**, **Hosts**, **Show** and **Settings**. **Hosts** holds the team on air, its hosts, their world, voices and the radio language. Since 2.47, **Show** is a tab of its own (the show formula and everything it keeps: when the hosts speak, what they talk about, guests, sound branding, plus the show schedule), and **History** is a view of **Now playing** (a **Live / History** switch at the top). Settings has four sections: **Sound**, **API keys**, **Playback and library** and **General** (theme, interface language, log, backup, about) — the same menu in full page (on the left) and in the side panel (a row of pills at the top).
+**Essentials or Show all** (2.71.0): at the top of the Vibe, Hosts and Show tabs, and of Settings › AI and keys, **Display** switches between **Essentials** and **Show all**. A new install starts in **Essentials**: each tab keeps its main settings and folds the rest into a card you open with a click (**Fine-tune** in the Vibe tab, **More settings** elsewhere). **Show all** shows every setting, as before; an existing install stays there. Nothing is lost either way: it only changes what is on screen.
+
+- **Vibe** in Essentials: **What do you feel like hearing?** (the description), **Ready to play** (five ready-made vibes, Focus, Quiet morning, Night drive, Evening with friends, Party, plus your saved vibes and **+ Save mine**), eight styles and six moments (**+ 11 more** and **+ 9 more** show the rest; a chosen one always stays visible), energy, **Fine-tune** (automatic radio, track source, videos, sub-styles, mood, era, energy curve, length, playback mode), and **The hosts** in short (on or off, who and how often, with shortcuts to their tabs).
+- **Hosts** in Essentials: the team and its hosts on one line each (**Edit** opens their full sheets), the **Their voice and tone** card (voice, tone, voice sound), and **More settings** (manage the team, characters, the station's world and place, sound effects and singing, distance from the mic, radio language).
+- **Show** in Essentials: the formula, when they talk (radio mode, frequency, breaks, recap), **Games**, the guests and sound branding; **More settings** holds the announcement rhythm, what they talk about (shares, lyrics, concerts), the hosts' picks, AI creations and the show schedule.
+- **Settings › AI and keys** in Essentials: **To start: a free Gemini key** in three steps (open Google AI Studio, create a key, paste it in the extension's secure page), **To unlock everything (paid)** (Claude, paid Gemini), AI power, and the optional keys folded away.
+- Without a key, an invitation (**Add a key**, **Later**) replaces the orange warnings; what needs a key or the Gemini voices shows a small padlock instead.
+
+The panel has five tabs: **Vibe**, **Now playing**, **Hosts**, **Show** and **Settings**. **Hosts** holds the team on air, its hosts, their world, their voice and tone (2.71.0) and the radio language. Since 2.47, **Show** is a tab of its own (the show formula and everything it keeps: when the hosts speak, what they talk about, guests, sound branding, plus the show schedule), and **History** is a view of **Now playing** (a **Live / History** switch at the top). Settings has four sections: **Sound**, **API keys**, **Playback and library** and **General** (theme, interface language, log, backup, about) — the same menu in full page (on the left) and in the side panel (a row of pills at the top).
 
 **Light or dark theme** (Settings › General › Appearance): **Automatic** follows your computer's theme; **Light** and **Dark** force one. Both use YouTube's colours (white or near-black backgrounds, grey controls, red for the main button, switches and sliders; the logo follows the text colour). The API keys page, the legal pages and the toolbar remote follow the same choice.
 
@@ -97,7 +105,7 @@ Vibe › **Music videos**, for every source (the Automatic radio too):
 
 ### Describe your vibe in words
 
-Type something like "rock for driving at night in the rain" in **Describe your vibe**. The AI builds the selection. This needs a Claude or Gemini key. Since 2.55, a filled-in description also takes over from **My Likes** and **Similar**: the show follows what you wrote, a message says so at launch, and a small cross in the field clears it in one click (handy when an old description was left there). Only the Automatic radio ignores it: it has its own field, **Instructions for the radio** (2.56). During a show, **Enter** or the ✨ button in either field applies the change like **Update vibe** (2.56.1): the current track plays to the end and nothing is cut. Before, they started a new show. With no show on, they start one as before. Without an AI key, the description isn't used at all, not even by the hosts.
+Type something like "rock for driving at night in the rain" in **What do you feel like hearing?** (called **Describe your vibe** until 2.70.8). The AI builds the selection. This needs a Claude or Gemini key. Since 2.55, a filled-in description also takes over from **My Likes** and **Similar**: the show follows what you wrote, a message says so at launch, and a small cross in the field clears it in one click (handy when an old description was left there). Only the Automatic radio ignores it: it has its own field, **Instructions for the radio** (2.56). During a show, **Enter** or the ✨ button in either field applies the change like **Update vibe** (2.56.1): the current track plays to the end and nothing is cut. Before, they started a new show. With no show on, they start one as before. Without an AI key, the description isn't used at all, not even by the hosts.
 
 Since 2.53, **the description has the final say**. Whatever it specifies (artists, style, era, energy) overrides the panel settings; the settings only fill in what it doesn't say. "A quiet evening with friends" keeps your style and era; "ZZ Top and AC/DC special" sets aside a country style or a 2000s era chosen in the panel. The Actuel era no longer switches to new releases when a description is there.
 
@@ -126,6 +134,7 @@ At the top of the Vibe tab, the **Automatic radio** switch hands all the program
 
 ### My vibes
 
+- **Ready to play** (2.71.0): five ready-made vibes (style, moment, energy, mood) in one click; in Essentials, your saved vibes join them and **+ Save mine** saves the current settings.
 - At the top of the Vibe tab, give your settings a name and save them (styles, moment, energy, curve, mood, eras, source, description, mode and length). Up to 40 vibes.
 - Pick one from the drop-down menu to load it; the cross next to it deletes it. Saving under a name already used updates that vibe.
 - A saved vibe also remembers the show formula on air when you saved it: loading the vibe brings it back (see Show formulas).
@@ -219,7 +228,7 @@ With a Claude or Gemini key, each host has a **Personality**: tastes, a quirk, a
 - The AI uses it in small touches, never all at once.
 - When a host reveals something new about themselves on air ("I saw them live in 1998, in the rain"), Mood DJ remembers it, and the hosts refer back to it in later shows, like an old running joke. Up to 100 memories are kept per host; the AI gets the 10 most recent plus a few older ones in rotation, and two near-identical memories are merged. **Show memories** lists them, most recent first, with a × button to forget a single one; **Forget memories** clears them all.
 - In a duo, a topic left hanging at one interlude can come back at the next one.
-- In **Economy** mode (see API keys › AI power), memories are neither recalled nor saved.
+- In **Economy** mode (see AI and keys › AI power), memories are neither recalled nor saved.
 
 ### Teams, relationship and voice direction
 
@@ -367,14 +376,14 @@ The **Music talk**, **Games** and **Off-topic chit-chat** shares of the mix are 
 
 ### Host emotions
 
-Since 2.58.1, the **Sound branding and listening** card of the Show tab is split into blocks: **Tone** (emotions, sound effects, singing), **Voice** (voice sound, distance from the mic), **Jingles and background music**, **You** (first name, weather city) and **Try it** (listen to an announcement, an interlude). No setting has changed.
+Since 2.71.0, the tone and the voice sound are in the Hosts tab, in the **Their voice and tone** card, next to the voice itself; **You** (first name, weather city) is in Settings › General. Before, the **Sound branding and listening** card of the Show tab held **Tone** (emotions, sound effects, singing), **Voice** (voice sound, distance from the mic), **Jingles and background music**, **You** and **Try it** (listen to an announcement, an interlude). No setting has changed.
 
-Show tab › **Host emotions** (with the Gemini voices), with a **Test** button:
+Hosts tab › Their voice and tone › **Host emotions** (with the Gemini voices), with a **Test** button:
 
-- **Subdued**, **Intimate** (close to the mic, soft and tender, short sentences, silences, no sound effects), **Expressive** (real laughs, surprise, emotion), **Wild** (a very lively studio: real giggle fits, exclamations, excitement, when the moment calls for it; since 2.70.1 there are no quotas any more, and the emotions follow what is said).
+- **Settled** (2.71.0, replacing **Subdued** in the menu; a Subdued setting becomes Settled), **Intimate** (close to the mic, soft and tender, short sentences, silences, no sound effects), **Expressive** (real laughs, surprise, emotion), **Wild** (a very lively studio: real giggle fits, exclamations, excitement, when the moment calls for it; since 2.70.1 there are no quotas any more, and the emotions follow what is said).
 - The tone cues written for the synthetic voice describe the voice only (tone, laugh, breath, pace, volume); since 2.70.1, a cue describing a gesture or an object ("arms wide", "chewing gum") is dropped.
 - **Auto** (default for a new install) picks the level for each segment: Intimate for bedtime, meditation, a soft track at night, a romantic mood; Settled for work, morning, focus and relaxing (since 2.70.1; Subdued until 2.70.7), and melancholic, nostalgic, dark, dreamy or comforting moods; Wild for parties and workouts, and since 2.70.1 only on a high-energy track (4 or 5), never in a calm moment. One notch up for a won true-or-false, a guest's arrival or a change of mood. Zen and Late-night voice never get carried away; Hyped morning show, Sports commentator, Rock'n'roll and TV presenter never go Settled.
-- **Settled** (2.70.8, Auto only): the calm level of Auto. Calm but lively, at a normal conversational volume, with intonation and a smile in the voice; a tone cue per line when the tone really changes (warm, amused, curious, gently teasing, deadpan…), up to three small laughs or breaths, no studio sound effects. Never dull, monotone or whispered. Before 2.70.8 the calm level was Subdued, with no tone cue and no voice direction, and the delivery came out flat. In every level but Intimate, a guest or a character speaks at a normal volume and never starts by whispering.
+- **Settled** (2.70.8 as the calm level of Auto; a fixed choice since 2.71.0). Calm but lively, at a normal conversational volume, with intonation and a smile in the voice; a tone cue per line when the tone really changes (warm, amused, curious, gently teasing, deadpan…), up to three small laughs or breaths, no studio sound effects. Never dull, monotone or whispered. Before 2.70.8 the calm level was Subdued, with no tone cue and no voice direction, and the delivery came out flat. In every level but Intimate, a guest or a character speaks at a normal volume and never starts by whispering.
 - Since 2.70.2, the tone also follows the tracks, not only the moment: between two tracks it starts in the mood of the track that just ended and moves toward the next one; over the start of a track (or for the intro), it follows that track. Never excited after a soft track, never dull after a joyful one. The music sets how they speak, not whether they joke (2.70.3): after a soft track they keep a calm voice, but their banter, teasing and running gags stay, with smiles and small laughs; two soft tracks in a row no longer drop to Subdued. The words of their own running jokes (the running gags and teasing ammunition in the duo's sheet, their catchphrases) are never rested from one show to the next. The mood comes from the track's energy and its known moods (joyful, danceable, melancholic, romantic, nostalgic: built-in catalogue, sorted likes, and now the tracks suggested by the AI and the hosts' picks); when a track's mood is unknown, the AI writing the segment relies on what it knows of the track, with no extra AI call.
 - The level used is shown under the setting ("Last segment"). The synthetic voice interprets it, so the result can vary.
 
@@ -523,13 +532,13 @@ How the right sheet is found:
 - With no sheet at all for a track, the hosts don't tell a story: another conversation takes its place. They are also told that they cannot hear the music, so they never describe a sound, an instrument or a passage the sheets don't mention.
 - A story counts as "already told" (and is avoided for 90 days) only once it has actually been said on air.
 
-With a free key (Settings › API keys › **Trivia sources** and **Concerts**; each has a **Test** button):
+With a free key (Settings › AI and keys › **Optional keys** › **Trivia sources**; each has a **Test** button):
 
 - **Last.fm**: listener counts, listener tags, album, artist bio. With Mix from this track, Last.fm's close artists are added to YouTube Music's.
 - **Discogs**: original release (label, country, format), precise styles, detailed credits (producer, musicians, engineers).
 - **Setlist.fm**: the artist's last concert and the song's place on stage (played at almost every show, often as opener or encore… or never).
-- **Song lyrics** (2.64, Settings › API keys, **off by default**): when YouTube Music has the lyrics of a track (its Lyrics tab), the hosts read the start of them (about 1,800 characters) for the previous and the next track, to know what the song is about: sharper intros, back-announcements and comments. They never quote them on air, not a line, not even translated word for word: if a segment copies six words in a row from the lyrics, Mood DJ has it rewritten once without them (the debug log says so). No other key to create, but each announcement costs the AI more: with a free key it runs out much faster, hence off by default (the warning is in the setting's tooltip). Once switched on, it stays on, like every setting. **Test on the current track** looks for the lyrics of the track playing without sending anything to the AI.
-- **Upcoming concerts** (Settings › API keys › Concerts, off by default): when the artist has dates announced in the next 9 months, the hosts slip in a short concert flash (date, city, venue or festival), at most once every 3 days per artist — "near you" if it's in your weather city. The dates come from a Google search run by Gemini with your Gemini key: no other key to create (Ticketmaster has been removed). Google may bill these searches at its own rates; Mood DJ runs at most twelve a day and keeps each answer for five days. The hosts present the dates as announced, and give the month rather than the day for a long run in the same venue. The Now playing tab shows where the dates of the last flash came from, with Google's search suggestions. **Announced concerts** chooses the country (France by default, Belgium, Switzerland, Canada, Luxembourg or worldwide). Never prices or ticket links on air.
+- **Song lyrics** (2.64, Show › What they talk about since 2.71.0, **off by default**): when YouTube Music has the lyrics of a track (its Lyrics tab), the hosts read the start of them (about 1,800 characters) for the previous and the next track, to know what the song is about: sharper intros, back-announcements and comments. They never quote them on air, not a line, not even translated word for word: if a segment copies six words in a row from the lyrics, Mood DJ has it rewritten once without them (the debug log says so). No other key to create, but each announcement costs the AI more: with a free key it runs out much faster, hence off by default (the warning is in the setting's tooltip). Once switched on, it stays on, like every setting. **Test on the current track** looks for the lyrics of the track playing without sending anything to the AI.
+- **Upcoming concerts** (Show › What they talk about since 2.71.0, off by default): when the artist has dates announced in the next 9 months, the hosts slip in a short concert flash (date, city, venue or festival), at most once every 3 days per artist — "near you" if it's in your weather city. The dates come from a Google search run by Gemini with your Gemini key: no other key to create (Ticketmaster has been removed). Google may bill these searches at its own rates; Mood DJ runs at most twelve a day and keeps each answer for five days. The hosts present the dates as announced, and give the month rather than the day for a long run in the same venue. The Now playing tab shows where the dates of the last flash came from, with Google's search suggestions. **Announced concerts** chooses the country (France by default, Belgium, Switzerland, Canada, Luxembourg or worldwide). Never prices or ticket links on air.
 
 Fact sheets are kept for 60 days.
 
@@ -543,7 +552,7 @@ Without any key, Mood DJ still works in a limited form: built-in catalog, ready-
 
 ### Where to enter them
 
-Settings › **API keys** › **Enter key…**, or the remote › **API keys**. Keys are typed in a secure page of the extension, not in the YouTube Music page. Once saved, a key is never shown again: to change it, paste a new one. All keys are optional.
+Settings › **AI and keys** (the first sub-tab since 2.71.0) › **Enter key…**, or the remote › **API keys**. Keys are typed in a secure page of the extension, not in the YouTube Music page. Once saved, a key is never shown again: to change it, paste a new one. All keys are optional.
 
 ### Which key does what
 
@@ -574,7 +583,7 @@ Settings › **API keys** › **Enter key…**, or the remote › **API keys**. 
 
 ### AI power
 
-Settings › API keys › **AI power**, for the hosts' scripts:
+Settings › AI and keys › **AI power**, for the hosts' scripts:
 
 - **Economy** (default for a new install since 2.65.1, so a free key doesn't run out before you've tried Mood DJ): short scripts written by the lightest model (Claude Haiku 5.5 or Gemini 3.8 Flash), a duo of three lines at most, no host memory, no station universe, no tracks picked by the hosts. The cheapest.
   With a free key, this is a demo of Mood DJ, held back on purpose to save the key; the full version needs a paid key (Claude, or Gemini with billing). Since 2.66, when a paid key arrives while you're on Economy, a message offers **Switch to Normal** (or **Unlock everything**, which also turns on the Gemini voices), once. Nothing changes unless you press it. The keys page opens in another tab, so the message waits until you're back on the YouTube Music tab (2.66.1); after saving, the keys page tells you to go back there. The keys page also says it all in a **Free key: a demo** box.

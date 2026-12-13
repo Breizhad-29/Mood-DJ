@@ -1953,7 +1953,7 @@ function extCached(k, action, payload, ms, onErr) {
 }
 // 2.55 : Last.fm refuse maintenant certaines clés sans abonnement Pro (« Pro Required » : 24 refus en deux soirées
 // dans le journal du 2 décembre). Au premier refus, Mood DJ ne le sollicite plus pendant 24 heures, et le dit dans
-// Réglages › Clés API. Une nouvelle clé remet le compteur à zéro.
+// Réglages › IA et clés. Une nouvelle clé remet le compteur à zéro.
 // 2.60.0 : le refus ne passe pas tout seul (le journal du 4 décembre le montrait chaque jour, trois fois de suite au
 // lancement) : Last.fm reste coupé jusqu'à ce que la clé change (ou que « Tester » la trouve bonne). Les appels déjà
 // partis au moment du refus ne sont notés qu'une fois.

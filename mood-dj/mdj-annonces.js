@@ -1034,7 +1034,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   let engine = '';
   let voiceInfo = "voix de l'ordinateur";
   const t1 = Date.now();
-  if (settings.voiceEngine === 'gemini' && !hasGemini) voiceWarn(s, "Aucune clé Gemini enregistrée : colle-la dans Réglages › Clés API, puis clique sur Enregistrer.");
+  if (settings.voiceEngine === 'gemini' && !hasGemini) voiceWarn(s, "Aucune clé Gemini enregistrée : colle-la dans Réglages › IA et clés, puis clique sur Enregistrer.");
   // 2.69.1 : le temps qu'il reste pour la voix (l'intro doit être prête en 60 s : s.voiceBy) ; trop peu, ou Gemini en
   // pause après un délai dépassé : la voix de l'ordinateur, tout de suite.
   const left = kind === 'intro' && s.voiceBy ? s.voiceBy - Date.now() : Infinity;
@@ -1321,11 +1321,13 @@ const KIT_NAMES_EN = { electro: 'electro', chill: 'chill / night', tropical: 'La
 // Le nom d'un habillage dans la langue de l'interface.
 const kitName = (k) => (uiIsEnglish() && KIT_NAMES_EN[k]) || KIT_NAMES[k] || 'pop';
 const kitOpts = () => (settings.soundKit === 'classique' ? { kit: 'pop', energy: 2 } : C.soundKit(soundSel()));
-// Émotions : un niveau fixe (Sobre, Intime, Expressif, Déchaîné) ou « Auto ».
-const EMO_SETTINGS = ['auto', 'sobre', 'intime', 'expressif', 'dechaine'];
+// Émotions : un niveau fixe (Posé, Intime, Expressif, Déchaîné) ou « Auto ».
+// 2.71.0 (maquette validée par Luc, 13 décembre) : « Posé » remplace « Sobre » dans le menu ; qui avait choisi Sobre
+// passe en Posé (le ton plat que Luc trouvait morne). Le niveau sobre reste dans le code, pour rien d'autre.
+const EMO_SETTINGS = ['auto', 'pose', 'intime', 'expressif', 'dechaine'];
 // 2.70.8 : « posé » n'est pas un réglage, c'est le niveau calme du mode Auto (avant : « sobre »).
 const EMO_NAMES = { sobre: 'sobre', pose: 'posé', intime: 'intime', expressif: 'expressif', dechaine: 'déchaîné' };
-const emotionSetting = () => (EMO_SETTINGS.includes(settings.emotion) ? settings.emotion : 'auto');
+const emotionSetting = () => (settings.emotion === 'sobre' ? 'pose' : EMO_SETTINGS.includes(settings.emotion) ? settings.emotion : 'auto');
 // Niveau sans contexte (réglage fixe ; en Auto, la valeur moyenne).
 const emotionLevel = () => { const x = emotionSetting(); return x === 'auto' ? 'expressif' : x; };
 // Auto : le niveau de chaque intervention selon le moment, l'humeur, l'énergie des titres, le style
@@ -1909,11 +1911,10 @@ async function demoAnnouncement(what, castKey) {
   if (session && session.announcing) { toast("L'animateur parle déjà : réessaie juste après.", null, 3000); return; }
   const live = settings.claudeAnnounce && hasKey;
   if ((what === 'anecdote' || what === 'guest' || what === 'perso') && !live) { toast("Il faut la clé Claude (et « Claude écrit les annonces ») pour cet exemple.", null, 5000); return; }
-  if ((what === 'guest' || what === 'perso') && !useGemini()) { toast("L'invité a besoin des voix Gemini : choisis Gemini dans Animateurs › Voix.", null, 5000); return; }
+  if ((what === 'guest' || what === 'perso') && !useGemini()) { toast("L'invité a besoin des voix Gemini : choisis Gemini dans Animateurs › Leur voix et leur ton.", null, 5000); return; }
   if (what === 'chant') {
     if (!live) { toast("Pour le chant, il faut une IA pour les textes (clé Claude ou Gemini, et « L'IA écrit les annonces »).", null, 6000); return; }
-    if (!useGemini()) { toast('Le chant a besoin des voix Gemini : choisis Gemini dans Animateurs › Voix.', null, 5000); return; }
-    if (emotionSetting() === 'sobre') { toast('Le chant marche avec les émotions Auto, Intime, Expressif ou Déchaîné.', null, 5000); return; }
+    if (!useGemini()) { toast('Le chant a besoin des voix Gemini : choisis Gemini dans Animateurs › Leur voix et leur ton.', null, 5000); return; }
   }
   // 2.50 : « Tester » d'un personnage fait passer celui-là (sinon, le premier de l'équipe).
   const pc = what === 'perso' ? teamCast().find((c) => c.key === castKey) || teamCast()[0] || null : null;

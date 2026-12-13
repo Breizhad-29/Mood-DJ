@@ -84,7 +84,7 @@ const GUIDE = [
       intro: ['Tout Mood DJ tient dans ce panneau, posé sur YouTube Music.', 'All of Mood DJ lives in this panel, on top of YouTube Music.'],
       vis: () => gFrame(gHeadMock(), gMark(1, gTabsMock()), h('div', { class: 'row glaunchrow' }, h('span', { class: 'muted' }, G('YouTube Music', 'YouTube Music')), gMark(4, h('span', { class: 'glaunch' }, icon('casque', 32))))),
       items: [
-        ['Cinq onglets : Ambiance (quoi écouter), En cours (le direct et l’historique), Animateurs (qui parle), Émission (de quoi et quand), Réglages (son, clés, sauvegarde).', 'Five tabs: Vibe (what to play), Now playing (live and history), Hosts (who talks), Show (what about and when), Settings (sound, keys, backup).'],
+        ['Cinq onglets : Ambiance (quoi écouter), En cours (le direct et l’historique), Animateurs (qui parle, et comment), Émission (de quoi et quand), Réglages (IA et clés, son, sauvegarde). En haut des onglets, « Essentiel » garde les réglages principaux et replie le reste ; « Tout voir » montre tout.', 'Five tabs: Vibe (what to play), Now playing (live and history), Hosts (who talks, and how), Show (what about and when), Settings (AI and keys, sound, backup). At the top of the tabs, “Essentials” keeps the main settings and folds the rest away; “Show all” shows everything.'],
         ['« ? » ouvre ce guide. Les petits « i » à côté des réglages les expliquent dans une bulle, avec un lien vers la bonne page du guide.', '“?” opens this guide. The small “i” next to settings explain them in a bubble, with a link to the right page of the guide.'],
         ['Pleine page : Mood DJ prend tout l’écran et les réglages se rangent en colonnes.', 'Full page: Mood DJ takes the whole screen and settings are laid out in columns.'],
         ['Le bouton rond au casque, en bas à droite de YouTube Music, ouvre et ferme le panneau ; le petit bonhomme hoche la tête pendant une émission.', 'The round headphones button, bottom right of YouTube Music, opens and closes the panel; the little face nods along during a show.']],
@@ -103,17 +103,17 @@ const GUIDE = [
 
   { id: 'ambiance', t: ['Ambiance', 'Vibe'], sum: ['Décrire ou composer ce que tu veux écouter', 'Describe or build what you want to hear'], pages: [
     { t: ['Décris, ou compose', 'Describe, or build'],
-      intro: ['En haut de l’onglet Ambiance, deux façons de dire ce que tu veux écouter.', 'At the top of the Vibe tab, two ways to say what you want to hear.'],
+      intro: ['En haut de l’onglet Ambiance, plusieurs façons de dire ce que tu veux écouter.', 'At the top of the Vibe tab, several ways to say what you want to hear.'],
       vis: () => gFrame(
-        gMark(1, h('div', { class: 'section' }, h('span', { class: 'label white' }, 'Décris ton ambiance'),
+        gMark(1, h('div', { class: 'section' }, h('span', { class: 'label white' }, 'Qu’as-tu envie d’écouter ?'),
           h('div', { class: 'row' }, h('input', { class: 'input', type: 'text', tabindex: '-1', placeholder: 'ex. rock pour rouler la nuit sous la pluie' }), h('span', { class: 'sq' }, icon('sparkle', 20))))),
         gMark(2, section('Source des titres', seg(C.SOURCES, 'all', gNoop))),
-        gMark(3, h('div', { class: 'row' }, h('span', { class: 'label' }, 'Mes ambiances'), gBtn('Enregistrer'))),
+        gMark(3, section('Prêtes à l’emploi', chips([['c', 'Concentration'], ['m', 'Matin tranquille'], ['n', 'Route de nuit'], ['f', 'Fête']], 'n', gNoop))),
         gMark(4, h('div', { class: 'divider' }, 'ou compose-la'))),
       items: [
         ['Décris ton ambiance avec tes mots (« spécial ZZ Top et AC/DC », « rock pour rouler la nuit »), puis Entrée ou ✨. Ta description passe devant les autres réglages. Elle demande une clé d’IA.', 'Describe your vibe in your own words (“ZZ Top and AC/DC special”, “rock for a night drive”), then Enter or ✨. Your description takes priority over the other settings. It needs an AI key.'],
-        ['La source des titres : tout le catalogue, tes J’aime, la Découverte (des artistes que tu connais moins) ou les Similaires.', 'Where tracks come from: the whole catalog, your likes, Discovery (artists you know less) or Similar artists.'],
-        ['Mes ambiances : donne un nom à tes réglages pour les retrouver d’un clic, avec la formule d’émission.', 'My vibes: name your settings to get them back in one click, with the show formula.'],
+        ['La source des titres : tout le catalogue, tes J’aime, la Découverte (des artistes que tu connais moins) ou les Similaires. En affichage Essentiel, elle est dans « Affiner ».', 'Where tracks come from: the whole catalog, your likes, Discovery (artists you know less) or Similar artists. In the Essentials display, it’s under “Fine-tune”.'],
+        ['Prêtes à l’emploi : une ambiance toute faite en un clic (style, moment, énergie, humeur). Tes ambiances enregistrées s’y ajoutent (« + Enregistrer la mienne »), avec la formule d’émission.', 'Ready to play: a ready-made vibe in one click (style, moment, energy, mood). Your saved vibes join them (“+ Save mine”), with the show formula.'],
         ['Ou compose-la, juste en dessous : style, moment, énergie, humeur et époque.', 'Or build it, just below: style, moment, energy, mood and era.']],
       go: { tab: 'ambiance' } },
     { t: ['Compose ton ambiance', 'Build your vibe'],
@@ -126,7 +126,7 @@ const GUIDE = [
       items: [
         // 2.67.0 : plusieurs styles glissent de l'un à l'autre.
         ['Style : allumes-en un ou plusieurs. Plusieurs styles ne se croisent pas à chaque titre : Mood DJ en joue quelques-uns d’un style, puis glisse vers un autre, chacun à parts égales. La Pop asiatique et les Musiques du monde ne passent que si tu les choisis. « + Ajouter un style » en crée un nouveau, que l’IA décrit ; « + Ajouter un sous-style » en ajoute un dans un style existant (l’IA trouve ses titres).', 'Style: switch on one or several. Several styles don’t alternate every track: Mood DJ plays a few of one style, then glides to another, each with an equal share. Asian pop and World music only play when you choose them. “+ Add a style” creates a new one, described by the AI; “+ Add a sub-style” adds one inside an existing style (the AI finds its tracks).'],
-        ['Sous-style : affine le style (Hard, Indé, Punk…). Sans sous-style choisi, le style est pris en entier.', 'Sub-style: narrows the style (Hard, Indie, Punk…). With none chosen, the whole style is used.'],
+        ['Sous-style : affine le style (Hard, Indé, Punk…). Sans sous-style choisi, le style est pris en entier. En affichage Essentiel, les sous-styles, l’humeur et l’époque sont dans « Affiner », et « + 11 autres » montre tous les styles.', 'Sub-style: narrows the style (Hard, Indie, Punk…). With none chosen, the whole style is used. In the Essentials display, sub-styles, mood and era are under “Fine-tune”, and “+ 11 more” shows every style.'],
         ['Moment : il règle l’énergie de départ et la courbe d’énergie (Route : avec des relances ; Coucher : de plus en plus doux).', 'Moment: sets the starting energy and the energy curve (Drive: with boosts; Bedtime: softer and softer).'],
         ['Humeur et époque, facultatives. Plusieurs décennies peuvent être allumées à la fois.', 'Mood and era are optional. Several decades can be switched on at once.']],
       go: { tab: 'ambiance' } }] },
@@ -197,6 +197,20 @@ const GUIDE = [
         ['Sa voix (une voix Gemini, dont le menu dit la hauteur, ou celle de l’ordinateur), et « Tester » pour l’écouter.', 'Their voice (a Gemini voice, with its pitch shown in the menu, or the computer’s), and “Test” to hear it.'],
         ['Duo : deux animateurs qui se répondent, se chambrent et ne sont pas toujours d’accord. Il demande les voix Gemini.', 'Duo: two hosts who answer each other, tease each other and don’t always agree. It needs the Gemini voices.']],
       go: { tab: 'animateurs' } },
+    // 2.71.0 : le ton et le son de la voix ont rejoint les animateurs (avant : Émission › Habillage et écoute).
+    { t: ['Leur voix et leur ton', 'Their voice and tone'],
+      intro: ['Comment ils sonnent : la voix, le ton, le son de la radio.', 'How they sound: the voice, the tone, the radio sound.'],
+      vis: () => gFrame(
+        gMark(1, h('div', { class: 'section' }, h('div', { class: 'subhead' }, h('span', null, 'La voix')), seg([['systeme', 'Ordinateur'], ['gemini', 'Gemini']], 'gemini', gNoop))),
+        gMark(2, h('div', { class: 'section' }, h('div', { class: 'subhead' }, h('span', null, 'Le ton')), seg([['auto', 'Auto'], ['pose', 'Posé'], ['expressif', 'Expressif'], ['dechaine', 'Déchaîné'], ['intime', 'Intime']], 'auto', gNoop))),
+        gMark(3, h('div', { class: 'section' }, h('span', { class: 'label' }, 'Son de la voix'), seg([['naturel', 'Naturel'], ['radio', 'Radio'], ['fm', 'Radio FM'], ['transistor', 'Transistor']], 'fm', gNoop))),
+        gMark(4, h('div', { class: 'section' }, h('span', { class: 'label' }, 'Distance au micro'), seg([['auto', 'Variable'], ['off', 'Toujours à sa place']], 'auto', gNoop)))),
+      items: [
+        ['La voix : celle de l’ordinateur (gratuite, plus robotique, sans duo), ou les voix Gemini (naturelles, avec le duo), qui demandent une clé Gemini.', 'Voice: the computer’s (free, more robotic, no duo), or the Gemini voices (natural, with the duo), which need a Gemini key.'],
+        ['Le ton : Auto suit le moment et les titres (posé quand c’est calme, expressif en soirée, déchaîné en fête, intime au coucher) ; ou un ton fixe. Posé : calme mais vivant, jamais morne ni chuchoté. Les bruitages et le chant se règlent juste en dessous.', 'Tone: Auto follows the moment and the tracks (settled when it’s calm, expressive in the evening, wild at a party, intimate at bedtime); or a fixed tone. Settled: calm but lively, never dull or whispered. Sound effects and singing are set just below.'],
+        ['Le son de la voix : naturel, ou un son de radio, de la plus légère au vieux transistor.', 'Voice sound: natural, or a radio sound, from light to an old transistor.'],
+        ['La distance au micro : de près la nuit, de loin depuis la console, en arrivant ou en partant. En affichage Essentiel, elle est dans « Plus de réglages ».', 'Distance from the mic: close at night, far from the console, walking in or out. In the Essentials display, it’s under “More settings”.']],
+      go: { tab: 'animateurs' } },
     { t: ['L’univers et les personnages', 'The station’s world and characters'],
       intro: ['Ce qui fait vivre la station autour des animateurs.', 'What brings the station to life around the hosts.'],
       vis: () => gFrame(
@@ -224,7 +238,7 @@ const GUIDE = [
         ['Bilan de fin d’émission : à la fin d’une sélection fixe, ou après « Terminer l’émission ».', 'End-of-show recap: at the end of a fixed selection, or after “End the show”.']],
       go: { tab: 'emission' } },
     { t: ['De quoi ils parlent', 'What they talk about'],
-      intro: ['Cinq parts qui font 100 %, et ce que l’IA peut inventer.', 'Five shares adding up to 100%, and what the AI may invent.'],
+      intro: ['Cinq parts qui font 100 %, ce que l’IA peut inventer, et (en bas de « De quoi ils parlent ») les paroles des chansons et les prochains concerts.', 'Five shares adding up to 100%, what the AI may invent, and (at the bottom of “What they talk about”) song lyrics and upcoming concerts.'],
       vis: () => gFrame(
         gMark(1, h('div', { class: 'card' }, gDose('Anecdotes', '30 %', 30), gDose('Discussions sur la musique', '25 %', 25), gDose('Bavardage hors musique', '20 %', 20))),
         gMark(2, h('div', { class: 'section' }, h('span', { class: 'label' }, 'Nouvelles créations de l’IA'), seg([['jamais', 'Jamais'], ['valider', 'À valider'], ['libre', 'Libre']], 'valider', gNoop))),
@@ -236,17 +250,17 @@ const GUIDE = [
         ['Spécialiste invité : de temps en temps, un invité passe au studio, parle à chaque titre et apprend une chose aux auditeurs ; la musique suit son style.', 'Guest specialist: now and then, a guest drops by the studio, talks at every track and teaches listeners something; the music follows their style.'],
         ['Le choix des animateurs : une part des titres choisis par eux, amenés par un souvenir ou un coup de cœur.', 'The hosts’ picks: a share of tracks chosen by them, brought in with a memory or a favourite.']],
       go: { tab: 'emission' } },
-    { t: ['Habillage, écoute et grille', 'Branding, listening and schedule'],
-      intro: ['Le son de l’émission, et les émissions à heure fixe.', 'How the show sounds, and shows at set times.'],
+    { t: ['Habillage et grille', 'Branding and schedule'],
+      intro: ['Le son de l’émission, et les émissions à heure fixe. Le ton et le son de la voix sont dans l’onglet Animateurs (« Leur voix et leur ton »).', 'How the show sounds, and shows at set times. Tone and voice sound are in the Hosts tab (“Their voice and tone”).'],
       vis: () => gFrame(
-        gMark(1, h('div', { class: 'section' }, h('div', { class: 'subhead' }, h('span', null, 'Le ton')), seg([['auto', 'Auto'], ['sobre', 'Sobre'], ['intime', 'Intime'], ['expressif', 'Expressif'], ['dechaine', 'Déchaîné']], 'auto', gNoop))),
-        gMark(2, h('div', { class: 'section' }, h('div', { class: 'subhead' }, h('span', null, 'La voix')), seg([['naturel', 'Naturel'], ['radio', 'Radio'], ['fm', 'Radio FM'], ['transistor', 'Transistor']], 'fm', gNoop))),
-        gMark(3, h('div', { class: 'section' }, h('div', { class: 'subhead' }, h('span', null, 'Jingles et fond sonore')), switchRow('Jingles', null, true, gNoop))),
+        gMark(1, h('div', { class: 'section' }, h('div', { class: 'subhead' }, h('span', null, 'Jingles et fond sonore')), switchRow('Jingles', null, true, gNoop))),
+        gMark(2, h('div', { class: 'section' }, h('span', { class: 'label' }, 'Habillage sonore'), seg([['auto', 'Selon l’ambiance'], ['classique', 'Classique Mood DJ']], 'auto', gNoop))),
+        gMark(3, h('div', { class: 'btns' }, gBtn('Écouter une annonce'), gBtn('Écouter un interlude'))),
         gMark(4, h('div', { class: 'row' }, h('span', { class: 'label white' }, 'Grille des émissions'), gBtn('Ajouter à la grille')))),
       items: [
-        ['Le ton : les émotions des animateurs (Auto suit le moment), les bruitages de plateau et le chant.', 'Tone: the hosts’ emotions (Auto follows the moment), studio sound effects and singing.'],
-        ['La voix : un son de radio, et la distance au micro (de près, de loin, en arrivant…). « Écouter » pour essayer.', 'Voice: a radio sound, and the distance from the mic (close, far, walking in…). “Listen” to try.'],
-        ['Jingles et fond sonore : l’habillage de la station, qui change avec la musique.', 'Jingles and background music: the station’s branding, which changes with the music.'],
+        ['Jingles et fond sonore : l’habillage de la station, et la musique discrète sous la voix pendant les interludes.', 'Jingles and background music: the station’s branding, and the soft music under the voice during interludes.'],
+        ['Habillage sonore : il change avec la musique (guitares pour le rock, nappe en électro…), ou reste toujours le même.', 'Sound branding: it changes with the music (guitars for rock, pads for electro…), or always stays the same.'],
+        ['Essayer : une annonce ou un interlude, tout de suite, avec les réglages du moment.', 'Try: an announcement or an interlude, right now, with the current settings.'],
         ['Grille des émissions : une émission lancée à heure fixe, certains jours (le réveil en douceur, par exemple). Chrome doit rester ouvert.', 'Show schedule: a show started at a set time on chosen days (a gentle wake-up, for example). Chrome must stay open.']],
       go: { tab: 'emission' } }] },
 
@@ -283,15 +297,15 @@ const GUIDE = [
 
   { id: 'cles', t: ['Clés et sauvegarde', 'Keys and backup'], sum: ['Les clés d’IA, la lecture, le journal, la sauvegarde', 'AI keys, playback, the log, backup'], pages: [
     { t: ['Les clés d’IA', 'AI keys'],
-      intro: ['Dans Réglages › Clés API. Elles restent dans ton navigateur.', 'In Settings › API keys. They stay in your browser.'],
+      intro: ['Dans Réglages › IA et clés. Elles restent dans ton navigateur.', 'In Settings › API keys. They stay in your browser.'],
       vis: () => gFrame(
-        gMark(1, h('div', { class: 'card' }, gKey('Claude (Anthropic)', 'Saisir la clé…'), h('span', { class: 'label' }, 'Modèle Claude'), gSelect(C.MODELS, settings.model))),
-        gMark(2, h('div', { class: 'card' }, gKey('Gemini (Google) · clé gratuite', 'Saisir la clé…'), gKey('Gemini (Google) · clé payante, en relais', 'Saisir la clé…'))),
+        gMark(1, h('div', { class: 'card' }, h('span', { class: 'label white' }, 'Pour commencer : une clé Gemini gratuite'), gKey('Ouvre Google AI Studio', 'Ouvrir'), gKey('Colle-la dans la page sécurisée de l’extension', 'Saisir la clé…'))),
+        gMark(2, h('div', { class: 'card' }, h('span', { class: 'label white' }, 'Pour tout débrider (payant)'), gKey('Claude (Anthropic)', 'Saisir la clé…'), gKey('Gemini (Google) · clé payante, en relais', 'Saisir la clé…'))),
         gMark(3, h('div', { class: 'section' }, h('span', { class: 'label white' }, 'Puissance de l’IA'), seg([['eco', 'Économe'], ['normal', 'Normale'], ['max', 'Pleine puissance']], aiPower(), gNoop))),
         gMark(4, h('div', { class: 'section' }, h('span', { class: 'label' }, 'Plafond d’appels par heure'), gSelect([['auto', aiPower() === 'eco' ? 'Automatique : 40 textes et 60 voix par heure' : aiPower() === 'max' ? 'Automatique : 300 textes et 300 voix par heure' : 'Automatique : 150 textes et 150 voix par heure']], 'auto')))),
       items: [
-        ['Claude écrit les annonces et choisit les titres : Sonnet est conseillé, Opus est le plus vivant, Haiku le plus économique.', 'Claude writes the announcements and picks tracks: Sonnet is recommended, Opus is the liveliest, Haiku the cheapest.'],
-        ['Gemini donne les voix (à choisir dans l’onglet Animateurs › Voix), et peut écrire aussi. Une clé gratuite suffit pour essayer ; une clé payante prend le relais quand la gratuite est épuisée.', 'Gemini provides the voices (to pick in the Hosts tab › Voices), and can write too. A free key is enough to try it; a paid key takes over when the free one runs out.'],
+        ['Pour commencer, une clé Gemini gratuite suffit : trois étapes, sur Google AI Studio, puis dans la page sécurisée de l’extension. Avec elle, l’IA choisit les titres et les animateurs écrivent leurs annonces (en démonstration, bridée exprès).', 'To start, a free Gemini key is enough: three steps, on Google AI Studio, then in the extension’s secure page. With it, the AI picks the tracks and the hosts write their announcements (as a demo, held back on purpose).'],
+        ['Pour tout débrider : une clé Claude (Sonnet est conseillé, Opus est le plus vivant, Haiku le plus économique), ou une clé Gemini payante, qui prend aussi le relais quand la gratuite est épuisée. Les voix se choisissent dans l’onglet Animateurs › Leur voix et leur ton. Les clés facultatives (sources d’anecdotes) sont repliées en bas.', 'Gemini provides the voices (to pick in the Hosts tab › Voices), and can write too. A free key is enough to try it; a paid key takes over when the free one runs out.'],
         ['Puissance de l’IA : économe au départ (une démonstration, bridée exprès pour ménager une clé gratuite), normale ou pleine puissance avec une clé payante (la version complète : des textes plus riches, plus chers).', 'AI power: economy at first (a demo, held back on purpose so a free key lasts), normal or full power with a paid key (the full version: richer texts, more expensive).'],
         ['Plafond d’appels et consommation du jour : un garde-fou contre les mauvaises surprises.', 'Call cap and today’s usage: a safeguard against bad surprises.']],
       go: { tab: 'reglages', reg: 'cles' } },
@@ -354,10 +368,15 @@ function guideTry(go) {
 function guideSpotFor(anchorText) {
   const a = String(anchorText || '');
   if (tab === 'encours') return /suivre|Dédicace|Historique|intervention/i.test(a) ? ['encours', 1] : ['encours', 0];
-  if (tab === 'animateurs') return /univers|Personnage|Langue/i.test(a) ? ['animateurs', 1] : ['animateurs', 0];
+  // 2.71.0 : la page « Leur voix et leur ton » (le ton, le son de la voix, la distance au micro) est la deuxième.
+  if (tab === 'animateurs') {
+    if (/univers|lieu|Personnage|Langue|passent au micro|Passage éclair/i.test(a)) return ['animateurs', 2];
+    if (/Qui fait parler|Modèle Gemini|Émotion|Bruitage|Chant|Son de la voix|Distance|Éloignement/i.test(a)) return ['animateurs', 1];
+    return ['animateurs', 0];
+  }
   if (tab === 'emission') {
-    if (/Émotion|Bruitage|Chant|Son de la voix|Distance|Éloignement|Jingle|Fond sonore|Habillage|Grille|prénom|météo/i.test(a)) return ['emission', 2];
-    if (/Présentation|Anecdote|Discussion|Jeux|Bavardage|création|famille|Façon|invité|choix|Part des titres/i.test(a)) return ['emission', 1];
+    if (/Jingle|Fond sonore|Habillage|Grille/i.test(a)) return ['emission', 2];
+    if (/Présentation|Anecdote|Discussion|Jeux|Bavardage|création|famille|Façon|invité|choix|Part des titres|Paroles|concerts/i.test(a)) return ['emission', 1];
     return ['emission', 0];
   }
   if (tab === 'reglages') return regTab === 'son' ? ['son', 0] : regTab === 'cles' ? ['cles', 0] : regTab === 'lecture' ? ['cles', 1] : ['cles', 2];
@@ -413,7 +432,7 @@ const WELCOME = [
     x: ['Dans l’onglet Ambiance, décris ce que tu veux écouter ou compose-le (style, moment, énergie), puis « Lancer ». L’onglet En cours suit le direct.',
       'In the Vibe tab, describe what you want to hear or build it (style, moment, energy), then “Start”. The Now playing tab follows the show live.'] },
   { t: ['Donne-leur de la voix', 'Give them a voice'],
-    x: ['Sans clé, Mood DJ marche avec le catalogue intégré et la voix de l’ordinateur. Avec une clé Claude ou Gemini (Réglages › Clés API), l’IA choisit les titres et les animateurs écrivent chaque annonce. Le guide « ? » montre tout, écran par écran.',
+    x: ['Sans clé, Mood DJ marche avec le catalogue intégré et la voix de l’ordinateur. Avec une clé Claude ou Gemini (Réglages › IA et clés), l’IA choisit les titres et les animateurs écrivent chaque annonce. Le guide « ? » montre tout, écran par écran.',
       'Without a key, Mood DJ uses the built-in catalog and the computer voice. With a Claude or Gemini key (Settings › API keys), the AI picks tracks and the hosts write every announcement. The “?” guide shows everything, screen by screen.'] },
   // 2.66.0 : Luc veut qu'on sache dès le départ qu'avec une clé gratuite, Mood DJ n'est qu'une démonstration, bridée
   // exprès pour ménager la clé ; la version complète demande une clé payante (Claude, ou Gemini avec facturation).
@@ -423,7 +442,7 @@ const WELCOME = [
     l: [['puissance Économe : modèle léger, textes courts, animateurs sans mémoire ;', 'Economy power: a light model, short texts, hosts without memory;'],
       ['voix de l’ordinateur, sans duo ;', 'the computer voice, no duo;'],
       ['paroles, concerts et radio automatique éteints.', 'lyrics, concerts and automatic radio off.']],
-    y: ['Avec une clé payante, Claude ou Gemini, débride tout : puissance Normale ou Pleine (Réglages › Clés API), voix Gemini et duo (onglet Animateurs › Voix).',
+    y: ['Avec une clé payante, Claude ou Gemini, débride tout : puissance Normale ou Pleine (Réglages › IA et clés), voix Gemini et duo (onglet Animateurs › Leur voix et leur ton).',
       'With a paid key, Claude or Gemini, unlock everything: Normal or Full power (Settings › API keys), Gemini voices and the duo (Hosts tab › Voices).'] }
 ];
 function closeWelcome(then) {

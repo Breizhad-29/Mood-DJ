@@ -457,4 +457,34 @@ textarea.input { color: var(--text); }
 .wdots span.on { width: 22px; background: var(--red); }
 .tiplink { display: block; margin-top: 8px; padding: 0; border: none; background: none; color: var(--link); font: inherit; font-size: 13px;
   text-decoration: underline; cursor: pointer; }
+/* 2.71.0 : Essentiel ou Tout voir, cartes repliées, ce qui demande une clé, l'invitation, les clés pour commencer. */
+.levelbar .seg button { min-height: 30px; padding: 0 12px; font-size: 13px; }
+.foldcard { padding: 0; gap: 0; }
+.foldhead { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; border: none; background: none; color: var(--text);
+  font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.foldhead:hover { background: var(--hover); }
+.foldhead:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.foldtext { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.foldtitle { font-size: 15px; font-weight: 500; }
+.foldtext .muted { font-size: 12px; line-height: 1.4; }
+.foldchev { display: flex; color: var(--text-2); transition: transform .15s; }
+.foldcard.open .foldchev { transform: rotate(180deg); }
+.foldbody { display: flex; flex-direction: column; gap: 14px; padding: 0 14px 14px; }
+.foldbody > .card { background: var(--bg-2); }
+.needkey { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.needkey .needicon { display: flex; color: var(--text-2); }
+.needkey .muted { flex: 1; min-width: 160px; }
+.keyinvite { flex-direction: row; gap: 12px; align-items: flex-start; }
+.keyinvite > .kicon { display: flex; margin-top: 2px; }
+.keyinvite .kbody { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
+.chip.more { border-style: dashed; color: var(--text-2); }
+.keysteps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.keysteps li { display: flex; align-items: center; gap: 12px; }
+.keysteps .knum { width: 26px; height: 26px; border-radius: 13px; background: var(--ctl-h); display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 600; flex: none; }
+.keysteps .ktext { flex: 1; min-width: 0; }
+.hostsum { display: flex; align-items: center; gap: 12px; }
+.hostsum .hinit { width: 36px; height: 36px; border-radius: 18px; background: var(--ctl-h); display: flex; align-items: center; justify-content: center;
+  font-weight: 600; flex: none; }
+.hostsum .swtext { flex: 1; min-width: 0; }
 `;

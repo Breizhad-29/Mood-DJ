@@ -115,8 +115,8 @@ test('Réglages et Animateurs : « Voix de … », la note du coanimateur, « Au
   t.run("Object.assign(settings, { hostName: '" + NAME + "', cohostName: '" + CONAME + "', duo: true, voiceEngine: 'systeme' }); session = null; learn.disliked = { a: '" + ARTIST + ' — ' + TITLE + "' }; var __P = settingsParts();");
   t.get(labels, ['Voix de ' + NAME], ['Voice of ' + NAME]);
   t.get("__cls(__cls([__P.hostCard, __P.coCard], 'subhead'), 'muted').map(__own).filter((x) => x.includes('" + NAME + "'))",
-    ['Le duo a besoin des voix Gemini : choisis Gemini dans « Voix ». En attendant, ' + NAME + ' parle seul.'],
-    ['The duo needs Gemini voices: choose Gemini under “Voices”. Meanwhile, ' + NAME + ' talks solo.']);
+    ['Le duo a besoin des voix Gemini : choisis Gemini dans « Leur voix et leur ton ». En attendant, ' + NAME + ' parle seul.'],
+    ['The duo needs Gemini voices: choose Gemini under “Their voice and tone”. Meanwhile, ' + NAME + ' talks solo.']);
   // Voix Gemini : une ligne par animateur, et la voix prise d'office dans chaque menu.
   t.run("settings.voiceEngine = 'gemini'; hasGemini = true; __P = settingsParts();");
   t.get(labels, ['Voix de ' + NAME, 'Voix de ' + CONAME], ['Voice of ' + NAME, 'Voice of ' + CONAME]);

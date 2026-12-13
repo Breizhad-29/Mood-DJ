@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.70.8';
+const VERSION = '2.71.0';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -38,8 +38,12 @@ function withTimeout(promise, ms) {
 
 // ============================================================ état
 // 2.65.1 : ce qui change pour une installation neuve (voir loadAll) : ce qui coûte le plus d'IA est éteint au départ.
-const NEW_USER_SETTINGS = { aiPower: 'eco' };
+const NEW_USER_SETTINGS = { aiPower: 'eco', uiLevel: 'essentiel' };
 const DEFAULT_SETTINGS = {
+  // 2.71.0 (Luc, 13 décembre : « l'extension n'est pas très new users friendly ») : l'affichage. « essentiel » (les
+  // nouveaux utilisateurs) garde les réglages principaux et replie le reste ; « tout » (les installations existantes)
+  // montre tout, comme avant. keyNudgeOff : l'invitation à ajouter une clé, refermée par « Plus tard ».
+  uiLevel: 'tout', keyNudgeOff: false,
   fade: 6, eq: { bass: 0, mid: 0, treble: 0 }, boost: false, autoSound: true, tempo: 100, skipSilence: true,
   welcomeSeen: false, gameList: null, radio: true, radioFreq: 'third', announceAt: 'fondu', voiceURI: '', voiceGender: 'auto', claudeAnnounce: true, model: 'claude-sonnet-5-5', panelOpen: false, panelFull: false, hideYtBar: false, oneBar: true, lyrics: false, blockAutoplay: true, curveBrush: 'moyen', concerts: false, concertCountry: 'FR', teamCast: '', theme: 'auto', guestFreq: 60, sfx: true, sing: false, voiceSound: 'radio', micDistance: 'auto', micFar: 2, schedule: [], showRecap: true, tight: true, soundKit: 'auto', emotion: 'auto', radioLang: 'fr', uiLang: 'auto', textEngine: 'claude', geminiTextModel: 'gemini-3.8-flash', rhythm: 'naturel',
   hostName: 'Alex', hostStyle: 'chaleureux', listenerName: '', weatherCity: '', interludes: 25, jingles: true, radioBed: true,

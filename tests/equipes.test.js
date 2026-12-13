@@ -177,7 +177,7 @@ test('navigation : cinq onglets, Animateurs et Émission sortis des Réglages, q
   assert.match(ui, /tab === 'animateurs'\) content = tabAnimateurs\(\);/);
   const reg = fs.readFileSync(path.join(DIR, 'mdj-ui-reglages.js'), 'utf8');
   const ids = [...reg.slice(reg.indexOf('function tabReglages()')).matchAll(/^\s{4}\['([a-z]+)', /gm)].map((m) => m[1]);
-  assert.deepEqual(ids, ['son', 'cles', 'lecture', 'general']);
+  assert.deepEqual(ids, ['cles', 'son', 'lecture', 'general']); // 2.71.0 : « IA et clés » en premier
   // L'équipe se choisit dans un menu déroulant, en tête de l'onglet Animateurs.
   assert.match(reg, /id: 'mdj-team'[^\n]*onchange: \(e\) => switchTeam\(e\.target\.value\)/);
   assert.match(reg, /function tabAnimateurs\(\)/);

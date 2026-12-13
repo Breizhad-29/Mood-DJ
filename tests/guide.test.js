@@ -24,7 +24,7 @@ test('neuf chapitres, dans l’ordre des écrans, chacun avec ses pages', () => 
   const ch = J(p.run('GUIDE.map((c) => [c.id, c.pages.length])'));
   assert.deepEqual(ch.map((c) => c[0]), ['debut', 'ambiance', 'energie', 'encours', 'animateurs', 'emission', 'son', 'auto', 'cles']);
   assert.ok(ch.every((c) => c[1] >= 1));
-  assert.equal(ch.reduce((n, c) => n + c[1], 0), 19);
+  assert.equal(ch.reduce((n, c) => n + c[1], 0), 20); // 2.71.0 : « Leur voix et leur ton »
 });
 
 test('chaque page dessine sa maquette, avec autant de repères numérotés que de lignes de légende', () => {
@@ -159,7 +159,8 @@ test('« Voir dans le guide » : chaque infobulle mène à la page qui parle de 
   assert.deepEqual(spot('ambiance', 'Consigne pour la radio i'), ['auto', 0]);
   assert.deepEqual(spot('encours', 'Dédicace ou demande i'), ['encours', 1]);
   assert.deepEqual(spot('encours', 'Minuterie i'), ['encours', 0]);
-  assert.deepEqual(spot('animateurs', 'Allusions à l’univers i'), ['animateurs', 1]);
+  assert.deepEqual(spot('animateurs', 'Allusions à l’univers i'), ['animateurs', 2]);
+  assert.deepEqual(spot('animateurs', 'Émotions des animateurs i'), ['animateurs', 1]);
   assert.deepEqual(spot('animateurs', 'Duo d’animateurs i'), ['animateurs', 0]);
   assert.deepEqual(spot('emission', 'Jingles i'), ['emission', 2]);
   assert.deepEqual(spot('emission', 'Anecdotes i'), ['emission', 1]);

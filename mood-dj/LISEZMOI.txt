@@ -1,6 +1,60 @@
-MOOD DJ — version 2.70.8
+MOOD DJ — version 2.71.0
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.71.0 : ESSENTIEL OU TOUT VOIR
+Revue de l'ergonomie demandée par Luc le 13 décembre (« l'extension n'est
+pas très new users friendly », « est-ce qu'il est possible de faire du
+regroupage d'option ? »), maquette validée (« vas y envoie »).
+- En haut des onglets Ambiance, Animateurs et Émission, et de Réglages ›
+  IA et clés : « Affichage : Essentiel / Tout voir ». Une installation
+  neuve démarre en Essentiel : chaque onglet garde ses réglages
+  principaux, le reste se replie dans une carte qu'on ouvre d'un clic
+  (« Affiner » dans Ambiance, « Plus de réglages » ailleurs). Tout voir
+  montre tout, comme avant ; une installation existante y reste. Aucun
+  réglage ne disparaît : seul l'affichage change.
+- Ambiance (Essentiel) : « Qu'as-tu envie d'écouter ? » (la
+  description, qui s'appelait « Décris ton ambiance »), « Prêtes à
+  l'emploi » (cinq ambiances toutes faites : Concentration, Matin
+  tranquille, Route de nuit, Soirée entre amis, Fête ; plus tes
+  ambiances enregistrées et « + Enregistrer la mienne »), huit styles
+  et six moments (« + 11 autres », « + 9 autres » ; un choix fait reste
+  toujours visible), l'énergie, « Affiner » (radio automatique, source,
+  clips, sous-styles, humeur, époque, courbe, durée, mode de lecture),
+  et « Les animateurs » en résumé (allumés ou non, qui, à quel rythme,
+  avec des raccourcis vers leurs onglets). En Tout voir, les ambiances
+  prêtes à l'emploi s'ajoutent au-dessus de « Mes ambiances ».
+- Animateurs (Essentiel) : l'équipe et ses animateurs en une ligne
+  chacun (« Modifier » ouvre leurs fiches complètes), la carte « Leur
+  voix et leur ton » (la voix, le ton, le son de la voix), et « Plus de
+  réglages » (gérer l'équipe, personnages, univers et lieu, bruitages et
+  chant, distance au micro, langue de la radio).
+- Émission (Essentiel) : la formule, quand ils parlent (mode radio,
+  fréquence, pauses, bilan), « Les jeux », qui passe au studio,
+  l'habillage ; « Plus de réglages » : le rythme des annonces, de quoi
+  ils parlent (les parts, les paroles, les concerts), le choix des
+  animateurs, les créations de l'IA, la grille.
+- Réglages : « IA et clés » devient le premier sous-onglet (avant :
+  « Clés API », après Son). En Essentiel : « Pour commencer : une clé
+  Gemini gratuite » en trois étapes (ouvrir Google AI Studio, créer une
+  clé, la coller dans la page sécurisée de l'extension), « Pour tout
+  débrider (payant) » (Claude, Gemini payante), la puissance, et les
+  clés facultatives repliées.
+- Regroupés par intention, dans les deux affichages : le ton et le son
+  de la voix rejoignent la voix, dans « Leur voix et leur ton » (onglet
+  Animateurs ; avant : Émission › Habillage et écoute) ; « Toi » (prénom,
+  ville de la météo) passe dans Réglages › Général ; les paroles et les
+  prochains concerts passent dans Émission › De quoi ils parlent (avant :
+  Réglages › Clés API).
+- Le ton : « Posé » remplace « Sobre » dans le menu (Auto, Posé,
+  Expressif, Déchaîné, Intime) ; qui avait choisi Sobre passe en Posé.
+- Sans clé, une invitation (« Ajouter une clé », « Plus tard ») remplace
+  les textes orange ; ce qui demande une clé ou les voix Gemini le dit
+  avec un petit cadenas, sans faire croire à une panne.
+- Le guide : une page « Leur voix et leur ton » (20 pages), les pages
+  Ambiance, Habillage et Clés revues. Traduction, GUIDE-EN.
+- Tests : essentiel (9) ; habillage-blocs, infobulles, guide, paroles,
+  equipes, api, phrases-avec-nom, pose-et-vivant revus.
 
 2.70.8 : POSÉ, CALME, MAIS VIVANT
 Retour de Luc du 13 décembre, après un essai en Concentration sur des

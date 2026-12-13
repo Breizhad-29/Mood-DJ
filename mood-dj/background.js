@@ -2743,7 +2743,7 @@ function explainKeys(e, has, used, scope) {
   // Seule la clé gratuite, à sa limite.
   if (used === 'gratuite' && free && !has.paid) {
     e.message = 'La clé Gemini gratuite a atteint sa limite ' + (free === 'jour' ? 'du jour' : 'par minute') + ' : ' + FREE_BACK[free] + '.' +
-      (free === 'jour' ? ' Une clé payante peut prendre le relais entre-temps (Réglages › Clés API).' : '');
+      (free === 'jour' ? ' Une clé payante peut prendre le relais entre-temps (Réglages › IA et clés).' : '');
   } else if (used === 'payante' && has.free && Date.now() < rest.until && FREE_BACK[rest.kind]) {
     // La gratuite se repose et la payante ne répond pas non plus : les deux sont à sec.
     e.message = 'Les deux clés Gemini sont à sec. La gratuite a atteint sa limite ' + (rest.kind === 'jour' ? 'du jour' : 'par minute') + ' (' + FREE_BACK[rest.kind] +
@@ -2906,7 +2906,7 @@ function geminiHttpError(res, data, what) {
 
 // ------------------------------------------------------------ textes par Gemini
 // Les textes (annonces, sélections, classement) peuvent être écrits par Gemini au lieu de Claude
-// (Réglages › Clés API › « Qui écrit les textes »). Gemini reçoit la même demande, traduite dans son
+// (Réglages › IA et clés › « Qui écrit les textes »). Gemini reçoit la même demande, traduite dans son
 // format, et sa réponse est remise dans la forme de celle de Claude : le reste du code ne change pas.
 const GEMINI_TEXT_DEFAULT = 'gemini-3.8-flash';
 let geminiTextFallback = '';
@@ -3023,7 +3023,7 @@ async function callText(body, forceClaudeModel, opts) {
   const want = settings && settings.textEngine === 'gemini' ? 'gemini' : 'claude';
   const has = { claude: !!apiKey, gemini: !!(geminiKey || geminiKey2) };
   const order = (want === 'gemini' ? ['gemini', 'claude'] : ['claude', 'gemini']).filter((e) => has[e]);
-  if (!order.length) throw new Error('Aucune clé pour écrire les textes : ajoute une clé Claude ou Gemini (Réglages › Clés API).');
+  if (!order.length) throw new Error('Aucune clé pour écrire les textes : ajoute une clé Claude ou Gemini (Réglages › IA et clés).');
   const errs = [];
   for (let i = 0; i < order.length; i++) {
     try {

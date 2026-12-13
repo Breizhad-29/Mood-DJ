@@ -32,7 +32,7 @@ async function init() {
   // 2.43 : Ticketmaster est retiré. Qui avait sa clé l'apprend une fois, avec le nouveau réglage.
   if (hadTicketmaster) {
     dlog('session', 'Ticketmaster retiré de Mood DJ : clé effacée');
-    setTimeout(() => { try { toast('Ticketmaster est retiré de Mood DJ et sa clé a été effacée. Les prochains concerts passent par la recherche Google de Gemini : à allumer dans Réglages › Clés API › Concerts.', null, 16000); } catch (e) { /* ignore */ } }, 6000);
+    setTimeout(() => { try { toast('Ticketmaster est retiré de Mood DJ et sa clé a été effacée. Les prochains concerts passent par la recherche Google de Gemini : à allumer dans Émission › De quoi ils parlent › Prochains concerts.', null, 16000); } catch (e) { /* ignore */ } }, 6000);
   }
   // 2.36 : clé Gemini présente mais voix de l'ordinateur : la bascule est proposée une fois. 2.66.0 : de même, une clé
   // payante en puissance Économe se voit proposer la puissance Normale (voir offerAfterKey).
