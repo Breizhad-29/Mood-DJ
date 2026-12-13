@@ -1,6 +1,38 @@
-MOOD DJ — version 2.70.7
+MOOD DJ — version 2.70.8
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.70.8 : POSÉ, CALME, MAIS VIVANT
+Retour de Luc du 13 décembre, après un essai en Concentration sur des
+titres calmes : les animateurs parlaient calmement, « mais peut-être un
+peu trop : une diction beaucoup trop morne pour être naturel », et « un
+invité qui a commencé son discours par un chuchotement ». Son choix :
+« posé et calme, plutôt que ça ».
+- La cause : depuis la 2.70.1, en mode Auto, le travail, la
+  concentration, la détente (et les humeurs mélancoliques) passaient en
+  « sobre » : l'IA n'avait plus le droit de donner un ton aux répliques,
+  et la voix n'avait aucune direction. D'où la diction plate.
+- Nouveau niveau du mode Auto, « posé », à la place de « sobre » :
+  calme mais vivant, au volume d'une conversation normale, avec des
+  intonations et un sourire dans la voix. Un ton par réplique quand il
+  change vraiment (chaleureux, amusé, curieux, taquin, pince-sans-rire,
+  pensif…), trois petits rires ou respirations au plus, pas de
+  bruitages. Jamais morne, monocorde ni chuchoté. « Sobre » reste le
+  réglage fixe de qui le choisit.
+- Après un titre doux, la consigne dit maintenant « à voix posée mais
+  vivante, au volume d'une conversation normale, avec des intonations :
+  jamais chuchotée ni monocorde ».
+- Le chuchotement : sauf en ton intime, un invité ou un personnage
+  parle à voix normale (dit à la voix de synthèse), ses indications de
+  chuchotement sont retirées, et l'IA ne fait jamais chuchoter un
+  invité ni commencer une intervention en chuchotant. L'exemple
+  {whispering} des consignes est retiré. La direction des invités du
+  style « Voix de la nuit » ne dit plus « intime, à mi-voix ».
+- Annaëlle : sa direction de voix disait « soft… low volume », de quoi
+  la faire chuchoter ; elle dit maintenant « réservée, mais à volume
+  normal ». Mise à jour chez qui a déjà l'équipe, si elle n'a pas été
+  retouchée.
+- Infobulle du mode Auto, GUIDE-EN. Test : pose-et-vivant (5).
 
 2.70.7 : LE PASSAGE ÉCLAIR
 Idée proposée à Luc le 12 décembre (« va y. lâche toi »), réglée par ses

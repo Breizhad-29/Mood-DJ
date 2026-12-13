@@ -875,7 +875,9 @@ function toneLine(p) {
   const q = (x) => String((x && x.label) || '').replace(/[«»"\n]/g, ' ').slice(0, 80).trim() || 'énergie moyenne';
   const desc = (x) => q(x) + (x && x.known ? '' : ' (Mood DJ ne connaît que son énergie : si tu connais ce titre, fie-toi à ce que tu sais de lui)');
   // 2.70.3 : le ton règle la façon de dire, pas l'envie de blaguer (avant : « pas d'éclat de rire » après un titre doux).
-  const how = (x) => (x && x.calm ? 'à voix posée, sans crier ni s’exclamer fort ; les vannes et les piques restent les bienvenues, avec des sourires et de petits rires' : x && x.bright ? 'de l’entrain, jamais mornes' : 'un ton naturel');
+  // 2.70.8 (Luc, 13 décembre : en Concentration, sur des titres calmes, « une diction beaucoup trop morne », et un invité
+  // qui a commencé « par un chuchotement ») : posé ne veut dire ni bas, ni monocorde.
+  const how = (x) => (x && x.calm ? 'à voix posée mais vivante, au volume d’une conversation normale, avec des intonations : jamais chuchotée ni monocorde, sans crier ni s’exclamer fort ; les vannes et les piques restent les bienvenues, avec des sourires et de petits rires' : x && x.bright ? 'de l’entrain, jamais mornes' : 'un ton naturel');
   const jokes = ' Le ton de la musique règle la façon de dire, pas l’envie de blaguer : leurs vannes entre eux, leurs piques et leurs running gags ont leur place après un titre doux comme après un titre joyeux.';
   if (p.kind === 'intro' || !t.prev) return 'TON DE LA MUSIQUE : le titre qui arrive est ' + desc(t.next) + ' : le ton de l’intervention lui va (' + how(t.next) + ').' + jokes;
   if (!t.next) return 'TON DE LA MUSIQUE : le titre qui vient de finir est ' + desc(t.prev) + ' : le ton le prolonge (' + how(t.prev) + ').' + jokes;
@@ -886,10 +888,12 @@ function toneLine(p) {
 }
 // Émotions des animateurs (voix Gemini) : balises sonores, ton de chaque réplique, bruitages, chant.
 // Sobre = comme avant ; Expressif = plus de rires et un ton par réplique ; Déchaîné = grands éclats.
+// 2.70.8 : Posé = le niveau calme du mode Auto (travail, concentration, détente, titres doux) : calme mais vivant.
+// Avant, c'était Sobre, sans indication de ton par réplique ni direction de voix : la diction devenait plate.
 const SFX_NAMES = ['applaudissements', 'acclamations', 'badumtss', 'roulement', 'buzzer', 'victoire'];
 function emotionRules(p) {
   if (!p.tags) return 'Aucune balise ni indication sonore.';
-  const lvl = ['sobre', 'intime', 'dechaine'].includes(p.emotion) ? p.emotion : 'expressif';
+  const lvl = ['sobre', 'pose', 'intime', 'dechaine'].includes(p.emotion) ? p.emotion : 'expressif';
   const out = [];
   if (lvl === 'intime') {
     out.push("TON INTIME : l'animateur parle tout près du micro, à voix douce, comme une confidence faite tard le soir. Phrases courtes, tendres, sincères, avec des silences ; pas d'exclamation, pas d'éclat de rire, pas d'emballement. " +
@@ -902,6 +906,12 @@ function emotionRules(p) {
   }
   if (lvl === 'sobre') {
     out.push('Tu peux glisser, avec parcimonie (deux fois au plus), les balises sonores <laugh>, <chuckle>, <short pause> ou <breath>, à l\'endroit exact où elles se produisent. Aucune autre balise.');
+  } else if (lvl === 'pose') {
+    out.push("TON POSÉ : un moment calme, des animateurs posés mais bien vivants, comme deux personnes qui discutent tranquillement et se font rire sans hausser le ton. Des phrases qui ont du relief : une question, une surprise, un sourire, une vanne, une vraie réaction à ce que dit l'autre. " +
+      "Jamais morne, monocorde ni endormi, jamais chuchoté ni tout bas : le volume d'une conversation normale. Pas de cris ni de grands éclats.");
+    out.push('Balises sonores possibles, trois au plus, à l\'endroit exact où elles se produisent : <chuckle> (petit rire), <laugh> (un vrai rire, bref), <short pause>, <breath>. Aucune autre balise entre chevrons.');
+    out.push("TON DE CHAQUE RÉPLIQUE : tu peux commencer une réplique (ou ton texte, en solo) par une courte indication de jeu entre accolades, en anglais, dans ce registre calme mais vivant : par exemple {warm and smiling}, {amused}, {relaxed and friendly}, {curious}, {gently teasing}, {dry, deadpan}, {thoughtful}, {pleasantly surprised}. " +
+      'Seulement quand le ton change vraiment, pas à chaque réplique. Une seule indication par réplique, tout au début. Elle décrit la VOIX (le ton, le rire, le débit), jamais un geste, une posture ou un objet ; jamais {whispering}, {softly} ni {close to the mic}.');
   } else {
     out.push('Balises sonores possibles, à l\'endroit exact où elles se produisent : <laugh> (vrai rire), <chuckle> (petit rire), <short pause>, <breath>. ' +
       // 2.70.1 (journal du 12 décembre : des fous rires et des cris imposés, quel que soit le sujet) : plus de quotas.
@@ -909,13 +919,13 @@ function emotionRules(p) {
         ? "NIVEAU DÉCHAÎNÉ : un plateau très vivant, plus fort qu'un animateur expressif, mais toujours pour une raison : une vanne fait vraiment rire (un rire qui peut couper la parole), une info surprend, un pari s'emballe. Les émotions suivent ce qui se dit : une histoire touchante reste douce, une présentation reste simple. Jamais d'éclat de rire ni d'exclamation plaqués sans raison. Jusqu'à six balises."
         : "Les animateurs sont expressifs : de vrais rires quand c'est drôle, des exclamations, de la surprise ou de l'émotion ; jusqu'à quatre balises.") +
       ' Aucune autre balise entre chevrons.');
-    out.push("TON DE CHAQUE RÉPLIQUE : tu peux commencer une réplique (ou ton texte, en solo) par une courte indication de jeu entre accolades, en anglais, pour la voix de synthèse : par exemple {bursting into laughter}, {very excited}, {whispering, conspiratorial}, {mock outrage}, {deeply moved}, {laughing while talking}. " +
+    out.push("TON DE CHAQUE RÉPLIQUE : tu peux commencer une réplique (ou ton texte, en solo) par une courte indication de jeu entre accolades, en anglais, pour la voix de synthèse : par exemple {bursting into laughter}, {very excited}, {conspiratorial}, {mock outrage}, {deeply moved}, {laughing while talking}. " +
       (lvl === 'dechaine'
         ? "Quand la situation le justifie, une indication forte ({laughing while talking}, {gasping in disbelief}, {very excited}), puis une retombée ; seulement quand le ton change vraiment, pas à chaque réplique, jamais deux fois la même."
         : 'Seulement quand le ton change vraiment, pas à chaque réplique.') +
-      " Une seule indication par réplique, tout au début, jamais au milieu d'une phrase. Elle décrit la VOIX (le ton, le rire, le souffle, le débit, le volume), jamais un geste, une posture ou un objet : pas de « arms wide », « chewing gum », « in his chair », « leaning in ».");
+      " Une seule indication par réplique, tout au début, jamais au milieu d'une phrase. Elle décrit la VOIX (le ton, le rire, le souffle, le débit, le volume), jamais un geste, une posture ou un objet : pas de « arms wide », « chewing gum », « in his chair », « leaning in ». Jamais de chuchotement pour un invité ou un personnage, ni pour commencer une intervention.");
   }
-  if (p.sfx && lvl !== 'sobre') {
+  if (p.sfx && lvl !== 'sobre' && lvl !== 'pose') {
     out.push('BRUITAGES DE PLATEAU : tu peux placer, au plus ' + (lvl === 'dechaine' ? 'deux fois' : 'une fois') + ' et seulement quand ça a du sens, un bruitage entre doubles accolades, seul à sa place dans le texte : ' +
       '{{applaudissements}} (arrivée d\'un invité, bel exploit), {{acclamations}} (grand moment, gros tube), {{badumtss}} (juste après une blague), {{roulement}} (juste avant la réponse d\'un vrai ou faux), {{buzzer}} (pari perdu, mauvaise réponse), {{victoire}} (pari gagné). Aucun autre nom.');
   }
@@ -923,9 +933,12 @@ function emotionRules(p) {
   // arrivée, une remarque de loin, un départ), dite dans la demande ; l'IA n'en ajoute pas d'elle-même.
   if (p.mic && lvl !== 'sobre') {
     out.push("DISTANCE AU MICRO : une réplique dite loin du micro, en arrivant ou en partant ne vient que quand la demande le dit (« DISTANCE AU MICRO, CETTE FOIS »), et une seule. " +
-      'Sans cette consigne, tout le monde reste au micro ; pour une confidence, tu peux seulement commencer une réplique par {close to the mic}.');
+      'Sans cette consigne, tout le monde reste au micro' + (lvl === 'pose' ? '.' : ' ; pour une confidence, tu peux seulement commencer une réplique par {close to the mic}.'));
   }
-  if (p.sing && lvl !== 'sobre') {
+  if (p.sing && lvl === 'pose') {
+    out.push("CHANT, À L'ESSAI : " + (p.singNow ? 'dans CETTE intervention, un animateur fredonne obligatoirement, ' : 'de temps en temps, un animateur peut fredonner, ') +
+      "à voix normale, avec {humming} au début de la réplique : un petit air sans paroles (hmm hmm, la la la). Jamais les paroles d'une vraie chanson.");
+  } else if (p.sing && lvl !== 'sobre') {
     out.push("CHANT, À L'ESSAI : " + (p.singNow
       ? "dans CETTE intervention, un animateur chante obligatoirement (et l'autre peut le rejoindre ou se moquer gentiment) : une réplique entière chantée, commencée par {singing playfully}, {singing loudly and off-key on purpose} ou {humming a jingle}. "
       : "de temps en temps (pas à chaque fois), un animateur peut chantonner une toute petite phrase inventée par toi, avec l'indication {singing playfully} ou {humming} au début de la réplique. ") +

@@ -101,7 +101,8 @@ const GEMINI_STYLES = {
 const GUEST_VOICE_STYLES = {
   chaleureux: 'warm, open guest who loves talking about their passion, smiling, chatty everyday speech',
   decale: 'quirky, cheeky guest with playful timing, jokes like a friend at the table',
-  nuit: 'soft-spoken, unhurried guest, low-key and intimate, thinks aloud between phrases',
+  // 2.70.8 : plus « soft-spoken… intimate » (un invité qui commençait en chuchotant) ; calme, à voix normale.
+  nuit: 'unhurried, low-key guest, relaxed and thoughtful, thinks aloud between phrases, at a normal speaking volume',
   pro: 'confident music-industry professional, crisp and practical, gets straight to the point',
   generaliste: 'curious, articulate guest, clear and natural, conversational pace',
   sport: 'excitable fan who gets carried away, fast bursts of enthusiasm, then catches their breath',

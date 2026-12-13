@@ -745,7 +745,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const local = facts && facts !== 'AUCUNE FICHE' ? localHint(facts.replace(/^REPLI\n/, '')) : '';
   const pub = (h) => h && { type: h.type, title: h.title, truth: h.truth, bet: h.bet, won: h.won, question: h.question || '', answer: h.answer || '', said: h.said || '', score: h.score || null, gage: h.gage || '' };
   // Niveau d'émotion de cette intervention (fixe, ou choisi par le mode Auto).
-  const emo = s.demo === 'chant' && emotionFor(s, kind, prev, next, {}) === 'sobre' ? 'expressif'
+  const emo = s.demo === 'chant' && ['sobre', 'pose'].includes(emotionFor(s, kind, prev, next, {})) ? 'expressif'
     : emotionFor(s, kind, prev, next, { dedic, guestPhase: gPhase, won: !!((hookAnswer && hookAnswer.won) || (express && express.won)), change: !!ch });
   if (s && !s.demo) s.lastEmotion = emo;
   // 2.55.2 : la distance au micro est décidée avant l'écriture (une arrivée, une remarque lancée de loin, un départ,
@@ -1004,7 +1004,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const micStage = fromClaude && useGemini() && settings.micDistance !== 'off'
     ? applyMicPlan(turns, micPlan, emo !== 'sobre' && !micResting(s)) : { staged: -1, cue: '' };
   const plain = stripTags(turns.map((t) => t.text).join(' '));
-  const sfx = fromClaude && settings.sfx !== false && emo !== 'sobre' && emo !== 'intime' ? marks.sfx : [];
+  const sfx = fromClaude && settings.sfx !== false && emo !== 'sobre' && emo !== 'pose' && emo !== 'intime' ? marks.sfx : [];
   if (marks.sfx.length || turns.some((t) => t.emotion)) dlog('annonce', 'émotions', { tons: turns.filter((t) => t.emotion).map((t) => t.speaker + ' ' + t.emotion), bruitages: sfx.map((x) => x.name + ' @' + Math.round(x.at * 100) + '%') });
   // Exemples des Réglages : leur texte reste dans leur propre fausse émission. Une vraie annonce, elle, n'entre dans
   // « les dernières interventions » qu'au moment où elle passe à l'antenne (sayIt).
@@ -1058,13 +1058,19 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       // le texte. Sans ça, l'indication de jeu de chaque réplique était lissée par le style de base, et
       // « Déchaîné » sonnait plus sage qu'« Expressif » (où les rares indications ressortent).
       const lvl = emo;
+      // 2.70.8 : posé = calme mais vivant, au volume d'une conversation, jamais plat ni chuchoté ; et un invité ou un
+      // personnage parle à voix normale, sauf en ton intime (Luc : un invité qui a commencé « par un chuchotement »).
       const base = (st) => st + (lvl === 'dechaine' ? '. Overall energy: very high, theatrical and over the top, big swings in pitch, pace and volume, laughs come easily and loudly'
-        : lvl === 'intime' ? '. Overall: intimate late-night tone, very close to the microphone, soft, tender and slow, gentle breaths and pauses, never loud' : '');
-      const line = (e) => (!e ? '' : lvl === 'intime' ? '. Delivery for this line, softly and intimately: ' + e : lvl === 'dechaine' ? '. Delivery for this line, played BIG and exaggerated, far more intense than a normal radio host: ' + e : '. Delivery for this line: ' + e);
+        : lvl === 'intime' ? '. Overall: intimate late-night tone, very close to the microphone, soft, tender and slow, gentle breaths and pauses, never loud'
+        : lvl === 'pose' ? POSE_VOICE : '');
+      const line = (e) => (!e ? '' : lvl === 'intime' ? '. Delivery for this line, softly and intimately: ' + e : lvl === 'dechaine' ? '. Delivery for this line, played BIG and exaggerated, far more intense than a normal radio host: ' + e
+        : lvl === 'pose' ? (noWhisper(e) ? '. Delivery for this line, calm but alive: ' + noWhisper(e) : '') : '. Delivery for this line: ' + e);
+      const visitor = (t) => (t.speaker === 'C' && flashAired) || (t.speaker === 'B' && gVoice);
+      const volume = (t) => (lvl !== 'intime' && visitor(t) ? GUEST_VOLUME : '');
       const cutIn = '. This line interrupts the other speaker: jump in immediately, no pause before it';
       const cutOff = '. This line gets cut off by the other speaker: stop abruptly on the last word, no falling intonation, no trailing pause';
       // 2.54 : une réplique jouée près du micro, de loin, ou en arrivant : la position est dite en clair à la voix.
-      const styled = turns.map((t, i) => Object.assign({}, t, { text: voiceCutText(turns, i), style: base(t.speaker === 'C' && flashAired ? flash.direction : t.speaker === 'B' ? styleB : asB ? gv.styleB : gv.styleA) + line(t.emotion) + micLine(t.emotion) + (t.cut ? cutIn : '') + (turns[i + 1] && turns[i + 1].cut ? cutOff : '') }));
+      const styled = turns.map((t, i) => Object.assign({}, t, { text: voiceCutText(turns, i), style: base(t.speaker === 'C' && flashAired ? flash.direction : t.speaker === 'B' ? styleB : asB ? gv.styleB : gv.styleA) + volume(t) + line(visitor(t) && lvl !== 'intime' ? noWhisper(t.emotion) : t.emotion) + micLine(lvl === 'pose' && micCue(t.emotion) === 'pres' ? '' : t.emotion) + (t.cut ? cutIn : '') + (turns[i + 1] && turns[i + 1].cut ? cutOff : '') }));
       const vA = asB ? gv.b : gv.a;
       const vB = gVoice ? guest.voice : gv.b;
       // 2.70.7 : passage éclair : A et B ensemble, C avec sa voix seule, puis assemblés. Flash TTS en panne ou en échec
@@ -1317,7 +1323,8 @@ const kitName = (k) => (uiIsEnglish() && KIT_NAMES_EN[k]) || KIT_NAMES[k] || 'po
 const kitOpts = () => (settings.soundKit === 'classique' ? { kit: 'pop', energy: 2 } : C.soundKit(soundSel()));
 // Émotions : un niveau fixe (Sobre, Intime, Expressif, Déchaîné) ou « Auto ».
 const EMO_SETTINGS = ['auto', 'sobre', 'intime', 'expressif', 'dechaine'];
-const EMO_NAMES = { sobre: 'sobre', intime: 'intime', expressif: 'expressif', dechaine: 'déchaîné' };
+// 2.70.8 : « posé » n'est pas un réglage, c'est le niveau calme du mode Auto (avant : « sobre »).
+const EMO_NAMES = { sobre: 'sobre', pose: 'posé', intime: 'intime', expressif: 'expressif', dechaine: 'déchaîné' };
 const emotionSetting = () => (EMO_SETTINGS.includes(settings.emotion) ? settings.emotion : 'auto');
 // Niveau sans contexte (réglage fixe ; en Auto, la valeur moyenne).
 const emotionLevel = () => { const x = emotionSetting(); return x === 'auto' ? 'expressif' : x; };
@@ -1349,6 +1356,16 @@ function trackTone(t) {
   return { calm, bright, label, known: /[jdmrn]/.test(f) };
 }
 const HOT_HOSTS = new Set(['morning', 'sport', 'rock', 'tele']);
+// 2.70.8 : la direction de voix du ton posé, et le volume d'un invité ou d'un personnage (hors ton intime).
+const POSE_VOICE = '. Overall: relaxed and settled, at a normal conversational volume, with natural, varied intonation and a smile in the voice; calm but alive and engaged, never flat, monotone or sleepy, never whispering';
+const GUEST_VOLUME = '. Speaks at a normal conversational volume, clear and present, never whispering or hushed';
+// Une indication de jeu sans chuchotement (whispering, hushed, under one's breath…) : ce qu'il en reste, ou ''.
+const WHISPER_RE = /\b(?:(?:in |with )?(?:almost |nearly )?(?:a |an )?(?:almost |nearly |barely above )?(?:whisper\w*|hush\w*|murmur\w*)(?: tone| voice)?|breathy|barely audible|almost inaudible|under (?:his|her|their|one's) breath|sotto voce|(?:very )?close to the mic\w*|soft-spoken|(?:very )?soft(?:ly)?(?!-)|(?:very )?quiet(?:ly)?)\b/gi;
+function noWhisper(e) {
+  if (!e) return '';
+  return String(e).replace(WHISPER_RE, ' ').replace(/\s*,\s*(?=,|$)/g, '').replace(/^[\s,;:]+|[\s,;:]+$/g, '').replace(/\s{2,}/g, ' ').replace(/\s+,/g, ',')
+    .replace(/^(?:and|but|with)\s+/i, '').replace(/\s+(?:and|but|with)$/i, '').trim();
+}
 function emotionFor(s, kind, prev, next, ev) {
   const set = emotionSetting();
   if (set !== 'auto') return set;
@@ -1395,7 +1412,10 @@ function emotionFor(s, kind, prev, next, ev) {
   if (HOT_HOSTS.has(hostSt)) lv = Math.max(lv, 1);
   lv = Math.max(0, Math.min(2, lv));
   if (lv === 0 && (hour >= 22 || hour < 6) && CALM_HOSTS.has(hostSt)) return 'intime';
-  return ['sobre', 'expressif', 'dechaine'][lv];
+  // 2.70.8 (Luc, 13 décembre : en Concentration, sur des titres calmes, « une diction beaucoup trop morne » ; « posé et
+  // calme, plutôt que ça ») : le niveau calme du mode Auto est « posé », calme mais vivant, avec un ton par réplique
+  // et une direction de voix ; « sobre » (sans l'un ni l'autre) ne vient plus que du réglage fixe.
+  return ['pose', 'expressif', 'dechaine'][lv];
 }
 
 // Durée d'une voix WAV (Gemini) : pour lancer le titre suivant sous les derniers mots.
