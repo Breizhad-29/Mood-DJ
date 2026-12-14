@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.71.2';
+const VERSION = '2.72.0';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -44,6 +44,10 @@ const DEFAULT_SETTINGS = {
   // nouveaux utilisateurs) garde les réglages principaux et replie le reste ; « tout » (les installations existantes)
   // montre tout, comme avant. keyNudgeOff : l'invitation à ajouter une clé, refermée par « Plus tard ».
   uiLevel: 'tout', keyNudgeOff: false,
+  // 2.72.0 : les pannes de YouTube Music écartées par « Plus tard » (le bandeau revient si la liste change).
+  ytCheckLater: '',
+  // 2.72.0 : la bulle d'avis après une intervention (Réglages › Général › Toi).
+  avisBubble: true,
   fade: 6, eq: { bass: 0, mid: 0, treble: 0 }, boost: false, autoSound: true, tempo: 100, skipSilence: true,
   welcomeSeen: false, gameList: null, radio: true, radioFreq: 'third', announceAt: 'fondu', voiceURI: '', voiceGender: 'auto', claudeAnnounce: true, model: 'claude-sonnet-5-5', panelOpen: false, panelFull: false, hideYtBar: false, oneBar: true, lyrics: false, blockAutoplay: true, curveBrush: 'moyen', concerts: false, concertCountry: 'FR', teamCast: '', theme: 'auto', guestFreq: 60, sfx: true, sing: false, voiceSound: 'radio', micDistance: 'auto', micFar: 2, schedule: [], showRecap: true, tight: true, soundKit: 'auto', emotion: 'auto', radioLang: 'fr', uiLang: 'auto', textEngine: 'claude', geminiTextModel: 'gemini-3.8-flash', rhythm: 'naturel',
   hostName: 'Alex', hostStyle: 'chaleureux', listenerName: '', weatherCity: '', interludes: 25, jingles: true, radioBed: true,
@@ -277,7 +281,7 @@ function backupCard() {
 }
 
 async function loadAll() {
-  const d = await chrome.storage.local.get(['lastfmPause', 'settings', 'sel', 'learn', 'resolveCache', 'apiKey', 'likes', 'trackMeta', 'elevenKey', 'geminiKey', 'geminiKey2', 'debugLog', 'learnedCat', 'artistCache', 'wikiCache', 'dataVersion', 'toldCache', 'airJournal', 'savedAmbiances', 'lastfmKey', 'discogsToken', 'setlistfmKey', 'ticketmasterKey', 'hostTeams', 'showFormulas', 'showHistory', 'customStyles', 'customSubs', 'hostMemory', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'aiUsage', 'themeStore']);
+  const d = await chrome.storage.local.get(['lastfmPause', 'settings', 'sel', 'learn', 'resolveCache', 'apiKey', 'likes', 'trackMeta', 'elevenKey', 'geminiKey', 'geminiKey2', 'debugLog', 'learnedCat', 'artistCache', 'wikiCache', 'dataVersion', 'toldCache', 'airJournal', 'savedAmbiances', 'lastfmKey', 'discogsToken', 'setlistfmKey', 'ticketmasterKey', 'hostTeams', 'showFormulas', 'showHistory', 'customStyles', 'customSubs', 'hostMemory', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'aiUsage', 'themeStore', 'airStats', 'aiCount']);
   showHistory = Array.isArray(d.showHistory) ? d.showHistory.filter((x) => x && x.id && Array.isArray(x.tracks)) : [];
   hasSetlist = !!d.setlistfmKey;
   // 2.43 : Ticketmaster est retiré. Sa clé ne sert plus à rien : elle est effacée de ce navigateur.
@@ -301,6 +305,9 @@ async function loadAll() {
   // 2.52 : ce que l'IA a créé (familles de thèmes, sujets, valeurs de cases), voir mdj-themes.js.
   themeStore = cleanThemeStore(d.themeStore);
   aiUsage = d.aiUsage && typeof d.aiUsage === 'object' ? d.aiUsage : null;
+  // 2.72.0 : les interventions des sept derniers jours et les demandes à l'IA par émission (bilan d'antenne).
+  airStats = cleanStats(d.airStats);
+  aiCount = cleanAiCount(d.aiCount);
   learned = Array.isArray(d.learnedCat) ? d.learnedCat : [];
   artistCache = d.artistCache && d.artistCache.pages ? d.artistCache : { names: {}, pages: {} };
   if (Array.isArray(d.debugLog)) dbgBuf = d.debugLog.slice(-DEBUG_MAX);

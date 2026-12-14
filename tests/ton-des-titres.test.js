@@ -47,9 +47,11 @@ test('la demande dit le ton des titres et la courbe à suivre ; une humeur incon
   const doux = { label: 'calme, mélancolique', known: true, calm: true, bright: false };
   const joyeux = { label: 'enlevé, joyeux', known: true, calm: false, bright: true };
   const inconnu = { label: 'énergie moyenne', known: false, calm: false, bright: false };
-  const il = line({ kind: 'interlude', tone: { prev: doux, next: joyeux } });
+  const il = line({ kind: 'interlude', duo: true, tone: { prev: doux, next: joyeux } });
   assert.match(il, /^TON DE LA MUSIQUE : le titre qui vient de finir est calme, mélancolique ; celui qui arrive est enlevé, joyeux\. Commencez dans le ton du titre qui s’achève \(à voix posée mais vivante, au volume d’une conversation normale, avec des intonations : jamais chuchotée ni monocorde, sans crier ni s’exclamer fort ; les vannes et les piques restent les bienvenues, avec des sourires et de petits rires\), puis laissez le ton aller vers celui du titre qui arrive \(de l’entrain, jamais mornes\)/);
-  assert.match(il, /Le ton de la musique règle la façon de dire, pas l’envie de blaguer : leurs vannes entre eux, leurs piques et leurs running gags ont leur place après un titre doux comme après un titre joyeux\.$/);
+  assert.match(il, /Le ton de la musique règle la façon de dire, pas l’envie de blaguer : leurs vannes entre eux et leurs piques ont leur place après un titre doux comme après un titre joyeux\.$/);
+  // 2.72.0 : un seul animateur, la phrase au singulier.
+  assert.match(line({ kind: 'interlude', tone: { prev: doux, next: joyeux } }), /Commence dans le ton[^]*puis laisse le ton[^]*l’humour et les petites piques ont leur place/);
   assert.match(line({ kind: 'talkover', tone: { prev: joyeux, next: doux } }), /la voix passe sur le début du titre qui arrive, calme, mélancolique : son ton suit ce titre \(à voix posée/);
   assert.match(line({ kind: 'intro', tone: { prev: null, next: joyeux } }), /^TON DE LA MUSIQUE : le titre qui arrive est enlevé, joyeux/);
   assert.match(line({ kind: 'interlude', tone: { prev: inconnu, next: doux } }), /énergie moyenne \(Mood DJ ne connaît que son énergie : si tu connais ce titre, fie-toi à ce que tu sais de lui\)/);

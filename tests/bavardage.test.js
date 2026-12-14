@@ -280,5 +280,5 @@ test('consignes : la façon de revenir à la musique est transmise, sans mot de 
   await bg.run("writeAnnouncement({ kind: 'talkover', host: 'Laeti', cohost: 'Jeff', duo: true, turns: 3, next: 'X de Y', chatMode: true, pivot: 'le titre suivant sert de chute', angle: 'Un moment de bavardage.' })");
   const user = bg.__calls[0].body.messages[0].content;
   assert.match(user, /RETOUR À LA MUSIQUE, cette fois : le titre suivant sert de chute\. Pas de mot de liaison passe-partout/);
-  assert.match(user, /l'heure, la météo ou le nom de la station, s'ils sont demandés, se disent à ce moment-là, jamais au milieu de la conversation/);
+  assert.match(user, /L'heure, la météo ou le nom de la station, s'ils sont demandés, viennent vers la fin, sans couper la conversation/);
 });

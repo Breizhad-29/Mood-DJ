@@ -37,6 +37,8 @@ async function init() {
   // 2.36 : clé Gemini présente mais voix de l'ordinateur : la bascule est proposée une fois. 2.66.0 : de même, une clé
   // payante en puissance Économe se voit proposer la puissance Normale (voir offerAfterKey).
   setTimeout(() => { try { offerOnLoad(); } catch (e) { /* ignore */ } }, 4000);
+  // 2.72.0 : ce dont Mood DJ a besoin dans YouTube Music est vérifié à chaque ouverture.
+  setTimeout(() => { checkYouTubeMusic().catch((e) => dlog('youtube', 'vérification impossible : ' + e.message)); }, 12000);
   setTimeout(() => checkGridPending(), 1500);
   if (elevenRemoved) dlog('session', 'ElevenLabs retiré de Mood DJ', elevenRemoved);
   if (dataMigration) {

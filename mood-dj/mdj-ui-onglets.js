@@ -753,6 +753,9 @@ function tabEnCours() {
         h('button', { class: 'btn primary grow', type: 'button', onclick: resume }, 'Reprendre'),
         h('button', { class: 'btn grow', type: 'button', onclick: () => { s.status = 'ended'; render(); } }, 'Terminer'))));
   }
+  // 2.72.0 : la dernière intervention et ton avis (👍 / 👎, puis une raison).
+  const avisEl2 = avisCard(s);
+  if (avisEl2) colA.push(avisEl2);
   // 2.53 : ce que l'IA a compris de la description (affiché tel quel).
   // 2.56 : ce que l'IA a compris de la consigne d'une radio automatique.
   if ((s.source === 'claude' || s.source === 'auto') && s.focus && s.focus.sum) colA.push(understoodLine(s));

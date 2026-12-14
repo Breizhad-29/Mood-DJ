@@ -255,6 +255,52 @@ function availablePool(s) {
   return s.pool.filter((t) => !s.usedKeys.has(t.key) && !s.failedKeys.has(t.key)).length;
 }
 
+// 2.72.0 (Luc, 14 décembre ; journal du 12 décembre : 54 titres de Pierre Bachelet proposés par l'IA, introuvables sur
+// YouTube Music, beaucoup inventés) : une émission consacrée à quelques artistes prend leurs vrais titres sur leur page
+// YouTube Music, du plus écouté au moins écouté. L'IA choisit parmi eux ; un titre qui n'y est pas est écarté. Des
+// titres « méconnus » demandés : les plus écoutés de chaque artiste sont retirés de la liste.
+const DISCO_MAX_ARTISTS = 4;
+const DISCO_SONGS = 50;
+const DISCO_TOP_SKIP = 10;
+const discoTitleKey = (title) => C.looseKey('', title);
+async function focusDiscography(s) {
+  if (!focusClosed(s) || s.focus.artists.length > DISCO_MAX_ARTISTS) return null;
+  const sig = s.focus.artists.join('|') + (s.focus.rare ? '|rare' : '');
+  if (s.disco && s.disco.sig === sig) return s.disco.list.length ? s.disco : null;
+  const list = [];
+  const byKey = new Map();
+  const byTitle = new Map();
+  for (const name of s.focus.artists) {
+    let page = null;
+    try {
+      const a = await withTimeout(artistByName(name), 6000);
+      page = a && a.id ? await withTimeout(artistPageCached(a.id, DISCO_SONGS), 12000) : null;
+    } catch (e) { page = null; }
+    const songs = page && Array.isArray(page.songs) ? page.songs : [];
+    if (!songs.length) { dlog('piste', 'discographie introuvable sur YouTube Music', { artiste: name }); continue; }
+    const skip = s.focus.rare && songs.length > DISCO_TOP_SKIP + 5 ? DISCO_TOP_SKIP : 0;
+    let n = 0;
+    songs.slice(skip).forEach((x, i) => {
+      const artist = String((x.artists && x.artists[0]) || page.name || name).trim();
+      const title = String(x.title || '').trim();
+      const k = C.looseKey(artist, title);
+      if (!title || !x.videoId || byKey.has(k)) return;
+      const one = { artist, title, videoId: x.videoId, duration: x.duration || 0, type: x.type || '', rank: skip + i };
+      byKey.set(k, one);
+      if (!byTitle.has(discoTitleKey(title))) byTitle.set(discoTitleKey(title), one);
+      list.push(one);
+      n++;
+    });
+    dlog('piste', 'discographie réelle', { artiste: page.name || name, titres: n, sans_les_plus_connus: skip ? 'oui (' + skip + ' retirés)' : 'non' });
+  }
+  s.disco = { sig, list, byKey, byTitle };
+  return list.length ? s.disco : null;
+}
+// Un titre de l'IA retrouvé dans la discographie (même artiste et même titre, ou le même titre seulement).
+function discoFind(disco, t) {
+  return disco.byKey.get(C.looseKey(t.artist, t.title)) || disco.byTitle.get(discoTitleKey(t.title)) || null;
+}
+
 async function fetchClaudePool(s, count) {
   if (s.fetchingPool) return;
   s.fetchingPool = true;
@@ -262,6 +308,7 @@ async function fetchClaudePool(s, count) {
     const seq = s.played.concat(s.current ? [s.current] : [], s.queue, s.pool);
     const exclude = seq.map((t) => t.artist + ' – ' + t.title).slice(-120);
     const fs = focusSet(s);
+    let disco = await focusDiscography(s);
     const avoidArtists = Object.keys(learn.skips || {})
       .filter((k) => learn.skips[k] >= 2 && !(fs && fs.has(k)))
       .map((k) => (learn.skipNames && learn.skipNames[k]) || k)
@@ -279,7 +326,10 @@ async function fetchClaudePool(s, count) {
       count, exclude, avoidArtists, bannedArtists: Object.values(learn.banned || {}).slice(0, 60), apartOff: apartOff(s.sel),
       discover: !!s.discover,
       knownArtists: s.discover ? knownArtists().filter((a) => !(fs && C.artistIn(fs, a))) : [],
-      focus: s.focus ? { artists: s.focus.artists, open: s.focus.open, style: s.focus.style, era: s.focus.era, sum: s.focus.sum } : null
+      focus: s.focus ? { artists: s.focus.artists, open: s.focus.open, style: s.focus.style, era: s.focus.era, sum: s.focus.sum, rare: !!s.focus.rare } : null,
+      // 2.72.0 : les vrais titres des artistes de l'émission, à choisir parmi eux.
+      available: disco ? disco.list.filter((x) => !s.usedKeys.has(C.keyOf(x.artist, x.title)) && !s.poolKeys.has(C.keyOf(x.artist, x.title))).slice(0, 160).map((x) => x.artist + ' – ' + x.title) : [],
+      rare: !!(s.focus && s.focus.rare)
     });
     // 2.53 : la réponse porte les titres et la lecture de la description (avant : la liste seule).
     const list = Array.isArray(res) ? res : (res && res.tracks) || [];
@@ -287,16 +337,40 @@ async function fetchClaudePool(s, count) {
       s.focus = res.focus;
       dlog('session', 'description comprise', { compris: res.focus.sum, artistes_imposes: res.focus.artists, autres_artistes: res.focus.artists.length ? (res.focus.open ? 'proches acceptés' : 'aucun') : '', style: res.focus.style, epoque: res.focus.era });
       render();
+      // 2.72.0 : la description lue à l'instant consacre l'émission à quelques artistes : ce premier lot passe aussi
+      // par leur discographie.
+      if (!disco) disco = await focusDiscography(s);
     }
-    for (const t of list) {
+    const dropped = [];
+    let kept = 0;
+    for (const t0 of list) {
+      const found = disco ? discoFind(disco, t0) : null;
+      if (disco && !found) { dropped.push(t0.artist + ' – ' + t0.title); continue; }
+      const t = found ? Object.assign({}, t0, { artist: found.artist, title: found.title }) : t0;
       const key = C.keyOf(t.artist, t.title);
       if (s.poolKeys.has(key) || s.usedKeys.has(key) || C.isBanned(bannedSet(), t.artist)) continue;
       // 2.69 : un titre asiatique que ni le panneau ni la description ne demandent est écarté.
       // 2.70.2 : l'humeur donnée par l'IA est gardée (avant, effacée), pour le ton des animateurs.
       const one = markApart({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: t.flags || '', style: t.style || '', sub: '', key });
+      if (found) Object.assign(one, { videoId: found.videoId, duration: found.duration, type: found.type });
       s.poolKeys.add(key);
       if (C.apartOut(one, s.sel, apartOk(s.sel))) { dlog('piste', 'titre de l’IA écarté : style à part non demandé', { titre: t.artist + ' – ' + t.title, style: one.style }); continue; }
       s.pool.push(one);
+      kept++;
+    }
+    if (dropped.length) dlog('piste', 'titres de l’IA absents de la discographie, écartés', { nombre: dropped.length, titres: dropped.slice(0, 12).join(' ; ') });
+    // Trop peu de titres retenus : la discographie complète la réserve elle-même, dans son ordre (énergie moyenne).
+    if (disco && kept < Math.min(5, count)) {
+      let added = 0;
+      for (const x of disco.list) {
+        if (added >= count - kept) break;
+        const key = C.keyOf(x.artist, x.title);
+        if (s.poolKeys.has(key) || s.usedKeys.has(key) || C.isBanned(bannedSet(), x.artist)) continue;
+        s.poolKeys.add(key);
+        s.pool.push(markApart({ artist: x.artist, title: x.title, energy: 3, year: 0, flags: '', style: '', sub: '', key, videoId: x.videoId, duration: x.duration, type: x.type }));
+        added++;
+      }
+      if (added) dlog('piste', 'réserve complétée avec la discographie', { titres: added });
     }
   } finally {
     s.fetchingPool = false;

@@ -835,14 +835,14 @@ async function weatherReport(s, atMs) {
 const TIME_WAYS = [
   'exacte, à la façon radio',
   'arrondie, comme on la dit entre amis (« un peu après… », « bientôt… », « … et quart »)',
-  'glissée au milieu d’une phrase, pas en ouverture',
+  'glissée dans une phrase, en passant, pas en ouverture',
   'juste avant le titre suivant, en fin d’intervention',
   'reliée à ce que vivent les auditeurs à cette heure-ci, sans en faire une phrase à part'
 ];
 const STATION_WAYS = [
   '« ici Mood DJ », simplement',
   '« vous êtes bien sur Mood DJ »',
-  'glissé au milieu d’une phrase, pas en ouverture',
+  'glissé dans une phrase, en passant, pas en ouverture',
   'juste avant le titre suivant, en fin d’intervention',
   'avec le prénom de celui ou celle qui le dit, comme une signature',
   'à ta façon, sans « vous écoutez Mood DJ »'
@@ -1462,7 +1462,8 @@ function drawCat(mix, can) {
 // revenir est donc tirée à chaque fois, jamais une des quatre dernières. duo : il faut être deux.
 const CHAT_PIVOTS = [
   { t: "l'un coupe court d'un mot et lance le titre", duo: true },
-  { t: "le titre arrive sans aucune transition, au milieu de la conversation, comme si de rien n'était" },
+  // 2.72.0 : « au milieu de la conversation » contredisait « la musique ne revient qu'à la fin ».
+  { t: "le titre arrive sans aucune transition, en coupant la conversation dans son élan, comme si de rien n'était" },
   { t: "celui qui est en train de perdre la discussion lance le titre pour changer de sujet", duo: true },
   { t: "l'un rappelle qu'il y a quand même une émission à faire, et lance le titre", duo: true },
   { t: "le titre suivant sert de chute ou de réponse à ce qui vient d'être dit" },
@@ -1526,7 +1527,8 @@ function pickDynamic(s, angle, emo) {
   const ends = v.ends || [];
   // 2.57 : avec les dynamiques inventées par l'IA et acceptées (jamais tenues pour calmes).
   const all = DYNAMICS.concat(aiDynamics());
-  const pool = all.filter((d) => ok(d) && !recent.includes(d.id) && !(d.end && ends.includes(d.end)));
+  // 2.72.0 : une dynamique jugée « pas drôle » se repose une semaine.
+  const pool = all.filter((d) => ok(d) && !recent.includes(d.id) && !(d.end && ends.includes(d.end)) && !avisResting('dyn', d.id));
   const use = pool.length ? pool : all.filter((d) => ok(d) && !(d.end && ends.includes(d.end)));
   const d = use.length ? use[Math.floor(Math.random() * use.length)] : DYNAMICS[0];
   if (d.ai) madeNoteUse('d', d.txt);
@@ -1707,7 +1709,8 @@ const STOP4 = new Set(('avec pour dans mais elle vous nous tout tous bien très 
 const angleWeight = (a) => (/^anecdote/.test(a.id) ? a.share || 1 : a.w || 1);
 function pickAngle(list, recent, ok, weight) {
   const wf = weight || angleWeight;
-  const pool = list.filter((a) => ok(a) && !recent.includes(a.id));
+  // 2.72.0 : un angle au repos après tes avis (« à côté du sujet », « pas drôle ») ne revient qu'en dernier recours.
+  const pool = list.filter((a) => ok(a) && !recent.includes(a.id) && !avisResting('angle', a.id));
   const use = pool.length ? pool : list.filter(ok);
   let r = Math.random() * use.reduce((n, a) => n + wf(a), 0);
   for (const a of use) { r -= wf(a); if (r <= 0) return a; }
@@ -1806,7 +1809,9 @@ function stockFormula(text, atMs) {
     const m = t.match(f.re);
     if (m && now - ((learn.formulas || {})[f.id] || 0) < STOCK_REST_MS) return { why: 'formule', quote: m[0] };
   }
-  return null;
+  // 2.72.0 : une expression au repos (entendue quatre fois en deux jours, ou « déjà entendu » dans tes avis).
+  const rest = restPhraseHit(text);
+  return rest ? { why: 'formule', quote: rest } : null;
 }
 // Une intervention passe à l'antenne : ses formules toutes faites partent au repos.
 function noteFormulas(text) {

@@ -171,7 +171,9 @@ const PLAYLIST_TOOL = {
           ouvert: { type: 'boolean', description: 'true si la description accepte d\'autres artistes autour de ceux-là (« et ce genre de groupes », « dans l\'esprit de X », « autour de X »).' },
           style: { type: 'string', description: 'Style que la description impose, vide sinon.' },
           epoque: { type: 'string', description: 'Époque que la description impose, vide sinon.' },
-          resume: { type: 'string', description: 'Ce que tu as compris, en quelques mots, par exemple « ZZ Top + AC/DC · rock · toutes époques ».' }
+          resume: { type: 'string', description: 'Ce que tu as compris, en quelques mots, par exemple « ZZ Top + AC/DC · rock · toutes époques ».' },
+          // 2.72.0 : des titres peu connus demandés (Mood DJ retire alors les plus écoutés de la discographie).
+          meconnus: { type: 'boolean', description: 'true si la description demande des titres peu connus (« méconnus », « faces B », « raretés », « pas les tubes »).' }
         },
         required: ['artistes', 'ouvert', 'resume']
       }
@@ -222,7 +224,7 @@ function cleanFocus(l) {
     seen.add(k);
     return true;
   }).slice(0, 8);
-  const f = { artists, open: artists.length ? l.ouvert === true : true, style: q(l.style, 60), era: q(l.epoque, 60), sum: q(l.resume, 120) };
+  const f = { artists, open: artists.length ? l.ouvert === true : true, style: q(l.style, 60), era: q(l.epoque, 60), sum: q(l.resume, 120), rare: l.meconnus === true };
   if (!f.sum) f.sum = [artists.join(' + '), f.style, f.era].filter(Boolean).join(' · ');
   return f.sum || artists.length ? f : null;
 }
@@ -243,7 +245,7 @@ function buildPlaylistPrompt(p) {
   const lines = [];
   // 2.53 : la description d'abord, puis la lecture déjà faite (les recharges gardent la même), puis les réglages
   // du panneau, présentés comme un complément.
-  const f = p.focus && typeof p.focus === 'object' ? cleanFocus({ artistes: p.focus.artists, ouvert: p.focus.open, style: p.focus.style, epoque: p.focus.era, resume: p.focus.sum }) : null;
+  const f = p.focus && typeof p.focus === 'object' ? cleanFocus({ artistes: p.focus.artists, ouvert: p.focus.open, style: p.focus.style, epoque: p.focus.era, resume: p.focus.sum, meconnus: p.focus.rare }) : null;
   const imposed = f ? f.artists : [];
   if (p.prompt) lines.push('DESCRIPTION DE L\'UTILISATEUR (elle a le dernier mot) : « ' + p.prompt + ' »');
   if (f) {
@@ -265,6 +267,12 @@ function buildPlaylistPrompt(p) {
   if (choices.length >= 2) {
     lines.push('Styles du panneau : ' + choices.map((c) => c.id + ' (' + c.label + ')').join(', ') + '. Pour chaque morceau, mets dans « style » l\'identifiant de celui qu\'il représente (vide s\'il n\'en représente aucun)' +
       (p.prompt ? ', et si la description ne dit pas autre chose, ' : ', et ') + 'répartis les morceaux à parts à peu près égales entre ces styles. L\'ordre de la liste n\'a pas d\'importance : Mood DJ fait lui-même les enchaînements.');
+  }
+  // 2.72.0 : les vrais titres des artistes imposés, tirés de leur page YouTube Music (du plus écouté au moins écouté).
+  const avail = (Array.isArray(p.available) ? p.available : []).map((x) => String(x || '').replace(/[\n{}<>]/g, ' ').trim().slice(0, 140)).filter(Boolean).slice(0, 160);
+  if (avail.length) {
+    lines.push('TITRES DISPONIBLES SUR YOUTUBE MUSIC pour les artistes imposés, du plus écouté au moins écouté' + (p.rare ? ' (les plus connus en ont été retirés : la description demande des titres méconnus)' : '') +
+      ". Choisis UNIQUEMENT parmi eux, en recopiant le titre et l'artiste tels qu'ils sont écrits ; un titre absent de cette liste sera écarté :\n- " + avail.join('\n- '));
   }
   lines.push('Nombre de morceaux demandés : ' + p.count);
   if (p.exclude && p.exclude.length) lines.push('Liste d\'exclusion (déjà joués ou prévus) :\n- ' + p.exclude.join('\n- '));
@@ -878,13 +886,16 @@ function toneLine(p) {
   // 2.70.8 (Luc, 13 décembre : en Concentration, sur des titres calmes, « une diction beaucoup trop morne », et un invité
   // qui a commencé « par un chuchotement ») : posé ne veut dire ni bas, ni monocorde.
   const how = (x) => (x && x.calm ? 'à voix posée mais vivante, au volume d’une conversation normale, avec des intonations : jamais chuchotée ni monocorde, sans crier ni s’exclamer fort ; les vannes et les piques restent les bienvenues, avec des sourires et de petits rires' : x && x.bright ? 'de l’entrain, jamais mornes' : 'un ton naturel');
-  const jokes = ' Le ton de la musique règle la façon de dire, pas l’envie de blaguer : leurs vannes entre eux, leurs piques et leurs running gags ont leur place après un titre doux comme après un titre joyeux.';
+  // 2.72.0 (ménage des consignes) : plus de « running gags » ici (la ligne DOSAGE dit s'il y en a un cette fois : les deux
+  // se contredisaient), et la phrase est au singulier quand un seul animateur parle.
+  const jokes = p.duo ? ' Le ton de la musique règle la façon de dire, pas l’envie de blaguer : leurs vannes entre eux et leurs piques ont leur place après un titre doux comme après un titre joyeux.'
+    : ' Le ton de la musique règle la façon de dire, pas l’envie de blaguer : l’humour et les petites piques ont leur place après un titre doux comme après un titre joyeux.';
   if (p.kind === 'intro' || !t.prev) return 'TON DE LA MUSIQUE : le titre qui arrive est ' + desc(t.next) + ' : le ton de l’intervention lui va (' + how(t.next) + ').' + jokes;
   if (!t.next) return 'TON DE LA MUSIQUE : le titre qui vient de finir est ' + desc(t.prev) + ' : le ton le prolonge (' + how(t.prev) + ').' + jokes;
   if (p.kind === 'talkover') {
     return 'TON DE LA MUSIQUE : la voix passe sur le début du titre qui arrive, ' + desc(t.next) + ' : son ton suit ce titre (' + how(t.next) + '), sans casser d’un coup celui qui s’achève (' + q(t.prev) + ').' + jokes;
   }
-  return 'TON DE LA MUSIQUE : le titre qui vient de finir est ' + desc(t.prev) + ' ; celui qui arrive est ' + desc(t.next) + '. Commencez dans le ton du titre qui s’achève (' + how(t.prev) + '), puis laissez le ton aller vers celui du titre qui arrive (' + how(t.next) + '). Les indications de ton suivent cette courbe.' + jokes;
+  return 'TON DE LA MUSIQUE : le titre qui vient de finir est ' + desc(t.prev) + ' ; celui qui arrive est ' + desc(t.next) + '. ' + (p.duo ? 'Commencez' : 'Commence') + ' dans le ton du titre qui s’achève (' + how(t.prev) + '), puis ' + (p.duo ? 'laissez' : 'laisse') + ' le ton aller vers celui du titre qui arrive (' + how(t.next) + '). Les indications de ton suivent cette courbe.' + jokes;
 }
 // Émotions des animateurs (voix Gemini) : balises sonores, ton de chaque réplique, bruitages, chant.
 // Sobre = comme avant ; Expressif = plus de rires et un ton par réplique ; Déchaîné = grands éclats.
@@ -1235,13 +1246,19 @@ async function writeAnnouncement(p) {
   const answerWords = p.hookAnswer ? 25 : 0;
   // 2.60.0 : les jeux en plusieurs essais (année, indices, quatre noms) ont un peu plus de place.
   const expressWords = p.express ? ({ annee: 30, quichante: 35, qcm: 25, intrus: 25, duel: 20, origine: 20 }[p.express.game] || 15) : 0;
-  const stripLen = (r) => r.replace(/ : (deux phrases|une ou deux phrases courtes|trois ou quatre phrases), \d+ mots au plus\./i, '.').replace(/\. Deux phrases, \d+ mots au plus\./, '.');
+  // 2.72.0 (ménage des consignes) : « Un mot sur le titre qu'on vient d'écouter » contredisait l'angle, le programme,
+  // le rappel des titres ou la conversation demandés ensuite. Quand l'un d'eux dit de quoi parler, la première ligne ne
+  // garde que la forme du créneau, et le lancement du titre suivant.
+  const told = !!(p.angle || isProg || recall || p.chatMode || p.role === 'chronique' || p.role === 'culture');
+  const stripWhat = (r) => (told ? r.replace(" Un mot sur le titre qu'on vient d'écouter ou sur son artiste, puis annonce le suivant.", ' Le titre suivant est annoncé à la fin.')
+    .replace(' Tu peux revenir d\'un mot sur le titre précédent, puis annoncer le suivant (titre et artiste).', ' Le titre suivant est annoncé (titre et artiste).') : r);
+  const stripLen = (r) => stripWhat(r).replace(/ : (deux phrases|une ou deux phrases courtes|trois ou quatre phrases), \d+ mots au plus\./i, '.').replace(/\. Deux phrases, \d+ mots au plus\./, '.');
   const longRule = p.role === 'chronique' && p.kind === 'interlude' ? LONG.chronique : LONG[p.kind] || '';
   const extra = hookWords + answerWords + expressWords;
   const lines = [isProg ? stripLen(rule) + (p.duo ? '' : PROG_LEN[p.kind] || PROG_LEN.talkover)
     : recall ? stripLen(rule) + (p.duo ? '' : RECALL_LEN[p.kind] || RECALL_LEN.talkover)
       : p.duo || p.long ? stripLen(rule) + (p.long && !p.duo ? longRule : '')
-        : p.chatMode && CHAT_LEN[p.kind] ? stripLen(rule) + CHAT_LEN[p.kind] : rule];
+        : p.chatMode && CHAT_LEN[p.kind] ? stripLen(rule) + CHAT_LEN[p.kind] : stripWhat(rule)];
   // Émission à deux, un seul au micro : la demande dit lequel, et « tu », c'est lui.
   if (solo) {
     const fem = (solo === 'B' ? p.cohostGender : p.hostGender) === 'femme';
@@ -1264,15 +1281,22 @@ async function writeAnnouncement(p) {
       : guestTalk ? (p.kind === 'talkover' ? 60 : p.guest.phase === 'depart' ? Math.min(110, n * 20) : Math.min(150, n * 25))
       : p.long ? (p.kind === 'talkover' ? (p.role === 'culture' ? 45 : 55) : p.role === 'chronique' ? Math.min(135, n * 24) : Math.min(115, n * 22)) : p.kind === 'talkover' ? 35 : Math.min(90, n * 20)) +
       hookWords + answerWords + expressWords + (p.flash && p.flash.name ? 30 : 0);
-    const words = Math.round(words0 * (power === 'max' && p.kind !== 'talkover' && p.kind !== 'intro' ? 1.35 : power === 'eco' ? 0.8 : 1));
-    lines.push("FORMAT DUO : l'émission est animée à deux. A = " + host + (who(p.hostGender) ? ', ' + who(p.hostGender) : '') + ', style ' + style + '. ' +
-      'B = ' + cohost + (who(p.cohostGender) ? ', ' + who(p.cohostGender) : '') + ', style ' + cstyle + '. ' +
+    // 2.72.0 : « trop long » dans les avis de l'auditeur : 10 % de mots en moins par cran (trois au plus).
+    const cut = 1 - 0.1 * Math.max(0, Math.min(3, Number(p.shorter) || 0));
+    const words = Math.round(words0 * (power === 'max' && p.kind !== 'talkover' && p.kind !== 'intro' ? 1.35 : power === 'eco' ? 0.8 : 1) * cut);
+    // 2.72.0 (ménage des consignes) : quand les deux ont une fiche, A et B sont déjà présentés dans la partie fixe ; on ne
+    // les redécrit pas ici.
+    lines.push("FORMAT DUO : l'émission est animée à deux. " + (duoB ? 'A = ' + host + ', B = ' + cohost + '. '
+      : 'A = ' + host + (who(p.hostGender) ? ', ' + who(p.hostGender) : '') + ', style ' + style + '. ' +
+        'B = ' + cohost + (who(p.cohostGender) ? ', ' + who(p.cohostGender) : '') + ', style ' + cstyle + '. ') +
       'Chacun garde sa personnalité, sa façon de parler et ses accords (masculin ou féminin). ' +
-      "C'est une vraie conversation entre deux complices qui se connaissent par cœur, pas deux annonces mises bout à bout : chaque réplique répond à la précédente (elle la contredit, la relance, la détourne ou en rajoute), et on doit sentir qui parle sans lire les prénoms. " +
+      // 2.72.0 (ménage des consignes) : avec un spécialiste invité au micro, B n'est pas un complice de longue date.
+      (guestTalk ? "C'est une vraie conversation entre l'animateur et son invité, pas deux annonces mises bout à bout : chaque réplique répond à la précédente, et on doit sentir qui parle sans lire les prénoms. "
+        : "C'est une vraie conversation entre deux complices qui se connaissent par cœur, pas deux annonces mises bout à bout : chaque réplique répond à la précédente (elle la contredit, la relance, la détourne ou en rajoute), et on doit sentir qui parle sans lire les prénoms. ") +
       (inv.dyn ? "Dynamique de cette intervention : invente-la toi-même, une façon de jouer ce dialogue qui colle à leurs caractères et ne ressemble à aucune de celles-ci : " +
         inv.dyn.map((x) => '« ' + x + ' »').join(', ') + ". Elle tient en une phrase (« l'un…, l'autre… »). Après le texte, sur sa propre ligne cachée (jamais lue, hors du nombre de mots), écris « DYNAMIQUE NEUVE : … », cette dynamique en une phrase courte, comme une entrée de liste, générale : sans prénom (« l'un », « l'autre ») ni allusion à ce qui se passe cette fois, pour resservir dans n'importe quelle émission. "
         : p.dynamic ? 'Dynamique de cette intervention (« l\'un » et « l\'autre » : choisis selon leurs caractères) : ' + String(p.dynamic).replace(/[«»"\n]/g, ' ').slice(0, 200).trim() + '. '
-          : "Ils se chambrent, s'envoient des vannes gentilles, se coupent un peu et ne sont pas toujours d'accord : une petite divergence vaut mieux qu'un consensus mou. ") +
+          : guestTalk ? '' : "Ils se chambrent, s'envoient des vannes gentilles, se coupent un peu et ne sont pas toujours d'accord : une petite divergence vaut mieux qu'un consensus mou. ") +
       "Pas deux monologues à la suite, et jamais de méchanceté envers les auditeurs ou les artistes. " +
       'Écris ' + n + ' répliques, ' + words + ' mots au plus au total. ' + (p.opener === 'B' ? "Cette fois, c'est B qui ouvre. " : '') +
       'Une réplique par ligne, chaque ligne commence par « A: » ou « B: »' + (p.flash && p.flash.name ? ' (ou « C: » pour ' + String(p.flash.name).slice(0, 30) + ', voir PASSAGE ÉCLAIR)' : '') + '.' + (p.kind === 'outro' ? ' Ils se disent au revoir tous les deux.' : ' Le titre suivant et son artiste doivent être clairement annoncés.'));
@@ -1295,8 +1319,9 @@ async function writeAnnouncement(p) {
         : p.cuts === 0 ? 'Cette fois, personne ne se coupe la parole. '
           : "Une phrase peut être coupée par l'autre (« Moi je trouve que… », « Non mais laisse-moi finir ! »). ") +
       "Bannis les formules creuses d'animateur : « Absolument ! », « Tout à fait ! », « Exactement ! », « Tu as raison », « Excellente question », « Quelle transition », les compliments de l'un à l'autre, et le prénom de l'autre en tête de chaque réplique. Une vanne ne s'explique jamais.\n" +
-      "Exemple du ton recherché (un parmi d'autres : ne le recopie pas, n'en reprends ni les idées, ni les mots, ni la construction) :\n" +
-      some(p.cuts === 1 ? DUO_EXAMPLES_CUT : DUO_EXAMPLES, 1)[0]);
+      // 2.72.0 : les exemples montrent deux complices ; pas avec un spécialiste invité.
+      (guestTalk ? '' : "Exemple du ton recherché (un parmi d'autres : ne le recopie pas, n'en reprends ni les idées, ni les mots, ni la construction) :\n" +
+      some(p.cuts === 1 ? DUO_EXAMPLES_CUT : DUO_EXAMPLES, 1)[0]));
   }
   // Dosage des fiches (2.35). L'IA écrit chaque annonce sans savoir ce qui a déjà été dit dans l'heure : elle ne
   // peut pas tenir « une fois par émission ». Mood DJ tient donc le compte et dit, à chaque intervention, ce
@@ -1555,7 +1580,10 @@ async function writeAnnouncement(p) {
       ? 'invente-le toi-même, une façon de revenir au titre qui ne ressemble à aucune de celles-ci : ' + inv.pivot.map((x) => '« ' + x + ' »').join(', ') +
         ". Après le texte, sur sa propre ligne cachée (jamais lue, hors du nombre de mots), écris « RETOUR NEUF : … », cette façon de revenir à la musique en une phrase courte, comme une entrée de liste, générale : sans prénom ni allusion à ce qui se passe cette fois, pour resservir dans n'importe quelle émission"
       : String(p.pivot).replace(/[«»"\n]/g, ' ').slice(0, 200).trim()) + ". Pas de mot de liaison passe-partout pour y revenir (« Bref », « Allez », « Bon »). " +
-      "La conversation passe d'abord, et la musique ne revient qu'à la fin ; l'heure, la météo ou le nom de la station, s'ils sont demandés, se disent à ce moment-là, jamais au milieu de la conversation.");
+      // 2.72.0 (ménage des consignes) : « la conversation passe d'abord » est déjà dans TITRES À VENIR ; et l'heure ou la
+      // station se glissent vers la fin (leur façon de les dire peut les mettre dans une phrase, 2.71.2).
+      (recall ? '' : "La conversation passe d'abord, et la musique ne revient qu'à la fin. ") +
+      "L'heure, la météo ou le nom de la station, s'ils sont demandés, viennent vers la fin, sans couper la conversation.");
   }
   // 2.58 : au choix de l'IA, en carte blanche : l'intention notée dans son conducteur.
   if (p.conducteur) lines.push("CE QUE LE CONDUCTEUR DE L'ÉMISSION A PRÉVU POUR CE MOMENT : « " + String(p.conducteur).replace(/[«»"\n]/g, ' ').slice(0, 160).trim() + ' ». Suis cette intention si elle colle à ce qui suit.');
@@ -1708,6 +1736,12 @@ async function writeAnnouncement(p) {
   if (p.recent && p.recent.length) lines.push("Les dernières interventions de l'émission (ne reprends ni leurs idées, ni leurs formules, ni leurs débuts de phrase) :\n- " + p.recent.join('\n- '));
   if (p.openers && p.openers.length) lines.push('Ne commence pas comme : ' + p.openers.slice(0, 4).map((x) => '« ' + x + '… »').join(', ') + '.');
   if (p.avoid && p.avoid.length) lines.push("Mots et images déjà trop entendus dans l'émission, à éviter (et leurs synonymes proches) : " + p.avoid.slice(0, 16).join(', ') + '.');
+  // 2.72.0 : les expressions au repos (entendues quatre fois en deux jours, ou « déjà entendu » dans les avis de l'auditeur).
+  const rp = (Array.isArray(p.restPhrases) ? p.restPhrases : []).map((x) => String(x || '').replace(/[«»"\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)).filter(Boolean).slice(0, 12);
+  if (rp.length) lines.push('EXPRESSIONS AU REPOS (trop entendues ces derniers jours) : ' + rp.map((x) => '« ' + x + ' »').join(', ') + '. Ne les emploie pas, même un peu changées.');
+  // 2.72.0 : l'auditeur a trouvé leurs interventions trop longues (en duo, le nombre de mots est déjà réduit).
+  const shorter = Math.max(0, Math.min(3, Number(p.shorter) || 0));
+  if (shorter && !p.duo) lines.push("L'AUDITEUR TROUVE LES INTERVENTIONS UN PEU LONGUES : reste environ " + (shorter * 10) + ' % sous les longueurs indiquées.');
   const data = await callText({
     max_tokens: p.duo ? 1200 : 800,
     system,

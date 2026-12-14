@@ -1,6 +1,68 @@
-MOOD DJ — version 2.71.2
+MOOD DJ — version 2.72.0
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.72.0 : BILAN D'ANTENNE, AVIS, PREMIER LANCEMENT, VRAIS TITRES, VÉRIFICATION
+Demande de Luc du 14 décembre (« de ton point de vue, vois-tu des choses qui
+peuvent être modifiées ou améliorées ? », puis « on va travailler sur les 6
+propositions ») : tout en une version, 👍 / 👎 puis une raison, pas d'extrait
+sonore, maquette d'abord (validée : « je valide »).
+- Ménage des consignes envoyées à l'IA. Mesure : environ 26 000 signes pour
+  une intervention à deux ; la partie fixe (70 %) est surtout la fiche de
+  l'équipe, gardée telle quelle (et mise en cache). Cinq contradictions
+  corrigées : la première ligne (« un mot sur le titre qu'on vient
+  d'écouter ») ne parle plus de contenu quand un angle, un programme, un
+  rappel des titres ou une conversation le dit ; le retour à la musique
+  « au milieu de la conversation » ne contredit plus « la musique ne revient
+  qu'à la fin » ; l'heure et la station « viennent vers la fin, sans couper
+  la conversation » (au lieu de « jamais au milieu », contraire aux façons de
+  les dire de la 2.71.2) ; la consigne de ton ne promet plus de running gag
+  (le dosage des fiches décide) ; un spécialiste invité n'est plus décrit
+  comme un complice de toujours (ni exemple de dialogue entre vieux amis).
+  Doublons retirés (A et B présentés deux fois). Partie variable : 3 à 5 %
+  plus courte.
+- Vrais titres des artistes : une émission consacrée à un à quatre artistes
+  (et aucun autre) prend leurs 50 titres les plus écoutés sur leur page
+  YouTube Music ; l'IA choisit parmi eux, un titre inventé est écarté (noté
+  au journal), et si l'IA n'en trouve aucun, Mood DJ complète avec ces vrais
+  titres. Titres « méconnus » demandés (lu par l'IA dans la description) :
+  les dix plus écoutés de chaque artiste sont retirés. La vidéo vient de la
+  page de l'artiste : plus de recherche ratée.
+- Vérification de YouTube Music, à chaque ouverture : le lecteur, la barre
+  du bas, la recherche, tes J'aime (si tu t'en sers), la page d'un artiste,
+  les paroles (si elles sont allumées). Quelques demandes à YouTube Music
+  lui-même, rien d'envoyé ailleurs. Une panne revue une minute plus tard
+  affiche un bandeau en haut du panneau (« YouTube Music a changé », ce que
+  ça touche, « Signaler », « Plus tard »). Le détail et « Vérifier
+  maintenant » : Réglages › Général.
+- Avis sur les interventions : carte « Dernière intervention » dans En cours
+  › En direct (les répliques, qui parle), et, panneau fermé, une bulle au-
+  dessus de la barre de lecture pendant 30 secondes après chaque
+  intervention écrite par l'IA, une fois la voix finie. 👍 ou 👎, puis une
+  raison facultative. Ce que Mood DJ en retient, pour l'équipe à l'antenne :
+  trop long, un cran plus court (10 %, trois crans au plus ; « bien dosé »
+  en rend un) ; ton forcé, le ton automatique un cran plus bas à ce moment-
+  là pendant une semaine ; à côté du sujet, ce genre de sujet au repos une
+  semaine ; pas drôle, cette façon de jouer le dialogue au repos une semaine
+  (et le sujet trois jours) ; déjà entendu, ce qu'il reprenait, et ses
+  motifs, au repos deux jours. Bulle réglable : Réglages › Général › Toi.
+- Bilan d'antenne : vue « Bilan » d'En cours, sur la dernière émission ou
+  les 7 derniers jours. En bref (ce qui va, ce qui accroche), le ton, l'heure,
+  la station et la météo, ce qui revient, les réécritures et les voix de
+  secours, les invités, tes avis et ce qui en est retenu, l'IA utilisée.
+  « Copier le bilan » pour l'envoyer. Une expression entendue dans quatre
+  interventions en deux jours se repose deux jours (pas les mots de tous les
+  jours) : signalée à l'IA, et un texte qui la redit est réécrit.
+- Premier lancement : un assistant en trois questions remplace l'accueil
+  en quatre pages (l'ambiance prête à l'emploi ; les animateurs, ton prénom
+  et ta ville ; la clé Gemini gratuite, avec « une démonstration,
+  volontairement bridée »), puis « Lancer ». « Passer » laisse le panneau tel
+  quel. Seule une nouvelle installation le voit (« Revoir l'accueil » le
+  rouvre).
+- Mentions légales (ce qui est gardé, la bulle, la vérification), guide,
+  GUIDE-EN, traduction.
+- Tests : menage-consignes (5), discographie (4), verif-youtube (4),
+  bilan-avis (9), assistant (3).
 
 2.71.2 : L'HEURE ET LA STATION VARIÉES, LA MÉTÉO EN PRÉVISIONS
 Demandes de Luc du 14 décembre : « fais aussi pour l'heure et le nom de la

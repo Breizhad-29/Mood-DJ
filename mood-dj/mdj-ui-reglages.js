@@ -754,7 +754,10 @@ function settingsParts() {
   const youCard = card(h('h2', { class: 'label white' }, 'Toi'),
     textField('mdj-listener', 'Ton prénom (facultatif)', settings.listenerName, 'Pour signer tes dédicaces à l’antenne', (v) => { settings.listenerName = v; saveSettings(); }),
     textField('mdj-city', 'Ville pour la météo (facultatif)', settings.weatherCity, 'ex. Lyon', (v) => { settings.weatherCity = v; weatherCache.at = 0; saveSettings(); }),
-    h('div', { class: 'muted tiphint' }, 'La météo vient d\'Open-Meteo (gratuit, sans compte) : le temps à l\'instant, et les prévisions de la journée, du lendemain et du surlendemain. Un point météo environ toutes les heures.'));
+    h('div', { class: 'muted tiphint' }, 'La météo vient d\'Open-Meteo (gratuit, sans compte) : le temps à l\'instant, et les prévisions de la journée, du lendemain et du surlendemain. Un point météo environ toutes les heures.'),
+    // 2.72.0 : la bulle d'avis après une intervention.
+    switchRow('Ton avis après leurs interventions', 'Pendant trente secondes après chaque intervention écrite par l’IA, une petite bulle au-dessus de la barre de lecture propose de donner ton avis (pouce levé ou baissé), puis une raison (trop long, pas drôle…). Mood DJ en tient compte : interventions plus courtes, ton plus calme à ce moment-là, sujet ou expression au repos. Panneau ouvert, c’est dans En cours › En direct.',
+      settings.avisBubble !== false, (v) => { settings.avisBubble = v; saveSettings(); if (!v) hideAvisBubble(); }));
   const soundCard = card(h('h2', { class: 'label white' }, 'Habillage et écoute'), radioB);
   // Dans l'ordre de lecture : quand, quoi, qui, comment.
   const radioCards = [whenCard, whatCard, whoCard, soundCard];
@@ -1050,7 +1053,7 @@ function tabReglages() {
     ['lecture', 'Lecture et bibliothèque', "Priorité, liste noire, J'aime, catalogue",
       () => cols([P.lectureCard, P.banCard], [P.likesCard, P.catCard])],
     ['general', 'Général', 'Thème, langue, toi, journal, sauvegarde, à propos',
-      () => cols([P.uiCard, P.youCard, P.aboutCard], [P.logCard, P.backupCard])]
+      () => cols([P.uiCard, P.youCard, P.aboutCard], [ytCheckCard(), P.logCard, P.backupCard])]
   ];
   const cur = groups.find((g) => g[0] === regTab) || groups[0];
   const nav = h('nav', { class: 'subnav', 'aria-label': 'Rubriques des réglages' },

@@ -184,6 +184,11 @@ function icon(name, size) {
     case 'heartOn': return sv('svg', Object.assign({ fill: 'currentColor' }, base), sv('path', { d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' }));
     case 'ban': return sv('svg', stroke, sv('circle', { cx: '12', cy: '12', r: '8.5' }), sv('path', { d: 'M6 6l12 12' }));
     case 'mixseed': return sv('svg', stroke, sv('circle', { cx: '12', cy: '12', r: '2.5' }), sv('path', { d: 'M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14' }));
+    // 2.72.0 : l'avis sur une intervention (pouce levé), et les lignes du bilan (coche, alerte).
+    case 'thumbUp': return sv('svg', stroke, sv('path', { d: 'M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.3a2 2 0 0 0 2-1.7l1.4-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3' }));
+    case 'check': return sv('svg', stroke, sv('path', { d: 'M5 12l5 5L20 7' }));
+    case 'minus': return sv('svg', stroke, sv('circle', { cx: '12', cy: '12', r: '9' }), sv('path', { d: 'M8 12h8' }));
+    case 'warn': return sv('svg', stroke, sv('path', { d: 'M12 3l10 18H2z' }), sv('path', { d: 'M12 10v5M12 18v.5' }));
     case 'thumbDown': return sv('svg', stroke, sv('path', { d: 'M10 15v4a3 3 0 0 0 3 3l4-9V2H5.7a2 2 0 0 0-2 1.7l-1.4 9a2 2 0 0 0 2 2.3zM17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3' }));
     case 'thumbDownOn': return sv('svg', Object.assign({ fill: 'currentColor' }, base), sv('path', { d: 'M10 15v4a3 3 0 0 0 3 3l4-9V2H5.7a2 2 0 0 0-2 1.7l-1.4 9a2 2 0 0 0 2 2.3zM18 2h2a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-2z' }));
     case 'vol': return sv('svg', stroke, sv('path', { d: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11' }));
@@ -227,9 +232,13 @@ function mountUi() {
   panelEl.hidden = !settings.panelOpen;
   toastEl = h('div', { class: 'toast', role: 'status' });
   toastEl.hidden = true;
+  // 2.72.0 : la bulle d'avis, au-dessus de la barre de YouTube Music, après une intervention (panneau fermé).
+  avisEl = h('div', { class: 'avisbubble', role: 'group', 'aria-label': 'Ton avis sur leur intervention' });
+  avisEl.hidden = true;
   wrap.appendChild(launchEl);
   wrap.appendChild(panelEl);
   wrap.appendChild(toastEl);
+  wrap.appendChild(avisEl);
   // Les raccourcis clavier de YouTube Music ne doivent pas réagir quand on tape dans le panneau.
   for (const type of ['keydown', 'keyup', 'keypress']) host.addEventListener(type, (e) => e.stopPropagation());
   // YouTube Music écoute le clavier tout en haut de la page (espace = lecture/pause, Maj+N…) et voit
@@ -610,6 +619,8 @@ function render() {
   launchEl.hidden = !panelEl.hidden;
   launchEl.setAttribute('aria-label', tr(panelEl.hidden ? 'Ouvrir Mood DJ' : 'Fermer Mood DJ'));
   toastEl.classList.toggle('shift', !panelEl.hidden);
+  // 2.72.0 : panneau ouvert, la bulle d'avis s'efface (la carte « Dernière intervention » d'En direct prend le relais).
+  if (avisEl && !panelEl.hidden && !avisEl.hidden) hideAvisBubble();
   placePanel();
   if (panelEl.hidden) { R = {}; return; }
   if (editingField()) { pendingRender = true; return; }
@@ -622,13 +633,14 @@ function render() {
   // 2.59.0 : le guide prend la place des onglets ; l'accueil du premier lancement se pose par-dessus le panneau.
   if (!settings.welcomeSeen && welcomeStep < 0) welcomeStep = 0;
   if (guide) content = guideView();
-  else if (tab === 'encours') content = liveView === 'historique' ? tabHistorique() : tabEnCours();
+  else if (tab === 'encours') content = liveView === 'historique' ? tabHistorique() : liveView === 'bilan' ? tabBilan() : tabEnCours();
   else if (tab === 'animateurs') content = tabAnimateurs();
   else if (tab === 'emission') content = tabEmission();
   else if (tab === 'reglages') content = tabReglages();
   else content = tabAmbiance();
   hideTip();
-  panelEl.replaceChildren(...[header(), guide ? null : tabsBar(), ...content, miniShown() ? miniPlayer() : null, welcomeStep >= 0 ? welcomeView() : null].filter(Boolean));
+  // 2.72.0 : le bandeau « YouTube Music a changé », au-dessus des onglets.
+  panelEl.replaceChildren(...[header(), guide || !ytBannerOn() ? null : ytBanner(), guide ? null : tabsBar(), ...content, miniShown() ? miniPlayer() : null, welcomeStep >= 0 ? welcomeView() : null].filter(Boolean));
   hintsToTips(panelEl);
   panelEl.dataset.tab = guide ? 'guide-' + (guide.toc ? 'toc' : guide.ch + '-' + guide.pg) : tab;
   const nb = panelEl.querySelector('.body');
@@ -689,7 +701,8 @@ let regTab = 'cles';
 // Onglet « En cours » : l'émission en direct, ou les émissions passées.
 let liveView = 'direct';
 function liveNav() {
-  return seg([['direct', 'En direct'], ['historique', 'Historique']], liveView === 'historique' ? 'historique' : 'direct', (id) => { liveView = id; panelEl.dataset.tab = ''; render(); }, 'En direct ou historique');
+  // 2.72.0 : le bilan d'antenne, troisième vue.
+  return seg([['direct', 'En direct'], ['historique', 'Historique'], ['bilan', 'Bilan']], liveView === 'historique' || liveView === 'bilan' ? liveView : 'direct', (id) => { liveView = id; panelEl.dataset.tab = ''; render(); }, 'En direct ou historique');
 }
 
 function chips(options, current, onPick) {

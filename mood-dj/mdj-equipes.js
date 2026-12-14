@@ -157,10 +157,13 @@ const TEAM_PACKS = [
   { id: 'mooddj', name: 'Mood DJ',
     desc: { fr: 'L’équipe de la maison, sans personnalisation : deux animateurs dont la petite fiche est tirée au sort. Tout se réécrit.',
       en: 'The house team, with no customisation: two hosts whose short profile is drawn at random. Everything can be rewritten.' },
+    // 2.72.0 : une ligne pour l'assistant de premier lancement.
+    short: { fr: 'Deux animateurs simples et chaleureux, que tu pourras réécrire', en: 'Two simple, warm hosts you can rewrite' },
     settings: {} },
   { id: 'jefflaeti', name: 'Jeff & Laeti',
     desc: { fr: 'Un ancien cadreur qui regarde la musique et une ancienne ingénieure du son qui l’écoute, avec leur relation, leur univers, leurs voix et quatre personnages de leur histoire.',
       en: 'A former camera operator who watches music and a former sound engineer who listens to it, with their relationship, their world, their voices and four characters from their story.' },
+    short: { fr: 'Un duo qui se chambre, et leurs amis de passage', en: 'A duo who tease each other, and friends dropping by' },
     settings: REGIE_SETTINGS,
     // Les réglages d'avant la 2.44 étaient-ils ceux de cette équipe ? (les deux prénoms, dans un sens ou dans l'autre,
     // et leurs deux fiches)

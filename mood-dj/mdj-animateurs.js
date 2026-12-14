@@ -103,13 +103,17 @@ function teamApply(snap) {
 function switchTeam(id) {
   const cur = teamId();
   if (id === cur || !(teamPack(id) || teamStore[id])) return;
-  withUndo(rawText(tr('Équipe à l’antenne : ') + teamName(id)), () => {
-    teamStore[cur] = Object.assign(teamStore[cur] || { name: teamName(cur), made: Date.now() }, teamSnapshot(), { at: Date.now() });
-    const kept = teamStore[id];
-    teamApply(kept && kept.state ? kept : teamFresh(teamPack(id)));
-    settings.team = id;
-    saveTeams();
-  });
+  withUndo(rawText(tr('Équipe à l’antenne : ') + teamName(id)), () => teamSwitchNow(id));
+}
+// 2.72.0 : le changement lui-même, sans message (aussi pour l'assistant de premier lancement).
+function teamSwitchNow(id) {
+  const cur = teamId();
+  if (id === cur || !(teamPack(id) || teamStore[id])) return;
+  teamStore[cur] = Object.assign(teamStore[cur] || { name: teamName(cur), made: Date.now() }, teamSnapshot(), { at: Date.now() });
+  const kept = teamStore[id];
+  teamApply(kept && kept.state ? kept : teamFresh(teamPack(id)));
+  settings.team = id;
+  saveTeams();
 }
 // « Enregistrer comme nouvelle équipe » : l'état du moment devient une équipe à part ; celle d'où l'on vient garde
 // l'état dans lequel on l'avait trouvée.

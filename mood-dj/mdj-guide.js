@@ -174,12 +174,12 @@ const GUIDE = [
         gMark(1, section('À suivre', [gTrack('La Grange', 'ZZ Top', G('verrouillé', 'locked')), gTrack('Highway to Hell', 'AC/DC', null)])),
         gMark(2, h('div', { class: 'muted' }, G('Prochaine intervention : annonce dans 2 titres.', 'Next segment: announcement in 2 tracks.'))),
         gMark(3, h('div', { class: 'card' }, h('span', { class: 'label white' }, 'Dédicace ou demande'), gInput({ placeholder: G('Pour…', 'For…') }))),
-        gMark(4, seg([['direct', 'En direct'], ['historique', 'Historique']], 'direct', gNoop))),
+        gMark(4, seg([['direct', 'En direct'], ['historique', 'Historique'], ['bilan', 'Bilan']], 'direct', gNoop))),
       items: [
         ['À suivre : les prochains titres. Ceux déjà annoncés sont verrouillés ; retire un titre avec sa croix, ou « Regénérer la suite ».', 'Up next: the coming tracks. Those already announced are locked; remove a track with its cross, or “Regenerate the rest”.'],
-        ['Quand les animateurs reparlent, et leur journal : ce qu’ils ont dit, ou pourquoi ils se sont tus.', 'When the hosts speak next, and their log: what they said, or why they stayed quiet.'],
+        ['Quand les animateurs reparlent, et leur journal : ce qu’ils ont dit, ou pourquoi ils se sont tus. Plus haut, « Dernière intervention » : leurs répliques, et ton avis (pouce levé ou baissé, puis une raison), dont Mood DJ tient compte.', 'When the hosts speak next, and their log: what they said, or why they stayed quiet. Higher up, “Last segment”: their lines, and your opinion (thumbs up or down, then a reason), which Mood DJ takes into account.'],
         ['Dédicace ou demande : un message, ou un titre à demander ; les animateurs le lisent juste avant le titre.', 'Dedication or request: a message, or a track to request; the hosts read it just before the track.'],
-        ['Historique : chaque émission est gardée (titres, invités, score des jeux). Réécoute un titre, reprends une ambiance, ou enregistre une playlist.', 'History: every show is kept (tracks, guests, game score). Play a track again, reuse a vibe, or save a playlist.']],
+        ['Historique : chaque émission est gardée (titres, invités, score des jeux). Réécoute un titre, reprends une ambiance, ou enregistre une playlist. Bilan : la dernière émission ou les sept derniers jours en un coup d’œil (le ton, l’heure et la station, ce qui revient trop, les invités, tes avis), à copier pour l’envoyer.', 'History: every show is kept (tracks, guests, game score). Play a track again, reuse a vibe, or save a playlist. Report: the last show or the last seven days at a glance (tone, time and station name, what comes back too often, guests, your feedback), to copy and send.']],
       go: { tab: 'encours', live: 'direct' } }] },
 
   { id: 'animateurs', t: ['Animateurs', 'Hosts'], sum: ['L’équipe, les voix, l’univers de la station', 'The team, voices, the station’s world'], pages: [
@@ -328,7 +328,7 @@ const GUIDE = [
         gMark(3, h('div', { class: 'card' }, h('span', { class: 'label white' }, 'Sauvegarde'), h('div', { class: 'btns' }, gBtn('Exporter'), gBtn('Importer'))))),
       items: [
         ['Thème clair ou sombre, et langue du panneau (français ou anglais).', 'Light or dark theme, and the panel language (French or English).'],
-        ['Journal technique : en cas de souci, « Signaler un souci » puis « Télécharger », et envoie le fichier.', 'Technical log: if something goes wrong, “Report a problem” then “Download”, and send the file.'],
+        ['Journal technique : en cas de souci, « Signaler un souci » puis « Télécharger », et envoie le fichier. Juste au-dessus, « YouTube Music » : ce que Mood DJ y vérifie à chaque ouverture ; si Google change sa page, un bandeau le dit.', 'Technical log: if something goes wrong, “Report a problem” then “Download”, and send the file. Just above, “YouTube Music”: what Mood DJ checks there every time it opens; if Google changes its page, a banner says so.'],
         ['Sauvegarde : « Exporter » garde tes réglages, ambiances, équipes et la mémoire des animateurs dans un fichier (jamais les clés) ; « Importer » les remet, par exemple sur un autre ordinateur.', 'Backup: “Export” saves your settings, vibes, teams and the hosts’ memory in a file (never the keys); “Import” brings them back, on another computer for example.']],
       go: { tab: 'reglages', reg: 'general' } }] }
 ];
@@ -452,7 +452,108 @@ function closeWelcome(then) {
   else if (then === 'keys') guideTry({ tab: 'reglages', reg: 'cles' });
   else render();
 }
+// 2.72.0 (revue de l'ergonomie, maquette validée par Luc le 14 décembre) : l'assistant de premier lancement remplace
+// l'accueil en quatre pages de texte : trois questions (l'ambiance, les animateurs avec ton prénom et ta ville, la clé
+// gratuite, avec l'avertissement « démonstration volontairement bridée »), puis « Lancer ». Seule une nouvelle
+// installation le voit. WELCOME (l'accueil en texte) reste pour oldWelcomeView, que plus rien n'affiche.
+let wiz = null;
+const WIZ_PRESET_SUB = {
+  concentration: ['Lo-fi calme, pour travailler', 'Calm lo-fi, for working'],
+  matin: ['Tous les styles, doux et réconfortant', 'All styles, soft and comforting'],
+  nuit: ['Rock planant, pour rouler', 'Dreamy rock, for driving'],
+  soiree: ['Pop joyeuse', 'Happy pop'],
+  fete: ['Électro qui fait danser', 'Electro to dance to']
+};
+function wizState() {
+  if (!wiz) wiz = { step: 0, preset: 'nuit', team: teamId(), hosts: settings.radio !== false, name: settings.listenerName || '', city: settings.weatherCity || '' };
+  return wiz;
+}
+function wizSummary(w) {
+  const p = AMB_PRESETS.find((x) => x.id === w.preset);
+  return [p ? tr(p.name) : inLang('Ton ambiance', 'Your vibe'), w.hosts ? teamName(w.team) : inLang('sans animateurs', 'no hosts'),
+    hasGemini && settings.voiceEngine === 'gemini' ? inLang('voix Gemini', 'Gemini voices') : inLang('voix de l’ordinateur', 'computer voice')].join(' · ');
+}
+// go : 'launch' (tout appliquer et lancer), 'skip' (le panneau tel qu'il est), 'self' (choisir soi-même, onglet Ambiance).
+function finishWizard(go) {
+  const w = wizState();
+  if (go === 'launch') {
+    const p = AMB_PRESETS.find((x) => x.id === w.preset);
+    if (p) { sel = Object.assign(clone(sel), { sub: 'all', era: 'all', prompt: '', curve: null, seed: null, source: sel.source === 'auto' ? 'all' : sel.source }, clone(p.sel)); selChanged(); }
+    settings.radio = !!w.hosts;
+    if (w.hosts && w.team !== teamId()) teamSwitchNow(w.team);
+    settings.listenerName = String(w.name || '').trim().slice(0, 40);
+    settings.weatherCity = String(w.city || '').trim().slice(0, 60);
+    weatherCache.at = 0;
+  }
+  dlog('ui', 'assistant de premier lancement', { suite: go, ambiance: go === 'launch' ? w.preset : '', animateurs: go === 'launch' ? (w.hosts ? teamName(w.team) : 'non') : '', ville: !!String(w.city || '').trim() });
+  wiz = null;
+  welcomeStep = -1;
+  settings.welcomeSeen = true;
+  saveSettings();
+  if (go === 'self') { setTab('ambiance'); return; }
+  if (go === 'launch') { startFromUi(false); return; }
+  render();
+}
+function wizardView() {
+  const w = wizState();
+  const go = (n) => { w.step = n; render(); };
+  const opt = (on, title, sub, fn) => h('button', { type: 'button', class: 'wopt' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on), onclick: fn },
+    h('span', { class: 'wtxt' }, h('span', { class: 'wt' }, title), sub ? h('span', { class: 'ws' }, sub) : null), on ? icon('check', 20) : null);
+  const field = (id, label, hint, val, set) => h('div', { class: 'section' },
+    h('label', { class: 'label white', for: id }, label, ' ', h('span', { class: 'muted' }, G('(facultatif)', '(optional)'))),
+    h('input', { class: 'input', id, type: 'text', maxlength: '60', value: val, oninput: (e) => set(e.target.value) }),
+    h('div', { class: 'muted' }, hint));
+  const head = (title, sub) => [h('h1', null, title), h('div', { class: 'muted' }, sub)];
+  let body;
+  let foot;
+  if (w.step === 0) {
+    body = [head(G('Qu’as-tu envie d’écouter\u00a0?', 'What do you feel like hearing?'), G('Choisis une ambiance pour commencer. Tu pourras tout changer ensuite dans l’onglet Ambiance.', 'Pick a vibe to start with. You can change everything later in the Vibe tab.')),
+      h('div', { class: 'wopts', role: 'radiogroup', 'aria-label': G('Ambiance de départ', 'Starting vibe').raw },
+        AMB_PRESETS.map((p) => opt(w.preset === p.id, rawText(tr(p.name)), G(...(WIZ_PRESET_SUB[p.id] || ['', ''])), () => { w.preset = p.id; render(); }))),
+      h('button', { type: 'button', class: 'wlink', onclick: () => finishWizard('self') }, G('Je préfère choisir moi-même', 'I’d rather choose myself'))];
+    foot = [h('div', { class: 'btns' },
+      h('button', { class: 'btn grow', type: 'button', onclick: () => finishWizard('skip') }, G('Passer', 'Skip')),
+      h('button', { class: 'btn primary grow', type: 'button', onclick: () => go(1) }, G('Suivant', 'Next')))];
+  } else if (w.step === 1) {
+    body = [head(G('Des animateurs entre les morceaux\u00a0?', 'Hosts between the tracks?'), G('Comme à la radio : ils annoncent les titres, racontent, se chambrent un peu.', 'Like on the radio: they introduce the tracks, tell stories, tease each other a little.')),
+      h('div', { class: 'wopts', role: 'radiogroup', 'aria-label': G('Animateurs', 'Hosts').raw },
+        TEAM_PACKS.map((p) => opt(w.hosts && w.team === p.id, p.id === 'mooddj' ? G('Oui, l’équipe de la maison', 'Yes, the house team') : rawText(inLang('Oui, ', 'Yes, ') + p.name),
+          p.short ? G(p.short.fr, p.short.en) : null, () => { w.hosts = true; w.team = p.id; render(); })),
+        opt(!w.hosts, G('Non, juste la musique', 'No, just the music'), G('Les titres s’enchaînent, sans voix', 'Tracks follow one another, no voices'), () => { w.hosts = false; render(); })),
+      field('mdj-wiz-name', G('Ton prénom', 'Your first name'), G('Pour signer tes dédicaces à l’antenne. Il reste sur ton ordinateur.', 'To sign your dedications on air. It stays on your computer.'), w.name, (v) => { w.name = v; }),
+      field('mdj-wiz-city', G('Ta ville', 'Your city'), G('Pour la météo et ses prévisions, de temps en temps à l’antenne.', 'For the weather and its forecast, now and then on air.'), w.city, (v) => { w.city = v; })];
+    foot = [h('div', { class: 'btns' },
+      h('button', { class: 'btn grow', type: 'button', onclick: () => go(0) }, G('Retour', 'Back')),
+      h('button', { class: 'btn primary grow', type: 'button', onclick: () => go(2) }, G('Suivant', 'Next')))];
+  } else {
+    body = [head(w.hosts ? G('Leur donner la parole avec l’IA\u00a0?', 'Let AI give them a voice?') : G('Laisser l’IA choisir tes titres\u00a0?', 'Let AI pick your tracks?'),
+      G('Sans clé, Mood DJ marche déjà : titres du catalogue intégré, annonces simples, voix de l’ordinateur.', 'Without a key, Mood DJ already works: tracks from the built-in catalog, simple announcements, the computer voice.')),
+      hasKey ? h('div', { class: 'wkey' }, h('div', { class: 'wtitle' }, icon('check', 20), h('strong', null, G('Ta clé est en place', 'Your key is set')))) :
+        h('div', { class: 'wkey' },
+          h('div', { class: 'wtitle' }, icon('key', 20), h('strong', null, G('Une clé Gemini gratuite', 'A free Gemini key'))),
+          h('div', { class: 'muted' }, G('Les animateurs écrivent chaque intervention, et l’IA choisit des titres pour ton ambiance. Deux minutes, avec un compte Google.', 'The hosts write every segment, and the AI picks tracks for your vibe. Two minutes, with a Google account.')),
+          h('ol', null, h('li', null, G('Ouvre Google AI Studio', 'Open Google AI Studio')), h('li', null, G('Crée une clé', 'Create a key')), h('li', null, G('Colle-la dans Mood DJ', 'Paste it into Mood DJ'))),
+          h('button', { class: 'btn', type: 'button', onclick: () => openExtPage('keys', 'geminiKey') }, G('Ajouter une clé gratuite', 'Add a free key'))),
+      h('div', { class: 'wdemo' }, icon('lock', 18), h('div', { class: 'stack' },
+        h('strong', null, G('Une démonstration, volontairement bridée', 'A demo, held back on purpose')),
+        h('span', null, G('Avec une clé gratuite, Mood DJ ménage l’IA pour qu’elle tienne : textes courts, voix de l’ordinateur, sans duo. Une clé payante (Claude, ou Gemini avec facturation) débride tout.',
+          'With a free key, Mood DJ goes easy on the AI so it lasts: short texts, the computer voice, no duo. A paid key (Claude, or Gemini with billing) unlocks everything.'))))];
+    foot = [h('div', { class: 'muted' }, rawText(wizSummary(w))), h('div', { class: 'btns' },
+      h('button', { class: 'btn grow', type: 'button', onclick: () => go(1) }, G('Retour', 'Back')),
+      h('button', { class: 'btn primary grow', type: 'button', onclick: () => finishWizard('launch') }, G('Lancer', 'Start')))];
+  }
+  return h('div', { class: 'wizard', role: 'dialog', 'aria-modal': 'true', 'aria-label': G('Bienvenue sur Mood DJ', 'Welcome to Mood DJ').raw },
+    header(),
+    h('div', { class: 'wbody' },
+      h('div', { class: 'wprog' }, h('div', { class: 'wbars', 'aria-hidden': 'true' }, [0, 1, 2].map((k) => h('span', { class: k <= w.step ? 'on' : '' }))),
+        h('span', { class: 'muted' }, G((w.step + 1) + ' sur 3', (w.step + 1) + ' of 3'))),
+      body),
+    h('div', { class: 'wfoot' }, foot));
+}
 function welcomeView() {
+  return wizardView();
+}
+function oldWelcomeView() {
   const i = Math.max(0, Math.min(welcomeStep, WELCOME.length - 1));
   const w = WELCOME[i];
   const lastStep = i === WELCOME.length - 1;

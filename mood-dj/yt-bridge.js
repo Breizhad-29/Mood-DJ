@@ -2246,7 +2246,17 @@
     ytPrev: () => { const p = player(); if (p && p.previousVideo) p.previousVideo(); return true; },
     searchPlaylists: (q) => searchPlaylists(q),
     findArtist: (name) => findArtist(name),
-    artistPage: (id, n) => artistPage(id, n)
+    artistPage: (id, n) => artistPage(id, n),
+    // 2.72.0 : ce que la page doit avoir pour que Mood DJ marche (vérifié à chaque ouverture, voir checkYouTubeMusic).
+    selfCheck: () => {
+      const p = player();
+      return {
+        player: !!(p && typeof p.getPlayerState === 'function' && typeof p.loadVideoById === 'function'),
+        bar: !!document.querySelector('ytmusic-player-bar'),
+        config: !!(cfg('INNERTUBE_CONTEXT') && cfg('INNERTUBE_API_KEY')),
+        loggedIn: !!cfg('LOGGED_IN')
+      };
+    }
   };
 
   window.addEventListener('message', async (e) => {

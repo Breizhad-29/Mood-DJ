@@ -29,9 +29,9 @@ YouTube and YouTube Music are trademarks of Google LLC. Claude is a trademark of
 
 Mood DJ adds a panel to the YouTube Music page and changes a few behaviors, so that a show runs without being cut. Everything is visible on screen, and everything goes back to normal when the show ends or when Mood DJ pauses itself.
 
-- **During a show**: the Next button goes through Mood DJ; Previous, Repeat and Shuffle are greyed out (repeat is switched off, then restored at the end); an "End the show" button is added to the player bar; "Start radio", "Play next", "Add to queue" and "Shuffle play" are hidden in the "…" menus; the bar's Dislike skips the track and keeps it out of Mood DJ's selections.
+- **During a show**: the Next button goes through Mood DJ; Previous, Repeat and Shuffle are greyed out (repeat is switched off, then restored at the end); an "End the show" button is added to the player bar; "Start radio", "Play next", "Add to queue" and "Shuffle play" are hidden in the "…" menus; the bar's Dislike skips the track and keeps it out of Mood DJ's selections; after the hosts speak, a small bubble above the bar offers to give your opinion for thirty seconds (can be turned off in Settings › General).
 - **Panel**: on the side, it covers the "Up next" column of the player page; in full page, it takes up the page (the player bar stays visible).
-- **When the page loads**: YouTube Music's autoplay is paused (can be changed in Settings › Playback and library).
+- **When the page loads**: YouTube Music's autoplay is paused (can be changed in Settings › Playback and library). Mood DJ also checks, with a few requests to YouTube Music itself, that what it needs still works (the player, the bar, search, your likes if you use them, an artist page, lyrics if they are on); nothing is sent anywhere else.
 - **On your YouTube Music account**, and only when you ask: Likes, Dislikes and the playlists you save.
 
 ## 5. Privacy (GDPR)
@@ -40,7 +40,7 @@ Mood DJ adds a panel to the YouTube Music page and changes a few behaviors, so t
 
 ### What is kept in your browser
 
-Settings (including your first name and city if you enter them), vibes, show formats, hosts' personalities, relationship and memories, station universe, show history, a summary of what the hosts said on air (kept 30 days), liked or discarded tracks, blocklist, show schedule, styles and sub-styles you created, search and anecdote caches, debug log (the last 4,000 events) and API keys. Everything is stored in the extension's storage and sent to no one. Song lyrics read for the hosts are not saved: they are forgotten when the page closes. The log and the backup only leave the browser if you click to download them, and they contain no API keys. The log does contain your settings (including your first name, your city and the hosts' profiles): read it before sending it to anyone.
+Settings (including your first name and city if you enter them), vibes, show formats, hosts' personalities, relationship and memories, station universe, show history, a summary of what the hosts said on air (kept 30 days), the texts of their segments and your feedback on them for the on-air report (kept 7 days), liked or discarded tracks, blocklist, show schedule, styles and sub-styles you created, search and anecdote caches, debug log (the last 4,000 events) and API keys. Everything is stored in the extension's storage and sent to no one. Song lyrics read for the hosts are not saved: they are forgotten when the page closes. The log and the backup only leave the browser if you click to download them, and they contain no API keys. The log does contain your settings (including your first name, your city and the hosts' profiles): read it before sending it to anyone.
 
 ### What goes to other services
 
