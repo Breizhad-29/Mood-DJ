@@ -182,7 +182,10 @@ test('consignes : un personnage parle avec son caractère, n’affirme rien sur 
   assert.match(await ask('passage'), /PERSONNAGE AU MICRO : B = Camille, la serveuse du Ty Loup, le bar de Locronan, toujours au micro à la place de Laeti/);
   const bye = await ask('depart');
   assert.match(bye, /DÉPART DU PERSONNAGE : dernière intervention de Camille \(B\)/);
-  assert.match(bye, /c'est Camille qui lance le titre suivant avant de filer\. Laeti reviendra à la prochaine intervention/);
+  // 2.73.0 (Luc) : c'est toujours l'animateur qui lance le titre, jamais le personnage.
+  assert.match(bye, /A la salue, puis lance le titre suivant, et Camille file\. Laeti reviendra à la prochaine intervention/);
+  assert.match(bye, /QUI LANCE LE TITRE : toujours A, qui anime l'émission, jamais Camille \(elle peut le recommander, pas le lancer\)/);
+  assert.doesNotMatch(bye, /c'est Camille qui lance/);
   // Un spécialiste invité garde ses consignes d'avant.
   bg.__calls.length = 0;
   await bg.run("writeAnnouncement({ kind: 'interlude', host: 'Jeff', cohost: 'Laeti', duo: true, turns: 4, next: 'X de Y', guest: { phase: 'arrivee', name: 'Tom', gender: 'homme', role: 'spécialiste rock, ancien disquaire', away: 'Laeti', visits: 0 } })");

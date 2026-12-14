@@ -316,7 +316,7 @@ function autoWhimAired(s, w, keepKey) {
   const cut = s.queue.splice(keepN);
   const gone = [];
   for (const t of cut) {
-    if ((t.dedic && !t.dedic.done) || t.pick || t.guest) { s.queue.push(t); continue; }
+    if ((t.dedic && !t.dedic.done) || t.pick || t.guest || t.gpick) { s.queue.push(t); continue; }
     s.usedKeys.delete(t.key);
     s.poolKeys.delete(t.key);
     gone.push(t);

@@ -475,7 +475,8 @@ function commitProgramme(s, t) {
 // Un titre avec une dédicace, ou choisi par un animateur, a toujours son annonce, même si aucune n'était prévue.
 function announceKind(s, idx, reason, peek, nextTrack) {
   let k = announceKindBase(s, idx, reason, peek, nextTrack);
-  if (!k && settings.radio && idx > 0 && nextTrack && (nextTrack.dedic || (nextTrack.pick && settings.claudeAnnounce && hasKey))) k = 'talkover';
+  // 2.73.0 : un titre proposé par un invité (sa proposition, la contre-offre, le premier de sa sélection) aussi.
+  if (!k && settings.radio && idx > 0 && nextTrack && (nextTrack.dedic || ((nextTrack.pick || gpickMust(s, nextTrack)) && settings.claudeAnnounce && hasKey))) k = 'talkover';
   // 2.70.0 (choix de Luc) : un spécialiste invité au micro parle à chaque titre, en interlude (sans interludes dans
   // les Réglages : sur le début du titre) ; son annonce est toujours dite, pour que sa visite s'enchaîne.
   if (settings.radio && idx > 0 && nextTrack && k !== 'intro' && !SKIP_REASONS.includes(reason)) {
@@ -545,6 +546,7 @@ function iaMust(s, t) {
   if (!t) return '';
   if (t.dedic && !t.dedic.done) return 'dédicace';
   if (t.pick && settings.claudeAnnounce && hasKey) return 'choix d’un animateur';
+  if (gpickMust(s, t) && settings.claudeAnnounce && hasKey) return 'proposition d’un invité';
   if (changeFor(s, t)) return 'changement d’ambiance';
   if (hookDue(s, t)) return 'réponse du jeu';
   if (s.guest && (s.guest.phase === 'arrivee' || s.guest.phase === 'depart')) return s.guest.phase === 'arrivee' ? 'arrivée de l’invité' : 'départ de l’invité';

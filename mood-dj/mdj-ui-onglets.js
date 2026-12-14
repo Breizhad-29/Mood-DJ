@@ -833,6 +833,8 @@ function tabEnCours() {
           t.dedic && !t.dedic.done ? h('span', { class: 'qlock', title: t.dedic.to ? rawText(inLang('Pour ', 'For ') + t.dedic.to) : '' }, t.request ? ' · demande' : ' · dédicace') : null,
           // La raison du choix est écrite par l'IA : au survol, telle quelle.
           t.pick ? h('span', { class: 'qlock', title: rawText(t.pick.why) }, rawText(tr(' · choix de ') + t.pick.name)) : null,
+          // 2.73.0 : un titre proposé par un invité, la contre-offre de l'animateur, la sélection de l'invité.
+          t.gpick ? h('span', { class: 'qlock', title: rawText(t.gpick.why || '') }, rawText(gpickLabel(t.gpick))) : null,
           t.clip ? h('span', { class: 'qlock', title: 'Clip officiel : il passe en version vidéo' }, ' · clip') : null)),
       energyBars(t.energy),
       s.status === 'ended' ? null : h('button', {
@@ -1111,6 +1113,7 @@ function showCard(e) {
         title: open ? 'Replier' : 'Voir les titres', onclick: () => { if (open) histOpen.delete(e.id); else histOpen.add(e.id); render(); } }, icon(open ? 'shrink' : 'expand', 18))),
     pills,
     list,
+    open ? guestRecoHist(e) : null,
     open ? saidList(e) : null,
     h('div', { class: 'btns' },
       e.sel ? h('button', {
@@ -1135,6 +1138,34 @@ function showCard(e) {
           toast('Émission retirée de l\'historique.', { label: 'Annuler', fn: () => { showHistory.splice(i, 0, gone); saveHistory(); render(); } }, 6000);
         }
       }, 'Supprimer')));
+}
+// 2.73.0 : les titres proposés par les invités de l'émission (sa proposition, la contre-offre, sa sélection), à
+// écouter ou à garder en playlist.
+function guestRecoHist(e) {
+  const visits = (e.guests || []).filter((g) => g && g.reco && g.reco.prop);
+  if (!visits.length) return null;
+  const row = (x, note) => h('div', { class: 'qitem' },
+    h('div', { class: 'qtext' }, h('span', { class: 'qt' }, trackTitle(x.t)), h('span', { class: 'qa' }, rawText(x.a), h('span', { class: 'qlock' }, rawText(note)))),
+    x.v ? h('button', {
+      class: 'x', type: 'button', 'aria-label': rawText(inLang('Écouter ', 'Listen to ') + x.t), title: djActive() ? 'Ouvrir dans un nouvel onglet (une sélection est en cours)' : 'Écouter ce titre',
+      onclick: () => { if (djActive()) { window.open('https://music.youtube.com/watch?v=' + encodeURIComponent(x.v), '_blank'); return; } autoplayGuardOn = false; callSafe('play', x.v, {}); }
+    }, icon('play', 14)) : null);
+  const day = new Date(e.at).toLocaleDateString(uiLocale(), { day: '2-digit', month: '2-digit' });
+  return h('div', { class: 'section', style: { gap: '6px' } },
+    h('div', { class: 'label' }, 'Ce que les invités ont proposé'),
+    visits.map((g) => {
+      const r = g.reco;
+      const all = [r.prop].concat(r.contre ? [r.contre] : [], r.sel || []);
+      return h('div', { class: 'histlist' },
+        h('div', { class: 'muted' }, rawText(g.name + ', ' + g.role)),
+        row(r.prop, inLang(' · sa proposition', ' · their suggestion')),
+        r.contre ? row(r.contre, inLang(' · contre-offre de ', ' · counter-offer from ') + (r.host || e.host || '')) : null,
+        (r.sel || []).map((x) => row(x, inLang(' · sa sélection', ' · their selection'))),
+        h('div', { class: 'btns' }, h('button', {
+          class: 'btn small', type: 'button', title: 'Une playlist avec ces titres, dans ta bibliothèque YouTube Music',
+          onclick: () => playlistFromTracks('Mood DJ · ' + inLang('Les titres de ', 'Picks from ') + g.name + ' · ' + day, all.map((x) => x.v))
+        }, rawText(inLang('Les titres de ' + g.name + ' en playlist', g.name + '’s tracks as a playlist')))));
+    }));
 }
 function tabHistorique() {
   const body = h('div', { class: 'body' });

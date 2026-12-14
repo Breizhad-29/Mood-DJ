@@ -1153,6 +1153,63 @@ async function hostPick(p) {
   return { artist: clean(j.artiste, 80), title: clean(j.titre, 120), energy: Math.max(1, Math.min(5, Math.round(Number(j.energie) || 3))), flags: String(j.humeurs || '').replace(/[^jrmnid]/g, '').slice(0, 4), why: clean(j.pourquoi, 300) };
 }
 
+// 2.73.0 (Luc, 14 décembre : « avoir un invité qui fait une annonce de morceau c'est bizarre. peuvent ils faire des
+// recommandations ou proposer des titres, que l'animateur validera ou non ? ou fera une contre-offre ? ») : en une seule
+// demande, au moment où l'invité est annoncé, ce qu'il proposera à l'antenne, la contre-offre que l'animateur pourra lui
+// opposer, et, pour un spécialiste, la sélection qu'il laissera en partant. Mood DJ cherche ensuite chaque titre sur
+// YouTube Music et tire lui-même la réponse de l'animateur (accepté, ou contre-offre).
+const GUEST_TRACK = { type: 'object', properties: { artiste: { type: 'string' }, titre: { type: 'string' }, energie: { type: 'integer' }, pourquoi: { type: 'string' } }, required: ['artiste', 'titre', 'energie', 'pourquoi'], additionalProperties: false };
+const GUEST_PICK_SCHEMA = { type: 'object', properties: {
+  proposition: GUEST_TRACK, contre: GUEST_TRACK,
+  selection: { type: 'array', items: { type: 'object', properties: { artiste: { type: 'string' }, titre: { type: 'string' }, energie: { type: 'integer' } }, required: ['artiste', 'titre', 'energie'], additionalProperties: false } }
+}, required: ['proposition', 'contre', 'selection'], additionalProperties: false };
+async function guestPick(p) {
+  const q = (x, n) => String(x || '').replace(/\s+/g, ' ').slice(0, n).trim();
+  const power = p.power === 'max' ? 'max' : 'normal';
+  const gn = q(p.name, 30) || 'Tom';
+  const fem = p.gender === 'femme';
+  const host = q(p.host, 40) || 'Alex';
+  const cast = !!p.cast;
+  const want = cast ? 0 : Math.max(0, Math.min(3, Math.round(Number(p.selection) || 0)));
+  const lines = [
+    "Mood DJ est une radio musicale personnelle, écoutée sur YouTube Music. " + gn + ', ' + q(p.role, 160) + ', ' + (cast ? 'passe au studio' : (fem ? 'est invitée' : 'est invité') + ' en studio') +
+      " pendant quelques titres, avec l'animateur " + host + '. ' + (fem ? 'Elle' : 'Il') + " n'est pas animat" + (fem ? 'rice' : 'eur') + " : ce n'est jamais " + (fem ? 'elle' : 'lui') + ' qui lance un titre.',
+    cast
+      ? 'PROPOSITION : ' + gn + ' a envie d’entendre UN titre, comme un ami de passage au studio qui glisse son envie : un titre qui lui ressemble, d’après sa fiche et son caractère. ' +
+        (fem ? 'Elle' : 'Il') + " n'est pas spécialiste de musique : la raison est une envie, une humeur ou un trait de son caractère, sans fait sur l'artiste ni souvenir de sa vie que sa fiche ne dit pas."
+      : 'PROPOSITION : ' + gn + ' recommande UN titre de son domaine, celui qu’' + (fem ? 'elle' : 'il') + " a envie de faire découvrir aux auditeurs : un titre que " + (fem ? 'elle' : 'il') +
+        " défend en connaisseur, pas forcément le plus connu. La raison est celle d'un spécialiste, et seulement ce que tu sais avec certitude (l'histoire du titre, sa place dans le style, un musicien, un label, une date) ; jamais une description du son, que personne ici n'entend.",
+    'CONTRE-OFFRE : ' + host + ', l’animateur, pourrait préférer passer autre chose : un autre titre ' + (cast ? 'dans l’ambiance de l’émission' : 'du même style') +
+      ', qu’il défend pour une raison à lui (plus accessible, plus dansant, mieux à cette heure-ci, un titre qu’il aime), d’après sa personnalité ci-dessous. Un autre artiste que celui de la proposition.',
+    want ? 'SÉLECTION : en partant, ' + gn + ' laisse ' + want + ' titres de son domaine aux auditeurs, pour prolonger sa visite : ' + want + ' artistes différents, aucun de la proposition ni de la contre-offre.' : 'SÉLECTION : aucune (laisse la liste vide).'
+  ];
+  if (cast && q(p.fiche, 1600)) lines.push('FICHE DE ' + gn.toUpperCase() + ' : ' + q(p.fiche, 1600));
+  if (!cast && q(p.quirk, 120)) lines.push('Sa petite manie : ' + q(p.quirk, 120) + '.');
+  if (q(p.persona, 1500)) lines.push('PERSONNALITÉ DE ' + host.toUpperCase() + ' : ' + q(p.persona, 1500));
+  const fa = p.focus && Array.isArray(p.focus.artists) ? p.focus.artists.map((a) => q(a, 60)).filter(Boolean).slice(0, 8) : [];
+  const fOpen = !!(p.focus && p.focus.open);
+  const avoidList = Array.isArray(p.avoid) && p.avoid.length ? p.avoid.slice(-40).map((x) => q(x, 120)).join(' ; ') : '';
+  lines.push('CONTRAINTES : chaque titre colle à l’ambiance en cours, « ' + q(p.ambiance, 200) + ' »' + (q(p.styles, 200) ? ' (styles : ' + q(p.styles, 200) + ')' : '') + ', avec une énergie autour de ' + (Number(p.energy) || 3) + ' sur 5. ' +
+    (fa.length && !fOpen ? 'L’émission est consacrée à ' + fa.join(', ') + ' : chaque titre est de l’un d’eux, et d’aucun autre artiste. ' : '') +
+    (fa.length && fOpen ? 'L’émission tourne autour de ' + fa.join(', ') + ' : chaque titre est de l’un d’eux ou d’un artiste proche. ' : '') +
+    'De vrais titres qui existent en version studio sur YouTube Music ; pas de live, de remix ni de karaoké. ' + (apartLine(p) ? apartLine(p) + ' ' : '') +
+    (avoidList ? 'Aucun de ceux-ci (déjà passés ou prévus) : ' + avoidList + '. ' : ''));
+  lines.push('Réponds uniquement avec ce JSON, sans rien autour : {"proposition": {"artiste": "…", "titre": "…", "energie": 1 à 5, "pourquoi": "en une phrase, ce que ' + gn + ' en dit"}, ' +
+    '"contre": {"artiste": "…", "titre": "…", "energie": 1 à 5, "pourquoi": "en une phrase, ce que ' + host + ' en dit"}, "selection": [{"artiste": "…", "titre": "…", "energie": 1 à 5}]}');
+  const data = await callText({ max_tokens: 900, messages: [{ role: 'user', content: lines.join('\n') }], output_config: { format: { type: 'json_schema', schema: GUEST_PICK_SCHEMA } } },
+    power === 'max' ? OPUS_MODEL : undefined, power === 'max' ? { geminiModel: 'gemini-4-argon', thinkingLevel: 'medium' } : undefined);
+  const raw = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join(' ');
+  const m = raw.match(/\{[\s\S]*\}/);
+  let j = null;
+  try { j = m ? JSON.parse(m[0]) : null; } catch (e) { j = null; }
+  const clean = (x, n) => String(x || '').replace(/[\n{}<>]/g, ' ').replace(/\s+/g, ' ').slice(0, n).trim();
+  const one = (x) => (x && clean(x.artiste, 80) && clean(x.titre, 120)
+    ? { artist: clean(x.artiste, 80), title: clean(x.titre, 120), energy: Math.max(1, Math.min(5, Math.round(Number(x.energie) || 3))), why: clean(x.pourquoi, 300) } : null);
+  const prop = j ? one(j.proposition) : null;
+  if (!prop) throw new Error("L'IA n'a pas proposé de titre pour l'invité.");
+  return { prop, contre: one(j.contre), sel: (Array.isArray(j.selection) ? j.selection : []).map(one).filter(Boolean).slice(0, want) };
+}
+
 async function writeAnnouncement(p) {
   const host = (p.host || 'Alex').slice(0, 40);
   const style = HOST_STYLES[p.style] || HOST_STYLES.chaleureux;
@@ -1555,7 +1612,7 @@ async function writeAnnouncement(p) {
     } else if (g.cast && g.phase === 'passage') {
       lines.push('PERSONNAGE AU MICRO : B = ' + gn + ', ' + gr + ', toujours au micro à la place de ' + away + '. Fiche de ' + gn + ' : ' + fiche + keep);
     } else if (g.cast && g.phase === 'depart') {
-      lines.push('DÉPART DU PERSONNAGE : dernière intervention de ' + gn + ' (B), ' + gr + '. Fiche de ' + gn + ' : ' + fiche + ' A ' + (fem ? 'la' : 'le') + ' salue, et c\'est ' + gn + ' qui lance le titre suivant avant de filer. ' + away + ' reviendra à la prochaine intervention.' + keep);
+      lines.push('DÉPART DU PERSONNAGE : dernière intervention de ' + gn + ' (B), ' + gr + '. Fiche de ' + gn + ' : ' + fiche + ' A ' + (fem ? 'la' : 'le') + ' salue, puis lance le titre suivant, et ' + gn + ' file. ' + away + ' reviendra à la prochaine intervention.' + keep);
     } else if (g.phase === 'annonce') {
       lines.push('INVITÉ À VENIR : glisse que dans quelques minutes, l\'émission reçoit ' + gn + ', ' + gr + (again ? ', qui revient nous voir' : '') + '. Une demi-phrase qui donne envie, sans ' + (fem ? 'la' : 'le') + ' faire parler : ' + (fem ? 'elle' : 'il') + ' n\'est pas encore là.');
     } else if (g.phase === 'arrivee') {
@@ -1565,7 +1622,44 @@ async function writeAnnouncement(p) {
     } else if (g.phase === 'passage') {
       lines.push('INVITÉ EN STUDIO : B = ' + gn + ', ' + gr + ', toujours en studio à la place de ' + away + '. ' + gn + ' parle en spécialiste qui aime transmettre : ' + (ls ? 'la notion ci-dessous d\'abord, avec un détail tiré de la fiche si elle en donne' : 'un détail que seul un connaisseur remarque, une anecdote tirée de la fiche, un avis tranché') + ' ; A réagit, relance et peut ne pas être d\'accord.' + quirk + sure + share + teach);
     } else if (g.phase === 'depart') {
-      lines.push('DÉPART DE L\'INVITÉ : dernière intervention de ' + gn + ' (B), ' + gr + '. ' + (ls ? 'Une dernière notion, courte, ou ce qu\'il faut retenir de sa visite' : 'Un dernier mot d\'expert sur le titre suivant') + ', A ' + (fem ? 'la' : 'le') + ' remercie chaleureusement, et c\'est ' + gn + ' qui lance le titre suivant, comme on rend l\'antenne. ' + away + ' reviendra à la prochaine intervention.' + sure + share + teach);
+      lines.push('DÉPART DE L\'INVITÉ : dernière intervention de ' + gn + ' (B), ' + gr + '. ' + (ls ? 'Une dernière notion, courte, ou ce qu\'il faut retenir de sa visite' : 'Un dernier mot d\'expert sur le titre suivant') + ', A ' + (fem ? 'la' : 'le') + ' remercie chaleureusement, puis lance ' + (p.hostGender === 'femme' ? 'elle' : 'lui') + '-même le titre suivant. ' + away + ' reviendra à la prochaine intervention.' + sure + share + teach);
+    }
+    // 2.73.0 (Luc : « avoir un invité qui fait une annonce de morceau c'est bizarre ») : l'invité ou le personnage ne
+    // lance jamais un titre, même quand une autre consigne dit « ils lancent le titre » ou « l'un lance le titre ».
+    if (g.phase === 'arrivee' || g.phase === 'passage' || g.phase === 'depart') {
+      lines.push('QUI LANCE LE TITRE : toujours A, qui anime l\'émission, jamais ' + gn + ' (' + (fem ? 'elle' : 'il') + ' peut le recommander, pas le lancer) : là où une consigne dit « ils lancent le titre » ou « l\'un lance le titre », c\'est A.');
+    }
+  }
+  // 2.73.0 : les titres proposés par un invité (sa proposition, la contre-offre de l'animateur, sa sélection).
+  const gr2 = p.guestReco;
+  if (gr2 && gr2.name && gr2.mode) {
+    const rq = (x, n) => String(x || '').replace(/[«»"\n]/g, ' ').replace(/\s+/g, ' ').slice(0, n).trim();
+    const rn = rq(gr2.name, 30);
+    const rfem = gr2.gender === 'femme';
+    const il = rfem ? 'elle' : 'il';
+    const said = (w, who) => (rq(w, 300) ? ' (ce qu’' + (who === 'A' ? 'A' : il) + ' en dit, à reprendre avec ses mots : « ' + rq(w, 300) + ' »)' : '');
+    const prop = '« ' + rq(gr2.prop, 160) + ' »';
+    const how = gr2.cast ? 'comme une envie, avec son caractère, sans rien affirmer sur l’artiste' : 'en connaisseur, en une ou deux répliques, sans décrire le son';
+    if (gr2.mode === 'ok') {
+      lines.push('PROPOSITION DE ' + rn.toUpperCase() + ' : le titre suivant, ' + prop + ', c’est ' + rn + ' qui le propose' + said(gr2.why) + '. ' + rn + ' le recommande ' + how +
+        ' ; A accepte, à sa façon (convaincu d’emblée, ou après une petite hésitation), et c’est A qui lance le titre en disant que c’est la proposition de ' + rn + '. N’emploie pas l’expression « coup de cœur ».');
+    } else if (gr2.mode === 'contre') {
+      lines.push('PROPOSITION ET CONTRE-OFFRE : ' + rn + ' propose ' + prop + said(gr2.why) + ', ' + how + '. A fait une contre-offre : le titre suivant, « ' + rq(gr2.contre, 160) + ' »' + said(gr2.contreWhy, 'A') +
+        '. Ils en débattent gentiment, en deux ou trois répliques, chacun défend son titre ; A garde le sien pour maintenant et promet que celui de ' + rn + ' passera avant ' + (rfem ? 'qu’elle reparte' : 'qu’il reparte') +
+        '. Puis A lance « ' + rq(gr2.contre, 160) + ' ». N’emploie pas l’expression « coup de cœur ».');
+    } else if (gr2.mode === 'promesse') {
+      lines.push('PROMESSE TENUE : le titre suivant, ' + prop + ', est celui que ' + rn + ' avait proposé tout à l’heure, quand A lui avait préféré « ' + rq(gr2.contre, 160) + ' ». A tient parole : c’est le titre du départ de ' + rn +
+        ', qui peut savourer ou chambrer A en une réplique. C’est A qui le lance.');
+    } else if (gr2.mode === 'apres') {
+      lines.push('Le titre suivant, ' + prop + ', a été recommandé par ' + rn + ', ' + rq(gr2.role, 120) + ', ' + (rfem ? 'passée' : 'passé') + ' au studio tout à l’heure' + said(gr2.why) + ' : dis-le en quelques mots en le lançant.');
+    } else if (gr2.mode === 'selection') {
+      const list = (Array.isArray(gr2.list) ? gr2.list : []).map((x) => '« ' + rq(x, 160) + ' »').slice(0, 3);
+      lines.push(p.programme
+        ? 'LA SÉLECTION DE ' + rn.toUpperCase() + ' : parmi les titres du programme, ' + list.join(', ') + ' viennent de la sélection que ' + rn + ', ' + rq(gr2.role, 120) + ', a laissée aux auditeurs en partant : dis-le en les présentant, avec son prénom.'
+        : 'LA SÉLECTION DE ' + rn.toUpperCase() + ' : en partant, ' + rn + ', ' + rq(gr2.role, 120) + ', a laissé ces titres aux auditeurs, dans cet ordre : ' + list.join(', ') + '. ' +
+          (p.duo ? "L'un des deux la présente" : 'Présente-la') + ' comme sa sélection, avec son prénom, en une ou deux phrases, sans commenter les titres un par un, puis lance le premier.');
+    } else if (gr2.mode === 'suite') {
+      lines.push('Le titre suivant fait partie de la sélection laissée par ' + rn + ' tout à l’heure : tu peux le dire en passant, en quelques mots.');
     }
   }
   // « Tout le temps » : le ton de toute l'émission.
@@ -3292,6 +3386,7 @@ function runAction(msg) {
     : msg.action === 'announce' ? writeAnnouncement(msg.payload || {})
       : msg.action === 'hostcities' ? hostCities(msg.payload || {})
       : msg.action === 'hostpick' ? hostPick(msg.payload || {})
+      : msg.action === 'guestpick' ? guestPick(msg.payload || {})
       : msg.action === 'classify' ? classifyTracks(msg.payload || {})
       : msg.action === 'asianartists' ? asianArtists(msg.payload || {})
         : msg.action === 'weather' ? getWeather(msg.payload || {})

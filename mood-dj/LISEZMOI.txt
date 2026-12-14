@@ -1,6 +1,45 @@
-MOOD DJ — version 2.72.0
+MOOD DJ — version 2.73.0
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.73.0 : LES INVITÉS PROPOSENT, L'ANIMATEUR DÉCIDE
+Demande de Luc du 14 décembre (« avoir un invité qui fait une annonce de
+morceau c'est bizarre. peuvent ils faire des recommandations ou proposer des
+titres, que l'animateur validera ou non ? ou fera une contre-offre ? ») ;
+ses choix : proposition et contre-offre, sa sélection à emporter, les
+personnages aussi (une envie de titre), une trace dans l'Historique.
+- L'invité ne lance plus jamais un titre : c'est toujours l'animateur (la
+  consigne le dit à chaque intervention de l'invité, même quand une autre
+  dit « ils lancent le titre »). Pareil pour les personnages de l'équipe.
+- Sa proposition : une fois dans sa visite, à la place de la notion du
+  passage, l'invité propose un titre de son style et le défend en
+  connaisseur. L'animateur l'accepte et le lance, ou fait une contre-offre
+  (un peu moins d'une fois sur deux, s'il reste un passage) : ils en
+  débattent, le titre de l'animateur passe tout de suite, et celui de
+  l'invité passe à son départ, promesse tenue. Sans débat à l'antenne (titre
+  zappé, texte de secours), pas de promesse : une proposition simple.
+- Sa sélection : en partant, un spécialiste laisse deux ou trois titres de
+  son style ; l'animateur les présente juste après son départ (« la
+  sélection de Tom »), puis les rappelle au plus une fois sur deux.
+- Un personnage de l'équipe glisse une envie de titre, comme un ami de
+  passage au studio (sans sélection, sans rien affirmer sur l'artiste).
+- Une seule demande d'IA par visite, faite dès que l'invité est annoncé, à
+  la même pleine puissance que ses interventions : la proposition, la
+  contre-offre et la sélection. Chaque titre est cherché sur YouTube Music,
+  avec les filtres des choix des animateurs (liste noire, « Je n'aime pas »,
+  déjà passé, styles à part, artistes d'une émission spéciale). Mood DJ tire
+  la réponse de l'animateur.
+- La file : la proposition (ou la contre-offre) passe juste après l'arrivée
+  de l'invité, jamais devant un titre annoncé au programme, un sas de
+  changement d'ambiance, le titre que l'intervention en cours annonce ou
+  une voix déjà fabriquée. Ces titres ont toujours leur intervention.
+  « À venir » dit « proposé par Tom », « contre-offre de Jeff » ou
+  « sélection de Tom ». Gardés quand l'ambiance change (sauf la sélection).
+- Historique : chaque visite garde sa proposition, la contre-offre et sa
+  sélection (« Ce que les invités ont proposé »), avec Écouter et « Les
+  titres de Tom en playlist ».
+- Réglages › Émission › Spécialiste invité, pages de confidentialité et
+  guide anglais mis à jour.
 
 2.72.0 : BILAN D'ANTENNE, AVIS, PREMIER LANCEMENT, VRAIS TITRES, VÉRIFICATION
 Demande de Luc du 14 décembre (« de ton point de vue, vois-tu des choses qui

@@ -307,9 +307,12 @@ function migrateCastVoices() {
 }
 // Conversation jouée avec un personnage au micro : il n'est pas spécialiste de musique, il n'y a donc pas de fiche.
 const CAST_ANGLES = {
-  arrivee: "Un personnage de l'univers de la station arrive au micro (voir « PERSONNAGE AU MICRO ») : A l'accueille comme une vieille connaissance, l'autre répond avec son caractère, ils échangent sur ce qui l'amène, puis ils lancent le titre.",
+  arrivee: "Un personnage de l'univers de la station arrive au micro (voir « PERSONNAGE AU MICRO ») : A l'accueille comme une vieille connaissance, l'autre répond avec son caractère, ils échangent sur ce qui l'amène, puis A lance le titre.",
   passage: "Le personnage est toujours au micro avec A. Ils font la conversation suivante, chacun avec son caractère (là où la consigne dit « B », « l'un » ou « l'autre », c'est le personnage) :",
-  depart: "Dernière intervention du personnage : un dernier échange avec A, à sa façon, puis c'est le personnage qui lance le titre avant de filer."
+  // 2.73.0 (Luc) : c'est toujours l'animateur qui lance le titre ; le personnage, lui, peut glisser une envie de titre.
+  depart: "Dernière intervention du personnage : un dernier échange avec A, à sa façon, puis A lance le titre et le personnage file.",
+  reco: "Le personnage est toujours au micro avec A : il glisse une envie de titre (voir plus bas), à sa façon, comme un ami de passage au studio ; A réagit comme c'est prévu plus bas, et c'est A qui lance le titre.",
+  reco_titre: "Le titre suivant est celui que le personnage a eu envie d'entendre (voir plus bas)."
 };
 // ------------------------------------------------ mise à jour des textes d'une équipe livrée
 // Quand les fiches d'une équipe livrée changent (2.35, 2.41), les anciens textes sont remplacés par les nouveaux,
