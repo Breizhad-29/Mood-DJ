@@ -575,12 +575,16 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     // Le prénom de l'auditeur ne sert plus qu'à signer ses dédicaces : les animateurs parlent à tous les auditeurs.
     listener: (settings.listenerName || '').trim(),
     greet: tp.greet, time: tp.time, part: tp.part, prev, next, trend: trendOf(prev, next), ambiance: plainLabel(s.sel),
-    weather: plan.sayWeather ? await weatherLine() : ''
+    weather: ''
   };
+  // 2.71.2 : le point météo dit le temps à l'instant, la suite de la journée, demain ou après-demain (weatherReport).
+  const wx = plan.sayWeather ? await weatherReport(s, now) : null;
+  c.weather = wx ? wx.fr : '';
+  c.weatherWhen = wx ? wx.when : '';
   c.timeEn = tp.timeEn;
   c.greetEn = tp.greetEn;
   c.ambianceEn = s.sel ? ambianceEn(s.sel) : c.ambiance;
-  c.weatherEn = c.weather ? fmtWeatherEn(weatherCache.data) : '';
+  c.weatherEn = c.weather ? wx.en : '';
   if (plan.sayWeather && !c.weather) { plan.sayWeather = false; s.variety.weatherAt = plan.prevWeatherAt; }
   // Conversation libre à la place du programme : les titres à venir ne sont pas présentés cette fois.
   let progShown = progList && progList.length >= 2 && !plan.free ? progList : null;
@@ -843,8 +847,11 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         change: ch ? Object.assign({ from: ch.from, to: ch.to, auto: !!ch.auto, by: ch.by || '' }, ch.teased ? { teased: true } : {}) : null, auto: s.demo ? null : autoPayload(s, next, whimDue),
         changeSoon: soon ? { from: soon.ch.from, to: soon.ch.to, left: soon.left } : null,
         previous: prev ? desc(prev) : '', next: desc(next), trend: c.trend,
-        weather: c.weather, recent: (s.lastLines || []).slice(power === 'max' ? -8 : power === 'eco' ? -3 : -5),
+        weather: c.weather, weatherWhen: c.weatherWhen, recent: (s.lastLines || []).slice(power === 'max' ? -8 : power === 'eco' ? -3 : -5),
         angle: plan.angle ? plan.angle.txt : '', sayTime: plan.sayTime, sayStation: plan.sayStation,
+        // 2.71.2 : la façon de dire l'heure et le nom de la station, variée (TIME_WAYS, STATION_WAYS).
+        timeWay: plan.sayTime && kind !== 'intro' ? drawWay(TIME_WAYS, s.variety, 'timeWays') : '',
+        stationWay: plan.sayStation && kind !== 'intro' ? drawWay(STATION_WAYS, s.variety, 'stationWays') : '',
         momentOk: plan.momentOk, yearOk: plan.yearOk, avoid: plan.avoid, openers: plan.openers,
         // 2.59.0 : l'intro reste courte, même à pleine puissance (journal du 2 décembre : 49 s d'ouverture).
         turns: duo && power === 'max' && kind !== 'talkover' && kind !== 'intro' ? Math.min(8, (plan.turns || 4) + 2) : kind === 'intro' && duo ? Math.min(4, plan.turns || 4) : plan.turns, opener: plan.opener, facts, long: plan.long,
@@ -973,6 +980,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     textInfo = 'phrases toutes faites (pas de clé Claude)';
   }
   c.sayTime = plan.sayTime;
+  c.sayStation = plan.sayStation;
   c.change = ch;
   c.programme = progShown;
   if (!text) {
@@ -1023,7 +1031,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const toldText = (hidden.carnet ? String(hidden.carnet).replace(/[.\s]+$/, '') + ' : ' : '') + plain;
   const toldNote = fromClaude && subjects.length ? { subjects: subjects.slice(), text: express ? hidden.answer || '' : toldText } : null;
   if (plan.angle) dlog('annonce', 'angle : ' + plan.angle.id + (plan.cat ? ' (' + plan.cat + ')' : '') + (plan.role ? ' [' + plan.role + ']' : '') + (duo ? ' (duo, ' + plan.turns + ' répliques, ' + plan.opener + ' ouvre)' : ''),
-    { heure: plan.sayTime, meteo: plan.sayWeather, station: plan.sayStation, moment: plan.momentOk, annee: plan.yearOk, fiche: factSrc || false, deja_raconte: told.length, nom_de_plus: withFacts ? nameOk : undefined,
+    { heure: plan.sayTime, meteo: plan.sayWeather ? c.weatherWhen || true : false, station: plan.sayStation, moment: plan.momentOk, annee: plan.yearOk, fiche: factSrc || false, deja_raconte: told.length, nom_de_plus: withFacts ? nameOk : undefined,
       rubrique: rub ? rub.name : '', jeu: hook ? hook.type + ' (' + hook.truth + ')' : express ? (express.game === 'vraifaux' ? 'express (' + express.truth + ')' : express.name + (express.won ? ' (gagné)' : ' (perdu)')) : hookAnswer ? 'réponse' : '', feuilleton: episode ? episode.n : 0,
       clin_oeil: [stats ? 'stats' : '', local ? 'local' : ''].filter(Boolean).join('+'), eviter: plan.avoid.join(', ') });
   // La voix : fabriquée une seule fois, tout de suite ou plus tard selon l'appelant.

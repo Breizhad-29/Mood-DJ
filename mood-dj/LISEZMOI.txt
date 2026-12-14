@@ -1,6 +1,48 @@
-MOOD DJ — version 2.71.1
+MOOD DJ — version 2.71.2
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.71.2 : L'HEURE ET LA STATION VARIÉES, LA MÉTÉO EN PRÉVISIONS
+Demandes de Luc du 14 décembre : « fais aussi pour l'heure et le nom de la
+station », « regarde aussi pour que la météo passe en prévisionnel pour le
+lendemain et/ou le surlendemain », puis « la météo est donnée à l'instant :
+peut-être ajouter le prévisionnel pour la journée en cours, mais du coup il
+faudrait espacer les points météo ».
+- La cause, dans les journaux du 9 au 12 décembre : « vingt et une heures
+  quatre sur Mood DJ » dans près d'une intervention sur quatre. L'heure
+  était demandée tous les quarts d'heure et la station toutes les douze
+  minutes, souvent dans la même intervention, toujours avec la même
+  consigne.
+- L'heure revient toutes les 25 à 30 minutes, le nom de la station toutes
+  les 20 à 25 minutes, et jamais les deux dans la même intervention (sauf
+  à l'ouverture, et alors pas dans la même phrase). Quand les deux sont
+  dus, celui qui attend depuis le plus longtemps passe d'abord.
+- La façon de les dire est tirée par Mood DJ, jamais une des deux
+  dernières : l'heure exacte, arrondie (« un peu après… », « … et
+  quart »), glissée au milieu d'une phrase, juste avant le titre, ou
+  reliée au moment ; « ici Mood DJ », « vous êtes bien sur Mood DJ », au
+  milieu d'une phrase, avant le titre, avec le prénom, ou autrement que
+  « vous écoutez Mood DJ ».
+- « … heures … sur Mood DJ » dans une même phrase devient une formule
+  toute faite : passée à l'antenne, elle part au repos 48 heures (un texte
+  qui la redit est réécrit).
+- La météo : en plus du temps à l'instant, Open-Meteo donne maintenant,
+  dans le même appel et sans compte, la suite de la journée (l'après-midi
+  le matin, la soirée l'après-midi, la nuit jusqu'à 7 h le soir), demain
+  et après-demain (avec le jour : « demain mardi », « mercredi »), les
+  températures et le risque de pluie quand il est réel.
+- Chaque point météo dit une seule chose, tirée selon l'heure, jamais
+  deux fois de suite la même : le temps à l'instant, à l'instant puis la
+  suite de la journée, demain, ou demain et après-demain. Le matin, plutôt
+  la journée ; le soir, plutôt demain ; après minuit, jamais « demain »
+  (on ne saurait plus lequel). Si les prévisions manquent, le temps à
+  l'instant, comme avant.
+- Les points météo sont espacés : environ toutes les heures (60 à
+  75 minutes) au lieu de 35, en vraie pause seulement, et jamais avec le
+  nom de la station.
+- Les phrases toutes faites (sans IA) suivent les mêmes règles.
+- Infobulle de la ville de la météo, GUIDE-EN.
+- Test : heure-station-meteo (9).
 
 2.71.1 : PLUS DE « COUP DE CŒUR » PAR CI, PAR LÀ
 Demande de Luc du 14 décembre : « ajouter des alternatives aux coups de

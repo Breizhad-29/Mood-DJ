@@ -754,7 +754,7 @@ function settingsParts() {
   const youCard = card(h('h2', { class: 'label white' }, 'Toi'),
     textField('mdj-listener', 'Ton prénom (facultatif)', settings.listenerName, 'Pour signer tes dédicaces à l’antenne', (v) => { settings.listenerName = v; saveSettings(); }),
     textField('mdj-city', 'Ville pour la météo (facultatif)', settings.weatherCity, 'ex. Lyon', (v) => { settings.weatherCity = v; weatherCache.at = 0; saveSettings(); }),
-    h('div', { class: 'muted tiphint' }, 'La météo vient d\'Open-Meteo (gratuit, sans compte).'));
+    h('div', { class: 'muted tiphint' }, 'La météo vient d\'Open-Meteo (gratuit, sans compte) : le temps à l\'instant, et les prévisions de la journée, du lendemain et du surlendemain. Un point météo environ toutes les heures.'));
   const soundCard = card(h('h2', { class: 'label white' }, 'Habillage et écoute'), radioB);
   // Dans l'ordre de lecture : quand, quoi, qui, comment.
   const radioCards = [whenCard, whatCard, whoCard, soundCard];

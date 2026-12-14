@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.71.1.
+Up to date with version 2.71.2.
 
 ---
 
@@ -271,7 +271,7 @@ With a Claude or Gemini key, Hosts › **The station’s universe** gives the ho
 - **How often the hosts speak**: **Every track**, **One track in three**, **Only when the vibe changes** or **When the AI chooses** (2.58).
 - **When the AI chooses** (2.58): about every six tracks, the AI writes the rundown of the next transitions: for each one, talk or music only. It varies the rhythm like a real station (two or three tracks in a row, then a segment, a track, some chit-chat…). Safety net: never more than 4 tracks in a row without a voice. The intro, dedications, the hosts' picks, the answer to a game, a change of vibe and a guest's arrival or departure are still placed by Mood DJ. **AI's freedom** (saved with the show format): **Following my format** (it only chooses the moment; what they talk about follows "What they talk about", and the breaks follow "Interludes") or **Free rein** (it also chooses the form, a short announcement over the fade or an interlude, and the content: tracks, trivia, music talk, a game or chit-chat; its intention is passed on to the writing; the mix and the interlude slider are no longer used). One more small AI request every six tracks or so. If the rundown hasn't arrived, the hosts speak on one track in three in the meantime. Without an AI to write the scripts, this choice works like One track in three. Now playing shows the next segment the rundown plans.
 - **Announcement timing**: **Over the fade** (default: the host starts talking over the end of the track, the music dips, and the next track rises when they finish) or **Over the next track's intro**.
-- The time comes back at most every quarter hour, the weather about every 35 minutes, the station name about every 12 minutes.
+- The time comes back every 25 to 30 minutes and the station name every 20 to 25 minutes, never both in the same break (except at the opening), each said in a different way each time (rounded time, "this is Mood DJ", mid-sentence…). The weather comes about once an hour (since 2.71.2), never with the station name: sometimes the weather right now, sometimes the rest of the day (this afternoon, this evening, tonight), tomorrow or the day after, depending on the time of day (no "tomorrow" after midnight).
 - Track names are said without technical tags ("Remastered", "Live", "Official Video"…).
 
 ### The intro

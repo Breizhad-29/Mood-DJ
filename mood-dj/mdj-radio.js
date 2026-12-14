@@ -758,23 +758,101 @@ function trendOf(prev, next) {
 }
 
 let weatherCache = { city: '', at: 0, data: null };
-function fmtWeather(w) {
-  return w ? w.temp + ' degrés à ' + w.city + (w.desc ? ', ' + w.desc : '') : '';
+// 2.71.2 : une prévision (w.later : la suite de la journée ; w.days : demain, après-demain), dite en une phrase.
+const wxRange = (x, en) => (x.min === x.max ? x.min + (en ? ' degrees' : ' degrés') : (en ? 'from ' + x.min + ' to ' + x.max + ' degrees' : 'de ' + x.min + ' à ' + x.max + ' degrés'));
+// Le risque de pluie, seulement quand le temps annoncé est sec et que le risque est réel.
+const wxRain = (x, en) => (x.rain >= 40 && !(x.code >= 51) ? (en ? ', ' + x.rain + '% chance of rain' : ', risque de pluie ' + x.rain + ' %') : '');
+const wxPart = (x, en) => (en ? x.descEn : x.desc) + ', ' + wxRange(x, en) + wxRain(x, en);
+function fmtWeather(w, when) {
+  if (!w) return '';
+  const now = w.temp + ' degrés à ' + w.city + (w.desc ? ', ' + w.desc : '');
+  const d = w.days || [];
+  // Le même temps tout à l'heure : « pareil », plutôt que de répéter la description.
+  if (when === 'today' && w.later) return now + ' ; ' + w.later.label + ', ' + (w.later.desc === w.desc ? 'pareil, ' + wxRange(w.later) + wxRain(w.later) : wxPart(w.later));
+  if ((when === 'tomorrow' || when === 'days') && d[0]) {
+    const first = 'demain ' + d[0].day + ' à ' + w.city + ', ' + wxPart(d[0]);
+    return when === 'days' && d[1] ? first + ' ; ' + d[1].day + ', ' + wxPart(d[1]) : first;
+  }
+  return now;
 }
-function fmtWeatherEn(w) {
-  return w ? w.temp + ' degrees in ' + w.city + (w.descEn ? ', ' + w.descEn : '') : '';
+function fmtWeatherEn(w, when) {
+  if (!w) return '';
+  const now = w.temp + ' degrees in ' + w.city + (w.descEn ? ', ' + w.descEn : '');
+  const d = w.days || [];
+  if (when === 'today' && w.later) return now + '; ' + w.later.labelEn + ', ' + (w.later.descEn === w.descEn ? 'more of the same, ' + wxRange(w.later, true) + wxRain(w.later, true) : wxPart(w.later, true));
+  if ((when === 'tomorrow' || when === 'days') && d[0]) {
+    const first = 'tomorrow, ' + d[0].dayEn + ', in ' + w.city + ': ' + wxPart(d[0], true);
+    return when === 'days' && d[1] ? first + '; ' + d[1].dayEn + ': ' + wxPart(d[1], true) : first;
+  }
+  return now;
 }
-async function weatherLine() {
+async function weatherData() {
   const city = (settings.weatherCity || '').trim();
-  if (!city) return '';
-  if (weatherCache.city === city && Date.now() - weatherCache.at < 30 * 60e3) return fmtWeather(weatherCache.data);
+  if (!city) return null;
+  if (weatherCache.city === city && Date.now() - weatherCache.at < 30 * 60e3) return weatherCache.data;
   try {
     const w = await withTimeout(claude('weather', { city }), 6000);
     weatherCache = { city, at: Date.now(), data: w };
   } catch (e) {
     weatherCache = { city, at: Date.now(), data: null };
   }
-  return fmtWeather(weatherCache.data);
+  return weatherCache.data;
+}
+async function weatherLine() {
+  return fmtWeather(await weatherData());
+}
+// 2.71.2 (Luc, 14 décembre : « la météo est donnée à l'instant ; ajouter le prévisionnel pour la journée en cours, le
+// lendemain et le surlendemain, mais du coup espacer les points météo ») : ce que dit chaque point météo, tiré selon
+// l'heure, jamais deux fois de suite le même. now : à l'instant ; today : à l'instant puis la suite de la journée ;
+// tomorrow : demain ; days : demain et après-demain. Après minuit, pas de « demain » (on ne sait plus lequel).
+const WEATHER_WHEN = [
+  { id: 'now', w: [2, 3, 2, 1] },
+  { id: 'today', w: [1, 4, 3, 2] },
+  { id: 'tomorrow', w: [0, 1, 2, 4] },
+  { id: 'days', w: [0, 0, 1, 2] }
+];
+function weatherWhen(w, hour, last) {
+  if (!w) return 'now';
+  const slot = hour < 5 ? 0 : hour < 12 ? 1 : hour < 18 ? 2 : 3;
+  const can = { now: true, today: !!w.later, tomorrow: !!(w.days && w.days[0]), days: !!(w.days && w.days[1]) };
+  const pool = WEATHER_WHEN.filter((x) => can[x.id] && x.w[slot] > 0);
+  const fresh = pool.filter((x) => x.id !== last);
+  const list = fresh.length ? fresh : pool;
+  let r = Math.random() * list.reduce((n, x) => n + x.w[slot], 0);
+  for (const x of list) { r -= x.w[slot]; if (r < 0) return x.id; }
+  return list.length ? list[list.length - 1].id : 'now';
+}
+async function weatherReport(s, atMs) {
+  const w = await weatherData();
+  if (!w) return null;
+  const v = s.variety || (s.variety = {});
+  const when = weatherWhen(w, new Date(atMs || Date.now()).getHours(), v.weatherWhen);
+  v.weatherWhen = when;
+  return { fr: fmtWeather(w, when), en: fmtWeatherEn(w, when), when };
+}
+// 2.71.2 : façons de dire l'heure et le nom de la station, tirées par Mood DJ, jamais les mêmes que les deux
+// dernières (Luc : « X heures Y sur Mood DJ » revenait dans près d'une intervention sur quatre).
+const TIME_WAYS = [
+  'exacte, à la façon radio',
+  'arrondie, comme on la dit entre amis (« un peu après… », « bientôt… », « … et quart »)',
+  'glissée au milieu d’une phrase, pas en ouverture',
+  'juste avant le titre suivant, en fin d’intervention',
+  'reliée à ce que vivent les auditeurs à cette heure-ci, sans en faire une phrase à part'
+];
+const STATION_WAYS = [
+  '« ici Mood DJ », simplement',
+  '« vous êtes bien sur Mood DJ »',
+  'glissé au milieu d’une phrase, pas en ouverture',
+  'juste avant le titre suivant, en fin d’intervention',
+  'avec le prénom de celui ou celle qui le dit, comme une signature',
+  'à ta façon, sans « vous écoutez Mood DJ »'
+];
+function drawWay(list, v, key) {
+  const used = (v[key] || []).slice(-2);
+  const i = pickWhere(list.map((x, k) => k), (k) => !used.includes(k));
+  const k = i === undefined ? Math.floor(Math.random() * list.length) : i;
+  v[key] = used.concat([k]).slice(-2);
+  return list[k];
 }
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -802,9 +880,11 @@ function templateDuo(kind, c) {
     return 'A: ' + c.greet + ' à toutes et à tous ! ' + c.host + ' et ' + c.cohost + ' avec vous sur Mood DJ.\n' +
       'B: Au programme ' + ({ matin: 'ce matin', midi: 'ce midi', 'après-midi': 'cet après-midi', soirée: 'ce soir', nuit: 'cette nuit' }[c.part] || 'aujourd\'hui') + ' : ' + c.ambiance + '. On commence avec ' + nx + '.';
   }
-  const w = c.weather ? ' Dehors, ' + c.weather + '.' : '';
-  return 'A: ' + (c.sayTime === false ? 'Vous écoutez Mood DJ.' : 'Vous écoutez Mood DJ, il est ' + c.time + '.') + w + '\n' +
-    'B: ' + (c.prev ? "C'était " + spokenTitle(c.prev.title) + ', de ' + c.prev.artist + '. ' : '') + pick(['On enchaîne avec ', 'La suite, ', 'Et maintenant, ']) + nx + ' !';
+  const w = c.weather ? ' ' + tplWeather(c, false) : '';
+  const a = (tplTimeStation(c, false) + w).trim();
+  const back = c.prev ? "C'était " + spokenTitle(c.prev.title) + ', de ' + c.prev.artist + '. ' : '';
+  return 'A: ' + (a || back || 'On reste en musique.') + '\n' +
+    'B: ' + (a ? back : '') + pick(['On enchaîne avec ', 'La suite, ', 'Et maintenant, ']) + nx + ' !';
 }
 
 // Les prochains titres ne changent plus quand tu modifies l'ambiance : ils sont au programme
@@ -852,11 +932,12 @@ function templateLine(kind, c) {
     ]);
   }
   if (kind === 'interlude') {
-    const w = c.weather ? ' Dehors, ' + c.weather + '.' : '';
+    const w = c.weather ? ' ' + tplWeather(c, false) : '';
     const back = c.prev ? pick(["C'était " + spokenTitle(c.prev.title) + ', de ' + c.prev.artist + '.', "Vous venez d'écouter " + c.prev.artist + '.']) : '';
+    const ts = tplTimeStation(c, false);
     return pick([
-      'Vous écoutez Mood DJ avec ' + c.host + ', il est ' + c.time + '.' + w + ' ' + back + ' ' + cap(call + 'on enchaîne avec ' + nx + '.'),
-      back + ' Il est ' + c.time + ' sur Mood DJ.' + w + ' ' + cap(call + "la suite, c'est " + nx + '.')
+      ts + w + ' ' + back + ' ' + cap(call + 'on enchaîne avec ' + nx + '.'),
+      back + ' ' + ts + w + ' ' + cap(call + "la suite, c'est " + nx + '.')
     ]).replace(/\s+/g, ' ').trim();
   }
   const lead = c.trend === 'monte' ? pick(["on monte d'un cran avec ", 'ça accélère avec ', "on remet de l'énergie avec "])
@@ -869,6 +950,23 @@ function templateLine(kind, c) {
 
 // Phrases toutes faites en anglais (radio dans une autre langue que le français).
 const progNamesEn = (list) => list.map((t) => spokenTitle(t.title) + ' by ' + t.artist);
+// 2.71.2 (pour les deux langues) : dans les textes de secours aussi, l'heure et le nom de la station sont deux phrases, dites de plusieurs
+// façons, et seulement quand le plan les demande (sayStation absent : textes d'avant, la station reste dite).
+function tplTimeStation(c, en) {
+  const out = [];
+  if (c.sayStation !== false) {
+    out.push(en ? pick(["You're listening to Mood DJ" + (c.host ? ' with ' + c.host : '') + '.', 'This is Mood DJ.', "You're tuned to Mood DJ."])
+      : pick(['Vous écoutez Mood DJ' + (c.host ? ' avec ' + c.host : '') + '.', 'Ici Mood DJ.', 'Vous êtes bien sur Mood DJ.']));
+  }
+  if (c.sayTime !== false && (en ? c.timeEn : c.time)) {
+    out.push(en ? pick(["It's " + c.timeEn + '.', 'The time: ' + c.timeEn + '.']) : pick(['Il est ' + c.time + '.', "À l'horloge : " + c.time + '.']));
+  }
+  return out.join(' ');
+}
+// La météo des textes de secours : à l'instant (« Dehors, … »), ou une prévision (« Côté météo, … »).
+const tplWeather = (c, en) => (c.weatherWhen && c.weatherWhen !== 'now'
+  ? (en ? 'Weather-wise, ' + c.weatherEn + '.' : 'Côté météo, ' + c.weather + '.')
+  : (en ? 'Outside, ' + c.weatherEn + '.' : 'Dehors, ' + c.weather + '.'));
 const progTextEn = (names) => (names.length === 2 ? names[0] + ', then ' + names[1]
   : names.slice(0, -1).join(', then ') + ', and to finish, ' + names[names.length - 1]);
 const PART_EN = { matin: 'this morning', midi: 'this lunchtime', 'après-midi': 'this afternoon', soirée: 'tonight', nuit: 'tonight' };
@@ -882,9 +980,11 @@ function templateDuoEn(kind, c) {
   if (kind === 'intro') {
     return 'A: ' + hi + '\nB: On the menu ' + (PART_EN[c.part] || 'today') + ': ' + c.ambianceEn + '. We start with ' + nx + '.';
   }
-  const w = c.weatherEn ? ' Outside, ' + c.weatherEn + '.' : '';
-  return 'A: ' + (c.sayTime === false ? "You're listening to Mood DJ." : "You're listening to Mood DJ, it's " + c.timeEn + '.') + w + '\n' +
-    'B: ' + (c.prev ? 'That was ' + spokenTitle(c.prev.title) + ', by ' + c.prev.artist + '. ' : '') + pick(['Up next, ', 'Coming up, ', 'And now, ']) + nx + '!';
+  const w = c.weatherEn ? ' ' + tplWeather(c, true) : '';
+  const a = (tplTimeStation(c, true) + w).trim();
+  const back = c.prev ? 'That was ' + spokenTitle(c.prev.title) + ', by ' + c.prev.artist + '. ' : '';
+  return 'A: ' + (a || back || 'More music coming up.') + '\n' +
+    'B: ' + (a ? back : '') + pick(['Up next, ', 'Coming up, ', 'And now, ']) + nx + '!';
 }
 function templateLineEn(kind, c) {
   const nx = spokenTitle(c.next.title) + ', by ' + c.next.artist;
@@ -902,11 +1002,12 @@ function templateLineEn(kind, c) {
     ]);
   }
   if (kind === 'interlude') {
-    const w = c.weatherEn ? ' Outside, ' + c.weatherEn + '.' : '';
+    const w = c.weatherEn ? ' ' + tplWeather(c, true) : '';
     const back = c.prev ? pick(['That was ' + spokenTitle(c.prev.title) + ', by ' + c.prev.artist + '.', 'You just heard ' + c.prev.artist + '.']) : '';
+    const ts = tplTimeStation(c, true);
     return pick([
-      "You're listening to Mood DJ with " + c.host + ", it's " + c.timeEn + '.' + w + ' ' + back + ' ' + cap(call + 'up next, ' + nx + '.'),
-      back + " It's " + c.timeEn + ' on Mood DJ.' + w + ' ' + cap(call + "here's what's next: " + nx + '.')
+      ts + w + ' ' + back + ' ' + cap(call + 'up next, ' + nx + '.'),
+      back + ' ' + ts + w + ' ' + cap(call + "here's what's next: " + nx + '.')
     ]).replace(/\s+/g, ' ').trim();
   }
   const lead = c.trend === 'monte' ? pick(["let's turn it up a notch with ", 'picking up the pace with ', 'more energy now with '])
@@ -1689,7 +1790,9 @@ const STOCK_FORMULAS = [
   { id: 'aujuste', re: /\bc'est quoi,? au juste\b/i },
   { id: 'comparaison', re: /\bavec (la discrétion|l'élégance|la grâce|la souplesse) d'une? /i },
   // 2.71.1 (Luc, 14 décembre : « j'entends trop souvent coup de cœur par ci, coup de cœur par là »).
-  { id: 'coeur', re: /\bcoups? de c(?:œ|oe)ur\b/i }
+  { id: 'coeur', re: /\bcoups? de c(?:œ|oe)ur\b/i },
+  // 2.71.2 (Luc, 14 décembre) : « vingt et une heures quatre sur Mood DJ », l'heure et la station dans la même phrase.
+  { id: 'heurestation', re: /\bheures?\b[^.!?\n]{0,40}\bsur mood dj\b/i }
 ];
 // 2.71.1 : là où un texte de l'IA est gardé puis relu par l'IA (la raison d'un choix d'animateur, le journal
 // d'antenne, le conducteur), « coup de cœur » devient « choix » : l'expression ne revient plus par ce chemin.
@@ -1843,11 +1946,21 @@ function planAnnouncement(s, kind, prev, next, atMs, role, progLen, noFree) {
   let angle = cat ? catAngle(cat, { duo, role, progLen, okA, recent }) || catAngle('titres', { duo, role, progLen }) : null;
   angle = withTopic(s, angle, kind, !duo);
   const min = 60000;
+  // 2.71.2 (Luc, 14 décembre) : l'heure toutes les 25 à 30 minutes, le nom de la station toutes les 20 à 25, et
+  // jamais les deux dans la même intervention, sauf à l'intro (celui qui attend depuis le plus longtemps passe
+  // d'abord) ; la météo, plus riche avec ses prévisions, toutes les 60 à 75 minutes, et sans le nom de la station.
+  const timeGap = (kind === 'talkover' ? 45 : 25 + 5 * Math.random()) * min;
+  const stationGap = (kind === 'talkover' ? 35 : 20 + 5 * Math.random()) * min;
+  const sayWeather = kind === 'interlude' && now - v.weatherAt > (60 + 15 * Math.random()) * min;
+  let sayTime = kind === 'intro' || ((kind === 'interlude' || (kind === 'talkover' && Math.random() < 0.3)) && now - v.timeAt > timeGap);
+  let sayStation = kind === 'intro' || (!sayWeather && (kind === 'interlude' || (kind === 'talkover' && Math.random() < 0.3)) && now - v.stationAt > stationGap);
+  if (kind !== 'intro' && sayTime && sayStation) {
+    if ((now - v.timeAt) / timeGap >= (now - v.stationAt) / stationGap) sayStation = false;
+    else sayTime = false;
+  }
   const plan = {
     duo, angle,
-    sayTime: kind === 'intro' || (kind === 'interlude' && now - v.timeAt > 15 * min) || (kind === 'talkover' && now - v.timeAt > 40 * min && Math.random() < 0.3),
-    sayWeather: kind === 'interlude' && now - v.weatherAt > 35 * min,
-    sayStation: kind === 'intro' || (kind === 'interlude' && now - v.stationAt > 12 * min) || (kind === 'talkover' && now - v.stationAt > 25 * min && Math.random() < 0.3),
+    sayTime, sayWeather, sayStation,
     momentOk: kind === 'intro' || (now - v.momentAt > 15 * min && Math.random() < 0.35),
     yearOk: Math.random() < 0.25,
     turns: duo ? (kind === 'talkover' ? (free ? pick([3, 3, 4]) : 2) : pick(kind === 'intro' ? [2, 3] : free ? [3, 4, 4, 5, 5] : [2, 3, 3, 4, 4, 5])) : 0,

@@ -1001,7 +1001,7 @@ var MDJ_I18N_EN = {
 "Pour que les animateurs t'appellent par ton prénom":"So the hosts call you by your first name",
 "Ville pour la météo (facultatif)":"City for the weather (optional)",
 "ex. Lyon":"e.g. Lyon",
-"La météo vient d'Open-Meteo (gratuit, sans compte).":"Weather comes from Open-Meteo (free, no account).",
+"La météo vient d'Open-Meteo (gratuit, sans compte) : le temps à l'instant, et les prévisions de la journée, du lendemain et du surlendemain. Un point météo environ toutes les heures.":"Weather comes from Open-Meteo (free, no account): the weather right now, plus the forecast for the rest of the day, tomorrow and the day after. A weather update about once an hour.",
 "Écouter une annonce":"Listen to an announcement",
 "Écouter un interlude":"Listen to an interlude",
 "Sans IA pour les textes, l'animateur pioche dans des phrases toutes faites. Avec une clé Claude ou Gemini, il écrit chaque annonce.":"Without AI for the texts, the host picks from ready-made phrases. With a Claude or Gemini key, they write each announcement.",

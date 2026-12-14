@@ -352,11 +352,12 @@ test('phrases toutes faites : on parle aux auditeurs (« vous »), sans prénom'
     for (let i = 0; i < 12; i++) {
       for (const text of [p.run("templateLine('" + kind + "', __c)"), p.run("templateDuo('" + kind + "', __c)")]) {
         assert.match(text, /Song 2/);
-        assert.doesNotMatch(text, /\b(tu|toi|te|ton|ta|tes)\b|Luc|Installe-toi/i, text);
+        // 2.71.2 : limites de mots Unicode (« Vous êtes bien sur Mood DJ » ne contient pas « tes »).
+        assert.doesNotMatch(text, /(?<!\p{L})(tu|toi|te|ton|ta|tes)(?!\p{L})|Luc|Installe-toi/iu, text);
       }
     }
   }
-  assert.match(p.run("templateDuo('interlude', __c)"), /Vous écoutez Mood DJ/);
+  assert.match(p.run("templateDuo('interlude', __c)"), /Mood DJ/);
   assert.doesNotMatch(p.run("templateLineEn('intro', Object.assign({ greetEn: 'Good evening', ambianceEn: 'rock' }, __c))"), /Luc/);
 });
 

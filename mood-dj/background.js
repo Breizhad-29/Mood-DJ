@@ -1595,14 +1595,23 @@ async function writeAnnouncement(p) {
       "Tu peux le dire en passant, en quelques mots (une transition, pas une rubrique ni un changement d'ambiance), puis lance le titre.");
   }
   const nots = [];
-  if (p.time && p.sayTime !== false) lines.push('Heure : ' + p.time + (p.partOfDay ? ' (' + p.partOfDay + ')' : '') + ', donne-la.');
+  // 2.71.2 (Luc, 14 décembre ; dans ses journaux, « vingt et une heures quatre sur Mood DJ » dans près d'une
+  // intervention sur quatre) : l'heure et le nom de la station ne sont plus demandés ensemble (sauf à l'intro), et la
+  // façon de les dire varie (timeWay, stationWay, tirées par Mood DJ dans ses propres listes).
+  const way = (x) => String(x || '').replace(/\s+/g, ' ').slice(0, 200).trim();
+  if (p.time && p.sayTime !== false) lines.push('Heure : ' + p.time + (p.partOfDay ? ' (' + p.partOfDay + ')' : '') + ', donne-la' + (way(p.timeWay) ? ' : ' + way(p.timeWay) : '') + '.');
   else {
     if (p.partOfDay) lines.push('Pour le ton, moment de la journée : ' + p.partOfDay + ' (inutile de le dire).');
     if (p.sayTime === false) nots.push("l'heure");
   }
-  if (p.sayStation) lines.push('Glisse le nom de la station, Mood DJ.');
+  if (p.sayStation) lines.push('Glisse le nom de la station, Mood DJ' + (way(p.stationWay) ? ' : ' + way(p.stationWay) : '') + '.' +
+    (p.time && p.sayTime !== false ? " L'heure et le nom de la station, pas dans la même phrase (jamais « … heures … sur Mood DJ »)." : ''));
   else if (p.sayStation === false) nots.push('le nom de la station');
-  if (p.weather && p.kind === 'interlude') lines.push('Météo actuelle, à dire brièvement : ' + p.weather);
+  // 2.71.2 : la météo à l'instant, ou une prévision (la suite de la journée, demain, après-demain), choisie par Mood DJ.
+  const WHEN = { today: "le temps à l'instant, puis la suite de la journée", tomorrow: 'les prévisions de demain', days: "les prévisions de demain et d'après-demain" };
+  if (p.weather && p.kind === 'interlude') lines.push(WHEN[p.weatherWhen]
+    ? 'Météo, à dire brièvement, comme une info glissée en passant et pas comme un bulletin (' + WHEN[p.weatherWhen] + ', en disant le moment avec tes mots ; aucun chiffre de plus que ceux-ci) : ' + p.weather
+    : 'Météo actuelle, à dire brièvement : ' + p.weather);
   else if (p.kind === 'interlude') nots.push('la météo');
   if (p.momentOk === false) nots.push("ce que font les auditeurs en ce moment (repas, travail…)");
   if (p.yearOk === false) nots.push("l'année de sortie des titres");
@@ -2697,6 +2706,73 @@ const WEATHER_CODES = [
   [[71, 73, 75, 77], 'neige', 'snow'], [[80, 81, 82], 'averses', 'showers'], [[85, 86], 'averses de neige', 'snow showers'], [[95, 96, 99], 'orage', 'thunderstorms']
 ];
 
+// 2.71.2 (Luc, 14 décembre : « que la météo passe aussi en prévisionnel pour le lendemain et/ou le surlendemain »,
+// puis « aussi le prévisionnel pour la journée en cours ») : en plus de la météo à l'instant, la suite de la journée
+// (heure par heure) et les deux jours suivants, dans le même appel à Open-Meteo, avec la même ville.
+const WEEKDAYS = [['dimanche', 'Sunday'], ['lundi', 'Monday'], ['mardi', 'Tuesday'], ['mercredi', 'Wednesday'], ['jeudi', 'Thursday'], ['vendredi', 'Friday'], ['samedi', 'Saturday']];
+const weatherCode = (c) => WEATHER_CODES.find((w) => w[0].includes(c)) || [null, '', ''];
+// Le temps qui domine une période : le plus fréquent ; la pluie, la neige ou l'orage passent devant dès qu'ils durent
+// deux heures, sauf si le risque de précipitations reste faible (moins de 30 %).
+function mainCode(codes, rains) {
+  const ok = codes.filter((c) => typeof c === 'number');
+  const wet = ok.filter((c) => c >= 51);
+  const r = (rains || []).filter((x) => typeof x === 'number');
+  const wetMode = wet.length >= 2 && (!r.length || Math.max(...r) >= 30);
+  const pool = wetMode ? wet : ok;
+  const n = {};
+  for (const c of pool) n[c] = (n[c] || 0) + 1;
+  // À égalité : le plus marqué quand il pleut vraiment, le plus sec sinon.
+  const best = Object.keys(n).sort((a, b) => n[b] - n[a] || (wetMode ? b - a : a - b))[0];
+  return best == null ? null : Number(best);
+}
+const num = (x) => (typeof x === 'number' && isFinite(x) ? x : null);
+function weatherPart(label, labelEn, codes, temps, rains, extra) {
+  const code = weatherCode(mainCode(codes, rains));
+  const t = temps.map(num).filter((x) => x !== null);
+  const r = rains.map(num).filter((x) => x !== null);
+  if (!code[1] || !t.length) return null;
+  return Object.assign({ label, labelEn, code: mainCode(codes, rains), desc: code[1], descEn: code[2], min: Math.round(Math.min(...t)), max: Math.round(Math.max(...t)), rain: r.length ? Math.max(...r) : null }, extra || {});
+}
+// La suite de la journée : l'après-midi (jusqu'à 14 h), la soirée (l'après-midi), la nuit jusqu'à 7 h (le soir).
+function weatherLater(fj) {
+  const H = fj.hourly;
+  const now = fj.current && String(fj.current.time || '');
+  if (!H || !Array.isArray(H.time) || now.length < 13) return null;
+  const hh = Number(now.slice(11, 13));
+  const today = now.slice(0, 10);
+  const seg = hh >= 5 && hh < 14 ? { from: 12, to: 18, label: 'cet après-midi', labelEn: 'this afternoon' }
+    : hh >= 14 && hh < 18 ? { from: 18, to: 24, label: 'ce soir', labelEn: 'this evening' } : { night: true, label: 'cette nuit', labelEn: 'tonight' };
+  const idx = [];
+  for (let i = 0; i < H.time.length; i++) {
+    const t = String(H.time[i]);
+    if (t <= now) continue;
+    const day = t.slice(0, 10);
+    const h = Number(t.slice(11, 13));
+    if (seg.night) {
+      // Le soir : jusqu'à 7 h le lendemain ; après minuit : jusqu'à 7 h.
+      if ((hh >= 18 ? day !== today : true) && h >= 7) break;
+      idx.push(i);
+    } else if (day === today && h >= seg.from && h < seg.to) idx.push(i);
+  }
+  if (!idx.length) return null;
+  const at = (k) => idx.map((i) => (H[k] || [])[i]);
+  return weatherPart(seg.label, seg.labelEn, at('weather_code'), at('temperature_2m'), at('precipitation_probability'));
+}
+// Demain et après-demain, avec leur jour de la semaine.
+function weatherDays(fj) {
+  const D = fj.daily;
+  if (!D || !Array.isArray(D.time)) return [];
+  const out = [];
+  for (const i of [1, 2]) {
+    const d = String(D.time[i] || '');
+    if (d.length < 10) continue;
+    const wd = WEEKDAYS[new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))).getDay()];
+    const part = weatherPart(i === 1 ? 'demain' : 'après-demain', i === 1 ? 'tomorrow' : 'the day after tomorrow', [(D.weather_code || [])[i]],
+      [(D.temperature_2m_min || [])[i], (D.temperature_2m_max || [])[i]], [(D.precipitation_probability_max || [])[i]], { day: wd[0], dayEn: wd[1] });
+    if (part) out.push(part);
+  }
+  return out;
+}
 async function getWeather(p) {
   const city = String(p.city || '').trim();
   if (!city) throw new Error('Aucune ville indiquée.');
@@ -2704,12 +2780,18 @@ async function getWeather(p) {
   const gj = await g.json();
   const place = gj && gj.results && gj.results[0];
   if (!place) throw new Error('Ville introuvable : ' + city);
-  const f = await fetch('https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code,is_day&timezone=auto&latitude=' + place.latitude + '&longitude=' + place.longitude);
+  const f = await fetch('https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code,is_day' +
+    '&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+    '&forecast_days=3&timezone=auto&latitude=' + place.latitude + '&longitude=' + place.longitude);
   const fj = await f.json();
   const cur = fj && fj.current;
   if (!cur) throw new Error('Météo indisponible.');
-  const code = WEATHER_CODES.find((w) => w[0].includes(cur.weather_code)) || [null, '', ''];
-  return { city: place.name, temp: Math.round(cur.temperature_2m), desc: code[1], descEn: code[2], isDay: !!cur.is_day };
+  const code = weatherCode(cur.weather_code);
+  // Les prévisions sont un plus : si elles manquent, la météo à l'instant reste.
+  let later = null;
+  let days = [];
+  try { later = weatherLater(fj); days = weatherDays(fj); } catch (e) { later = null; days = []; }
+  return { city: place.name, temp: Math.round(cur.temperature_2m), desc: code[1], descEn: code[2], isDay: !!cur.is_day, later, days };
 }
 
 async function testKey() {
