@@ -1,6 +1,24 @@
-MOOD DJ — version 2.74.0
+MOOD DJ — version 2.74.1
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.74.1 : « QUI CHANTE ? », LA RÉPONSE DITE PAR CELUI QUI TROUVE
+Journal de Luc du 14 décembre, 23 h 19 (« Jeff a eu un point sans donner de
+réponse ? ») : Laeti donnait les trois indices d'un coup, Jeff disait
+« au premier indice j'ai ma réponse, je garde les deux autres pour la
+prochaine fois », marquait le point sans jamais dire le nom, et Laeti
+donnait la réponse en lançant le titre. Cause : la consigne disait « la
+réponse, c'est le nom de l'artiste, dit en lançant le titre » (c'est
+l'animateur qui lance), et ne donnait pas le déroulé.
+- Le déroulé est donné réplique par réplique : un indice à la fois ; après
+  chaque indice, l'autre propose un nom (un mauvais tant qu'il ne doit pas
+  trouver) ; quand il trouve, il dit le nom lui-même ; les indices suivants
+  ne sont jamais dits ; puis confirmation, score et titre lancé. S'il ne
+  trouve pas, il donne sa langue au chat et la réponse vient avec le titre.
+- Pour tous les jeux : quand celui qui répond trouve, c'est lui qui dit la
+  bonne réponse, en toutes lettres, avant de marquer le point.
+- Tests : jeux revus ; l'horloge est fixée dans les tests du ton posé (ils
+  échouaient après 23 h, le mode Auto passant en intime).
 
 2.74.0 : DES CONVERSATIONS PLUS NATURELLES
 Demandes de Luc du 14 décembre, après son journal (« que vois-tu comme

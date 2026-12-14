@@ -7,9 +7,14 @@ const assert = require('node:assert/strict');
 const { loadPanel, loadBackground } = require('./helpers');
 
 const J = (x) => JSON.parse(JSON.stringify(x));
+// 2.74.1 : ces tests dépendaient de l'heure réelle (après 23 h, le mode Auto passe en intime) : l'horloge du panneau est
+// fixée à 15 h.
+const AFTERNOON = "var __RD = Date; Date = function (...a) { return a.length ? new __RD(...a) : new __RD(2026, 11, 14, 15, 0); };" +
+  'Date.now = () => new __RD(2026, 11, 14, 15, 0).getTime(); Date.UTC = __RD.UTC; Date.parse = __RD.parse; Date.prototype = __RD.prototype;';
+const panel = () => { const p = loadPanel(); p.run(AFTERNOON); return p; };
 
 test('le niveau calme du mode Auto est « posé », plus « sobre »', () => {
-  const p = loadPanel();
+  const p = panel();
   p.run("settings.emotion = 'auto'; settings.hostStyle = 'decale';");
   const emo = (moment, prev, next, ev, mood) => p.run('emotionFor(' + JSON.stringify({ sel: { moment, mood: mood || '', energy: 2 } }) + ", 'interlude', " + JSON.stringify(prev) + ', ' + JSON.stringify(next) + ', ' + JSON.stringify(ev || {}) + ')');
   const calme = { energy: 2 };
@@ -51,7 +56,7 @@ test('la consigne du ton posé : vivant, au volume d’une conversation, jamais 
 });
 
 test('les indications de chuchotement retirées', () => {
-  const p = loadPanel();
+  const p = panel();
   const nw = (e) => p.run('noWhisper(' + JSON.stringify(e) + ')');
   assert.equal(nw('whispering, conspiratorial'), 'conspiratorial');
   assert.equal(nw('softly, close to the mic'), '');
@@ -72,7 +77,7 @@ const wav = (n) => {
 };
 
 test('à l’antenne, en Concentration : la voix posée, et un visiteur à voix normale', async () => {
-  const p = loadPanel();
+  const p = panel();
   // L'équipe livrée et ses personnages, une clé Claude, le duo, des titres calmes ; un passage éclair forcé, pour avoir
   // un visiteur dans la même intervention.
   const text = 'A: {amused} On reste au calme.\\nB: {softly} Tranquille.\\nC: {whispering, conspiratorial} Je passe juste.\\nA: Allez, la suite.';
@@ -103,7 +108,7 @@ test('à l’antenne, en Concentration : la voix posée, et un visiteur à voix 
 });
 
 test('Annaëlle : sa direction de voix ne dit plus « low volume », chez qui l’a déjà aussi', () => {
-  const p = loadPanel();
+  const p = panel();
   const note = () => p.run("settings.cast.find((c) => c.key === 'perso:annaelle').voiceNote");
   p.run("Object.assign(settings, teamPack('jefflaeti').settings, { team: 'jefflaeti' });");
   assert.doesNotMatch(note(), /low volume|soft,/);

@@ -78,7 +78,7 @@ test('les jeux : les prénoms avec les rôles, le score avec le meneur ; celui q
   assert.match(u, /JEU « LE DUEL » : A \(Jeff\) demande lequel est le plus long/);
   assert.match(u, /Laeti choisit celui qu'on vient d'écouter : il se trompe\. Score de la soirée après ce jeu : Jeff 1, Laeti 2 \(Laeti mène\)/);
   assert.match(u, /à dire arrondies, comme à l'oral/);
-  assert.match(u, /RÔLES DU JEU : A \(Jeff\) pose et ouvre l’intervention ; B \(Laeti\) répond ou parie\. Ne les inverse jamais, et ne donne pas le point à celui qui pose la question\./);
+  assert.match(u, /RÔLES DU JEU : A \(Jeff\) pose et ouvre l’intervention ; B \(Laeti\) répond ou parie\. Ne les inverse jamais, et ne donne pas le point à celui qui pose la question\. Quand Laeti trouve, c’est Laeti qui dit la bonne réponse, en toutes lettres, avant de marquer le point : jamais de point sans réponse dite\./);
   const v = (await ask({ express: { game: 'vraifaux', truth: 'vrai', bet: 'vrai', won: true, score: { A: 2, B: 2 } } })).user;
   assert.match(v, /B \(Laeti\) parie « vrai » et Laeti a raison\. Score de la soirée après ce jeu : Jeff 2, Laeti 2 \(égalité\)/);
   assert.doesNotMatch(v, /Score de la soirée après ce jeu : A /);

@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.74.0.
+Up to date with version 2.74.1.
 
 ---
 
@@ -444,7 +444,7 @@ The **Games** share of the mix (Show tab › What they talk about; 5 % by defaul
 
 - **True or false** (below).
 - **Guess the year**: one host makes the other guess the release year of the next track, answering only "earlier" or "later". The year is read by Mood DJ from the MusicBrainz sheet.
-- **Who sings?**: three clues from the sheets, hardest first, never the name; the answer is the track they play.
+- **Who sings?**: up to three clues from the sheets, hardest first, one per line, never the name. Since 2.74.1 the AI gets the exchange line by line: the co-host guesses after each clue, and when they find it they say the name themselves before scoring; the clues after it are never given. If they give up, the host gives the answer while introducing the track.
 - **Three answers**: a question about the next track with three choices.
 - **Odd one out**: four musicians, one never played in the next band (a real musician from the track just played, or a famous one).
 - **The duel**: the track just played against the next one, which is longer? Durations are exact.

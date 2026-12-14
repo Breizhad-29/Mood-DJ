@@ -1854,7 +1854,7 @@ async function writeAnnouncement(p) {
   } else if (ex) {
     lines.push(gameLine(ex, p.duo, A, nA, nB));
   }
-  if (p.duo && (p.hook || ex || (ha && ha.bet))) lines.push('RÔLES DU JEU : ' + A + ' pose et ouvre l’intervention ; ' + Bn + ' répond ou parie. Ne les inverse jamais, et ne donne pas le point à celui qui pose la question.');
+  if (p.duo && (p.hook || ex || (ha && ha.bet))) lines.push('RÔLES DU JEU : ' + A + ' pose et ouvre l’intervention ; ' + Bn + ' répond ou parie. Ne les inverse jamais, et ne donne pas le point à celui qui pose la question. Quand ' + nB + ' trouve, c’est ' + nB + ' qui dit la bonne réponse, en toutes lettres, avant de marquer le point : jamais de point sans réponse dite.');
   if (p.ephemeride && p.ephemeride.items && p.ephemeride.items.length) {
     lines.push('ÉPHÉMÉRIDE : choisis UN fait musical de cette liste du ' + String(p.ephemeride.date || '').slice(0, 30) + ", de préférence en lien avec le style ou les artistes de ce soir, raconte-le en deux ou trois phrases avec l'année, puis relance le titre.\n- " +
       p.ephemeride.items.slice(0, 12).map((x) => x.year + ' (' + x.kind + ') : ' + String(x.text).slice(0, 220)).join('\n- '));
@@ -1976,13 +1976,28 @@ function gameLine(ex, duo, A, nA, nB) {
           (ex.won ? nB + ' trouve à la dernière.' : nB + ' ne trouve pas : ' + nA + ' donne l\'année.') + score + gage
           : 'Donne un indice honnête (la décennie, ou un événement de la fiche), puis la réponse.' + pause) +
         " Rien d'autre que l'année n'est en jeu : n'invente pas de date précise." + end;
-    case 'quichante':
-      return 'JEU « QUI CHANTE ? » : ' + A + " fait deviner l'artiste du titre suivant en trois indices tirés de la fiche, du plus difficile au plus facile" +
+    case 'quichante': {
+      // 2.74.1 (journal du 14 décembre, 23 h 19) : les trois indices d'un coup, puis « au premier indice j'ai ma réponse »
+      // sans jamais dire le nom, et le point quand même. Le déroulé est donné réplique par réplique.
+      const nth = ['', 'premier', 'deuxième', 'troisième'];
+      const steps = [];
+      if (duo && ex.at) {
+        for (let i = 1; i <= ex.at; i++) {
+          steps.push(nA + ' donne le ' + nth[i] + ' indice, et lui seul');
+          steps.push(i < ex.at ? nB + ' propose un mauvais nom (un artiste plausible, pas le bon)' : nB + " nomme le bon artiste, en toutes lettres, dans sa réplique (c'est lui qui dit la réponse)");
+        }
+        steps.push(nA + ' confirme, dit le score, puis lance le titre');
+      } else if (duo) {
+        for (let i = 1; i <= 3; i++) { steps.push(nA + ' donne le ' + nth[i] + ' indice, et lui seul'); steps.push(nB + (i < 3 ? ' propose un mauvais nom' : ' propose encore un mauvais nom, puis donne sa langue au chat')); }
+        steps.push(nA + " donne la réponse, le nom de l'artiste, en lançant le titre");
+      }
+      return 'JEU « QUI CHANTE ? » : ' + A + " fait deviner l'artiste du titre suivant avec des indices tirés de la fiche, un indice par réplique, du plus difficile au plus facile" +
         (ex.origin || ex.year ? ' (par exemple ' + [ex.origin ? 'son origine : ' + S(ex.origin, 80) : '', ex.year ? 'une année de la fiche : ' + ex.year : ''].filter(Boolean).join(', ') + ')' : '') +
         ". Jamais le nom de l'artiste, d'un membre ou du titre avant la réponse. " +
-        (duo ? (ex.at ? nB + ' trouve au ' + ['', 'premier', 'deuxième', 'troisième'][ex.at] + ' indice (les indices suivants ne sont pas dits).' : nB + ' ne trouve pas après les trois indices : il donne sa langue au chat.') + score + gage
-          : 'Laisse une petite pause aux auditeurs après le dernier indice (<short pause>).') +
-        " La réponse, c'est le nom de l'artiste, dit en lançant le titre." + end;
+        (duo ? 'Le déroulé, une réplique par étape : ' + steps.map((x, i) => (i + 1) + '. ' + x).join(' ; ') + '. ' +
+          (ex.at ? nB + ' trouve au ' + nth[ex.at] + ' indice : les indices suivants ne sont jamais dits, et le point ne compte que parce qu’il a dit le bon nom.' : nB + ' ne trouve pas après les trois indices.') + score + gage
+          : 'Donne les trois indices, un par phrase, laisse une petite pause aux auditeurs après le dernier (<short pause>), puis donne la réponse, le nom de l\'artiste, en lançant le titre.') + end;
+    }
     case 'qcm':
       return 'JEU « LA QUESTION À TROIS RÉPONSES » : ' + A + ' pose une question précise sur le titre suivant ou son artiste, tirée de la fiche, avec trois réponses au choix. La bonne réponse est ' + ord(ex.right) +
         ' des trois ; les deux autres sont plausibles mais fausses (pas de piège sur un détail douteux de la fiche). ' +

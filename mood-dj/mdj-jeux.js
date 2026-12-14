@@ -14,7 +14,9 @@ const GAMES = [
     duo: "Un jeu : l'un fait deviner à l'autre l'année de sortie du titre suivant, en répondant « plus tôt » ou « plus tard » (détails plus bas) ; puis ils lancent le titre.",
     solo: "Un jeu posé aux auditeurs : deviner l'année de sortie du titre suivant, avec un indice (détails plus bas) ; puis annonce le titre." },
   { id: 'quichante', name: 'Qui chante ?', en: 'Who sings?', rub: 'Qui chante ?',
-    duo: "Un jeu : l'un fait deviner à l'autre l'artiste du titre suivant en trois indices tirés des fiches, du plus difficile au plus facile (détails plus bas) ; la réponse, c'est le titre qu'ils lancent.",
+    // 2.74.1 (journal de Luc du 14 décembre, 23 h 19 : les trois indices d'un coup, celui qui répond marque le point sans
+    // dire le nom, et l'autre donne la réponse en lançant le titre) : un indice à la fois, et celui qui trouve dit le nom.
+    duo: "Un jeu : l'un fait deviner à l'autre l'artiste du titre suivant, un indice à la fois, du plus difficile au plus facile (détails plus bas) ; celui qui trouve dit le nom lui-même, puis ils lancent le titre.",
     solo: "Un jeu posé aux auditeurs : deviner l'artiste du titre suivant en trois indices tirés des fiches, du plus difficile au plus facile (détails plus bas) ; la réponse, c'est le titre lancé." },
   { id: 'qcm', name: 'Trois réponses', en: 'Three answers', rub: 'La question à trois réponses',
     duo: "Un jeu : une question sur le titre suivant ou son artiste, tirée des fiches, avec trois réponses au choix ; l'autre choisit (détails plus bas) ; puis ils lancent le titre.",
