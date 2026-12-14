@@ -681,7 +681,7 @@ async function maybePlanPick(s) {
       // 2.53 : avec une description, les styles du panneau ne comptent plus ; les artistes imposés cadrent le choix.
       ambiance: plainLabel(s.sel), styles: promptUsed(s.sel) ? (s.focus && s.focus.style) || '' : styleText(s.sel), energy: aimEnergy || 3,
       focus: focusSet(s) ? { artists: s.focus.artists, open: s.focus.open } : null,
-      history: pickLog.filter((x) => x.who === who && x.name === name).slice(-6).map((x) => ({ title: x.title, skipped: !!x.skipped })),
+      history: pickLog.filter((x) => x.who === who && x.name === name).slice(-6).map((x) => ({ title: x.title, skipped: !!x.skipped, why: x.why || '' })),
       avoid: (s.played || []).slice(-30).concat(s.queue).map((t) => t.artist + ' – ' + t.title),
       power: aiPower(), apartOff: apartOff(s.sel)
     }), aiTimeout(25000));
@@ -723,7 +723,8 @@ function logPickOutcome(t) {
   if (!t || !t.pick || t.pick.logged) return;
   t.pick.logged = true;
   t.pick.skipped = !!t.skipped;
-  pickLog = pickLog.concat([{ who: t.pick.who, name: t.pick.name, title: t.pick.title || (t.title + ' de ' + t.artist), skipped: !!t.skipped, at: Date.now() }]).slice(-40);
+  // 2.74.0 : avec sa raison, pour que la suivante ne la reprenne pas.
+  pickLog = pickLog.concat([{ who: t.pick.who, name: t.pick.name, title: t.pick.title || (t.title + ' de ' + t.artist), skipped: !!t.skipped, why: String(t.pick.why || '').slice(0, 200), at: Date.now() }]).slice(-40);
   store({ pickLog });
   dlog('annonce', 'choix de ' + t.pick.name + (t.skipped ? ' zappé' : ' écouté jusqu’au bout'), { titre: t.title });
 }

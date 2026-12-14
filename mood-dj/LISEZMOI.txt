@@ -1,6 +1,61 @@
-MOOD DJ — version 2.73.0
+MOOD DJ — version 2.74.0
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.74.0 : DES CONVERSATIONS PLUS NATURELLES
+Demandes de Luc du 14 décembre, après son journal (« que vois-tu comme
+amélioration possible pour améliorer le naturel des conversations ? je te
+laisse carte blanche », puis « l'autre sait de quoi il parle ; plutôt que de
+poser des questions, il va dans le sens de l'autre et en rajoute une
+couche ») ; douze propositions, carte blanche pour toutes.
+- Un point de départ par intervention : en plus du sujet, deux ingrédients
+  tirés au plus (variante, expression fétiche, coupure, détail de fiche,
+  dynamique), un seul avec l'idée du conducteur, un de moins avec le running
+  gag ; la variante et la dynamique sont permises, plus imposées. L'idée du
+  conducteur passe d'abord ; un sujet tiré ne s'y ajoute que s'il colle.
+  Journal : « intervention allégée ».
+- Qui sait quoi : quand une intervention raconte l'histoire d'un titre, un
+  seul animateur la connaît (celui qui a choisi le titre, sinon chacun son
+  tour) ; l'autre la découvre, pose de vraies questions, réagit, n'ajoute
+  jamais un fait. Parfois il connaît la chanson mais pas son histoire ;
+  rarement, pour un classique (avant 2001), les deux la connaissent, mais
+  l'un en a une version fausse que l'autre corrige. L'exemple de la consigne
+  (« je sais, tu me l'as racontée dans la voiture ») est retiré. Pareil pour
+  la proposition d'un invité : l'animateur ne connaît pas le titre.
+- Les jeux : les prénoms avec les rôles (celui qui pose ouvre toujours
+  l'intervention), le score avec les prénoms et le meneur. Dans le journal,
+  le score était faux dans trois jeux sur trois.
+- Point de départ concret pour une conversation (le titre qu'on vient
+  d'écouter, une phrase dite plus tôt, l'heure, le lieu), pas d'incident
+  inventé ; « tu préfères », mini-jeu et fausse rubrique une fois par émission.
+- Promesses tenues : une promesse faite à l'antenne (un verdict, une
+  histoire) est notée par l'IA (ligne cachée PROMESSE), rappelée aux deux
+  interventions suivantes, et rayée quand elle est tenue (TENUE).
+- Une fin simple, sans vanne, une fois sur deux. Béquilles au repos deux
+  jours, et dites à l'IA : « ça tombe bien », « c'est parti », « juste là »,
+  « restez avec nous », « pour ceux qui nous écoutent », « je le dis sans
+  trembler », « j'ai rien vu, rien entendu », « dis-le plus fort », une voix
+  reconnue « en deux notes », « une question que tout le monde se pose ».
+- De l'oral : une phrase qui se reprend de temps en temps, pas de maxime ;
+  les nombres comme à l'oral (« en 77 », « presque six minutes ») ; le
+  prénom de l'autre une fois au plus par intervention.
+- Le choix d'un animateur reçoit ses raisons précédentes : il ne reprend
+  plus la même image.
+- Les invités : environ 55 à 60 % de la parole (avant : au moins les deux
+  tiers), des répliques de trois phrases au plus, la notion amenée par une
+  histoire, un conseil d'écoute aux auditeurs une fois par visite, « son
+  avis à lui » au lieu d'« un avis tranché ».
+- La voix : au milieu d'une discussion à deux, chaque réplique est dite
+  comme une conversation, pas comme une annonce ; le ton d'animateur reste
+  pour la réplique qui lance le titre et pour l'ouverture.
+- Les coupures de parole : environ une intervention sur six (avant : une sur
+  quatre à deux sur cinq), et pour une raison.
+- Une dédicace adressée à un animateur se joue à deux : l'autre la lit, il
+  réagit.
+- Corrigé : une ligne cachée « SOUVENIR A : aucun » était gardée comme un
+  souvenir.
+- Nouveau fichier mdj-naturel.js. GUIDE-EN. Test : tests/naturel.test.js
+  (11).
 
 2.73.0 : LES INVITÉS PROPOSENT, L'ANIMATEUR DÉCIDE
 Demande de Luc du 14 décembre (« avoir un invité qui fait une annonce de

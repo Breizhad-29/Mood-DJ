@@ -1125,12 +1125,13 @@ const CHAT_FORMATS = [
   { id: 'papotage', w: 5,
     duo: "Un moment de bavardage, hors musique : ils parlent d'autre chose, comme deux collègues entre deux disques, en quelques répliques légères et sans chercher la vanne à tout prix ; puis l'un des deux revient à la musique et lance le titre suivant. Sujet imposé cette fois :",
     solo: "Un mot de bavardage, hors musique, comme une confidence glissée à l'antenne ; puis reviens à la musique et annonce le titre suivant. Sujet imposé cette fois :" },
-  { id: 'dilemme', w: 2,
+  // 2.74.0 : once, une fois par émission au plus (trois « tu préfères » dans la soirée du 14 décembre).
+  { id: 'dilemme', w: 2, once: true,
     duo: "Un « tu préfères », hors musique : l'un soumet à l'autre un dilemme absurde, l'autre choisit et se justifie avec le plus grand sérieux, puis renvoie la question en une ligne ; ensuite l'un des deux revient à la musique et lance le titre suivant. Le dilemme :",
     solo: "Un dilemme absurde, hors musique, soumis aux auditeurs : réponds-y toi-même avec le plus grand sérieux, en une ou deux phrases, puis annonce le titre suivant. Le dilemme :" },
-  { id: 'minijeu', w: 1.5, duoOnly: true, long: true,
+  { id: 'minijeu', w: 1.5, duoOnly: true, long: true, once: true,
     duo: "Un mini-jeu express entre eux, hors musique, en trois ou quatre répliques : l'un des deux le perd, ou le fait dérailler ; puis ils lancent le titre suivant. Le jeu :" },
-  { id: 'rubrique', w: 1.5,
+  { id: 'rubrique', w: 1.5, once: true,
     duo: "Une fausse rubrique, hors musique, annoncée avec le plus grand sérieux et ouvertement farfelue (personne ne doit pouvoir la croire vraie, et aucun fait réel n'y est affirmé) : l'un la présente, l'autre joue le jeu ou la démonte ; puis ils lancent le titre suivant. La rubrique :",
     solo: "Une fausse rubrique, hors musique, annoncée avec le plus grand sérieux et ouvertement farfelue (personne ne doit pouvoir la croire vraie, et aucun fait réel n'y est affirmé), en deux phrases ; puis annonce le titre suivant. La rubrique :" },
   { id: 'nouvelles', w: 2, lore: true,
@@ -1620,7 +1621,8 @@ function drawTwist(s, family, solo) {
   if (tw.end) v.ends = ends.concat([tw.end]);
   return tw.t;
 }
-const twistText = (tw) => (tw ? ' Variante de cette fois : ' + tw + '.' : '');
+// 2.74.0 : permise, pas imposée (les interventions qui cumulaient sujet, variante, dynamique et tic sonnaient fabriquées).
+const twistText = (tw) => (tw ? ' Variante possible cette fois, seulement si elle colle à ce qui se dit : ' + tw + '.' : '');
 // Une précision pour certaines familles de papotage (2.52). Les grands événements sportifs : l'IA ne connaît ni les
 // scores ni les résultats du jour, et inventerait.
 const CHAT_NOTES = {
@@ -1652,13 +1654,15 @@ function chatAngle(s, angle, kind) {
   // 2.52 : un format dont tous les sujets sont au repos (les nouvelles de la station, quand les personnages ont déjà
   // fait leur passage de l'émission) laisse la place aux autres.
   const awake = (f) => listAwake(chatList(f.id, solo), f.id, rest);
-  const ok = (f) => !(f.duoOnly && solo) && !(f.long && kind === 'talkover') && !(f.lore && (!lorePct() || aiPower() === 'eco' || s.demo));
+  const once = v.chatOnce || [];
+  const ok = (f) => !(f.duoOnly && solo) && !(f.long && kind === 'talkover') && !(f.lore && (!lorePct() || aiPower() === 'eco' || s.demo)) && !(f.once && once.includes(f.id));
   const pool0 = CHAT_FORMATS.filter((f) => ok(f) && !last.includes(f.id));
   const pool = pool0.filter(awake).length ? pool0.filter(awake) : pool0;
   const use = pool.length ? pool : CHAT_FORMATS.filter(ok);
   let r = Math.random() * use.reduce((n, f) => n + f.w, 0);
   const fmt = use.find((f) => (r -= f.w) <= 0) || use[0];
   v.chatFormats = [fmt.id];
+  if (fmt.once) v.chatOnce = once.concat([fmt.id]);
   const head = solo ? fmt.solo : fmt.duo;
   // 2.52 : carte blanche, de temps en temps : l'IA invente le sujet (sans le libellé « Sujet imposé cette fois : »).
   if (themeCarteBlanche(s)) {
@@ -1797,8 +1801,26 @@ const STOCK_FORMULAS = [
   // 2.71.1 (Luc, 14 décembre : « j'entends trop souvent coup de cœur par ci, coup de cœur par là »).
   { id: 'coeur', re: /\bcoups? de c(?:œ|oe)ur\b/i },
   // 2.71.2 (Luc, 14 décembre) : « vingt et une heures quatre sur Mood DJ », l'heure et la station dans la même phrase.
-  { id: 'heurestation', re: /\bheures?\b[^.!?\n]{0,40}\bsur mood dj\b/i }
+  { id: 'heurestation', re: /\bheures?\b[^.!?\n]{0,40}\bsur mood dj\b/i },
+  // 2.74.0 (journal de Luc du 14 décembre) : les béquilles. Au repos deux jours, et dites à l'IA (say) tant qu'elles
+  // se reposent : « ça tombe bien » collait deux choses sans rapport, « c'est parti » finissait une intervention sur trois.
+  { id: 'tombebien', re: /(^|[^a-zà-ÿ])ça tombe bien\b/i, say: 'ça tombe bien' },
+  { id: 'parti', re: /\bc'est parti\b/i, say: "c'est parti" },
+  { id: 'justela', re: /\bjuste là\s*[!.]/i, say: 'juste là' },
+  { id: 'restez', re: /\brestez? avec nous\b/i, say: 'restez avec nous' },
+  { id: 'ecoutent', re: /\bceux qui nous écoutent\b/i, say: 'pour ceux qui nous écoutent' },
+  { id: 'trembler', re: /\bsans (trembler|détour)\b|\bje l'assume\b/i, say: 'je le dis sans trembler, je l’assume' },
+  { id: 'rienvu', re: /\brien vu,? (j'ai )?rien entendu\b/i, say: "j'ai rien vu, rien entendu" },
+  { id: 'plusfort', re: /\b(dis|peux) le dire plus fort\b|\bdis-le plus fort\b/i, say: 'dis-le plus fort' },
+  { id: 'deuxnotes', re: /\ben deux notes\b|\bentre mille\b/i, say: 'reconnaître une voix en deux notes, entre mille' },
+  { id: 'toutlemonde', re: /\bquestion que tout le monde se pose\b/i, say: 'une question que tout le monde se pose' }
 ];
+// 2.74.0 : les béquilles au repos en ce moment, dites à l'IA avec les expressions trop entendues (payload restPhrases).
+function stockResting(atMs) {
+  const now = atMs || Date.now();
+  const f = learn.formulas || {};
+  return STOCK_FORMULAS.filter((x) => x.say && f[x.id] && now - f[x.id] < STOCK_REST_MS).map((x) => x.say);
+}
 // 2.71.1 : là où un texte de l'IA est gardé puis relu par l'IA (la raison d'un choix d'animateur, le journal
 // d'antenne, le conducteur), « coup de cœur » devient « choix » : l'expression ne revient plus par ce chemin.
 const noCoeur = (t) => String(t || '').replace(/\bcoups? de c(?:œ|oe)ur\b/gi, 'choix');
@@ -1975,7 +1997,9 @@ function planAnnouncement(s, kind, prev, next, atMs, role, progLen, noFree) {
     opener: duo && kind !== 'intro' && Math.random() < 0.4 ? 'B' : 'A',
     free, cat, mixed,
     // Une coupure de parole, de temps en temps seulement : la réplique qui coupe sera marquée « >> ».
-    cuts: duo && Math.random() < (kind === 'talkover' ? 0.25 : 0.4) ? 1 : 0
+    // 2.74.0 (journal de Luc du 14 décembre : 7 coupures en 25 interventions, souvent sur une demi-phrase sans raison) :
+    // environ une fois sur six (avant : une sur quatre sur le début d'un titre, deux sur cinq en interlude).
+    cuts: duo && Math.random() < (kind === 'talkover' ? 0.12 : 0.2) ? 1 : 0
   };
   // Une anecdote a le droit de prendre plus de place.
   if (angle && /^anecdote/.test(angle.id)) {

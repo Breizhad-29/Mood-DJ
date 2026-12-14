@@ -279,7 +279,7 @@ test('la consigne de l’intervention : chaque cas de proposition, et l’animat
   const ok = await ask(Object.assign({ mode: 'ok', prop: 'Thirteen de Big Star', why: 'un trésor oublié' }, who),
     { guest: { phase: 'passage', name: 'Tom', gender: 'homme', role: 'spécialiste rock', visits: 0, away: 'Laeti' } });
   assert.match(ok, /PROPOSITION DE TOM : le titre suivant, « Thirteen de Big Star », c’est Tom qui le propose \(ce qu’il en dit, à reprendre avec ses mots : « un trésor oublié »\)\. Tom le recommande en connaisseur/);
-  assert.match(ok, /A accepte, à sa façon .* et c’est A qui lance le titre en disant que c’est la proposition de Tom/);
+  assert.match(ok, /A ne connaît pas ce titre, ou seulement de nom : il pose une vraie question, puis accepte, à sa façon .* et c’est A qui lance le titre en disant que c’est la proposition de Tom/);
   assert.match(ok, /QUI LANCE LE TITRE : toujours A, qui anime l'émission, jamais Tom \(il peut le recommander, pas le lancer\)/);
   const contre = await ask(Object.assign({ mode: 'contre', prop: 'Thirteen de Big Star', why: 'un trésor oublié', contre: 'Lola de The Kinks', contreWhy: 'plus entraînant' }, who));
   assert.match(contre, /PROPOSITION ET CONTRE-OFFRE : Tom propose « Thirteen de Big Star »/);

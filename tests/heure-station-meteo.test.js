@@ -191,7 +191,7 @@ test('consignes : l’heure et la station dites à la façon tirée, pas dans la
   let user = bg.__calls[0].body.messages[0].content;
   assert.match(user, /Heure : vingt et une heures quatre \(soirée\), donne-la : arrondie, comme on la dit entre amis\./);
   assert.match(user, /ne mentionne pas : [^\n]*le nom de la station/);
-  assert.match(user, /Météo, à dire brièvement, comme une info glissée en passant et pas comme un bulletin \(les prévisions de demain, en disant le moment avec tes mots ; aucun chiffre de plus que ceux-ci\) : demain mardi à Rennes/);
+  assert.match(user, /Météo, à dire brièvement, comme une info glissée en passant et pas comme un bulletin \(les prévisions de demain, en disant le moment avec tes mots ; aucun chiffre de plus que ceux-ci ; relie-la à ce qui se dit, ou dis-la à part, jamais avec « ça tombe bien »\) : demain mardi à Rennes/);
   assert.doesNotMatch(user, /Météo actuelle/);
   // La station seule, à la façon tirée ; la météo à l'instant, comme avant.
   await bg.run('writeAnnouncement({ ' + base + ", sayTime: false, sayStation: true, stationWay: '« vous êtes bien sur Mood DJ »', weather: '8 degrés à Rennes, ciel couvert', weatherWhen: 'now' })");

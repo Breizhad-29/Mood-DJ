@@ -341,7 +341,7 @@ test('cases à remplir et variantes : chaque case a sa liste, deux cases identiq
     "for (var i = 0; i < 600 && !__hit; i++) { var pl = planAnnouncement(__s, 'interlude', { title: 'A', artist: 'B' }, { title: 'C', artist: 'D', key: 'k' + i }, 1e12 + i * 6e5, null, 0, false); if (pl.duo && pl.angle.twist && pl.angle.base !== pl.angle.topic) __hit = pl.angle; }");
   const hit = JSON.parse(JSON.stringify(p.run('__hit')));
   assert.ok(hit, 'un sujet à case avec variante finit par sortir');
-  assert.ok(hit.txt.includes(hit.topic) && hit.txt.includes('Variante de cette fois : ' + hit.twist + '.'));
+  assert.ok(hit.txt.includes(hit.topic) && hit.txt.includes('Variante possible cette fois, seulement si elle colle à ce qui se dit : ' + hit.twist + '.'));
   assert.doesNotMatch(hit.txt, /[{}]/);
 });
 
@@ -374,7 +374,7 @@ test('consignes : vouvoiement, français parlé, aucune allusion aux goûts ; do
   assert.match(system, /ÉCRIS POUR L'OREILLE/);
   assert.match(system, /Ne parle jamais des goûts des auditeurs/);
   assert.doesNotMatch(system + user, /tutoyant|radio musicale personnelle|MODE D'ÉCOUTE|Prénom de l'auditeur|Luc|à la demande de l'auditeur/);
-  assert.match(user, /Dynamique de cette intervention[^\n]*enthousiasme simple et sincère/);
+  assert.match(user, /Dynamique possible cette fois[^\n]*enthousiasme simple et sincère/);
   assert.doesNotMatch(user, /Ils se chambrent/);
   assert.match(user, /commence par « >> »/);
   assert.match(user, /Expression fétiche : une seule au plus, « Oki-doki » \(A, Jeff\)/);

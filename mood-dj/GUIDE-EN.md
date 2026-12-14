@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.73.0.
+Up to date with version 2.74.0.
 
 ---
 
@@ -379,7 +379,16 @@ The **Music talk**, **Games** and **Off-topic chit-chat** shares of the mix are 
 - **Off-topic chit-chat**, 6 formats and 260 topics: small talk (daily life, the studio, themselves, absurd debates, films and games), "would you rather", a quick mini-game, a mock segment (the studio horoscope, the pointless tip of the day), news from the station (built on its universe) and a word to the listeners. Never the same format twice in a row, no topic back before a hundred others.
 - Topics also vary by themselves: 26 of them have a blank filled at random each time, half of the "would you rather" dilemmas are assembled from two random halves, and one time in two a topic gets a twist ("told by the one who wasn't there", "it has become an affair of state in the studio"). A topic that comes back is never quite the same.
 - Mood DJ also keeps count of what the hosts have already said: at most one catchphrase per segment and never two segments in a row, at most one personal detail, one running gag per show. Each host has a mood of the day, and each dialogue gets its own dynamic (in tune, teasing, bad faith, in a hurry, sincere…).
-- Now and then one host cuts the other off; the voices do not overlap yet.
+- Now and then one host cuts the other off, for a reason (they know the answer, they protest); since 2.74.0 about one segment in six. The voices do not overlap yet.
+- **More natural conversations (2.74.0)**, from Luc's log of 14 December:
+  - **One starting point per segment.** Mood DJ draws a topic, a twist, a dynamic, a catchphrase, a personal detail and a cut-in; now at most two of these extras go with the topic (one if the AI-chosen rundown has its own idea, one less with the running gag), and the twist and the dynamic are offered, not imposed. The rundown's idea comes first; a drawn topic only joins in if it fits. The debug log says "intervention allégée" with what was left out.
+  - **Who knows what.** When a segment tells the story of a track, only one host knows it (the one who picked the track, otherwise each in turn); the other discovers it, asks real questions and reacts, and never adds a fact. Sometimes the other knows the song but not its story; rarely, for a classic (before 2001), both know it but one has a wrong version the other corrects.
+  - **A real starting point.** A pure conversation starts from something real and recent (the track just heard, something said earlier, the time, the place), not from an invented studio incident. "Would you rather", the mini-game and the mock segment come once per show at most.
+  - **Promises kept.** When a host promises something for later (a verdict, a story), the AI notes it on a hidden line; the next two segments are reminded of it, and a promise kept is crossed off.
+  - **Not a punchline every time.** One segment in two ends simply, with no joke. Crutches rest for two days once said ("ça tombe bien", "c'est parti", "restez avec nous", "pour ceux qui nous écoutent", "je le dis sans trembler"…), and the AI is told which ones are resting.
+  - **Spoken, not written.** Now and then a sentence restarts or trails off, no neat maxims, and numbers as people say them ("in '77", "nearly six minutes"). A host names the other at most once per segment.
+  - **A host's pick** gets their previous reasons, so the next one doesn't reuse the same image.
+  - **The voice.** In the middle of a two-host conversation, each line is voiced as a chat across the table, not as an announcement; the presenter tone stays for the line that introduces the track and for the opening of the show.
 - When conversations take 90 % of the mix or more, the whole show takes the tone of two friends at the mic. With a single host, conversations become asides to the listeners.
 
 ### Host emotions
@@ -418,7 +427,7 @@ In the same place as the emotions, with the Gemini voices. The processing is don
 From time to time, a specialist of the style playing drops by (rock specialist, jazz critic, DJ, musicologist, film critic for soundtracks…).
 
 - The host announces them, welcomes them with a jingle; the guest takes the place of one of the two hosts for three or four segments, talks as an expert, then leaves. Since 2.73.0 the host always introduces the tracks, never the guest.
-- Since 2.70, the guest talks at every track during the visit, in an interlude (over the start of the track if interludes are set to 0), and does most of the talking: at least two thirds of the words, the host asking short questions. At each segment the guest teaches listeners one idea from their field (an instrument, a technique, a bit of history, a word of the trade, how to listen), linked to the track or its style through the track and style sheets, never the same idea twice from one visit to the next. Their lines are written at full power (Claude Opus or Gemini 4 Argon, up to 8 lines and about 200 words), whatever the power setting; with only a free Gemini key, at Normal power.
+- Since 2.70, the guest talks at every track during the visit, in an interlude (over the start of the track if interludes are set to 0), and does most of the talking (since 2.74.0 a bit more than the host, about 55 to 60 % of the words, in lines of three sentences at most, the host prompting in between, and a listening tip for the listeners at most once per visit; before, at least two thirds). At each segment the guest teaches listeners one idea from their field (an instrument, a technique, a bit of history, a word of the trade, how to listen), linked to the track or its style through the track and style sheets, never the same idea twice from one visit to the next. Their lines are written at full power (Claude Opus or Gemini 4 Argon, up to 8 lines and about 200 words), whatever the power setting; with only a free Gemini key, at Normal power.
 - During the visit, the music stays in the guest's style or a close one (a rock record-shop owner also hears pop-rock, metal or blues, never film music), among the styles of your selection. When the guest is announced, the planned tracks of another style are replaced (in a fixed selection, the guest's tracks move to the front instead). Team characters are not affected.
 - **Their suggestions** (2.73.0): once during the visit, instead of explaining an idea, the guest suggests a track in their style and makes the case for it. The host either accepts it and introduces it, or makes a counter-offer: they argue it out in a few lines, the host's track plays now, and the guest's track plays when they leave, as promised. On the way out, a specialist leaves their selection of two or three tracks, which the host introduces after they've gone ("Tom's selection"). Mood DJ decides whether the host accepts (a bit more than half the time); a counter-offer needs a segment left before the guest leaves. All of these are real tracks found on YouTube Music, with the same filters as the hosts' picks (blocklist, "I don't like", already played, styles kept apart, artists of a "special" show). They come from a single AI request per visit, made when the guest is announced, at the same full power as the guest's lines; they show in **Up next** ("suggested by Tom", "counter-offer from Jeff", "picked by Tom") and never cut ahead of tracks already announced in a lineup. A team character also suggests a track, like a friend dropping by the studio, without a selection. **History** keeps each visit's tracks (**What the guests suggested**), to play again or save as a playlist (**Tom's tracks as a playlist**).
 - With two hosts, each welcomes guests in turn: a returning guest meets the host who did not welcome them last time, and a newcomer meets the host who did not welcome the previous guest. The welcoming host keeps their own voice, personality, memories and track picks. No true-or-false bet is played while a guest is talking: the bet and the score belong to the two hosts.
@@ -441,7 +450,7 @@ The **Games** share of the mix (Show tab › What they talk about; 5 % by defaul
 - **The duel**: the track just played against the next one, which is longer? Durations are exact.
 - **Where are they from?**: three places, one is right (read from the sheet).
 
-Mood DJ decides the outcome (who wins, at which clue, where the right answer is), keeps the score and the forfeits; the same game never comes back before two others. Alone on the mic, the games are put to the listeners with a short pause before the answer. Without a reliable sheet, only the duel can be played.
+Mood DJ decides the outcome (who wins, at which clue, where the right answer is), keeps the score and the forfeits (since 2.74.0 the AI gets both first names with their roles, the host who asks always opens, and the score comes with who leads); the same game never comes back before two others. Alone on the mic, the games are put to the listeners with a short pause before the answer. Without a reliable sheet, only the duel can be played.
 
 ### True or false
 
@@ -469,6 +478,7 @@ In Now playing, during a selection, the **Dedication or request** card: **For**,
 - With a requested track: Mood DJ searches YouTube Music for it and plays it right after the current track, presented as a request.
 - For a birthday or a celebration, the hosts send their wishes (with applause if sound effects are on).
 - The message is read as is, never as an instruction; a hurtful word is not read.
+- A dedication addressed to one of the hosts (2.74.0) is played by both: the other one reads it, and the one it is for reacts.
 - In Up next, the tracks concerned show "· dedication" or "· request". Without an AI key, the dedication is read in one simple sentence.
 
 ---

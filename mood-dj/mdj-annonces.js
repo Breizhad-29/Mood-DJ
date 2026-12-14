@@ -249,7 +249,10 @@ function guestLesson(s) {
   const kind = pick(ids.length ? ids : Object.keys(LESSON_KINDS));
   const p = learn.guests && learn.guests[g.key];
   const before = (p && Array.isArray(p.notions) ? p.notions : []).concat((g.lessons || []).map((x) => x.text)).filter((x, i, l) => x && l.indexOf(x) === i);
-  return { kind, hint: LESSON_KINDS[kind], done: before.slice(-25) };
+  // 2.74.0 : un conseil d'écoute aux auditeurs (« faites l'essai… ») une fois par visite, au départ ou avant.
+  const exercise = !g.exerciseDone && (g.phase === 'depart' || Math.random() < 0.35);
+  if (exercise) g.exerciseDone = true;
+  return { kind, hint: LESSON_KINDS[kind], done: before.slice(-25), exercise };
 }
 // La notion dite à l'antenne : gardée pour la visite et pour l'invité.
 function guestLessonAired(s, lesson) {
@@ -555,6 +558,10 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   // 2.70.0 : un spécialiste au micro : la pleine puissance (guestPower), et la notion de ce passage.
   const gStage = gTalks && !cast;
   const power = gStage ? guestPower() : aiPower();
+  // 2.74.0 (journal de Luc du 14 décembre : une dédicace pour un animateur lue par l'autre seul, sans un mot de lui) : une
+  // dédicace adressée à l'un des animateurs se joue à deux, et c'est lui qui réagit.
+  const dedicHost = dedic && !gTalks ? hostNamed(dedic.to) : '';
+  if (dedicHost && duoOnAir() && !s.demo) plan.duo = true;
   if (dedic && plan.duo) plan.turns = Math.max(plan.turns || 0, 3);
   const duo = plan.duo;
   const v = s.variety;
@@ -752,6 +759,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     if (hook || express) {
       // 2.60.0 : un jeu en plusieurs essais (l'année, les indices) demande plus de répliques.
       if (duo) plan.turns = Math.max(plan.turns, Math.min(7, (express && express.turns) || 4));
+      // 2.74.0 (journal de Luc du 14 décembre : « un à zéro pour toi » à celui qui posait la question, « deux à zéro pour
+      // moi » après le bon pari de l'autre) : A pose et B répond ; quand B ouvrait, l'IA inversait les rôles et le score.
+      plan.opener = 'A';
     } else {
       dlog('annonce', 'jeu impossible cette fois (pas de fiche fiable, ou un autre jeu en cours) : ' + noFacts() + ' à la place', { pour: next ? next.title : '' });
       facts = '';
@@ -802,9 +812,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const focus = live && !s.demo ? ficheFocus(s, kind, speakers, now) : null;
   // Pour l'IA, celui qui reçoit l'invité est « A » : son expression, son détail et son humeur changent d'étiquette.
   const asA = (x) => (x ? Object.assign({}, x, { who: 'A' }) : null);
-  const focusView = stayB && focus ? Object.assign({}, focus, { tic: asA(focus.tic), facet: asA(focus.facet), mood: { A: focus.mood.B, B: '' } }) : focus;
+  let focusView = stayB && focus ? Object.assign({}, focus, { tic: asA(focus.tic), facet: asA(focus.facet), mood: { A: focus.mood.B, B: '' } }) : focus;
   const me = stayB ? { name: c.cohost, style: settings.cohostStyle, gender: hostGenders().cohost } : { name: c.host, style: settings.hostStyle, gender: hostGenders().host };
-  const dyn = live && duo && !gTalks && !s.demo ? pickDynamic(s, plan.angle, emo) : null;
+  let dyn = live && duo && !gTalks && !s.demo ? pickDynamic(s, plan.angle, emo) : null;
   // 2.57 : une façon de revenir à la musique à inventer (seulement pour une conversation, qui en a besoin).
   const pivotCb = plan.pivot === PIVOT_CARTE && !!plan.free && live && !s.demo;
   // Émission à deux sans invité au micro : les deux fiches partent toujours, que l'annonce soit un dialogue ou dite
@@ -817,6 +827,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     dlog('annonce', 'passage éclair prévu', { nom: flash.name, voix: flash.voice });
   }
   let memory = null;
+  // 2.74.0 : les promesses montrées à l'IA cette fois (promisesNow), comptées quand l'intervention passe.
+  let offeredPromises = [];
   // 2.52 : ce que l'IA rapporte d'une carte blanche ou d'une case laissée libre (gardé quand l'intervention passe).
   let create = null;
   // 2.70.0 : la notion de l'invité, gardée quand l'intervention passe (guestLessonAired).
@@ -862,6 +874,21 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     const lyr = live && !s.demo && lyricsOn() ? await withTimeout(lyricsPair(prev, next), 3500).catch(() => null) : null;
     // 2.67.0 : plusieurs styles : le titre suivant fait glisser la station d'un style à l'autre.
     const shift = ch || soon ? null : styleShiftOf(s, prev, next);
+    // 2.74.0 : une intervention, un point de départ ; le reste allégé (lightenPlan).
+    if (!s.demo) {
+      const lt = lightenPlan(plan, { dyn, focus: focusView, idea: iaIdea, solo: !duo });
+      dyn = lt.dyn;
+      focusView = lt.focus;
+      if (lt.dropped.length) dlog('annonce', 'intervention allégée', { retire: lt.dropped.join(', '), garde: lt.kept.join(', ') || 'rien' });
+    }
+    // 2.74.0 (Luc, 14 décembre : « l'autre sait de quoi il parle ; plutôt que de poser des questions, il va dans le sens
+    // de l'autre et en rajoute une couche ») : qui connaît l'histoire du titre, et ce que sait l'autre.
+    const knows = !s.demo && duo && !gTalks && facts && facts !== 'AUCUNE FICHE' && plan.angle && plan.angle.facts && !hook && !express && !eph
+      ? drawKnows(s, plan.angle.facts === 'prev' ? prev : next, picks) : null;
+    // 2.74.0 : pas une chute à chaque fois.
+    const plainEnd = !s.demo && plainEndFor(s, kind, { duo, game: !!(hook || hookAnswer || express), dedic: !!dedic, guest: gTalks, change: !!ch });
+    const promises = !s.demo && kind !== 'intro' ? promisesNow(s) : [];
+    offeredPromises = promises;
     const payload = {
         kind, host: me.name, style: me.style, solo: duo ? '' : soloB ? 'B' : 'A', sparse: settings.radioFreq === 'change', time: tp.time, partOfDay: tp.part, lang: radioLang(),
         ambiance: oldAmb || (plan.momentOk || promptUsed(s.sel) ? c.ambiance : isAuto(s.sel) ? autoLabel(s.sel) : styleText(s.sel)),
@@ -878,7 +905,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         momentOk: plan.momentOk, yearOk: plan.yearOk, avoid: plan.avoid, openers: plan.openers,
         // 2.72.0 : les expressions au repos (trop entendues, ou « déjà entendu » dans tes avis), et des interventions plus
         // courtes si tu les as trouvées trop longues.
-        restPhrases: s.demo ? [] : restPhrasesNow().slice(0, 12), shorter: s.demo ? 0 : avisShorter(teamId()),
+        restPhrases: s.demo ? [] : restPhrasesNow().slice(0, 10).concat(stockResting(now)).slice(0, 16), shorter: s.demo ? 0 : avisShorter(teamId()),
         // 2.59.0 : l'intro reste courte, même à pleine puissance (journal du 2 décembre : 49 s d'ouverture).
         turns: duo && power === 'max' && kind !== 'talkover' && kind !== 'intro' ? Math.min(8, (plan.turns || 4) + 2) : kind === 'intro' && duo ? Math.min(4, plan.turns || 4) : plan.turns, opener: plan.opener, facts, long: plan.long,
         role: formOf(plan), programme: progShown ? progShown.map(desc) : null, upcoming: upcoming ? upcoming.map(desc) : null, chatMode: !!plan.free, chatShow: !!(plan.free && chatAlways()), pivot: plan.pivot === PIVOT_CARTE ? '' : plan.pivot || '', programmeCycle: settings.radioFreq === 'every', told,
@@ -887,9 +914,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         duo, cohost: gTalks ? guest.name : c.cohost, cohostStyle: gTalks ? guest.style : settings.cohostStyle,
         hostGender: me.gender, cohostGender: gTalks ? guest.gender : hostGenders().cohost,
         show: s.show ? { name: s.show.name, wake: !!s.show.wake } : null,
-        dedic: dedic ? { to: dedic.to, msg: dedic.msg, from: dedic.from || c.listener, request: dedic.request } : null,
+        dedic: dedic ? { to: dedic.to, msg: dedic.msg, from: dedic.from || c.listener, request: dedic.request, toHost: dedicHost && (duo || dedicHost === (soloB ? 'B' : 'A')) ? dedicHost : '' } : null,
         guest: guest ? { phase: gPhase, name: guest.name, gender: guest.gender, role: guest.role, quirk: guest.quirk, visits: guest.visits, away: stayB ? c.host : c.cohost, cast: !!cast, fiche: cast ? cast.fiche : '', place: gPhase === 'arrivee' ? stationPlaceText() : '',
-          lesson: lesson ? { hint: lesson.hint, done: lesson.done } : null } : null,
+          lesson: lesson ? { hint: lesson.hint, done: lesson.done, exercise: !!lesson.exercise } : null } : null,
         flash: flash ? { name: flash.name, gender: flash.gender, role: flash.role, fiche: flash.fiche, place: stationPlaceText() } : null,
         guestReco: recoView,
         tags: settings.voiceEngine === 'gemini' && hasGemini, emotion: emo, tone: toneView(prev, next), sfx: settings.sfx !== false, sing: !!settings.sing || s.demo === 'chant', singNow: s.demo === 'chant',
@@ -905,6 +932,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         conducteur: iaIdea,
         lyrics: lyr,
         styleShift: shift,
+        knows, plainEnd, promises: promises.map((x) => x.t),
         ...(picks ? picks.view : {})
       };
     // Lignes cachées (jeu, mémoire, carnet) : jamais lues à l'antenne.
@@ -998,7 +1026,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
             // Même chose pour le second animateur quand c'est lui qui reçoit l'invité (il était « A » dans le texte).
             .map((m) => (soloB || stayB ? { who: 'B', text: m.text, themes: m.themes } : m)),
           lore: Array.isArray(hidden.lore) ? hidden.lore : [],
-          thread: duo ? String(hidden.suivi || '').slice(0, 200) : null
+          thread: duo ? String(hidden.suivi || '').slice(0, 200) : null,
+          // 2.74.0 : une promesse faite à l'antenne, ou une promesse tenue.
+          promesse: String(hidden.promesse || '').slice(0, 200), tenue: String(hidden.tenue || '').slice(0, 200)
         };
       }
       fromClaude = !!text;
@@ -1105,7 +1135,11 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       const cutIn = '. This line interrupts the other speaker: jump in immediately, no pause before it';
       const cutOff = '. This line gets cut off by the other speaker: stop abruptly on the last word, no falling intonation, no trailing pause';
       // 2.54 : une réplique jouée près du micro, de loin, ou en arrivant : la position est dite en clair à la voix.
-      const styled = turns.map((t, i) => Object.assign({}, t, { text: voiceCutText(turns, i), style: base(t.speaker === 'C' && flashAired ? flash.direction : t.speaker === 'B' ? styleB : asB ? gv.styleB : gv.styleA) + volume(t) + line(visitor(t) && lvl !== 'intime' ? noWhisper(t.emotion) : t.emotion) + micLine(lvl === 'pose' && micCue(t.emotion) === 'pres' ? '' : t.emotion) + (t.cut ? cutIn : '') + (turns[i + 1] && turns[i + 1].cut ? cutOff : '') }));
+      // 2.74.0 : au milieu d'une discussion à deux, un animateur parle à l'autre, il n'annonce pas (chatDirection) ; le ton
+      // d'animateur reste pour la dernière réplique (le titre lancé) et pour l'ouverture de l'émission.
+      const chatting = (t, i) => isDialog(turns) && i < turns.length - 1 && !(kind === 'intro' && i === 0) && !visitor(t) && t.speaker !== 'C';
+      const own = (t) => (t.speaker === 'C' && flashAired ? flash.direction : t.speaker === 'B' ? styleB : asB ? gv.styleB : gv.styleA);
+      const styled = turns.map((t, i) => Object.assign({}, t, { text: voiceCutText(turns, i), style: base(chatting(t, i) ? chatDirection(own(t)) : own(t)) + volume(t) + line(visitor(t) && lvl !== 'intime' ? noWhisper(t.emotion) : t.emotion) + micLine(lvl === 'pose' && micCue(t.emotion) === 'pres' ? '' : t.emotion) + (t.cut ? cutIn : '') + (turns[i + 1] && turns[i + 1].cut ? cutOff : '') }));
       const vA = asB ? gv.b : gv.a;
       const vB = gVoice ? guest.voice : gv.b;
       // 2.70.7 : passage éclair : A et B ensemble, C avec sa voix seule, puis assemblés. Flash TTS en panne ou en échec
@@ -1247,7 +1281,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     guestPhase: fromClaude ? gPhase : '', guestName: guest ? guest.name : '', sfx, dedic,
     memory: fromClaude ? memory : null, told: toldNote, pickRefs: fromClaude && picks ? picks.refs : null, solo: duo ? '' : soloB ? 'B' : 'A', air, create: fromClaude ? create : null,
     autoCap: fromClaude ? autoCap : null, nextKey: next ? next.key : '', changeSoon: fromClaude && soon ? soon.ch : null,
-    micStaged: micStage.staged >= 0, lesson: fromClaude ? lessonAired : null, guestReco: fromClaude ? recoView : null, stat };
+    micStaged: micStage.staged >= 0, lesson: fromClaude ? lessonAired : null, guestReco: fromClaude ? recoView : null, stat,
+    promises: fromClaude ? { offered: offeredPromises, made: memory ? memory.promesse : '', kept: memory ? memory.tenue : '' } : null };
   // ann.voice() : fabrique la voix (une seule fois, même demandée de plusieurs endroits) et rend l'annonce complète.
   ann.voice = () => ann.voiceP || (ann.voiceP = synth().then((v) => {
     ann.audio = v.audio; ann.engine = v.engine; ann.mic = v.mic || 'normal'; ann.segs = v.audio ? v.segs || null : null;
@@ -1322,6 +1357,7 @@ async function sayIt(ann, opts) {
     for (const t of ann.memory.lore) rememberSelf('L', t);
     if (ann.memory.thread !== null && s.variety) s.variety.thread = ann.memory.thread;
   }
+  if (s && !s.demo && ann.promises) promisesAired(s, ann.promises);
   if (s && !s.demo && ann.pickRefs) {
     if (ann.pickRefs.tease) ann.pickRefs.tease.teased = true;
     if (ann.pickRefs.after) { ann.pickRefs.after.discussed = true; if (s.pickPending === ann.pickRefs.after) s.pickPending = null; }
