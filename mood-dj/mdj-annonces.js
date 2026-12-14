@@ -1179,7 +1179,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   };
   // Journal d'antenne (2.46) : la ligne de cette intervention, notée quand elle passe (sayIt). L'idée vient de l'IA
   // (« CARNET : … ») ; à défaut, la première phrase du texte. Les phrases toutes faites n'y entrent pas.
-  const idea = String(hidden.carnet || '').trim() || plain.split(/(?<=[.!?…])\s+/)[0].slice(0, 120);
+  // 2.71.1 : « coup de cœur » n'entre pas dans le journal (il était relu par l'IA, et revenait ainsi à l'antenne).
+  const idea = noCoeur(String(hidden.carnet || '').trim() || plain.split(/(?<=[.!?…])\s+/)[0].slice(0, 120));
   const air = fromClaude && !s.demo && kind !== 'outro' ? {
     sid: s.id || '', team: teamId(), kind, cat: plan.cat || '', angle: plan.angle ? plan.angle.id : '', rub: rub ? rub.name : '', who: next ? desc(next) : '', idea,
     // 2.53 : six familles au plus (quatre avant : celles du sujet et de ses cases passaient d'abord, et une famille

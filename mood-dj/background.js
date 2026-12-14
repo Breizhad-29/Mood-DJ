@@ -1099,7 +1099,10 @@ async function hostPick(p) {
     'Tu es ' + name + ", l'un des animateurs de Mood DJ, une radio musicale personnelle. Tu choisis UN titre à passer bientôt dans l'émission, parce que tu as quelque chose de personnel à en dire.",
     p.kind === 'lore'
       ? "Ce titre est amené par l'univers de la station : l'intrigue en cours, un personnage, une légende ou un événement récent (voir plus bas). Le lien doit sauter aux yeux une fois raconté."
-      : 'C’est ton coup de cœur : un titre qui te ressemble, d’après ta personnalité ci-dessous.'
+      // 2.71.1 : la raison du choix, tirée par Mood DJ (avant : toujours « ton coup de cœur », trop entendu).
+      : (q(p.angle, 200) ? 'La raison de ton choix, cette fois : ' + q(p.angle, 200) + '. Un titre qui te ressemble, d’après ta personnalité ci-dessous.'
+        : 'Un titre qui te ressemble, d’après ta personnalité ci-dessous.'),
+    "N'emploie pas l'expression « coup de cœur », déjà trop entendue à l'antenne."
   ];
   if (q(p.persona, 2500)) lines.push('TA PERSONNALITÉ : ' + q(p.persona, 2500));
   if (q(p.story, 1200)) lines.push('TON HISTOIRE : ' + q(p.story, 1200));
@@ -1352,7 +1355,9 @@ async function writeAnnouncement(p) {
   if (p.hostPick) {
     const k = p.hostPick;
     lines.push('CHOIX DE ' + pickWho(k).toUpperCase() + " : le titre suivant n'a pas été tiré par le programme, " + (p.duo ? pickWho(k) + " l'a choisi" : 'tu l\'as choisi') +
-      (k.kind === 'lore' ? ", parce qu'il est amené par l'univers de la station" : ', c’est son coup de cœur') + (pq(k.why, 300) ? '. Ce qu’il y a à en dire : « ' + pq(k.why, 300) + ' »' : '') + '. ' +
+      (k.kind === 'lore' ? ", parce qu'il est amené par l'univers de la station" : pq(k.angle, 200) ? ' : ' + pq(k.angle, 200) : ', un titre qui lui ressemble') + (pq(k.why, 300) ? '. Ce qu’il y a à en dire : « ' + pq(k.why, 300) + ' »' : '') + '. ' +
+      // 2.71.1 : pas « coup de cœur » (Luc : « coup de cœur par ci, coup de cœur par là »).
+      "Dis la raison du choix avec tes mots, pas avec l'expression « coup de cœur », déjà trop entendue. " +
       (p.duo ? "C'est " + pickWho(k) + ' qui le lance, avec un vrai élan personnel, et l’autre réagit selon son caractère (adhère, doute, chambre, se laisse convaincre).' : 'Lance-le avec un vrai élan personnel.') +
       ' Aucun fait inventé sur l’artiste.');
   }
@@ -1367,7 +1372,7 @@ async function writeAnnouncement(p) {
   if (p.hostPickTease) {
     const k = p.hostPickTease;
     // 2.70.1 : l'exemple entre guillemets était recopié mot pour mot (« tout à l'heure, je vous ai gardé quelque chose »).
-    lines.push('À VENIR : ' + pickWho(k) + ' a choisi un titre qui passera un peu plus tard. Glisses-y une allusion, sans le nommer, en une demi-phrase, avec tes mots à toi et en rapport avec ce qui se dit (pas de « je vous ai gardé quelque chose », ni de « titre secret »)' + (p.duo ? ', et l’autre peut essayer de deviner ou se méfier.' : '.'));
+    lines.push('À VENIR : ' + pickWho(k) + ' a choisi un titre qui passera un peu plus tard' + (k.kind !== 'lore' && pq(k.angle, 200) ? ' (' + pq(k.angle, 200) + ')' : '') + '. Glisses-y une allusion, sans le nommer, en une demi-phrase, avec tes mots à toi et en rapport avec ce qui se dit (pas de « je vous ai gardé quelque chose », ni de « titre secret »)' + (p.duo ? ', et l’autre peut essayer de deviner ou se méfier.' : '.'));
   }
   if (pz.thread && power !== 'eco' && p.kind !== 'intro') {
     lines.push("SUJET LAISSÉ EN SUSPENS à l'intervention précédente : « " + String(pz.thread).replace(/[«»"\n]/g, ' ').slice(0, 200) + " ». Reprends-le en passant si c'est naturel, avec tes mots, sinon laisse tomber.");

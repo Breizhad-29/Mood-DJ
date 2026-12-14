@@ -1,6 +1,35 @@
-MOOD DJ — version 2.71.0
+MOOD DJ — version 2.71.1
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.71.1 : PLUS DE « COUP DE CŒUR » PAR CI, PAR LÀ
+Demande de Luc du 14 décembre : « ajouter des alternatives aux coups de
+cœur : musique que j'aime bien, morceau que j'ai aimé dernièrement,
+musique que j'ai écoutée ce matin, hier soir… J'entends trop souvent coup
+de cœur par ci, coup de cœur par là. »
+- La cause : la consigne disait toujours « c'est son coup de cœur », à
+  l'IA qui choisit le titre comme à celle qui écrit l'annonce, et un même
+  choix est évoqué trois fois (l'allusion avant, le lancement, le
+  verdict). L'expression entrait aussi dans le journal d'antenne et le
+  conducteur, relus ensuite par l'IA, et dans une variante inventée par
+  l'IA et gardée (« le coup de cœur est présenté comme un pari… »).
+- La raison d'un choix varie maintenant, tirée par Mood DJ au moment du
+  choix, et elle suit le titre : un titre aimé depuis longtemps, découvert
+  ces derniers jours, écouté ce matin (à partir de 11 h), hier soir, tard
+  hier soir ou cette nuit (le matin), écouté en boucle en ce moment, qui
+  trotte dans la tête, un vieux favori retrouvé, attaché à un petit
+  souvenir, fait pour ce moment-ci, un plaisir coupable, ou (en duo)
+  défendu d'avance contre l'autre. Jamais une des cinq dernières raisons,
+  d'une émission à l'autre.
+- L'allusion avant le titre peut s'appuyer sur la raison (« un truc
+  écouté ce matin, vous verrez ») sans le nommer.
+- « Coup de cœur » n'est plus demandé ; s'il est dit quand même, il part
+  au repos 48 heures (un texte qui le redit est réécrit, comme les autres
+  formules toutes faites) ; dans le journal d'antenne, la raison d'un
+  choix et le conducteur, il devient « choix » ; une variante qui en parle
+  n'est pas gardée (celle déjà gardée est retirée au démarrage).
+- Infobulle du choix des animateurs et guide revus, GUIDE-EN.
+- Test : coups-de-coeur (4).
 
 2.71.0 : ESSENTIEL OU TOUT VOIR
 Revue de l'ergonomie demandée par Luc le 13 décembre (« l'extension n'est

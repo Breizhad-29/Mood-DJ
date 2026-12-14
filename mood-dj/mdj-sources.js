@@ -53,7 +53,7 @@ function cleanJournal(x) {
   const str = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   return (Array.isArray(x) ? x : []).filter((e) => e && typeof e.t === 'number' && now - e.t < AIR_TTL && now - e.t > -86400000 && typeof e.idea === 'string' && e.idea.trim())
     .map((e) => ({ t: e.t, sid: str(e.sid, 40), team: str(e.team, 40), kind: str(e.kind, 12), cat: str(e.cat, 14), angle: str(e.angle, 24), rub: str(e.rub, 60), who: str(e.who, 120),
-      idea: str(e.idea, 160), open: str(e.open, 40), subj: (Array.isArray(e.subj) ? e.subj : []).filter((k) => typeof k === 'string' && k).slice(0, 10).map((k) => k.slice(0, 90)),
+      idea: noCoeur(str(e.idea, 160)), open: str(e.open, 40), subj: (Array.isArray(e.subj) ? e.subj : []).filter((k) => typeof k === 'string' && k).slice(0, 10).map((k) => k.slice(0, 90)),
       fam: (Array.isArray(e.fam) ? e.fam : []).filter((k) => typeof k === 'string' && /^[a-z_0-9]{2,20}$/.test(k)).slice(0, 6), top: str(e.top, 160), lo: str(e.lo, 60),
       mot: (Array.isArray(e.mot) ? e.mot : []).map((k) => str(k, 40)).filter(Boolean).slice(0, 4) }))
     .sort((a, b) => a.t - b.t).slice(-AIR_MAX);

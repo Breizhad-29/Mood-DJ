@@ -454,7 +454,7 @@ function settingsParts() {
   }
   const pickCard = hasKey ? h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Le choix des animateurs'),
-    h('div', { class: 'muted tiphint' }, 'De temps en temps, un animateur choisit lui-même un titre : son coup de cœur, ou un titre amené par l’univers de la station. Il le fait attendre, le lance avec son histoire, et l’autre donne son verdict.'),
+    h('div', { class: 'muted tiphint' }, 'De temps en temps, un animateur choisit lui-même un titre : un titre qu’il aime (écouté ce matin, retrouvé après des années, en boucle en ce moment…), ou un titre amené par l’univers de la station. Il le fait attendre, le lance avec son histoire, et l’autre donne son verdict.'),
     aiPower() === 'eco' ? h('div', { class: 'muted' }, 'En mode Économe, les animateurs ne choisissent pas de titres.')
       : doseRow('mdj-picks', 'Part des titres', pickPct(), {
         max: PICK_MAX, text: (v) => (v > 0 ? v + ' % des titres' : 'Jamais'), set: (v) => { settings.hostPicks = v; },

@@ -471,7 +471,9 @@ function madeNamed(text) {
   const cap = t.slice(1).match(/(?:^|[\s'’(])([A-ZÀ-Ý][a-zà-ÿ]{2,})/);
   if (cap) return 'un prénom (' + cap[1] + ')';
   const m = t.match(MADE_MOMENT);
-  return m ? 'un moment précis (« ' + m[0] + ' »)' : '';
+  if (m) return 'un moment précis (« ' + m[0] + ' »)';
+  // 2.71.1 : une variante sur « le coup de cœur » le ferait revenir à chaque fois (Luc : trop entendu).
+  return /\bcoups? de c(?:œ|oe)ur\b/i.test(t) ? 'une formule trop entendue (« coup de cœur »)' : '';
 }
 // Au démarrage : celles déjà gardées qui nomment quelqu'un ou un moment précis sont retirées (une seule fois suffit :
 // les nouvelles sont refusées par madeAdd).

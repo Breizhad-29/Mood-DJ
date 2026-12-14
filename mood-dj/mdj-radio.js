@@ -648,7 +648,7 @@ async function conducteurFetch(s, st, mode, before, todo) {
   todo.forEach((t, i) => {
     const x = steps.find((y) => y.i === i + 1);
     if (!x) return;
-    st.steps[t.key] = { talk: !!x.talk, form: x.form === 'interlude' ? 'interlude' : 'annonce', cat: IA_CATS.includes(x.cat) ? x.cat : '', idea: String(x.idea || '').slice(0, 160) };
+    st.steps[t.key] = { talk: !!x.talk, form: x.form === 'interlude' ? 'interlude' : 'annonce', cat: IA_CATS.includes(x.cat) ? x.cat : '', idea: noCoeur(x.idea).slice(0, 160) };
     shown.push(t.title + ' : ' + (x.talk ? (mode === 'libre' ? (x.form === 'interlude' ? 'interlude' : 'annonce') + (x.cat ? ', ' + x.cat : '') : 'parole') + (x.idea ? ' (' + x.idea + ')' : '') : 'musique seule'));
   });
   // Les décisions des titres qui ne sont plus dans la file sont oubliées.
@@ -1687,8 +1687,13 @@ const STOCK_FORMULAS = [
   { id: 'regie', re: /\bje file en r[ée]gie\b/i },
   { id: 'revenir', re: /\bbon,? pour revenir à\b/i },
   { id: 'aujuste', re: /\bc'est quoi,? au juste\b/i },
-  { id: 'comparaison', re: /\bavec (la discrétion|l'élégance|la grâce|la souplesse) d'une? /i }
+  { id: 'comparaison', re: /\bavec (la discrétion|l'élégance|la grâce|la souplesse) d'une? /i },
+  // 2.71.1 (Luc, 14 décembre : « j'entends trop souvent coup de cœur par ci, coup de cœur par là »).
+  { id: 'coeur', re: /\bcoups? de c(?:œ|oe)ur\b/i }
 ];
+// 2.71.1 : là où un texte de l'IA est gardé puis relu par l'IA (la raison d'un choix d'animateur, le journal
+// d'antenne, le conducteur), « coup de cœur » devient « choix » : l'expression ne revient plus par ce chemin.
+const noCoeur = (t) => String(t || '').replace(/\bcoups? de c(?:œ|oe)ur\b/gi, 'choix');
 const STOCK_REST_MS = 48 * 3600 * 1000;
 const stockText = (t) => String(t || '').replace(/[’‘]/g, "'");
 function stockFormula(text, atMs) {

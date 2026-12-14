@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.71.0.
+Up to date with version 2.71.1.
 
 ---
 
@@ -249,9 +249,10 @@ With a Claude or Gemini key, each host has a **Personality**: tastes, a quirk, a
 
 Show tab › **The hosts' picks**: a slider, **Share of tracks**, from Never to 30 % (default 15 %, about one track in seven).
 
-- Now and then, a host picks a track themselves: a personal favourite matching their personality, or a track brought in by the station's universe (the ongoing plot, a character, a legend).
+- Now and then, a host picks a track themselves: a track they like, matching their personality, or a track brought in by the station's universe (the ongoing plot, a character, a legend).
+- Since 2.71.1, the reason for a pick varies, drawn by Mood DJ when the pick is made: a track loved for years, one discovered lately, heard this morning (after 11 am), last night, late at night (in the morning), on repeat at the moment, stuck in their head, an old favourite rediscovered, tied to a small personal memory, made for this very moment, a guilty pleasure, or (in a duo) one defended in advance against the other's grumbling. Never one of the last five reasons. The hosts no longer say "my favourite" ("coup de cœur" in French) every time: the expression rests for 48 hours once said, and it is kept out of the on-air log and of AI-invented variants, so it doesn't come back that way.
 - The track always fits your mood (style, energy), is checked on YouTube Music, respects your blocklist and is never one already played. It is slotted in after the locked tracks and shows up in **Up next** marked "pick by …" — you can remove it.
-- The hosts make the most of it: a teaser beforehand ("I've saved you something for later…"), the host who chose it introduces it with their story, and after it the other one gives a verdict.
+- The hosts make the most of it: a teaser beforehand (hinting at the reason, without naming the track), the host who chose it introduces it with their story, and after it the other one gives a verdict.
 - One extra AI call per pick. Not used in **Economy** mode, nor without an AI key.
 
 ### The station's universe

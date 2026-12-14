@@ -608,6 +608,36 @@ const PICK_OLD = { off: 0, rare: 15, souvent: 25 };
 const PICK_MAX = 30;
 const pickPct = () => dose(settings.hostPicks, PICK_OLD, PICK_MAX, 15);
 const pickEvery = () => (pickPct() ? Math.max(3, oneIn(pickPct())) : 0);
+// 2.71.1 (Luc, 14 décembre : « j'entends trop souvent coup de cœur par ci, coup de cœur par là », et ses idées :
+// « musique que j'aime bien, morceau que j'ai aimé dernièrement, musique que j'ai écoutée ce matin, hier soir… ») :
+// la raison d'un choix varie. Mood DJ la tire au moment du choix ; elle suit le titre (l'allusion avant, le
+// lancement, le verdict). from, to : les heures où elle tient (« écouté ce matin » ne se dit pas à 9 h) ; duo :
+// seulement à deux.
+const PICK_REASONS = [
+  { id: 'longtemps', txt: 'un titre aimé depuis longtemps, un vieux compagnon' },
+  { id: 'recent', txt: 'un titre découvert ou aimé ces derniers jours' },
+  { id: 'matin', txt: 'un titre écouté ce matin', from: 11, to: 24 },
+  { id: 'hiersoir', txt: 'un titre écouté hier soir', from: 6, to: 20 },
+  { id: 'nuit', txt: 'un titre qui a tenu compagnie tard hier soir, ou cette nuit', from: 6, to: 12 },
+  { id: 'boucle', txt: 'un titre écouté en boucle en ce moment' },
+  { id: 'tete', txt: 'un titre qui trotte dans la tête depuis quelques jours' },
+  { id: 'retrouve', txt: 'un vieux favori retrouvé, pas écouté depuis longtemps' },
+  { id: 'souvenir', txt: 'un titre attaché à un petit souvenir personnel (un lieu, une période), cohérent avec la fiche' },
+  { id: 'moment', txt: 'un titre qui semble fait pour ce moment-ci (l’heure, le temps qu’il fait, ce qu’on vient d’écouter)' },
+  { id: 'plaisir', txt: 'un plaisir coupable, assumé' },
+  { id: 'defend', txt: 'un titre défendu d’avance, en sachant que l’autre va râler', duo: true }
+];
+// Une raison qui tient à cette heure-ci, et pas une des cinq dernières (gardées d'une émission à l'autre).
+function pickReason(duo, hour) {
+  const recent = Array.isArray(learn.pickReasons) ? learn.pickReasons : [];
+  const fits = PICK_REASONS.filter((a) => (!a.duo || duo) && (a.from == null || (hour >= a.from && hour < a.to)));
+  const fresh = fits.filter((a) => !recent.includes(a.id));
+  const list = fresh.length ? fresh : fits;
+  const a = list[Math.floor(Math.random() * list.length)];
+  learn.pickReasons = recent.filter((x) => x !== a.id).concat([a.id]).slice(-5);
+  saveLearn();
+  return a;
+}
 let pickBusy = false;
 async function maybePlanPick(s) {
   const every = pickEvery();
@@ -628,6 +658,7 @@ async function maybePlanPick(s) {
   const name = (settings[S.name] || S.def).trim();
   const loreOn = lorePct() > 0 && (settings.stationLore || '').trim();
   const kind = loreOn && Math.random() < 0.35 ? 'lore' : 'coeur';
+  const angle = kind === 'coeur' ? pickReason(duo, new Date().getHours()) : null;
   pickBusy = true;
   s.picks.since = 0;
   try {
@@ -637,7 +668,7 @@ async function maybePlanPick(s) {
     const at = (s.playedSec || 0) + (s.current ? s.current.duration || 0 : 0) + sumDur(s.queue.slice(0, slot));
     const aimEnergy = Math.round(C.targetEnergy(s.sel, posFromSec(s, at)));
     const r = await withTimeout(claude('hostpick', {
-      kind, name, persona: settings[S.persona] || '', story: settings[S.story] || '',
+      kind, angle: angle ? angle.txt : '', name, persona: settings[S.persona] || '', story: settings[S.story] || '',
       memories: (hostMemory[who] || []).slice(-8).map((m) => m.t),
       lore: kind === 'lore' ? { text: loreWithCast(), memories: (hostMemory.L || []).slice(-8).map((m) => m.t) } : null,
       // 2.53 : avec une description, les styles du panneau ne comptent plus ; les artistes imposés cadrent le choix.
@@ -667,12 +698,12 @@ async function maybePlanPick(s) {
       dlog('annonce', 'choix de ' + name + ' écarté : un virage est en route', { titre: t.title + ' — ' + t.artist, virage: s.auto.whim.cap });
       return;
     }
-    const target = Object.assign({}, t, { id: uid(), pick: { who, name, kind, why: r.why || '', title: t.title + ' de ' + t.artist, teased: false, discussed: false } });
+    const target = Object.assign({}, t, { id: uid(), pick: { who, name, kind, angle: angle ? angle.txt : '', why: noCoeur(r.why), title: t.title + ' de ' + t.artist, teased: false, discussed: false } });
     s.usedKeys.add(target.key);
     s.queue.splice(Math.min(lockedCount(s), s.queue.length), 0, target);
     s.picks.last = who;
     s.picks.n++;
-    dlog('annonce', 'choix de ' + name, { titre: t.title + ' — ' + t.artist, sorte: kind === 'lore' ? 'univers' : 'coup de cœur', pourquoi: r.why });
+    dlog('annonce', 'choix de ' + name, { titre: t.title + ' — ' + t.artist, sorte: kind === 'lore' ? 'univers' : 'perso, ' + angle.id, pourquoi: r.why });
     render();
   } catch (e) {
     dlog('annonce', 'choix de ' + name + ' : ' + e.message);
@@ -697,7 +728,7 @@ function pickPayload(s, prev, next, duo, guestTalks, soloB, stayB) {
   const gone = guestTalks ? (stayB ? 'A' : 'B') : '';
   const ok = (k) => k && (soloB && !duo ? k.who === 'B' : !(k.who === gone || (k.who === 'B' && !duo)));
   // Pour l'IA, celui qui reçoit l'invité est « A ».
-  const view = (k, extra) => Object.assign({ who: guestTalks && stayB ? 'A' : k.who, name: k.name, kind: k.kind, why: k.why }, extra || {});
+  const view = (k, extra) => Object.assign({ who: guestTalks && stayB ? 'A' : k.who, name: k.name, kind: k.kind, angle: k.angle || '', why: k.why }, extra || {});
   const now = next && ok(next.pick) ? view(next.pick) : null;
   // Après : le titre qu'on vient d'écouter, ou un choix passé plus tôt dont personne n'a encore reparlé.
   let afterRef = prev && ok(prev.pick) && !prev.pick.discussed ? prev.pick : null;

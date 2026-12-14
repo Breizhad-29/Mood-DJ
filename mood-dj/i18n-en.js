@@ -1097,7 +1097,7 @@ var MDJ_I18N_EN = {
 "Annonce trop longue à préparer : titre lancé sans elle.":"Announcement took too long to prepare: track started without it.",
 "Tu peux tout réécrire : c’est toi l’auteur de cet univers. {A} et {B} sont remplacés par les prénoms des animateurs.":"You can rewrite all of it: you are the author of this universe. {A} and {B} are replaced by the hosts' names.",
 "Le choix des animateurs":"The hosts' picks",
-"De temps en temps, un animateur choisit lui-même un titre : son coup de cœur, ou un titre amené par l’univers de la station. Il le fait attendre, le lance avec son histoire, et l’autre donne son verdict.":"Now and then, a host picks a track themselves: a personal favourite, or a track brought in by the station’s universe. They tease it, introduce it with their story, and the other one gives a verdict.",
+"De temps en temps, un animateur choisit lui-même un titre : un titre qu’il aime (écouté ce matin, retrouvé après des années, en boucle en ce moment…), ou un titre amené par l’univers de la station. Il le fait attendre, le lance avec son histoire, et l’autre donne son verdict.":"Now and then, a host picks a track themselves: a track they like (heard this morning, rediscovered after years, on repeat lately…), or a track brought in by the station’s universe. They tease it, introduce it with their story, and the other one gives a verdict.",
 "Rare":"Rare",
 "En mode Économe, les animateurs ne choisissent pas de titres.":"In Economy mode, the hosts don’t pick tracks.",
 "Seule ta sélection choisit les titres.":"Only your selection picks the tracks.",
