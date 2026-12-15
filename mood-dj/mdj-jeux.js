@@ -115,17 +115,19 @@ function noteGame(s, id) {
   v.gamesLast = (v.gamesLast || []).concat([id]).slice(-2);
 }
 
-// L'issue du jeu, tirée par Mood DJ. duo : B joue, A pose le jeu (comme le vrai ou faux). Le score de la soirée et
-// les gages suivent les mêmes règles.
-async function buildGame(s, cur, nx, facts, duo) {
+// L'issue du jeu, tirée par Mood DJ. duo : l'un pose le jeu, l'autre joue (2.74.2 : à tour de rôle). Le score de la
+// soirée et les gages suivent les mêmes règles.
+async function buildGame(s, cur, nx, facts, duo, asker) {
   const id = pickGame(s, gamesPossible(cur, nx, facts));
   if (!id) return null;
   const won = Math.random() < 0.5;
-  const base = { game: id, name: gameById(id).name, won, score: duo ? scoreAfter(s, won) : null, gage: duo && !won && Math.random() < 0.35 ? pick(GAGES) : '' };
+  // 2.74.2 : celui qui pose (A ou B, à tour de rôle).
+  const ask = duo && asker === 'B' ? 'B' : 'A';
+  const base = { game: id, name: gameById(id).name, won, asker: ask, score: duo ? scoreAfter(s, won, ask) : null, gage: duo && !won && Math.random() < 0.35 ? pick(GAGES) : '' };
   if (id === 'vraifaux') {
     const truth = flip();
     const b = drawBet(truth);
-    return Object.assign(base, { truth, bet: b.bet, won: b.won, score: duo ? scoreAfter(s, b.won) : null, gage: duo && !b.won && Math.random() < 0.35 ? pick(GAGES) : '' });
+    return Object.assign(base, { truth, bet: b.bet, won: b.won, score: duo ? scoreAfter(s, b.won, ask) : null, gage: duo && !b.won && Math.random() < 0.35 ? pick(GAGES) : '' });
   }
   if (id === 'annee') {
     const year = factYear(facts);

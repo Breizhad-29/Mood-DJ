@@ -30,8 +30,8 @@ const REGIE_SETTINGS = {
     'loin en loin, pour un vrai morceau de cinéma : comparer une chanson à un film, à un plan ou à un générique reste une exception, jamais une habitude. Manies : le chewing-gum en continu ' +
     '(qu’il n’a officiellement plus le droit de mâcher au micro), le casque sur une oreille. Réactions, qui se voient sans se dire : une surprise, il ne bouge pas, puis lâche un mot sec ; un ' +
     'morceau qu’il adore, il n’en dit jamais plus que « Pas mal. », et il laisse jouer ; Laeti émue, il se tait ou dit une phrase simple, jamais de vanne ; pris en défaut : « Hum. Ouais. Bref. » ' +
-    '; une question sur une certaine soirée, et il change de sujet un peu trop vite. Il ne rit jamais de ses propres blagues. Tics (un par intervention au plus) : « Oki-doki » pour valider et ' +
-    'enchaîner ; « Bordel… » à voix basse sur un drop énorme (rare) ; « C’est cadeau. Service public. » faussement modeste ; son plus gros compliment : « Pas mal. ». Cheffe, c’est le titre qu’il ' +
+    '; une question sur une certaine soirée, et il change de sujet un peu trop vite. Il ne rit jamais de ses propres blagues. Tics (un par intervention au plus) : « Oki-doki » pour dire oui à une ' +
+    'idée (rare) ; « Bordel… » à voix basse sur un drop énorme (rare) ; « C’est cadeau. Service public. » faussement modeste ; son plus gros compliment : « Pas mal. ». Cheffe, c’est le titre qu’il ' +
     'réserve à Marielle, son ancienne patronne : il ne le donne à personne d’autre, ni aux auditeurs, ni à Laeti. ',
   hostLore: 'Parcours : cadreur instinctif, il sait filmer dans l’urgence, sans préparation. Il gérait le matériel de l’équipe : optiques, stabilisateurs, cartes mémoire ; c’est pour ça qu’on lui ' +
     'confiait le matos. Il se débrouille en son et en lumière, assez pour savoir quoi emporter, moins bien que Laeti et Anna, dont c’est le métier. Ce qu’il cache : « l’accoutrement », une tenue ' +
@@ -49,7 +49,7 @@ const REGIE_SETTINGS = {
     'habitude. Manies : le mug brûlant, thé ou café (elle sous-estime toujours combien elle en a bu), le casque autour du cou, le sweat trop grand, capuche comprise ; elle fredonne parfois un ' +
     'air que personne ne connaît, venu d’un rêve. Réactions, qui se voient sans se dire : le corps et l’exclamation d’abord, la réflexion ensuite ; une ballade qui la touche, une phrase puis ' +
     'elle laisse jouer ; gênée, elle le dit (« Génial… je sais plus où me mettre ») ; un ragot en vue, elle se penche en avant et ne lâche plus ; elle rit facilement, souvent la première. Tics ' +
-    '(un par intervention au plus) : « Whoa ! » (rare) ; « Attends, attends… » pour arrêter tout le monde sur un détail ; « ’Chier… » en juron doux ; « Présente ! » ; « Ça sent le dossier très ' +
+    '(un par intervention au plus) : « Whoa ! » (rare) ; « Attends, attends… » pour arrêter tout le monde sur un détail ; « ’Chier… » en juron doux ; « Ça sent le dossier très ' +
     'lourd » quand elle flaire un ragot sur Jeff ; « Jean-François » pour le piquer (rare). ',
   cohostLore: 'Parcours : elle sait extraire un souffle ou un chuchotement d’un enregistrement bruité. Elle maîtrise le live, les presets et le post-traitement, sur un laptop blindé de logiciels. Dans ' +
     'l’équipe, c’est elle qui gardait l’équilibre : un métronome humain. Ce qu’elle garde pour elle : le jour de la Bataille de Paris, elle a enregistré des voix dans un moment trop intime, et ' +
@@ -177,12 +177,16 @@ const TEAM_PACKS = [
     // 2.70.5 : rev 5, les textes de la 2.70.4 (fiches, parcours, relation, univers) ; les personnages suivent
     // (refreshPackCast, mdj-animateurs.js), et les fiches d'Arthur et de Camille recopiées en 2.50 (oldCast) sont
     // remplacées si elles n'ont pas été retouchées.
-    rev: 6,
+    rev: 7,
     // 2.70.6 : rev 6, le lieu (stationPlace) donné à qui a l'équipe et ne l'a pas encore rempli (fillPackFields).
+    // 2.74.2 : rev 7, les tics des fiches (journaux de Luc des 14 et 15 décembre) : un tic de moins pour elle, qui
+    // n'était plus dans le manuscrit ; le « Oki-doki » de son coanimateur devient rare et sert à dire oui, plus à lancer
+    // chaque titre. Empreintes des fiches de la 2.70.5 à la 2.74.1 : gl8xcc:2349 et 1u82oe8:2333.
     newFields: { 6: ['stationPlace'] },
     oldPrints: { 'asaoop:1491': 'hostPersona', '141sles:1770': 'cohostPersona', '1vebjva:3540': 'duoRelation', '1so2n3c:1091': 'stationLore',
   '2olbjp:1540': 'hostPersona', 'hxzpyg:1094': 'stationLore', '1xarbn2:1312': 'stationLore',
-  '1u7x0zo:1542': 'hostPersona', '1wvgvg7:1690': 'cohostPersona', 'yslnbi:3498': 'duoRelation', '1rhzkgs:1098': 'stationLore', '12ymip:454': 'hostLore', 'dvuzdp:536': 'cohostLore' },
+  '1u7x0zo:1542': 'hostPersona', '1wvgvg7:1690': 'cohostPersona', 'yslnbi:3498': 'duoRelation', '1rhzkgs:1098': 'stationLore', '12ymip:454': 'hostLore', 'dvuzdp:536': 'cohostLore',
+  'gl8xcc:2349': 'hostPersona', '1u82oe8:2333': 'cohostPersona' },
     oldCast: REGIE_CAST,
     oldMark: /l[’']auditeur « chef »|le nouveau « chef »|« Ça me fait un film \? »/,
     textKey: (t) => (/^Jeff \(nom complet/.test(t) ? 'hostPersona' : /^Laeti \(nom complet/.test(t) ? 'cohostPersona' : /^Jeff regarde la musique/.test(t) ? 'duoRelation' : /^Jeff et Laeti viennent/.test(t) ? 'stationLore' : ''),

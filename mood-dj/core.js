@@ -277,8 +277,11 @@ var MDJ_CORE = (function () {
       .trim();
   }
 
+  // 2.74.2 (journal du 15 décembre : « D.A.N.C.E. » de Justice introuvable) : un sigle à points devient un mot
+  // (« D.A.N.C.E. » → « DANCE », « R.E.M. » → « REM ») ; sinon ses lettres seules étaient toutes écartées.
   function tokens(s) {
-    return norm(s).split(' ').filter((w) => w && (w.length > 1 || /\d/.test(w)) && !STOP.has(w));
+    const raw = String(s || '').replace(/\b(?:[\p{L}\d]\.){2,}[\p{L}\d]?\.?/gu, (m) => m.replace(/\./g, ''));
+    return norm(raw).split(' ').filter((w) => w && (w.length > 1 || /\d/.test(w)) && !STOP.has(w));
   }
 
   function keyOf(artist, title) {

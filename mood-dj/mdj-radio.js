@@ -439,17 +439,33 @@ function kindForRole(role, idx, s) {
 }
 // ------------------------------------------- vrai ou faux et question en suspens
 // Mood DJ tire au sort vrai ou faux, et si le coanimateur a raison : le jeu ne penche jamais du même côté.
-const GAGES = ['avouer un plaisir coupable musical', 'annoncer le titre suivant en rimes', "faire un compliment sincère à A sur sa façon d'animer",
+const GAGES = ['avouer un plaisir coupable musical', 'annoncer le titre suivant en rimes', "faire un compliment sincère à l'autre sur sa façon d'animer",
   "dire du bien d'un style de musique qu'il ou elle n'aime pas", 'lancer le titre suivant comme un présentateur de télé-achat'];
 const flip = () => (Math.random() < 0.5 ? 'vrai' : 'faux');
 function drawBet(truth) {
   const won = Math.random() < 0.5;
   return { won, bet: won ? truth : truth === 'vrai' ? 'faux' : 'vrai' };
 }
-function scoreAfter(s, won) {
+// 2.74.2 (journal de Luc du 15 décembre : le même animateur répondait à tous les jeux depuis la 2.74.0) : celui qui pose
+// change à chaque jeu (nextAsker) ; le point va à celui qui répond s'il trouve, sinon à celui qui pose.
+function scoreAfter(s, won, asker) {
   const sc = Object.assign({ A: 0, B: 0 }, s.score || {});
-  if (won) sc.B++; else sc.A++;
+  const ask = asker === 'B' ? 'B' : 'A';
+  sc[won ? (ask === 'A' ? 'B' : 'A') : ask]++;
   return sc;
+}
+const nextAsker = (s) => (s && s.variety && s.variety.gameAsker === 'A' ? 'B' : 'A');
+function noteAsker(s, asker) {
+  if (s && s.variety) s.variety.gameAsker = asker === 'B' ? 'B' : 'A';
+}
+// 2.74.2 : les formats d'une fois par émission déjà faits, dits au conducteur ; une idée du conducteur qui en redemande
+// un est oubliée (journal de Luc du 15 décembre : trois « tu préfères » demandés par le conducteur).
+const ONCE_LABELS = { dilemme: 'un « tu préfères »', minijeu: 'un mini-jeu entre eux', rubrique: 'une fausse rubrique' };
+const ONCE_RE = { dilemme: /\btu préf[èe]res?\b|\bdilemme/i, minijeu: /\bmini[- ]?jeu/i, rubrique: /\bfausse rubrique/i };
+const onceDone = (s) => ((s && s.variety && s.variety.chatOnce) || []).filter((k) => ONCE_LABELS[k]).map((k) => ONCE_LABELS[k]);
+function ideaAllowed(s, idea) {
+  const done = (s && s.variety && s.variety.chatOnce) || [];
+  return !done.some((k) => ONCE_RE[k] && ONCE_RE[k].test(String(idea || '')));
 }
 // La réponse est due sur le titre visé, ou à la prochaine intervention si ce titre a été passé.
 const hookDue = (s, t) => !!(s && s.hook && s.queue && t && (t.key === s.hook.forKey || !s.queue.some((x) => x.key === s.hook.forKey)));
@@ -637,7 +653,7 @@ async function conducteurFetch(s, st, mode, before, todo) {
   const planned = before.map((t) => { const d = iaStep(s, t); silent = d && d.talk ? 0 : silent + 1; return { title: t.title, artist: t.artist, kind: d && d.talk ? (mode === 'libre' && d.form === 'interlude' ? 'interlude' : 'annonce') : '', cat: d && d.talk ? d.cat || '' : '', planned: true }; });
   const tp = timeParts(new Date());
   const r = await withTimeout(claude('conducteur', {
-    mode, duo: duoOnAir(), ambiance: plainLabel(s.sel), moment: C.momentById(s.sel.moment).label, time: tp.time,
+    mode, duo: duoOnAir(), ambiance: plainLabel(s.sel), moment: C.momentById(s.sel.moment).label, time: tp.time, done: onceDone(s),
     silent, maxSilent: IA_MAX_SILENT, games: !!(settings.claudeAnnounce && hasKey && !s.hook),
     past: st.past.slice(-8).map((x) => ({ title: x.title, artist: x.artist, kind: x.kind ? (x.kind === 'interlude' ? 'interlude' : 'annonce') : '', cat: x.cat })).concat(planned),
     tracks: todo.map((t) => ({ title: t.title, artist: t.artist, year: t.year || 0, energy: t.energy || 3, must: iaMust(s, t) }))
@@ -1805,6 +1821,9 @@ const STOCK_FORMULAS = [
   // 2.74.0 (journal de Luc du 14 décembre) : les béquilles. Au repos deux jours, et dites à l'IA (say) tant qu'elles
   // se reposent : « ça tombe bien » collait deux choses sans rapport, « c'est parti » finissait une intervention sur trois.
   { id: 'tombebien', re: /(^|[^a-zà-ÿ])ça tombe bien\b/i, say: 'ça tombe bien' },
+  // 2.74.2 (journaux des 14 et 15 décembre : « Comme promis », « Promesse tenue », « ce que j'avais promis » pour ouvrir
+  // trois changements d'ambiance de suite).
+  { id: 'promis', re: /\bpromesse tenue\b|\bcomme (?:je l'avais |on l'avait |on l'a |je l'ai )?promis\b|\bce que j'avais promis\b/i, say: 'comme promis, promesse tenue' },
   { id: 'parti', re: /\bc'est parti\b/i, say: "c'est parti" },
   { id: 'justela', re: /\bjuste là\s*[!.]/i, say: 'juste là' },
   { id: 'restez', re: /\brestez? avec nous\b/i, say: 'restez avec nous' },
@@ -1826,10 +1845,11 @@ function stockResting(atMs) {
 const noCoeur = (t) => String(t || '').replace(/\bcoups? de c(?:œ|oe)ur\b/gi, 'choix');
 const STOCK_REST_MS = 48 * 3600 * 1000;
 const stockText = (t) => String(t || '').replace(/[’‘]/g, "'");
-function stockFormula(text, atMs) {
+function stockFormula(text, atMs, skip) {
   const t = stockText(text);
   const now = atMs || Date.now();
   for (const f of STOCK_FORMULAS) {
+    if (skip && skip.includes(f.id)) continue;
     const m = t.match(f.re);
     if (m && now - ((learn.formulas || {})[f.id] || 0) < STOCK_REST_MS) return { why: 'formule', quote: m[0] };
   }

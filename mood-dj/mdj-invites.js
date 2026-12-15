@@ -24,7 +24,7 @@ let guestRecoBusy = false;
 // Qui reçoit l'invité : son prénom et sa fiche (la contre-offre est la sienne).
 function guestHost(g) {
   const S = SLOT[g && g.stay === 'B' ? 'B' : 'A'];
-  return { name: (settings[S.name] || S.def).trim() || S.def, persona: settings[S.persona] || '' };
+  return { name: (settings[S.name] || S.def).trim() || S.def, persona: stripTics(settings[S.persona] || '') };
 }
 // Un titre proposé, cherché sur YouTube Music (même rapprochement que pour les choix des animateurs), ou null.
 async function guestRecoTrack(s, x, mark) {

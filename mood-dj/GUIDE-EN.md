@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.74.1.
+Up to date with version 2.74.2.
 
 ---
 
@@ -379,6 +379,7 @@ The **Music talk**, **Games** and **Off-topic chit-chat** shares of the mix are 
 - **Off-topic chit-chat**, 6 formats and 260 topics: small talk (daily life, the studio, themselves, absurd debates, films and games), "would you rather", a quick mini-game, a mock segment (the studio horoscope, the pointless tip of the day), news from the station (built on its universe) and a word to the listeners. Never the same format twice in a row, no topic back before a hundred others.
 - Topics also vary by themselves: 26 of them have a blank filled at random each time, half of the "would you rather" dilemmas are assembled from two random halves, and one time in two a topic gets a twist ("told by the one who wasn't there", "it has become an affair of state in the studio"). A topic that comes back is never quite the same.
 - Mood DJ also keeps count of what the hosts have already said: at most one catchphrase per segment and never two segments in a row, at most one personal detail, one running gag per show. Each host has a mood of the day, and each dialogue gets its own dynamic (in tune, teasing, bad faith, in a hurry, sincere…).
+- Since 2.74.2 the "Tics" (catchphrases) part of a host sheet is no longer sent to the AI: Mood DJ tells it, segment by segment, which catchphrase is allowed (often none) and how the sheet says it is used. A catchphrase that comes back anyway at the start of a sentence ("Oki-doki, here we go.") is cut by Mood DJ itself, without asking the AI again. The short form of a two-sentence catchphrase counts too. In the Jeff & Laeti team, "Oki-doki" is now rare and means yes to an idea, and one of Laeti's catchphrases that was no longer in the novel is gone (sheets you have not edited are updated on their own).
 - Now and then one host cuts the other off, for a reason (they know the answer, they protest); since 2.74.0 about one segment in six. The voices do not overlap yet.
 - **More natural conversations (2.74.0)**, from Luc's log of 14 December:
   - **One starting point per segment.** Mood DJ draws a topic, a twist, a dynamic, a catchphrase, a personal detail and a cut-in; now at most two of these extras go with the topic (one if the AI-chosen rundown has its own idea, one less with the running gag), and the twist and the dynamic are offered, not imposed. The rundown's idea comes first; a drawn topic only joins in if it fits. The debug log says "intervention allégée" with what was left out.
@@ -450,7 +451,7 @@ The **Games** share of the mix (Show tab › What they talk about; 5 % by defaul
 - **The duel**: the track just played against the next one, which is longer? Durations are exact.
 - **Where are they from?**: three places, one is right (read from the sheet).
 
-Mood DJ decides the outcome (who wins, at which clue, where the right answer is), keeps the score and the forfeits (since 2.74.0 the AI gets both first names with their roles, the host who asks always opens, and the score comes with who leads); the same game never comes back before two others. Alone on the mic, the games are put to the listeners with a short pause before the answer. Without a reliable sheet, only the duel can be played.
+Mood DJ decides the outcome (who wins, at which clue, where the right answer is), keeps the score and the forfeits (since 2.74.0 the AI gets both first names with their roles, the host who asks always opens, and the score comes with who leads; since 2.74.2 the hosts take turns asking, and the point goes to the one who answers if they get it right, otherwise to the one who asked); the same game never comes back before two others. Alone on the mic, the games are put to the listeners with a short pause before the answer. Without a reliable sheet, only the duel can be played.
 
 ### True or false
 

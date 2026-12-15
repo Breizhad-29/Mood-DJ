@@ -632,7 +632,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     // Un invité au micro : le pari était celui de l'animateur absent. La réponse est donnée, sans pari ni score.
     if (gTalks) { hookAnswer.bet = null; hookAnswer.won = null; }
     else if (s.hook.type === 'pari' && duo && s.hook.bet) {
-      hookAnswer.score = scoreAfter(s, s.hook.won);
+      hookAnswer.score = scoreAfter(s, s.hook.won, s.hook.asker);
       if (!s.hook.won && Math.random() < 0.35) hookAnswer.gage = pick(GAGES);
     }
   }
@@ -737,7 +737,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         const truth = flip();
         const b = drawBet(truth);
         const bets = duo && type === 'pari';
-        hook = { id: uid(), type, forKey: t2.key, title: desc(t2), truth, bet: bets ? b.bet : null, won: bets ? b.won : null,
+        const asker = duo ? nextAsker(s) : 'A';
+        noteAsker(s, asker);
+        hook = { id: uid(), type, forKey: t2.key, title: desc(t2), truth, bet: bets ? b.bet : null, won: bets ? b.won : null, asker,
           subjects: ['a:' + C.artistKey(t2.artist), 's:' + C.keyOf(t2.artist, t2.title)] };
         hookFacts = f.text;
         // La fiche du titre suivant ne sert pas à ce jeu-là.
@@ -749,9 +751,10 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     }
     // 2.60.0 : sept jeux (voir mdj-jeux.js). Le duel n'a besoin que des durées : il se joue même sans fiche.
     if (!hook && gameOn) {
-      express = await buildGame(s, prev, next, facts && facts !== 'AUCUNE FICHE' ? facts : '', duo);
+      express = await buildGame(s, prev, next, facts && facts !== 'AUCUNE FICHE' ? facts : '', duo, duo ? nextAsker(s) : 'A');
       if (express) {
         noteGame(s, express.game);
+        noteAsker(s, express.asker);
         const g = gameById(express.game);
         plan.angle = Object.assign({}, plan.angle, { txt: duo ? g.duo : g.solo });
       }
@@ -760,8 +763,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       // 2.60.0 : un jeu en plusieurs essais (l'année, les indices) demande plus de répliques.
       if (duo) plan.turns = Math.max(plan.turns, Math.min(7, (express && express.turns) || 4));
       // 2.74.0 (journal de Luc du 14 décembre : « un à zéro pour toi » à celui qui posait la question, « deux à zéro pour
-      // moi » après le bon pari de l'autre) : A pose et B répond ; quand B ouvrait, l'IA inversait les rôles et le score.
-      plan.opener = 'A';
+      // moi » après le bon pari de l'autre) : celui qui pose ouvre (2.74.2 : A ou B, à tour de rôle).
+      plan.opener = (hook && hook.asker) || (express && express.asker) || 'A';
     } else {
       dlog('annonce', 'jeu impossible cette fois (pas de fiche fiable, ou un autre jeu en cours) : ' + noFacts() + ' à la place', { pour: next ? next.title : '' });
       facts = '';
@@ -862,7 +865,10 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     const whimDue = autoWhimDue(s, plan, kind, { live: true, guest: !!guest, dedic: !!dedic, hook: !!(hook || hookAnswer || express),
       pick: !!((next && next.pick) || (picks && (picks.view.hostPick || picks.view.hostPickAfter))) });
     const iaPlan = !s.demo && iaMode() && iaFree() ? iaStep(s, next) : null;
-    const iaIdea = iaPlan && iaPlan.talk && iaPlan.idea && plan.mixed ? iaPlan.idea : '';
+    const iaIdea0 = iaPlan && iaPlan.talk && iaPlan.idea && plan.mixed ? iaPlan.idea : '';
+    // 2.74.2 : une idée qui redemande un format déjà fait de l'émission (un « tu préfères ») n'est pas transmise.
+    const iaIdea = iaIdea0 && ideaAllowed(s, iaIdea0) ? iaIdea0 : '';
+    if (iaIdea0 && !iaIdea) dlog('annonce', 'idée du conducteur écartée : format déjà fait', { idee: iaIdea0 });
     // 2.57 : la façon de jouer laissée à l'IA cette fois, avec les exemples à ne pas recopier.
     const twistCb = !s.demo && plan.angle && plan.angle.twistCb ? plan.angle.twistCb : null;
     const inventView = s.demo || !(dyn && dyn.carte) && !pivotCb && !twistCb ? null : {
@@ -933,6 +939,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         lyrics: lyr,
         styleShift: shift,
         knows, plainEnd, promises: promises.map((x) => x.t),
+        gameAsker: (hook && hook.asker) || (express && express.asker) || (hookAnswer && hookAnswer.asker) || 'A',
         ...(picks ? picks.view : {})
       };
     // Lignes cachées (jeu, mémoire, carnet) : jamais lues à l'antenne.
@@ -961,7 +968,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         const first = said(out.text);
         const skipWords = airSkipWords(s, prev, next, rub ? [rub.name] : []);
         // 2.70.1 : et une formule toute faite encore au repos (stockFormula), d'une émission à l'autre.
-        let dup = tooClose(first, s.lastLines || [], skipWords) || stockFormula(first);
+        // 2.74.2 : une promesse vraiment tenue cette fois peut se dire « comme promis ».
+        let dup = tooClose(first, s.lastLines || [], skipWords) || stockFormula(first, 0, promises.length ? ['promis'] : []);
         // La rubrique avait le droit d'ouvrir l'intervention cette fois : son nom en premiers mots n'est pas une redite.
         if (dup && dup.why === 'debut' && rub && rubFirst && simWords(first).slice(0, 2).join(' ') === simWords(rub.name).slice(0, 2).join(' ')) dup = null;
         // 2.52.1 : un motif épuisé de l'émission revenu dans le texte (le mot lui-même, vérifié sur l'ordinateur ; les
@@ -1056,6 +1064,11 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   }
   if (!fromClaude) { hook = null; express = null; }
   if (hook) { hook.question = hidden.question || ''; hook.answer = hidden.answer || ''; }
+  // 2.74.2 : un tic que Mood DJ n'a pas permis, en tête de phrase, est coupé ici (sans appel d'IA).
+  if (fromClaude && focus) {
+    const tc = cutTics(text, stayB ? focusView : focus);
+    if (tc.cut.length) { text = tc.text; dlog('annonce', 'tic non permis coupé', { tics: tc.cut.join(' | ') }); }
+  }
   const marks = takeMarks(parseTurns(text, duo, !!flash));
   const turns = marks.turns;
   // 2.70.7 : le passage éclair a bien eu lieu dans le texte : une fois par émission, c'est fait.
@@ -1358,6 +1371,9 @@ async function sayIt(ann, opts) {
     if (ann.memory.thread !== null && s.variety) s.variety.thread = ann.memory.thread;
   }
   if (s && !s.demo && ann.promises) promisesAired(s, ann.promises);
+  if (s && !s.demo && s.variety && ann.stat) s.variety.hotRun = ann.stat.emo === 'dechaine' ? (s.variety.hotRun || 0) + 1 : 0;
+  // 2.74.2 (journal du 15 décembre : trois « tu préfères », venus des idées du conducteur) : dit une fois, il est fait.
+  if (s && s.variety && /\btu préf[èe]res\b/i.test(ann.text || '')) s.variety.chatOnce = [...new Set((s.variety.chatOnce || []).concat(['dilemme']))];
   if (s && !s.demo && ann.pickRefs) {
     if (ann.pickRefs.tease) ann.pickRefs.tease.teased = true;
     if (ann.pickRefs.after) { ann.pickRefs.after.discussed = true; if (s.pickPending === ann.pickRefs.after) s.pickPending = null; }
@@ -1461,6 +1477,7 @@ function noWhisper(e) {
   return String(e).replace(WHISPER_RE, ' ').replace(/\s*,\s*(?=,|$)/g, '').replace(/^[\s,;:]+|[\s,;:]+$/g, '').replace(/\s{2,}/g, ' ').replace(/\s+,/g, ',')
     .replace(/^(?:and|but|with)\s+/i, '').replace(/\s+(?:and|but|with)$/i, '').trim();
 }
+const HOT_RUN_MAX = 3;
 function emotionFor(s, kind, prev, next, ev) {
   const set = emotionSetting();
   if (set !== 'auto') return set;
@@ -1506,6 +1523,9 @@ function emotionFor(s, kind, prev, next, ev) {
   if (CALM_HOSTS.has(hostSt)) lv = Math.min(lv, 1);
   if (HOT_HOSTS.has(hostSt)) lv = Math.max(lv, 1);
   lv = Math.max(0, Math.min(2, lv));
+  // 2.74.2 (journal de Luc du 15 décembre : treize interventions déchaînées de suite pendant la soirée électro) : après
+  // trois, une respiration en expressif, sauf sur un temps fort (un point gagné, un changement, un invité qui arrive).
+  if (lv === 2 && s && s.variety && (s.variety.hotRun || 0) >= HOT_RUN_MAX && !(e.won || e.change || e.guestPhase === 'arrivee')) lv = 1;
   // 2.72.0 : « ton forcé » dans tes avis : à ce moment-là, un cran plus bas pendant une semaine.
   if (avisCalmer(moment)) lv = Math.max(0, lv - 1);
   if (lv === 0 && (hour >= 22 || hour < 6) && CALM_HOSTS.has(hostSt)) return 'intime';

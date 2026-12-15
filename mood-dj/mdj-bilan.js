@@ -62,7 +62,9 @@ const avisAfterAir = (e) => { if (e && e.ai && lastAir === e) showAvisBubble(e);
 const GRAM_STOP = new Set(("le la les l de du des d un une et à a au aux en on je j tu t il elle ils elles nous vous ce c ça cet cette ces se s sa son ses " +
   "ma mon mes ta ton tes leur leurs que qu qui quoi ne n pas plus y est es suis sont été être avoir ai as ont avec pour par sur dans mais ou où donc " +
   "ni si me m te lui eux là ici oui non tout tous toute très bien fait faire va vas aller the a an and of to is it you i in on that this").split(' '));
-const GRAM_SKIP = /^(mood|dj|heures?|minuit|midi|degrés?|degrees?|o'clock)$/;
+// 2.74.2 (journal du 15 décembre : « zéro pour toi », le score des jeux, mis au repos, et les jeux suivants réécrits avec un
+// score faux) : ni les nombres ni le score.
+const GRAM_SKIP = /^(mood|dj|heures?|minuit|midi|degrés?|degrees?|o'clock|zéro|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|vingt|trente|cent|mille|points?|score)$/;
 // Les mots de tous les jours : comptés dans le bilan, jamais mis au repos.
 const TIC_WORDS = ['allez', 'voilà', 'bon', 'bref', 'alors', 'carrément', 'franchement', 'écoutez'];
 function wordsOf(text) {
@@ -70,6 +72,8 @@ function wordsOf(text) {
 }
 function gramsOf(e) {
   if (e._grams) return e._grams;
+  // Un jeu a ses formules (« vrai ou faux », le score) : elles ne comptent pas comme des expressions répétées.
+  if (e.angle === 'jeu') return (e._grams = new Set());
   const skip = new Set(wordsOf((e.names || []).join(' ')));
   const out = new Set();
   // Phrase par phrase : une suite ne chevauche pas deux phrases (« … dessus ? Bon, on reprend »).
@@ -143,7 +147,8 @@ function restPhrase(text, why) {
 function restPhrasesNow() {
   const now = Date.now();
   const all = learn.restPhrases || {};
-  return Object.keys(all).filter((k) => all[k] && all[k].until > now);
+  // 2.74.2 : une expression mise au repos avant la 2.74.2 avec un nombre ou un score (« zéro pour toi ») ne compte plus.
+  return Object.keys(all).filter((k) => all[k] && all[k].until > now && !wordsOf(k).some((w) => GRAM_SKIP.test(w) || /\d/.test(w)));
 }
 // Une expression au repos revenue dans un texte (contrôle avant l'antenne, voir stockFormula) : l'une de ses suites de
 // trois mots (celles qui comptent, avec deux mots qui ne sont pas des mots outils) suffit.

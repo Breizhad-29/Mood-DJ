@@ -1,6 +1,47 @@
-MOOD DJ — version 2.74.1
+MOOD DJ — version 2.74.2
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.74.2 : LES JEUX À TOUR DE RÔLE, LES TICS DOSÉS POUR DE BON
+Journal de Luc du 15 décembre (en 2.74.0), et ses « Oki-doki » des 12 et
+14 ; carte blanche pour toutes les corrections.
+- Les jeux : depuis la 2.74.0, c'était toujours le même animateur qui
+  posait, et la consigne interdisait de donner le point à celui qui pose ;
+  l'autre a gagné les six jeux de la soirée (« Cinq à zéro pour toi »).
+  Maintenant, celui qui pose change à chaque jeu ; le point va à celui qui
+  répond s'il trouve, sinon à celui qui a posé. Les accords suivent celui
+  qui répond (« elle se trompe »).
+- Le score n'est plus une expression répétée : « zéro pour toi » avait été
+  mis au repos deux jours, et deux jeux ont été réécrits, dont un avec un
+  score faux (« six points d'avance, il en a même sept »). Les nombres, le
+  score et les jeux ne comptent plus ; ce qui avait été mis au repos ainsi
+  est oublié.
+- Le conducteur demandait « un tu préfères » (il était dans ses exemples) :
+  il y en a eu deux dans la soirée, le troisième étant demandé. Il n'est
+  plus en exemple, ni « la vie du studio » (une panne de machine à café
+  inventée) ; le conducteur sait quels formats d'une fois par émission sont
+  déjà faits, et une idée qui en redemande un n'est pas transmise. Un « tu
+  préfères » dit à l'antenne compte comme fait.
+- « Comme promis », « promesse tenue », « ce que j'avais promis » ouvraient
+  trois changements d'ambiance de suite : formule au repos deux jours, sauf
+  quand une promesse faite à l'antenne est vraiment tenue.
+- « D.A.N.C.E. » de Justice, choisi trois fois, était introuvable : les
+  lettres seules étaient écartées de la recherche. Un sigle à points devient
+  un mot (DANCE, REM). Un choix introuvable rejoint la liste à éviter.
+- Les tics : dix « Oki-doki » à l'antenne les 12 et 14, dont six le 14 sans
+  que Mood DJ l'ait permis. La fiche disait « pour valider et enchaîner » :
+  l'IA le ressortait à chaque titre lancé. La rubrique « Tics » des fiches
+  n'est plus envoyée à l'IA (ni pour les choix de titres) ; le tic permis
+  arrive avec son usage. Un tic non permis en tête de phrase est coupé par
+  Mood DJ, sans réécriture (« Oki-doki, alors on embarque. » → « Alors on
+  embarque. »). « C'est cadeau. » compte comme « C'est cadeau. Service
+  public. ». Fiches de l'équipe livrée : « Oki-doki » devient rare et sert
+  à dire oui ; « Présente ! », qui n'est plus dans le roman, est retiré
+  (fiches mises à jour seules si elles n'ont pas été retouchées).
+- Déchaîné : treize interventions de suite pendant la fête. Après trois,
+  une respiration en expressif, sauf sur un temps fort. Jamais de rire pour
+  ouvrir une intervention, jamais de ton las en déchaîné.
+- Tests : nouveau fichier journal-1512 ; jeux et fiches revus.
 
 2.74.1 : « QUI CHANTE ? », LA RÉPONSE DITE PAR CELUI QUI TROUVE
 Journal de Luc du 14 décembre, 23 h 19 (« Jeff a eu un point sans donner de

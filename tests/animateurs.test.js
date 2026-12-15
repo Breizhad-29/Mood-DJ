@@ -64,7 +64,9 @@ test('fiches : expressions fétiches, détails personnels et running gags sont e
   const p = loadPanel();
   const say = p.run('fileSayings(PRESET_JEFF_LAETI.hostPersona, "A").concat(fileSayings(PRESET_JEFF_LAETI.cohostPersona, "B"))');
   const by = (t) => say.find((x) => x.text === t);
-  assert.ok(by('Oki-doki').offer && !by('Oki-doki').rare);
+  // 2.74.2 : « Oki-doki » devient rare (huit fois à l'antenne le 14 décembre).
+  assert.ok(by('Oki-doki').offer && by('Oki-doki').rare);
+  assert.ok(by('C’est cadeau. Service public.').offer && !by('C’est cadeau. Service public.').rare);
   assert.ok(by('Whoa !').offer && by('Whoa !').rare);
   assert.ok(by('Bordel…').rare);
   assert.ok(!by('Hum. Ouais. Bref.').offer, 'une réaction citée est surveillée, pas proposée');

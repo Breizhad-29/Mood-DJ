@@ -528,8 +528,13 @@ function buildConducteurPrompt(p) {
     lines.push('CARTE BLANCHE : pour chaque intervention, choisis aussi la forme et le contenu.');
     lines.push("- forme : « annonce » (courte, sur le fondu entre les deux titres) ou « interlude » (la musique s'arrête : un vrai moment d'antenne, plus long) ; un interlude de temps en temps, pas à chaque fois.");
     lines.push('- contenu : « titres » (présenter le titre qui arrive), « anecdotes » (une histoire vraie sur l\'artiste ou le morceau), « discussions » (parler musique entre eux : un avis, un chambrage, une devinette)' +
-      (p.games ? ', « jeux » (un vrai ou faux sur le titre qui arrive)' : '') + ', « bavardage » (hors musique : la vie du studio, un « tu préfères », un petit débat).' +
+      // 2.74.2 (journal de Luc du 15 décembre : « un tu préfères » demandé trois fois par le conducteur, d'après cet
+      // exemple ; « la vie du studio » demandée, et une panne de machine à café inventée) : plus de format nommé ici ;
+      // ceux qui ne se font qu'une fois par émission sont dits quand ils sont faits.
+      (p.games ? ', « jeux » (un vrai ou faux sur le titre qui arrive)' : '') + ', « bavardage » (hors musique : un petit débat, une question de l’un à l’autre, une réaction à ce qu’on vient d’entendre).' +
       (p.games ? '' : ' Pas de jeu cette fois.') + ' Varie les contenus, jamais le même trois fois de suite.');
+    const done = (Array.isArray(p.done) ? p.done : []).map((x) => q(x, 40)).filter(Boolean).slice(0, 6);
+    if (done.length) lines.push('Déjà fait dans cette émission, une fois suffit, à ne plus prévoir ni suggérer dans une idée : ' + done.join(', ') + '.');
     lines.push("- idee : facultative, l'intention en quelques mots (par exemple « garder l'histoire de ce titre pour lui », « bavardage après deux titres calmes »). Pas de fait sur un artiste.");
   } else {
     lines.push('Tu ne choisis que le moment : la forme et le contenu de chaque intervention sont décidés ailleurs. Laisse « forme », « contenu » et « idee » vides.');
@@ -937,7 +942,9 @@ function emotionRules(p) {
       (lvl === 'dechaine'
         ? "Quand la situation le justifie, une indication forte ({laughing while talking}, {gasping in disbelief}, {very excited}), puis une retombée ; seulement quand le ton change vraiment, pas à chaque réplique, jamais deux fois la même."
         : 'Seulement quand le ton change vraiment, pas à chaque réplique.') +
-      " Une seule indication par réplique, tout au début, jamais au milieu d'une phrase. Elle décrit la VOIX (le ton, le rire, le souffle, le débit, le volume), jamais un geste, une posture ou un objet : pas de « arms wide », « chewing gum », « in his chair », « leaning in ». Jamais de chuchotement pour un invité ou un personnage, ni pour commencer une intervention.");
+      " Une seule indication par réplique, tout au début, jamais au milieu d'une phrase. Elle décrit la VOIX (le ton, le rire, le souffle, le débit, le volume), jamais un geste, une posture ou un objet : pas de « arms wide », « chewing gum », « in his chair », « leaning in », « walking away from the mic ». Jamais de chuchotement pour un invité ou un personnage, ni pour commencer une intervention." +
+      // 2.74.2 (journal du 15 décembre : une intervention seule ouverte par {bursting into laughter}, un {tired, low} en pleine fête).
+      " Jamais de rire pour ouvrir l'intervention : on rit de ce qui vient d'être dit." + (lvl === 'dechaine' ? ' À ce niveau, jamais de ton las ou éteint ({tired}, {low}).' : ''));
   }
   if (p.sfx && lvl !== 'sobre' && lvl !== 'pose') {
     out.push('BRUITAGES DE PLATEAU : tu peux placer, au plus ' + (lvl === 'dechaine' ? 'deux fois' : 'une fois') + ' et seulement quand ça a du sens, un bruitage entre doubles accolades, seul à sa place dans le texte : ' +
@@ -1412,8 +1419,10 @@ async function writeAnnouncement(p) {
     // Un aveu, une manie chambrée, un souvenir demandé par l'angle : ce n'est pas un « détail des fiches ».
     if (p.angle && bits.length > 1) bits.push("Le sujet imposé par l'angle de cette intervention n'est pas concerné : il reste le sujet.");
     const tic = fo.tic && fq(fo.tic.text, 70);
-    if (tic || fo.hasSayings !== false) bits.push(tic ? 'Expression fétiche : une seule au plus, « ' + tic + ' »' + of(fo.tic.who) + ', et seulement si elle tombe juste.'
-      : 'Aucune expression fétiche des fiches (les tics entre guillemets) cette fois.');
+    // 2.74.2 : les tics ne sont plus dans les fiches envoyées ; celui qui est permis vient avec son usage.
+    const ticUse = fo.tic && fq(fo.tic.use, 160);
+    if (tic || fo.hasSayings !== false) bits.push(tic ? 'Expression fétiche : une seule au plus, « ' + tic + ' »' + of(fo.tic.who) + ', et seulement si elle tombe juste' + (ticUse ? ' (d’après la fiche : ' + ticUse + ')' : '') + '.'
+      : 'Aucune expression fétiche cette fois : pas de tic de langage.');
     const rest = (Array.isArray(fo.rest) ? fo.rest : []).map((x) => fq(x, 70)).filter(Boolean).slice(0, 8);
     if (rest.length) bits.push('Au repos, déjà entendues récemment, à ne pas dire : ' + rest.map((x) => '« ' + x + ' »').join(', ') + '.');
     if (fo.hasGags) bits.push(fo.gag && fq(fo.gag, 300) ? "Running gag de l'émission, à placer maintenant, une seule fois et en peu de mots : " + fq(fo.gag, 300) + '.' : 'Aucun running gag cette fois.');
@@ -1812,8 +1821,12 @@ async function writeAnnouncement(p) {
   // lettres, le score dit avec les prénoms et le meneur, et les rôles rappelés.
   const nA = String(p.host || 'Alex').slice(0, 40);
   const nB = String(p.cohost || 'Sam').slice(0, 40);
-  const A = p.duo ? 'A (' + nA + ')' : 'tu';
-  const Bn = 'B (' + nB + ')';
+  // 2.74.2 : celui qui pose change à chaque jeu (gameAsker) ; qN pose, rN répond ; le score reste par animateur.
+  const askB = !!(p.duo && p.gameAsker === 'B');
+  const qN = askB ? nB : nA;
+  const rN = askB ? nA : nB;
+  const A = p.duo ? (askB ? 'B (' + nB + ')' : 'A (' + nA + ')') : 'tu';
+  const Bn = askB ? 'A (' + nA + ')' : 'B (' + nB + ')';
   const FALSE_RULE = "change un seul détail sans conséquence d'un fait réel de la fiche (une année, un lieu, un instrument, un chiffre ou une personne). Jamais sur un décès, une maladie, un accident, une affaire judiciaire ou la vie privée de quelqu'un, et aucune fausse citation";
   const truthRule = (t) => (t === 'faux' ? 'FAUSSE : ' + FALSE_RULE + '.' : 'VRAIE : énonce un fait précis de la fiche exactement tel quel.');
   // 2.46 : le nom de la rubrique n'ouvre plus toujours l'intervention (journal du 28/11 : sept interventions sur 55
@@ -1840,21 +1853,21 @@ async function writeAnnouncement(p) {
     } else {
       lines.push('RÉPONSE AU VRAI OU FAUX : commence par la réponse au vrai ou faux posé plus tôt dans l\'émission sur « ' + String(ha.title || '').slice(0, 120) + ' » (' + about + "). C'était " + (ha.truth === 'faux' ? 'FAUX' : 'VRAI') + '.' +
         (ha.answer ? ' Le vrai fait : ' + String(ha.answer).slice(0, 400) + '.' : '') +
-        (p.duo && ha.bet ? ' ' + Bn + ' avait parié « ' + ha.bet + ' » : ' + nB + ' a ' + (ha.won ? 'gagné' : 'perdu') + '.' + scoreLine(ha.score, nA, nB) : '') +
+        (p.duo && ha.bet ? ' ' + Bn + ' avait parié « ' + ha.bet + ' » : ' + rN + ' a ' + (ha.won ? 'gagné' : 'perdu') + '.' + scoreLine(ha.score, nA, nB) : '') +
         (ha.truth === 'faux' ? ' Rétablis clairement le vrai fait, pour que personne ne reste sur la fausse version.' : '') +
-        (ha.gage ? ' Gage pour ' + nB + ', à faire tout de suite : ' + ha.gage + '.' : '') + ' Ensuite seulement, continue.');
+        (ha.gage ? ' Gage pour ' + rN + ', à faire tout de suite : ' + ha.gage + '.' : '') + ' Ensuite seulement, continue.');
     }
   }
   const ex = p.express;
   if (ex && (!ex.game || ex.game === 'vraifaux')) {
     lines.push('VRAI OU FAUX EXPRESS : ' + A + ' pose un vrai ou faux tiré de la fiche. Tirage au sort : l\'affirmation doit être ' + truthRule(ex.truth) +
-      (p.duo ? ' ' + Bn + ' parie « ' + ex.bet + ' » et ' + nB + ' ' + (ex.won ? 'a raison' : 'se trompe') + '.' + scoreLine(ex.score, nA, nB) + (ex.gage ? ' Gage pour ' + nB + ', à faire tout de suite : ' + ex.gage + '.' : '')
+      (p.duo ? ' ' + Bn + ' parie « ' + ex.bet + ' » et ' + rN + ' ' + (ex.won ? 'a raison' : 'se trompe') + '.' + scoreLine(ex.score, nA, nB) + (ex.gage ? ' Gage pour ' + rN + ', à faire tout de suite : ' + ex.gage + '.' : '')
         : " Laisse une toute petite pause aux auditeurs (<short pause>) avant la réponse.") +
       " Donne la réponse dans la foulée en rétablissant le vrai fait si c'était faux, puis relance le titre. Tout à la fin, sur une ligne à part qui ne sera pas lue : « RÉPONSE : » suivi du vrai fait, en une phrase.");
   } else if (ex) {
-    lines.push(gameLine(ex, p.duo, A, nA, nB));
+    lines.push(gameLine(ex, p.duo, A, qN, rN, nA, nB, (askB ? p.hostGender : p.cohostGender) === 'femme'));
   }
-  if (p.duo && (p.hook || ex || (ha && ha.bet))) lines.push('RÔLES DU JEU : ' + A + ' pose et ouvre l’intervention ; ' + Bn + ' répond ou parie. Ne les inverse jamais, et ne donne pas le point à celui qui pose la question. Quand ' + nB + ' trouve, c’est ' + nB + ' qui dit la bonne réponse, en toutes lettres, avant de marquer le point : jamais de point sans réponse dite.');
+  if (p.duo && (p.hook || ex || (ha && ha.bet))) lines.push('RÔLES DU JEU : ' + A + ' pose et ouvre l’intervention ; ' + Bn + ' répond ou parie. Ne les inverse jamais. Le point va à ' + rN + ' s’il trouve, sinon à ' + qN + ', qui a posé la question : le score donné est déjà le bon, ne le recalcule pas. Quand ' + rN + ' trouve, c’est ' + rN + ' qui dit la bonne réponse, en toutes lettres, avant de marquer le point : jamais de point sans réponse dite.');
   if (p.ephemeride && p.ephemeride.items && p.ephemeride.items.length) {
     lines.push('ÉPHÉMÉRIDE : choisis UN fait musical de cette liste du ' + String(p.ephemeride.date || '').slice(0, 30) + ", de préférence en lien avec le style ou les artistes de ce soir, raconte-le en deux ou trois phrases avec l'année, puis relance le titre.\n- " +
       p.ephemeride.items.slice(0, 12).map((x) => x.year + ' (' + x.kind + ') : ' + String(x.text).slice(0, 220)).join('\n- '));
@@ -1960,11 +1973,15 @@ function scoreLine(sc, nA, nB) {
   return ' Score de la soirée après ce jeu : ' + nA + ' ' + a + ', ' + nB + ' ' + b + ' (' + lead + ') ; dis-le naturellement, avec leurs prénoms, sans te tromper de gagnant.';
 }
 // 2.60.0 : les autres jeux des animateurs (mdj-jeux.js). L'issue est tirée par Mood DJ ; l'IA joue la scène.
-function gameLine(ex, duo, A, nA, nB) {
+// nA pose, nB répond (2.74.2 : à tour de rôle) ; sA et sB : les prénoms des animateurs A et B, pour le score.
+function gameLine(ex, duo, A, nA, nB, sA, sB, femB) {
   nA = nA || 'A';
   nB = nB || 'B';
+  // femB : celui qui répond est une femme (2.74.2 : chacun des deux répond à son tour).
+  const il = femB ? 'elle' : 'il';
+  const lui = femB ? 'elle' : 'lui';
   const S = (x, n) => String(x || '').slice(0, n || 120);
-  const score = duo && ex.score ? scoreLine(ex.score, nA, nB) : '';
+  const score = duo && ex.score ? scoreLine(ex.score, sA || nA, sB || nB) : '';
   const gage = duo && ex.gage ? ' Gage pour ' + nB + ', à faire tout de suite : ' + S(ex.gage, 160) + '.' : '';
   const pause = ' Laisse une toute petite pause aux auditeurs (<short pause>) avant la réponse.';
   const end = ' Tout à la fin, sur une ligne à part qui ne sera pas lue : « RÉPONSE : » suivi de la bonne réponse, en une phrase.';
@@ -1984,7 +2001,7 @@ function gameLine(ex, duo, A, nA, nB) {
       if (duo && ex.at) {
         for (let i = 1; i <= ex.at; i++) {
           steps.push(nA + ' donne le ' + nth[i] + ' indice, et lui seul');
-          steps.push(i < ex.at ? nB + ' propose un mauvais nom (un artiste plausible, pas le bon)' : nB + " nomme le bon artiste, en toutes lettres, dans sa réplique (c'est lui qui dit la réponse)");
+          steps.push(i < ex.at ? nB + ' propose un mauvais nom (un artiste plausible, pas le bon)' : nB + " nomme le bon artiste, en toutes lettres, dans sa réplique (c'est " + lui + " qui dit la réponse)");
         }
         steps.push(nA + ' confirme, dit le score, puis lance le titre');
       } else if (duo) {
@@ -1995,27 +2012,27 @@ function gameLine(ex, duo, A, nA, nB) {
         (ex.origin || ex.year ? ' (par exemple ' + [ex.origin ? 'son origine : ' + S(ex.origin, 80) : '', ex.year ? 'une année de la fiche : ' + ex.year : ''].filter(Boolean).join(', ') + ')' : '') +
         ". Jamais le nom de l'artiste, d'un membre ou du titre avant la réponse. " +
         (duo ? 'Le déroulé, une réplique par étape : ' + steps.map((x, i) => (i + 1) + '. ' + x).join(' ; ') + '. ' +
-          (ex.at ? nB + ' trouve au ' + nth[ex.at] + ' indice : les indices suivants ne sont jamais dits, et le point ne compte que parce qu’il a dit le bon nom.' : nB + ' ne trouve pas après les trois indices.') + score + gage
+          (ex.at ? nB + ' trouve au ' + nth[ex.at] + ' indice : les indices suivants ne sont jamais dits, et le point ne compte que parce qu’' + il + ' a dit le bon nom.' : nB + ' ne trouve pas après les trois indices.') + score + gage
           : 'Donne les trois indices, un par phrase, laisse une petite pause aux auditeurs après le dernier (<short pause>), puis donne la réponse, le nom de l\'artiste, en lançant le titre.') + end;
     }
     case 'qcm':
       return 'JEU « LA QUESTION À TROIS RÉPONSES » : ' + A + ' pose une question précise sur le titre suivant ou son artiste, tirée de la fiche, avec trois réponses au choix. La bonne réponse est ' + ord(ex.right) +
         ' des trois ; les deux autres sont plausibles mais fausses (pas de piège sur un détail douteux de la fiche). ' +
-        (duo ? nB + ' choisit ' + ord(ex.chosen) + (ex.won ? ' : il a raison.' : ' : il se trompe, ' + nA + ' donne la bonne.') + score + gage : pause) + end;
+        (duo ? nB + ' choisit ' + ord(ex.chosen) + (ex.won ? ' : ' + il + ' a raison.' : ' : ' + il + ' se trompe, ' + nA + ' donne la bonne.') + score + gage : pause) + end;
     case 'intrus':
       return 'JEU « L\'INTRUS » : ' + A + " cite quatre musiciens, dans cet ordre : " + ex.names.map((n) => S(n, 40)).join(', ') + '. Trois ont joué dans le groupe du titre suivant (fiche) ; l\'intrus est ' + S(ex.intrus.name, 40) +
         ', qui joue dans ' + S(ex.intrus.band, 60) + ' et n\'a jamais fait partie de ce groupe. ' +
-        (duo ? nB + ' désigne ' + ord(ex.chosen) + (ex.won ? ' : il a trouvé.' : ' : raté, ' + nA + ' donne l\'intrus.') + score + gage : pause) +
+        (duo ? nB + ' désigne ' + ord(ex.chosen) + (ex.won ? ' : ' + il + ' a trouvé.' : ' : raté, ' + nA + ' donne l\'intrus.') + score + gage : pause) +
         " Ne dis rien d'autre sur ces musiciens que ce que la fiche en dit." + end;
     case 'duel':
       return 'JEU « LE DUEL » : ' + A + ' demande lequel est le plus long : « ' + S(ex.prev.title) + ' » (' + S(ex.prev.artist, 60) + "), qu'on vient d'écouter, ou « " + S(ex.next.title) + ' » (' + S(ex.next.artist, 60) + '), qui arrive. Durées : ' +
         ex.prev.dur + ' contre ' + ex.next.dur + ' (à dire arrondies, comme à l\'oral : « trois minutes et demie », « presque six minutes »). ' +
-        (duo ? nB + ' choisit ' + (ex.chosen === 'avant' ? 'celui qu\'on vient d\'écouter' : 'celui qui arrive') + (ex.won ? ' : il a raison.' : ' : il se trompe.') + score + gage : pause) +
+        (duo ? nB + ' choisit ' + (ex.chosen === 'avant' ? 'celui qu\'on vient d\'écouter' : 'celui qui arrive') + (ex.won ? ' : ' + il + ' a raison.' : ' : ' + il + ' se trompe.') + score + gage : pause) +
         ' Donne les deux durées arrondies dans la réponse, puis lance le titre.' + end;
     case 'origine':
       return "JEU « D'OÙ ILS VIENNENT ? » : " + A + " demande d'où vient l'artiste du titre suivant, avec trois lieux au choix. Le bon : " + S(ex.place, 80) + ' (fiche), proposé en ' + ord(ex.right) +
         ' ; les deux autres sont des lieux plausibles mais faux (même continent ou même genre de ville). ' +
-        (duo ? nB + ' choisit ' + ord(ex.chosen) + (ex.won ? ' : il a raison.' : ' : il se trompe, ' + nA + ' donne la bonne.') + score + gage : pause) + end;
+        (duo ? nB + ' choisit ' + ord(ex.chosen) + (ex.won ? ' : ' + il + ' a raison.' : ' : ' + il + ' se trompe, ' + nA + ' donne la bonne.') + score + gage : pause) + end;
     default:
       return '';
   }

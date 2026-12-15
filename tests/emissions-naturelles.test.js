@@ -117,7 +117,7 @@ test('les formules toutes faites se reposent deux jours, d’une émission à l�
   assert.equal(p.run("stockFormula('J’arrive, j’arrive.', Date.now() + 49 * 3600e3)"), null, 'deux jours après : permise');
   // Branchée sur le contrôle d'avant l'antenne et sur le passage à l'antenne.
   const src = String(p.run('prepareAnnouncement'));
-  assert.match(src, /tooClose\(first, s\.lastLines \|\| \[\], skipWords\) \|\| stockFormula\(first\)/);
+  assert.match(src, /tooClose\(first, s\.lastLines \|\| \[\], skipWords\) \|\| stockFormula\(first, 0, promises\.length \? \['promis'\] : \[\]\)/);
   assert.match(String(p.run('sayIt')), /noteFormulas\(ann\.text\)/);
 });
 

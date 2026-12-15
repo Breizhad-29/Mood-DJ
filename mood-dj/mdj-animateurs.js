@@ -675,14 +675,15 @@ async function maybePlanPick(s) {
     const at = (s.playedSec || 0) + (s.current ? s.current.duration || 0 : 0) + sumDur(s.queue.slice(0, slot));
     const aimEnergy = Math.round(C.targetEnergy(s.sel, posFromSec(s, at)));
     const r = await withTimeout(claude('hostpick', {
-      kind, angle: angle ? angle.txt : '', name, persona: settings[S.persona] || '', story: settings[S.story] || '',
+      kind, angle: angle ? angle.txt : '', name, persona: stripTics(settings[S.persona] || ''), story: settings[S.story] || '',
       memories: (hostMemory[who] || []).slice(-8).map((m) => m.t),
       lore: kind === 'lore' ? { text: loreWithCast(), memories: (hostMemory.L || []).slice(-8).map((m) => m.t) } : null,
       // 2.53 : avec une description, les styles du panneau ne comptent plus ; les artistes imposés cadrent le choix.
       ambiance: plainLabel(s.sel), styles: promptUsed(s.sel) ? (s.focus && s.focus.style) || '' : styleText(s.sel), energy: aimEnergy || 3,
       focus: focusSet(s) ? { artists: s.focus.artists, open: s.focus.open } : null,
       history: pickLog.filter((x) => x.who === who && x.name === name).slice(-6).map((x) => ({ title: x.title, skipped: !!x.skipped, why: x.why || '' })),
-      avoid: (s.played || []).slice(-30).concat(s.queue).map((t) => t.artist + ' – ' + t.title),
+      // 2.74.2 (journal du 15 décembre : « D.A.N.C.E. » de Justice proposé trois fois, introuvable trois fois).
+      avoid: (s.played || []).slice(-30).concat(s.queue).map((t) => t.artist + ' – ' + t.title).concat((s.pickMissed || []).slice(-10)),
       power: aiPower(), apartOff: apartOff(s.sel)
     }), aiTimeout(25000));
     if (session !== s || !r) return;
@@ -690,7 +691,11 @@ async function maybePlanPick(s) {
     const items = await call('search', r.title + ' ' + r.artist, true).catch(() => null);
     if (session !== s) return;
     const it = C.bestMatch({ artist: r.artist, title: r.title }, items || [], false);
-    if (!it) { dlog('annonce', 'choix de ' + name + ' introuvable', { artiste: r.artist, titre: r.title }); return; }
+    if (!it) {
+      s.pickMissed = (s.pickMissed || []).concat([r.artist + ' – ' + r.title]).slice(-10);
+      dlog('annonce', 'choix de ' + name + ' introuvable', { artiste: r.artist, titre: r.title });
+      return;
+    }
     const t = trackFromItem(it, { energy: r.energy || 3, flags: r.flags || '' });
     // 2.70.0 : un « Je n'aime pas » non plus (avant, un animateur pouvait le choisir).
     if (C.isBanned(bannedSet(), t.artist) || s.usedKeys.has(t.key) || s.failedKeys.has(t.key) || isDislikedTrack(t)) { dlog('annonce', 'choix de ' + name + ' écarté (liste noire, je n’aime pas ou déjà passé)', { titre: t.title }); return; }
@@ -939,10 +944,10 @@ function personaPayload(duo, guestTalks, s, team, stayB) {
   const thread = thread0 && motifFree(thread0, motifsUsed(s)) ? thread0 : '';
   const cities = hostCityPair();
   if (guestTalks && stayB) {
-    return { a: settings.cohostPersona, memA: mem('B'), cityA: cities.b, storyA: settings.cohostLore || '', b: '', memB: [], cityB: '', storyB: '', relation: '', thread: duo ? thread : '' };
+    return { a: stripTics(settings.cohostPersona), memA: mem('B'), cityA: cities.b, storyA: settings.cohostLore || '', b: '', memB: [], cityB: '', storyB: '', relation: '', thread: duo ? thread : '' };
   }
   const withB = (duo && !guestTalks) || !!team;
-  return { a: settings.hostPersona, memA: mem('A'), cityA: cities.a, storyA: settings.hostLore || '', b: withB ? settings.cohostPersona : '', memB: withB ? mem('B') : [], cityB: withB ? cities.b : '',
+  return { a: stripTics(settings.hostPersona), memA: mem('A'), cityA: cities.a, storyA: settings.hostLore || '', b: withB ? stripTics(settings.cohostPersona) : '', memB: withB ? mem('B') : [], cityB: withB ? cities.b : '',
     storyB: withB ? settings.cohostLore || '' : '',
     relation: withB ? settings.duoRelation || '' : '', thread: duo ? thread : '' };
 }
@@ -976,9 +981,67 @@ function fileSayings(text, who) {
     const from = Math.max(masked.lastIndexOf(';', m.index), lab ? lab.at : 0, 0);
     const to = masked.indexOf(';', m.index);
     const clause = masked.slice(from, to < 0 ? Math.min(masked.length, m.index + m[0].length + 60) : to);
-    out.push({ who, text: m[1].trim(), key, offer: !!(lab && /^(tics?|catchphrases?|expressions?)\b/i.test(lab.name)), rare: /\brare|une fois par|\bonce (?:an?|per|every)\b/i.test(clause) });
+    // 2.74.2 : son usage d'après la fiche (« « Oki-doki » pour valider et enchaîner »), dit à l'IA quand il est permis.
+    const use = src.slice(from, to < 0 ? Math.min(src.length, m.index + m[0].length + 60) : to).replace(/^[\s;.!?»”"]+/, '').replace(TIC_HEAD, '').trim().slice(0, 160);
+    out.push({ who, text: m[1].trim(), key, offer: !!(lab && TIC_LABEL.test(lab.name)), rare: /\brare|une fois par|\bonce (?:an?|per|every)\b/i.test(clause), use });
   }
   return out;
+}
+const TIC_LABEL = /^(tics?|catchphrases?|expressions?)\b/i;
+const TIC_HEAD = /^(tics?|catchphrases?|expressions?)\b[^:«“"]*:\s*/i;
+// 2.74.2 (journaux de Luc des 12 et 14 décembre : dix « Oki-doki » à l'antenne, dont six le 14 sans permission ; la fiche
+// disait « pour valider et enchaîner », et l'IA le ressortait à chaque titre lancé) : la fiche envoyée à l'IA perd sa
+// rubrique « Tics ». Mood DJ dit à chaque intervention lequel est permis, avec son usage (dosage des fiches). La fiche
+// ainsi coupée ne change pas d'une intervention à l'autre : la partie fixe des consignes reste en cache.
+function stripTics(text) {
+  const src = String(text || '');
+  const masked = maskQuotes(src);
+  const reL = /(?:^|[.!?»”"\n]\s+)([A-ZÀ-Ý][^.:;!?«»“”"\n]{0,60}?)\s*:/g;
+  const cuts = [];
+  let m;
+  while ((m = reL.exec(masked))) {
+    if (!TIC_LABEL.test(m[1])) continue;
+    const from = masked.indexOf(m[1], m.index);
+    // Fin de la rubrique : la fin de sa phrase (une autre expression entre guillemets la prolonge), ou une nouvelle
+    // ligne qui commence par une majuscule.
+    const end = /[.!?…][»”"]?(?=\s+[A-ZÀ-Ý]|\s*$)|\n(?=[ \t]*[A-ZÀ-Ý])/g;
+    end.lastIndex = reL.lastIndex;
+    const e = end.exec(masked);
+    const to = e ? e.index + e[0].length : masked.length;
+    // Rien entre guillemets : ce n'est pas une liste de tics.
+    if (!/[«“"]/.test(masked.slice(from, to))) continue;
+    cuts.push([from, to]);
+    reL.lastIndex = to;
+  }
+  let out = src;
+  for (const [a, b] of cuts.reverse()) out = out.slice(0, a) + out.slice(b);
+  return cuts.length ? out.replace(/[ \t]{2,}/g, ' ').replace(/ +\n/g, '\n').trim() : src;
+}
+// Un tic que Mood DJ n'a pas permis, venu quand même en tête de phrase (« Oki-doki, alors on embarque. ») : coupé sur
+// l'ordinateur, sans réécriture par l'IA. Seulement en tête de phrase et suivi d'autre chose : au milieu d'une phrase,
+// le retirer la casserait. Une expression en deux phrases compte aussi par sa première (« C'est cadeau. »).
+function ticPattern(t) {
+  const forms = [String(t || '').trim()];
+  const first = forms[0].match(/^(.+?[.!?…])\s+\S/);
+  if (first && first[1].split(/\s+/).length >= 2) forms.push(first[1]);
+  return forms.map((f) => f.replace(/[.!?…]+$/, '').split(/[\s\-’']+/).map((w) => w.replace(/[.,!?…;:]+$/, '')).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join("[\\s\\-’',.]*")).filter(Boolean);
+}
+function cutTics(text, focus) {
+  if (!focus || focus.hasSayings === false) return { text, cut: [] };
+  const allowed = focus.tic ? normSay(focus.tic.text).trim() : '';
+  // Une expression que la fiche garde ailleurs que dans ses tics (« Pas mal. », sa réaction à un morceau qu'il adore)
+  // reste permise : l'IA la voit encore.
+  const kept = normSay([settings.hostPersona, settings.cohostPersona, settings.duoRelation].map(stripTics).join(' | '));
+  const cut = [];
+  let out = String(text || '');
+  for (const x of sayingsOf().filter((y) => y.offer && y.key !== allowed && !kept.includes(' ' + y.key + ' '))) {
+    for (const pat of ticPattern(x.text)) {
+      // Début de ligne (« B: », « >> », un ton entre accolades) ou fin d'une phrase, puis le tic, sa ponctuation, et la suite.
+      const re = new RegExp("(^|\\n|[.!?…]\\s+)((?:[A-Z]: ?)?(?:>> ?)?(?:\\{[^}]*\\} ?)?)" + pat + "[\\s,.!…]*[,.!…]\\s+(?=[\\p{L}«\"])(\\p{L}?)", 'giu');
+      out = out.replace(re, (all, pre, head, l) => { cut.push(x.text); return pre + head + (l ? l.toUpperCase() : ''); });
+    }
+  }
+  return { text: out, cut: [...new Set(cut)] };
 }
 function sayingsOf() {
   const by = new Map();
@@ -1149,7 +1212,7 @@ function ficheFocus(s, kind, speakers, atMs) {
   v.moodLast = moodOn;
   // hasSayings, hasFacets : la fiche a-t-elle été comprise ? Une fiche sans guillemets, sans phrases découpables ou
   // écrite dans un autre alphabet n'est pas dosée : l'IA la suit comme avant, sans rien lui interdire.
-  return { tic: tic ? { who: tic.who, text: tic.text } : null, rest: restSay.map((x) => x.text), facet, gag, gagFams: gag ? familiesOf(gag) : [], hasGags: gags.length > 0, hasSayings: all.length > 0, hasFacets: fileN > 0,
+  return { tic: tic ? { who: tic.who, text: tic.text, use: tic.use || '' } : null, rest: restSay.map((x) => x.text), facet, gag, gagFams: gag ? familiesOf(gag) : [], hasGags: gags.length > 0, hasSayings: all.length > 0, hasFacets: fileN > 0,
     mood: { A: moodOn && speakers.includes('A') ? v.mood.A : '', B: moodOn && speakers.includes('B') ? v.mood.B : '' } };
 }
 // Après l'écriture : quelles expressions des fiches ont été dites (elles passent « au repos »).
@@ -1158,7 +1221,10 @@ function noteSayings(s, plain, atMs) {
   const v = s.variety;
   v.said = v.said || {};
   const txt = normSay(plain);
-  const hit = sayingsOf().filter((x) => txt.includes(' ' + x.key + ' '));
+  // 2.74.2 (journal du 15 décembre : « C'est cadeau. » passé sans être compté) : une expression en deux phrases est
+  // entendue aussi par sa première.
+  const short = (x) => { const f = String(x.text || '').match(/^(.+?[.!?…])\s+\S/); return f && f[1].trim().split(/\s+/).length >= 2 ? normSay(f[1]).trim() : ''; };
+  const hit = sayingsOf().filter((x) => txt.includes(' ' + x.key + ' ') || (short(x) && txt.includes(' ' + short(x) + ' ')));
   for (const x of hit) v.said[x.key] = atMs || Date.now();
   return hit.map((x) => x.text);
 }

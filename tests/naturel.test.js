@@ -76,17 +76,21 @@ test('la consigne « qui sait quoi » : l’autre découvre, ou connaît la chan
 test('les jeux : les prénoms avec les rôles, le score avec le meneur ; celui qui pose ouvre l’intervention', async () => {
   const u = (await ask({ express: { game: 'duel', prev: { title: 'A', artist: 'X', dur: '3 min 33 s' }, next: { title: 'B', artist: 'Y', dur: '5 min 45 s' }, chosen: 'avant', won: false, score: { A: 1, B: 2 } } })).user;
   assert.match(u, /JEU « LE DUEL » : A \(Jeff\) demande lequel est le plus long/);
-  assert.match(u, /Laeti choisit celui qu'on vient d'écouter : il se trompe\. Score de la soirée après ce jeu : Jeff 1, Laeti 2 \(Laeti mène\)/);
+  // 2.74.2 : l'accord suit celui qui répond.
+  assert.match(u, /Laeti choisit celui qu'on vient d'écouter : elle se trompe\. Score de la soirée après ce jeu : Jeff 1, Laeti 2 \(Laeti mène\)/);
   assert.match(u, /à dire arrondies, comme à l'oral/);
-  assert.match(u, /RÔLES DU JEU : A \(Jeff\) pose et ouvre l’intervention ; B \(Laeti\) répond ou parie\. Ne les inverse jamais, et ne donne pas le point à celui qui pose la question\. Quand Laeti trouve, c’est Laeti qui dit la bonne réponse, en toutes lettres, avant de marquer le point : jamais de point sans réponse dite\./);
+  assert.match(u, /RÔLES DU JEU : A \(Jeff\) pose et ouvre l’intervention ; B \(Laeti\) répond ou parie\. Ne les inverse jamais\. Le point va à Laeti s’il trouve, sinon à Jeff, qui a posé la question : le score donné est déjà le bon, ne le recalcule pas\. Quand Laeti trouve, c’est Laeti qui dit la bonne réponse, en toutes/);
   const v = (await ask({ express: { game: 'vraifaux', truth: 'vrai', bet: 'vrai', won: true, score: { A: 2, B: 2 } } })).user;
   assert.match(v, /B \(Laeti\) parie « vrai » et Laeti a raison\. Score de la soirée après ce jeu : Jeff 2, Laeti 2 \(égalité\)/);
   assert.doesNotMatch(v, /Score de la soirée après ce jeu : A /);
-  // Le panneau : celui qui pose (A) ouvre.
+  // 2.74.2 : celui qui pose change ; B pose, A répond, le score reste par animateur.
+  const w = (await ask({ gameAsker: 'B', express: { game: 'qcm', right: 1, chosen: 2, won: false, score: { A: 0, B: 3 } } })).user;
+  assert.match(w, /RÔLES DU JEU : B \(Laeti\) pose et ouvre l’intervention ; A \(Jeff\) répond ou parie\. Ne les inverse jamais\. Le point va à Jeff s’il trouve, sinon à Laeti/);
+  assert.match(w, /Jeff choisit [^:]+: il se trompe, Laeti donne la bonne\. Score de la soirée après ce jeu : Jeff 0, Laeti 3 \(Laeti mène\)/);
+  // Le panneau : celui qui pose ouvre.
   const p = loadPanel();
   p.run("var src = String(prepareAnnouncement);");
-  assert.ok(p.run("src.indexOf(\"plan.opener = 'A';\", src.indexOf('if (hook || express) {')) < src.indexOf('jeu impossible cette fois')"));
-  assert.ok(p.run("src.indexOf(\"plan.opener = 'A';\", src.indexOf('if (hook || express) {')) > 0"));
+  assert.ok(p.run("src.indexOf(\"plan.opener = (hook && hook.asker) || (express && express.asker) || 'A';\", src.indexOf('if (hook || express) {')) > 0"));
 });
 
 test('la fin simple, une fois sur deux ; pas pour un jeu, une dédicace, un invité, l’ouverture ; « avec une chute » seulement si le moment s’y prête', async () => {
