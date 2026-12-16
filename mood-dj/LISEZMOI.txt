@@ -1,6 +1,66 @@
-MOOD DJ — version 2.74.2
+MOOD DJ — version 2.77.0
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.77.0 : LA MÉMOIRE LONGUE, LES RUBRIQUES, LES FAÇONS DE DIRE
+Journal de Luc du 16 décembre (en 2.74.2) : « les dialogues sont bons mais
+je repère des répétitions » (artistes, l'interview d'Arthur en ouverture
+déjà faite la veille, la météo, les mêmes expressions). Les trois versions
+prévues (2.75 mémoire longue, 2.76 rubriques et jeux, 2.77 façons de dire)
+sont livrées d'un coup, avec un historique d'antenne et des flash-back.
+- L'historique d'antenne : tout ce qui est passé à l'antenne ces 30
+  derniers jours, dans l'ordre (émissions, titres avec leur heure et qui
+  les a choisis, interventions, jeux et leur issue, invités, vos 👍).
+  Historique › « Télécharger l'historique » en fait un fichier texte.
+- Les flash-back : de temps en temps (deux fois par émission au plus), en
+  discussion ou en bavardage, les animateurs reviennent sur un vrai moment
+  d'une autre émission de la même équipe, vieux de six heures au moins,
+  avec son moment (« hier soir », « mardi soir », « la semaine dernière »)
+  : d'abord ce qui touche l'artiste qui passe, puis un moment que vous
+  avez aimé, un jeu, un invité. L'IA ne reçoit que ce qui a été dit, et un
+  souvenir ne revient pas avant quinze jours.
+- Les ouvertures : l'IA reçoit les ouvertures des dernières émissions
+  (l'interview d'Arthur revenait dans trois des quatre dernières) et ne
+  doit en reprendre ni le sujet ni la tournure. Elle reçoit aussi les
+  débuts et les lancements entendus ces trois derniers jours (« tu vas me
+  dire que », « celui-là je l'ai en boucle »).
+- Les façons de dire : une centaine de façons d'ouvrir l'émission, de
+  commencer une intervention, de lancer le titre, de dire la météo et de
+  dire au revoir à un invité, tirées par Mood DJ, jamais la même trois
+  jours de suite. Fini « reviens quand tu veux » et « la porte reste
+  ouverte » à chaque départ.
+- La météo : toutes les deux heures environ (au lieu de toutes les
+  heures), et jamais deux fois la même information dans la soirée (deux
+  fois les prévisions de demain en 77 minutes le 16) : une information
+  déjà donnée ne revient pas avant douze heures ; rien de neuf, pas de
+  météo. Réglages › Général, sous la ville : « Météo à l'antenne »,
+  Jamais, Rare (toutes les quatre heures) ou Normale. L'IA la dit avec ses
+  mots (« ciel couvert » neuf fois dans les journaux).
+- Les artistes : Big Earl et Holy Moly trois fois chacun, cinq autres deux
+  fois, en 27 titres (source Artistes similaires). Un seul titre par
+  artiste similaire et par heure, plus d'artistes explorés, et un artiste
+  passé il y a moins de quinze titres pèse plus lourd contre lui.
+- Les expressions : une expression entendue trois fois en quatre jours se
+  repose cinq jours (au lieu de deux). Les objets du lieu qui ont servi de
+  motif (le sous-bock, la boule à neige) se reposent trois jours. Douze
+  façons de revenir à la musique de plus, et quatre façons de mener un
+  dialogue de plus.
+- Les rubriques : « Le saviez-vous ? », « Le mot du métier », « Le chiffre
+  », « Le pitch » (le titre suivant raconté comme un film), « Flash-back
+  », « Ça s'est passé un… », « Pour ou contre » et « Le top 3 express ».
+  Toutes allumées ; chacune s'éteint dans l'onglet Émission, sous les
+  jeux. Aucune ne coûte d'appel d'IA en plus.
+- Quatre jeux de plus (onze en tout) : « Avant la gloire » (l'autre métier
+  de l'artiste), « Mot pour mot » (le titre anglais traduit au pied de la
+  lettre), « Plus ou moins » (la durée du titre, l'année de formation du
+  groupe, le nombre de membres) et « Mythe ou réalité ».
+- Les fiches : les métiers, le nom de naissance, les nominations, le
+  parolier, le lieu d'enregistrement et les classements sont lus dans
+  Wikidata ; une chanson dont l'article français est court prend aussi
+  l'article anglais, à traduire.
+- Les paroles : trois réécritures pour rien le 16 (« A Girl's Gotta Do
+  (What A Girl's Gotta Do) ») : le titre dit à l'antenne ne compte plus
+  comme une citation des paroles.
 
 2.74.2 : LES JEUX À TOUR DE RÔLE, LES TICS DOSÉS POUR DE BON
 Journal de Luc du 15 décembre (en 2.74.0), et ses « Oki-doki » des 12 et

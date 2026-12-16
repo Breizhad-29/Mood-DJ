@@ -163,10 +163,11 @@ test('les béquilles au repos deux jours, et dites à l’IA ; les formats de je
   assert.deepEqual(J(p.run('stockResting()')).sort(), ["c'est parti", 'restez avec nous', 'ça tombe bien']);
   assert.ok(p.run("!!stockFormula('Allez, ça tombe bien.')"));
   assert.ok(p.run("!!(noteFormulas('Je la reconnais en deux notes.'), stockFormula('Une voix que je repère entre mille.'))"));
-  assert.ok(p.run("CHAT_FORMATS.filter((f) => f.once).map((f) => f.id).join() === 'dilemme,minijeu,rubrique'"));
-  p.run("var s = { variety: { chatFormats: [], chatOnce: ['dilemme', 'minijeu', 'rubrique'] } }; var seen = new Set(); themeCarteBlanche = () => false;");
+  // 2.77.0 : « Pour ou contre » et « Le top 3 express » aussi, une fois par émission.
+  assert.ok(p.run("CHAT_FORMATS.filter((f) => f.once).map((f) => f.id).join() === 'dilemme,minijeu,rubrique,pourcontre,top3'"));
+  p.run("var s = { variety: { chatFormats: [], chatOnce: ['dilemme', 'minijeu', 'rubrique', 'pourcontre', 'top3'] } }; var seen = new Set(); themeCarteBlanche = () => false;");
   for (let i = 0; i < 40; i++) p.run("s.variety.chatFormats = []; seen.add(chatAngle(s, { id: 'bavardage', txt: '' }, 'interlude').format);");
-  assert.ok(!['dilemme', 'minijeu', 'rubrique'].some((f) => p.run('seen').has(f)), 'déjà passés dans l’émission');
+  assert.ok(!['dilemme', 'minijeu', 'rubrique', 'pourcontre', 'top3'].some((f) => p.run('seen').has(f)), 'déjà passés dans l’émission');
   const src = p.run('String(planAnnouncement)');
   assert.match(src, /cuts: duo && Math\.random\(\) < \(kind === 'talkover' \? 0\.12 : 0\.2\) \? 1 : 0/);
 });

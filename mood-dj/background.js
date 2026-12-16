@@ -856,6 +856,11 @@ const AWAY_WAYS = [
   'A donne une raison toute simple et vraisemblable (un appel, la régie, une pause), en une demi-phrase',
   'A le dit avec une petite pique, sans comparaison'
 ];
+// 2.77.0 (journal de Luc du 16 décembre : « reviens quand tu veux » à chaque départ) : une façon de se quitter, tirée par
+// Mood DJ, et jamais les formules d'au revoir toutes faites.
+const cq = (x, n) => String(x || '').replace(/[«»"\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim();
+const byeLine = (p) => (p && p.facons && p.facons.bye ? ' Pour se quitter cette fois : ' + cq(p.facons.bye, 200) + '.' : '') +
+  " Jamais « reviens quand tu veux », « la porte reste ouverte », « merci pour tout » ni « quelle soirée ».";
 const awayWay = () => AWAY_WAYS[Math.floor(Math.random() * AWAY_WAYS.length)] + " (pas de comparaison du genre « avec la discrétion d'un… », « avec l'élégance d'un… »)";
 // 2.70.6 (Luc : « saluer les invités quand ils arrivent dans le camping-car, leur demander de se mettre à l'aise ou de se
 // servir un café ou un thé ») : à chaque arrivée d'un invité ou d'un personnage, s'il y a un lieu (onglet Animateurs,
@@ -1652,7 +1657,7 @@ async function writeAnnouncement(p) {
     } else if (g.cast && g.phase === 'passage') {
       lines.push('PERSONNAGE AU MICRO : B = ' + gn + ', ' + gr + ', toujours au micro à la place de ' + away + '. Fiche de ' + gn + ' : ' + fiche + keep);
     } else if (g.cast && g.phase === 'depart') {
-      lines.push('DÉPART DU PERSONNAGE : dernière intervention de ' + gn + ' (B), ' + gr + '. Fiche de ' + gn + ' : ' + fiche + ' A ' + (fem ? 'la' : 'le') + ' salue, puis lance le titre suivant, et ' + gn + ' file. ' + away + ' reviendra à la prochaine intervention.' + keep);
+      lines.push('DÉPART DU PERSONNAGE : dernière intervention de ' + gn + ' (B), ' + gr + '. Fiche de ' + gn + ' : ' + fiche + ' A ' + (fem ? 'la' : 'le') + ' salue, puis lance le titre suivant, et ' + gn + ' file. ' + away + ' reviendra à la prochaine intervention.' + byeLine(p) + keep);
     } else if (g.phase === 'annonce') {
       lines.push('INVITÉ À VENIR : glisse que dans quelques minutes, l\'émission reçoit ' + gn + ', ' + gr + (again ? ', qui revient nous voir' : '') + '. Une demi-phrase qui donne envie, sans ' + (fem ? 'la' : 'le') + ' faire parler : ' + (fem ? 'elle' : 'il') + ' n\'est pas encore là.');
     } else if (g.phase === 'arrivee') {
@@ -1662,7 +1667,7 @@ async function writeAnnouncement(p) {
     } else if (g.phase === 'passage') {
       lines.push('INVITÉ EN STUDIO : B = ' + gn + ', ' + gr + ', toujours en studio à la place de ' + away + '. ' + gn + ' parle en spécialiste qui aime transmettre : ' + (ls ? 'la notion ci-dessous d\'abord, avec un détail tiré de la fiche si elle en donne' : 'un détail que seul un connaisseur remarque, une anecdote tirée de la fiche, son avis à lui') + ' ; A réagit, relance et peut ne pas être d\'accord.' + quirk + sure + share + teach);
     } else if (g.phase === 'depart') {
-      lines.push('DÉPART DE L\'INVITÉ : dernière intervention de ' + gn + ' (B), ' + gr + '. ' + (ls ? 'Une dernière notion, courte, ou ce qu\'il faut retenir de sa visite' : 'Un dernier mot d\'expert sur le titre suivant') + ', A ' + (fem ? 'la' : 'le') + ' remercie chaleureusement, puis lance ' + (p.hostGender === 'femme' ? 'elle' : 'lui') + '-même le titre suivant. ' + away + ' reviendra à la prochaine intervention.' + sure + share + teach);
+      lines.push('DÉPART DE L\'INVITÉ : dernière intervention de ' + gn + ' (B), ' + gr + '. ' + (ls ? 'Une dernière notion, courte, ou ce qu\'il faut retenir de sa visite' : 'Un dernier mot d\'expert sur le titre suivant') + ', A ' + (fem ? 'la' : 'le') + ' remercie chaleureusement, puis lance ' + (p.hostGender === 'femme' ? 'elle' : 'lui') + '-même le titre suivant. ' + away + ' reviendra à la prochaine intervention.' + sure + share + teach + byeLine(p));
     }
     // 2.73.0 (Luc : « avoir un invité qui fait une annonce de morceau c'est bizarre ») : l'invité ou le personnage ne
     // lance jamais un titre, même quand une autre consigne dit « ils lancent le titre » ou « l'un lance le titre ».
@@ -1777,9 +1782,14 @@ async function writeAnnouncement(p) {
   else if (p.sayStation === false) nots.push('le nom de la station');
   // 2.71.2 : la météo à l'instant, ou une prévision (la suite de la journée, demain, après-demain), choisie par Mood DJ.
   const WHEN = { today: "le temps à l'instant, puis la suite de la journée", tomorrow: 'les prévisions de demain', days: "les prévisions de demain et d'après-demain" };
-  if (p.weather && p.kind === 'interlude') lines.push(WHEN[p.weatherWhen]
+  // 2.77.0 (journal de Luc du 16 décembre : « sous un ciel couvert » dans neuf interventions, et la prévision collée en
+  // fin de réplique) : une façon de la dire, tirée par Mood DJ, et jamais la tournure de la ligne météo.
+  const fc = p.facons && typeof p.facons === 'object' ? p.facons : {};
+  const wxWay = fc.weather ? ' Façon de la dire cette fois : ' + cq(fc.weather, 200) + '.' : '';
+  const wxNot = " Dis le temps avec tes mots, sans reprendre la tournure de cette ligne ni « sous un ciel couvert », et jamais comme un post-scriptum en fin de réplique.";
+  if (p.weather && p.kind === 'interlude') lines.push((WHEN[p.weatherWhen]
     ? 'Météo, à dire brièvement, comme une info glissée en passant et pas comme un bulletin (' + WHEN[p.weatherWhen] + ', en disant le moment avec tes mots ; aucun chiffre de plus que ceux-ci ; relie-la à ce qui se dit, ou dis-la à part, jamais avec « ça tombe bien ») : ' + p.weather
-    : 'Météo actuelle, à dire brièvement : ' + p.weather);
+    : 'Météo actuelle, à dire brièvement : ' + p.weather) + wxWay + wxNot);
   else if (p.kind === 'interlude') nots.push('la météo');
   if (p.momentOk === false) nots.push("ce que font les auditeurs en ce moment (repas, travail…)");
   if (p.yearOk === false) nots.push("l'année de sortie des titres");
@@ -1886,6 +1896,24 @@ async function writeAnnouncement(p) {
   if (p.recent && p.recent.length) lines.push("Les dernières interventions de l'émission (ne reprends ni leurs idées, ni leurs formules, ni leurs débuts de phrase) :\n- " + p.recent.join('\n- '));
   if (p.openers && p.openers.length) lines.push('Ne commence pas comme : ' + p.openers.slice(0, 4).map((x) => '« ' + x + '… »').join(', ') + '.');
   if (p.avoid && p.avoid.length) lines.push("Mots et images déjà trop entendus dans l'émission, à éviter (et leurs synonymes proches) : " + p.avoid.slice(0, 16).join(', ') + '.');
+  // 2.77.0 : les façons de cette intervention (ouvrir, lancer le titre), tirées par Mood DJ, jamais les mêmes trois jours
+  // de suite ; les ouvertures des émissions d'avant ; les débuts et lancements entendus ces derniers jours.
+  if (fc.intro) lines.push("POUR OUVRIR L'ÉMISSION CETTE FOIS : " + cq(fc.intro, 200) + '.');
+  if (fc.open) lines.push('Pour commencer cette fois, si ça colle : ' + cq(fc.open, 200) + '.');
+  if (fc.launch) lines.push('Pour lancer le titre cette fois : ' + cq(fc.launch, 200) + '.');
+  const ib = (Array.isArray(p.introsBefore) ? p.introsBefore : []).map((x) => cq(x, 220)).filter(Boolean).slice(0, 5);
+  if (ib.length) lines.push("LES OUVERTURES DES DERNIÈRES ÉMISSIONS (n'en reprends ni le sujet, ni l'anecdote de l'univers qu'elles évoquaient, ni la tournure) :\n- " + ib.join('\n- '));
+  const hd = p.heard && typeof p.heard === 'object' ? p.heard : {};
+  const hOpen = (Array.isArray(hd.opens) ? hd.opens : []).map((x) => cq(x, 50)).filter(Boolean).slice(-10);
+  const hEnd = (Array.isArray(hd.ends) ? hd.ends : []).map((x) => cq(x, 90)).filter(Boolean).slice(-10);
+  if (hOpen.length) lines.push('Débuts déjà entendus ces derniers jours, à ne pas reprendre : ' + hOpen.map((x) => '« ' + x + '… »').join(', ') + '.');
+  if (hEnd.length) lines.push('Fins et lancements déjà entendus ces derniers jours (ne lance pas le titre de la même façon) : ' + hEnd.map((x) => '« ' + x + ' »').join(', ') + '.');
+  // 2.77.0 : le flash-back (Luc : « tiens, l'autre jour on avait parlé de ça »).
+  const fb = p.flashback && typeof p.flashback === 'object' ? p.flashback : null;
+  if (fb && fb.idea) lines.push('FLASH-BACK (vrai, tiré de l\'historique d\'antenne) : ' + cq(fb.when, 40) + ', à l\'antenne : ' + cq(fb.idea, 200) +
+    (fb.gm ? ' (jeu : ' + cq(fb.gm, 140) + ')' : '') + (fb.gu ? ' (invité ce jour-là : ' + cq(fb.gu, 40) + ')' : '') + (fb.who ? ' (le titre lancé ensuite : ' + cq(fb.who, 120) + ')' : '') +
+    (fb.up ? " L'auditeur avait aimé ce moment." : '') + ' Reviens-y naturellement, avec le moment dit à l\'oral (« ' + cq(fb.when, 40) + ' », « l\'autre jour »), en une ou deux répliques : ' +
+    "un souvenir partagé, une revanche, une suite, ou un désaccord qui revient ; n'invente aucun détail que cette ligne ne donne pas, puis reviens à la musique.");
   // 2.72.0 : les expressions au repos (entendues quatre fois en deux jours, ou « déjà entendu » dans les avis de l'auditeur).
   const rp = (Array.isArray(p.restPhrases) ? p.restPhrases : []).map((x) => String(x || '').replace(/[«»"\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)).filter(Boolean).slice(0, 16);
   if (rp.length) lines.push('EXPRESSIONS AU REPOS (trop entendues ces derniers jours) : ' + rp.map((x) => '« ' + x + ' »').join(', ') + '. Ne les emploie pas, même un peu changées.');
@@ -2033,6 +2061,30 @@ function gameLine(ex, duo, A, nA, nB, sA, sB, femB) {
       return "JEU « D'OÙ ILS VIENNENT ? » : " + A + " demande d'où vient l'artiste du titre suivant, avec trois lieux au choix. Le bon : " + S(ex.place, 80) + ' (fiche), proposé en ' + ord(ex.right) +
         ' ; les deux autres sont des lieux plausibles mais faux (même continent ou même genre de ville). ' +
         (duo ? nB + ' choisit ' + ord(ex.chosen) + (ex.won ? ' : ' + il + ' a raison.' : ' : ' + il + ' se trompe, ' + nA + ' donne la bonne.') + score + gage : pause) + end;
+    // 2.77.0 : quatre jeux de plus.
+    case 'avant':
+      return 'JEU « AVANT LA GLOIRE » : ' + A + " demande quel autre métier que la musique l'artiste du titre suivant a exercé, avec trois réponses au choix. La vraie : " + S(ex.job, 60) +
+        ' (fiche, Wikidata : ses métiers), proposée en ' + ord(ex.right) + ' ; les deux autres sont des métiers plausibles mais faux. Ne dis « avant sa carrière » que si la fiche le dit ; sinon « à côté de la musique ». ' +
+        (duo ? nB + ' choisit ' + ord(ex.chosen) + (ex.won ? ' : ' + il + ' a raison.' : ' : ' + il + ' se trompe, ' + nA + ' donne la bonne.') + score + gage : pause) +
+        " N'invente aucun détail sur ce métier que la fiche ne donne pas." + end;
+    case 'motpourmot':
+      return 'JEU « MOT POUR MOT » : ' + A + ' traduit au pied de la lettre, en français, le titre du morceau suivant, « ' + S(ex.title, 80) + ' », mot à mot, sans le nommer ni donner l\'artiste ; ' +
+        (duo ? nB + ' cherche le vrai titre : ' + (ex.won ? (ex.tries > 1 ? 'une première proposition fausse, puis ' + il + ' trouve et dit le vrai titre en anglais, en toutes lettres.' : il + ' trouve du premier coup et dit le vrai titre en anglais, en toutes lettres.')
+          : 'deux propositions fausses, puis ' + il + ' donne sa langue au chat, et ' + nA + ' donne le vrai titre.') + score + gage
+          : 'laisse une petite pause aux auditeurs (<short pause>), puis donne le vrai titre.') +
+        " Seulement le titre, jamais les paroles. Puis lancez le titre et son artiste." + end;
+    case 'plusmoins': {
+      const show = (g, i) => (ex.fmt ? ex.fmt[i] : String(g));
+      return 'JEU « PLUS OU MOINS » : ' + A + ' fait deviner ' + S(ex.what, 80) + '. La bonne réponse : ' + (ex.fmt ? ex.fmt[ex.fmt.length - 1] : ex.value) + ' (fiche, à dire comme à l\'oral). ' +
+        (duo ? nB + ' propose, ' + nA + ' répond seulement « plus » ou « moins ». Ses propositions, dans cet ordre : ' + ex.guesses.map(show).join(', ') + '. ' +
+          (ex.won ? nB + ' trouve à la dernière.' : nB + ' ne trouve pas : ' + nA + ' donne la réponse.') + score + gage
+          : 'Donne un indice honnête, puis la réponse.' + pause) + " Rien d'autre n'est en jeu : n'invente pas d'autre chiffre." + end;
+    }
+    case 'mythe':
+      return 'JEU « MYTHE OU RÉALITÉ » : ' + A + " raconte en deux phrases une histoire étonnante sur l'artiste ou le titre suivant. " +
+        (ex.truth === 'vrai' ? "C'est la réalité : prends un fait surprenant et vrai de la fiche, sans rien y ajouter."
+          : "C'est un mythe : invente une légende plausible et bon enfant (jamais sur la vie privée, la santé, la drogue, la justice ni la mort), puis dis clairement qu'elle est fausse, et donne à la place un vrai fait de la fiche.") + ' ' +
+        (duo ? nB + ' répond « ' + (ex.bet === 'vrai' ? 'réalité' : 'mythe') + ' » : ' + (ex.won ? il + ' a raison.' : il + ' se trompe.') + score + gage : pause) + end;
     default:
       return '';
   }
@@ -2183,6 +2235,15 @@ async function wikiFull(lang, title) {
   const pg = Object.values((e.query && e.query.pages) || {})[0];
   return String((pg && pg.extract) || '');
 }
+// L'article anglais d'une chanson, par le lien de langue de l'article français (2.77.0).
+async function songEnglish(frTitle) {
+  const r = await wikiQuery('fr', { action: 'query', prop: 'langlinks', lllang: 'en', redirects: '1', titles: frTitle });
+  const pg = Object.values((r.query && r.query.pages) || {})[0];
+  const en = pg && pg.langlinks && pg.langlinks[0] && (pg.langlinks[0]['*'] || pg.langlinks[0].title);
+  if (!en) return '';
+  const full = await wikiFull('en', en);
+  return full.length > 400 ? storyOf(full, 1600) : '';
+}
 // Fiche du morceau (2.39). Avant : le premier article dont le titre commençait comme celui du morceau et dont le
 // texte contenait les lettres du nom de l'artiste. Pour « Born to Run », « Thriller » ou « Back in Black »,
 // c'était souvent l'article de l'album, raconté comme l'histoire de la chanson. Maintenant : l'article de la
@@ -2206,7 +2267,12 @@ async function songFacts(p) {
     const rank = (x) => (x.kind === 'chanson' ? (x.named ? 0 : 1) : x.kind === '' ? (x.named ? 2 : 3) : 9);
     for (const x of pages.filter((y) => rank(y) < 9).sort((a, b) => rank(a) - rank(b)).slice(0, 3)) {
       const full = await wikiFull(lang, x.title);
-      if (full.length > 80 && (x.named || hasArtist(full.slice(0, zone), names))) return { text: storyOf(full), lang, page: x.title, kind: 'chanson' };
+      if (full.length > 80 && (x.named || hasArtist(full.slice(0, zone), names))) {
+        // 2.77.0 (Luc : « les fiches en priorité, et voir si on peut trouver d'autres sources ») : un article français
+        // court est complété par l'article anglais de la même chanson (genèse, enregistrement, accueil), souvent plus riche.
+        const more = lang === 'fr' && full.length < 2500 ? await songEnglish(x.title).catch(() => '') : '';
+        return { text: storyOf(full) + (more ? '\nD’après l’article anglais (à traduire) : ' + more : ''), lang, page: x.title, kind: 'chanson' };
+      }
     }
     for (const x of pages) if (x.kind === 'album' && x.named) albums.push({ lang, title: x.title });
   }
@@ -2468,11 +2534,14 @@ async function mbRecording(p) {
 }
 
 // Wikidata : une seule requête pour l'artiste et le morceau (récompenses, genres, labels, influences…).
+// 2.77.0 (« Avant la gloire », « Le saviez-vous ? ») : les métiers (P106), le nom de naissance, les nominations, le
+// lieu d'enregistrement, le parolier et les classements, sur le même service.
 const WD_PROPS = {
   P571: 'formation', P740: 'lieu de formation', P19: 'lieu de naissance', P136: 'genre', P264: 'label', P166: 'récompense',
-  P737: 'influencé par', P1303: 'instrument', P577: 'date de sortie', P162: 'producteur', P86: 'compositeur', P495: "pays d'origine", P576: 'séparation'
+  P737: 'influencé par', P1303: 'instrument', P577: 'date de sortie', P162: 'producteur', P86: 'compositeur', P495: "pays d'origine", P576: 'séparation',
+  P106: 'métiers', P1477: 'nom de naissance', P1411: 'nommé pour', P483: "lieu d'enregistrement", P676: 'parolier', P2291: 'classé dans'
 };
-const WD_MAX = { P136: 4, P264: 3, P166: 6, P737: 4, P1303: 4, P162: 3, P86: 4 };
+const WD_MAX = { P136: 4, P264: 3, P166: 6, P737: 4, P1303: 4, P162: 3, P86: 4, P106: 6, P1411: 4, P676: 3, P2291: 4 };
 async function wdFacts(p) {
   const ids = [p.artistQ, p.songQ].filter((x) => /^Q\d+$/.test(String(x || '')));
   if (!ids.length) return { artist: '', song: '' };

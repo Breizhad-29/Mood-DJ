@@ -635,7 +635,9 @@ function recordShow(s) {
   const e = {
     id: s.id, at: s.startedAt, end: Date.now(), label: selLabel(s.sel), styles: styleText(s.sel),
     moment: C.momentById(s.sel.moment).label, mode: s.mode, sel: clone(ambSnap(s.sel)),
-    tracks: played.slice(-300).map((t) => ({ a: t.artist, t: t.title, v: t.videoId || '', sk: !!t.skipped, g: !!t.guest })),
+    // 2.77.0 : l'heure de chaque titre et qui l'a choisi (historique d'antenne).
+    tracks: played.slice(-300).map((t) => ({ a: t.artist, t: t.title, v: t.videoId || '', sk: !!t.skipped, g: !!t.guest, at: t.playAt || 0,
+      p: (t.pick && (t.pick.name || t.pick.host)) || (t.gpick && t.gpick.name) || '' })),
     guests: (s.guestList || []).slice(0, 10), dedics: (s.dedicList || []).slice(0, 20), score: s.score || null, sec: Math.round(s.playedSec || 0),
     host: (settings.hostName || 'Alex').trim() || 'Alex', cohost: (settings.cohostName || 'Sam').trim() || 'Sam',
     // 2.47 : la formule d'émission à l'antenne, gardée avec l'émission.

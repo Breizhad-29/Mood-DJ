@@ -625,7 +625,9 @@ function settingsParts() {
         h('div', { class: 'muted tiphint' }, desc),
         // 2.60.0 : les jeux au programme (mdj-jeux.js).
         // 2.71.0 : en Essentiel, les jeux ont leur carte (gamesCard), hors de « Plus de réglages ».
-        k === 'jeux' && !essentiel() ? gameChips() : null);
+        k === 'jeux' && !essentiel() ? gameChips() : null,
+        // 2.77.0 : les rubriques (Le saviez-vous ?, Le pitch, Flash-back…), sous les anecdotes.
+        k === 'anecdotes' && !essentiel() ? h('div', null, h('div', { class: 'muted tiphint' }, 'Les rubriques au programme (anecdotes, discussions et bavardage) :'), rubriqueChips()) : null);
     });
     // 2.47 : les répartitions toutes prêtes sont devenues les formules d'émission (en haut de l'onglet).
     return card(h('h2', { class: 'label white' }, 'De quoi ils parlent'),
@@ -645,7 +647,10 @@ function settingsParts() {
     h('div', { class: 'muted tiphint' }, MIX_UI.jeux[1]),
     gameChips(),
     h('div', { class: 'muted' }, rawText(inLang('Part des jeux : ' + talkMix().jeux + ' % des interventions (Plus de réglages › De quoi ils parlent).',
-      'Games: ' + talkMix().jeux + '% of segments (More settings › What they talk about).')))) : null;
+      'Games: ' + talkMix().jeux + '% of segments (More settings › What they talk about).'))),
+    // 2.77.0
+    subhead('Les rubriques'),
+    rubriqueChips()) : null;
 
   // ---- 3. Qui passe au studio
   const guestIdx = (() => { const e = guestEvery(); let best = 0; GUEST_STEPS.forEach((m, i) => { if (Math.abs(m - e) < Math.abs(GUEST_STEPS[best] - e)) best = i; }); return best; })();
@@ -754,7 +759,11 @@ function settingsParts() {
   const youCard = card(h('h2', { class: 'label white' }, 'Toi'),
     textField('mdj-listener', 'Ton prénom (facultatif)', settings.listenerName, 'Pour signer tes dédicaces à l’antenne', (v) => { settings.listenerName = v; saveSettings(); }),
     textField('mdj-city', 'Ville pour la météo (facultatif)', settings.weatherCity, 'ex. Lyon', (v) => { settings.weatherCity = v; weatherCache.at = 0; saveSettings(); }),
-    h('div', { class: 'muted tiphint' }, 'La météo vient d\'Open-Meteo (gratuit, sans compte) : le temps à l\'instant, et les prévisions de la journée, du lendemain et du surlendemain. Un point météo environ toutes les heures.'),
+    h('div', { class: 'muted tiphint' }, 'La météo vient d\'Open-Meteo (gratuit, sans compte) : le temps à l\'instant, et les prévisions de la journée, du lendemain et du surlendemain. Jamais deux fois la même information dans la soirée.'),
+    // 2.77.0 : la fréquence de la météo (Luc : toutes les deux heures par défaut).
+    h('div', { class: 'row' }, h('span', { class: 'label' }, 'Météo à l’antenne'),
+      seg([['jamais', 'Jamais'], ['rare', 'Rare'], ['normale', 'Normale']], weatherFreq(), (id) => { settings.weatherFreq = id; saveSettings(); render(); }, 'Météo à l’antenne')),
+    h('div', { class: 'muted tiphint' }, 'Normale : un point météo toutes les deux heures environ. Rare : toutes les quatre heures. Il faut une ville.'),
     // 2.72.0 : la bulle d'avis après une intervention.
     switchRow('Ton avis après leurs interventions', 'Pendant trente secondes après chaque intervention écrite par l’IA, une petite bulle au-dessus de la barre de lecture propose de donner ton avis (pouce levé ou baissé), puis une raison (trop long, pas drôle…). Mood DJ en tient compte : interventions plus courtes, ton plus calme à ce moment-là, sujet ou expression au repos. Panneau ouvert, c’est dans En cours › En direct.',
       settings.avisBubble !== false, (v) => { settings.avisBubble = v; saveSettings(); if (!v) hideAvisBubble(); }));

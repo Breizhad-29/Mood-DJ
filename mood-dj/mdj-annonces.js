@@ -613,7 +613,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   c.greetEn = tp.greetEn;
   c.ambianceEn = s.sel ? ambianceEn(s.sel) : c.ambiance;
   c.weatherEn = c.weather ? wx.en : '';
-  if (plan.sayWeather && !c.weather) { plan.sayWeather = false; s.variety.weatherAt = plan.prevWeatherAt; }
+  // 2.77.0 : rien de neuf à dire (wx.none) : la météo attend le prochain créneau (dans deux heures), sans réessayer à
+  // chaque intervention.
+  if (plan.sayWeather && !c.weather) { plan.sayWeather = false; s.variety.weatherAt = wx && wx.none ? now : plan.prevWeatherAt; }
   // Conversation libre à la place du programme : les titres à venir ne sont pas présentés cette fois.
   let progShown = progList && progList.length >= 2 && !plan.free ? progList : null;
   // Conversation à l'ouverture d'un programme : elle sert d'accroche, puis les titres à venir sont rappelés.
@@ -639,7 +641,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   // Éphéméride (culture courte, au plus 2 fois par émission, espacées de 40 min).
   let eph = null;
   let ephKeys = [];
-  if (live && role === 'culture' && !plan.free && plan.cat === 'anecdotes' && !hookAnswer && !ch && (v.ephN || 0) < 2 && now - (v.ephAt || 0) > 40 * 60e3 && Math.random() < 0.4) {
+  if (live && role === 'culture' && !plan.free && plan.cat === 'anecdotes' && !hookAnswer && !ch && rubriqueOn('ephemeride') && (v.ephN || 0) < 2 && now - (v.ephAt || 0) > 40 * 60e3 && Math.random() < 0.4) {
     // Journal d'antenne (2.46) : un fait déjà proposé ne l'est plus. Trois faits au plus sont montrés à l'IA, et tous
     // les trois sont notés quand l'intervention passe (dans le journal du 28/11, le même fait est passé deux fois le
     // même jour, dans deux émissions : l'éphéméride n'avait aucune mémoire).
@@ -656,6 +658,20 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       if (duo) plan.turns = 3;
       v.ephAt = now;
       v.ephN = (v.ephN || 0) + 1;
+    }
+  }
+  // 2.77.0 : un flash-back (Luc : « tiens, l'autre jour on avait parlé de ça ») : un moment d'une autre émission, tiré
+  // de l'historique d'antenne, à la place d'une discussion ou d'un bavardage. Deux fois par émission au plus, espacés.
+  let fb = null;
+  if (live && !s.demo && !plan.free && (plan.cat === 'discussions' || plan.cat === 'bavardage') && !hookAnswer && !ch && !eph && rubriqueOn('flashback') &&
+    (v.flashbackN || 0) < 2 && now - (v.flashbackAt || 0) > FLASHBACK_GAP && Math.random() < FLASHBACK_CHANCE) {
+    fb = flashbackPick(s, prev, next, now);
+    if (fb) {
+      plan.angle = { id: 'flashback', txt: duo ? FLASHBACK_ANGLE.duo : FLASHBACK_ANGLE.solo };
+      if (duo) plan.turns = Math.max(plan.turns || 3, 3);
+      v.flashbackAt = now;
+      v.flashbackN = (v.flashbackN || 0) + 1;
+      dlog('annonce', 'flash-back prévu', { souvenir: fb.idea, quand: fb.when, meme_artiste: fb.same });
     }
   }
   let facts = '';
@@ -912,6 +928,11 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         // 2.72.0 : les expressions au repos (trop entendues, ou « déjà entendu » dans tes avis), et des interventions plus
         // courtes si tu les as trouvées trop longues.
         restPhrases: s.demo ? [] : restPhrasesNow().slice(0, 10).concat(stockResting(now)).slice(0, 16), shorter: s.demo ? 0 : avisShorter(teamId()),
+        // 2.77.0 : les ouvertures des émissions d'avant (à l'intro), et les débuts et lancements des derniers jours.
+        introsBefore: kind === 'intro' && !s.demo ? introsBefore(s, now) : [], heard: s.demo ? null : heardLately(s, now),
+        flashback: fb ? { when: fb.when, idea: fb.idea, gm: fb.gm, gu: fb.gu, who: fb.who, up: fb.up } : null,
+        facons: s.demo ? {} : faconsFor({ kind, duo, now, game: !!(hook || express || hookAnswer), programme: !!progShown, pivot: !!plan.pivot,
+          weather: !!c.weather, bye: !!(guest && gPhase === 'depart') }),
         // 2.59.0 : l'intro reste courte, même à pleine puissance (journal du 2 décembre : 49 s d'ouverture).
         turns: duo && power === 'max' && kind !== 'talkover' && kind !== 'intro' ? Math.min(8, (plan.turns || 4) + 2) : kind === 'intro' && duo ? Math.min(4, plan.turns || 4) : plan.turns, opener: plan.opener, facts, long: plan.long,
         role: formOf(plan), programme: progShown ? progShown.map(desc) : null, upcoming: upcoming ? upcoming.map(desc) : null, chatMode: !!plan.free, chatShow: !!(plan.free && chatAlways()), pivot: plan.pivot === PIVOT_CARTE ? '' : plan.pivot || '', programmeCycle: settings.radioFreq === 'every', told,
@@ -921,9 +942,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         hostGender: me.gender, cohostGender: gTalks ? guest.gender : hostGenders().cohost,
         show: s.show ? { name: s.show.name, wake: !!s.show.wake } : null,
         dedic: dedic ? { to: dedic.to, msg: dedic.msg, from: dedic.from || c.listener, request: dedic.request, toHost: dedicHost && (duo || dedicHost === (soloB ? 'B' : 'A')) ? dedicHost : '' } : null,
-        guest: guest ? { phase: gPhase, name: guest.name, gender: guest.gender, role: guest.role, quirk: guest.quirk, visits: guest.visits, away: stayB ? c.host : c.cohost, cast: !!cast, fiche: cast ? cast.fiche : '', place: gPhase === 'arrivee' ? stationPlaceText() : '',
+        guest: guest ? { phase: gPhase, name: guest.name, gender: guest.gender, role: guest.role, quirk: guest.quirk, visits: guest.visits, away: stayB ? c.host : c.cohost, cast: !!cast, fiche: cast ? cast.fiche : '', place: gPhase === 'arrivee' ? placeFresh(stationPlaceText(), now) : '',
           lesson: lesson ? { hint: lesson.hint, done: lesson.done, exercise: !!lesson.exercise } : null } : null,
-        flash: flash ? { name: flash.name, gender: flash.gender, role: flash.role, fiche: flash.fiche, place: stationPlaceText() } : null,
+        flash: flash ? { name: flash.name, gender: flash.gender, role: flash.role, fiche: flash.fiche, place: placeFresh(stationPlaceText(), now) } : null,
         guestReco: recoView,
         tags: settings.voiceEngine === 'gemini' && hasGemini, emotion: emo, tone: toneView(prev, next), sfx: settings.sfx !== false, sing: !!settings.sing || s.demo === 'chant', singNow: s.demo === 'chant',
         mic: settings.voiceEngine === 'gemini' && hasGemini && settings.micDistance !== 'off',
@@ -955,7 +976,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       const wait = power === 'max' ? Math.max(45000, aiTimeout(12000)) : aiTimeout(12000);
       let out = readOut(await withTimeout(claude('announce', payload), wait));
       // 2.64.0 : des paroles recopiées (six mots d'affilée) : réécrit une fois, sans les paroles.
-      const copied = lyr && out.text ? quotesLyrics(out.text, [prev, next].map((t) => (t && lyricsCache.get(t.videoId)) || null)) : '';
+      const copied = lyr && out.text ? quotesLyrics(out.text, [prev, next].map((t) => (t && lyricsCache.get(t.videoId)) || null),
+        [prev, next].filter(Boolean).flatMap((t) => [t.title, t.artist])) : '';
       if (copied) {
         dlog('annonce', 'paroles recopiées dans le texte : réécrit sans les paroles', { extrait: copied.split(' ').slice(0, 3).join(' ') + '…' });
         payload.lyrics = null;
@@ -1269,6 +1291,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     // que l'IA disait avoir abordée pouvait être coupée, donc jamais mise au repos).
     fam: famAired.slice(0, 6), top: plan.angle ? String(plan.angle.topic || (plan.angle.cb ? hidden.sujet || '' : '')).slice(0, 160) : '', lo: lore ? lore.key : '', mot: motAired,
     open: plain.split(/\s+/).slice(0, 4).join(' '),
+    // 2.77.0 : la façon de lancer le titre (la fin du texte), le jeu et son issue, l'invité au micro.
+    end: endOf(plain), gm: gameNote(duo, hook, express, hookAnswer, c), gu: guest ? guest.name : '',
     subj: [next].filter(Boolean).flatMap((t) => ['a:' + C.artistKey(t.artist), 's:' + C.keyOf(t.artist, t.title)]).concat(subjects, ephKeys).filter((x, i, a) => a.indexOf(x) === i)
   } : null;
   if (air) dlog('annonce', 'journal d’antenne', { idee: idea, par_l_ia: !!hidden.carnet, rappels_emission: payloadSeen.show, rappels_avant: payloadSeen.before, reecrit: rewritten || false });
@@ -1295,7 +1319,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     memory: fromClaude ? memory : null, told: toldNote, pickRefs: fromClaude && picks ? picks.refs : null, solo: duo ? '' : soloB ? 'B' : 'A', air, create: fromClaude ? create : null,
     autoCap: fromClaude ? autoCap : null, nextKey: next ? next.key : '', changeSoon: fromClaude && soon ? soon.ch : null,
     micStaged: micStage.staged >= 0, lesson: fromClaude ? lessonAired : null, guestReco: fromClaude ? recoView : null, stat,
-    promises: fromClaude ? { offered: offeredPromises, made: memory ? memory.promesse : '', kept: memory ? memory.tenue : '' } : null };
+    promises: fromClaude ? { offered: offeredPromises, made: memory ? memory.promesse : '', kept: memory ? memory.tenue : '' } : null,
+    // 2.77.0 : la météo dite (jamais redite), le souvenir rappelé (pas avant quinze jours).
+    wxKeys: fromClaude && plan.sayWeather && wx && wx.keys ? wx.keys : null, flashT: fromClaude && fb ? fb.t : 0 };
   // ann.voice() : fabrique la voix (une seule fois, même demandée de plusieurs endroits) et rend l'annonce complète.
   ann.voice = () => ann.voiceP || (ann.voiceP = synth().then((v) => {
     ann.audio = v.audio; ann.engine = v.engine; ann.mic = v.mic || 'normal'; ann.segs = v.audio ? v.segs || null : null;
@@ -1371,6 +1397,8 @@ async function sayIt(ann, opts) {
     if (ann.memory.thread !== null && s.variety) s.variety.thread = ann.memory.thread;
   }
   if (s && !s.demo && ann.promises) promisesAired(s, ann.promises);
+  if (s && !s.demo && ann.wxKeys) weatherAired(ann.wxKeys);
+  if (s && !s.demo && ann.flashT) flashbackAired(ann.flashT);
   if (s && !s.demo && s.variety && ann.stat) s.variety.hotRun = ann.stat.emo === 'dechaine' ? (s.variety.hotRun || 0) + 1 : 0;
   // 2.74.2 (journal du 15 décembre : trois « tu préfères », venus des idées du conducteur) : dit une fois, il est fait.
   if (s && s.variety && /\btu préf[èe]res\b/i.test(ann.text || '')) s.variety.chatOnce = [...new Set((s.variety.chatOnce || []).concat(['dilemme']))];

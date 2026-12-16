@@ -469,7 +469,8 @@ var MDJ_CORE = (function () {
     // Même artiste passé il y a peu : pénalité forte dans les 3 derniers titres, puis dégressive jusqu'à 10.
     if (ctx.artistDist) {
       const d = ctx.artistDist[ak];
-      if (d) s += imposed ? (d === 1 ? 6 : d === 2 ? 0.6 : d === 3 ? 0.3 : 0) : d <= 3 ? 6 : d <= 6 ? 3 : 1.2;
+      // 2.77.0 : la fenêtre va jusqu'à 15 titres (environ une heure), et la pénalité reste nette jusqu'au bout.
+      if (d) s += imposed ? (d === 1 ? 6 : d === 2 ? 0.6 : d === 3 ? 0.3 : 0) : d <= 3 ? 6 : d <= 8 ? 4 : 2.2;
     } else if (ctx.lastArtists && ctx.lastArtists.includes(ak)) s += imposed ? (ctx.lastArtists[ctx.lastArtists.length - 1] === ak ? 2.5 : 0) : 2.5;
     const sk = imposed ? 0 : (ctx.skips && ctx.skips[ak]) || 0;
     s += Math.min(3, sk * 0.8);

@@ -228,7 +228,7 @@ test('programme : la part des interventions qui deviennent une conversation suit
   assert.equal(p.run('__n'), 0);
 });
 
-test('bavardage : 358 sujets sans doublon en six formats, rien « entre eux » pour un animateur seul, jamais deux fois le même format de suite', () => {
+test('bavardage : 418 sujets sans doublon en huit formats, rien « entre eux » pour un animateur seul, jamais deux fois le même format de suite', () => {
   const p = loadPanel();
   const duo = [...p.run('CHAT_DUO')];
   const solo = [...p.run('CHAT_SOLO')];
@@ -238,9 +238,10 @@ test('bavardage : 358 sujets sans doublon en six formats, rien « entre eux » p
   // grands événements sportifs, les loisirs) et un sujet « entre eux » : 97 sujets.
   assert.equal(duo.length, 243);
   assert.equal(solo.length, 222);
-  assert.equal(all.length, 358);
-  assert.equal(new Set(all).size, 358);
-  assert.deepEqual([...p.run('CHAT_FORMATS.map((f) => f.id)')], ['papotage', 'dilemme', 'minijeu', 'rubrique', 'nouvelles', 'auditeurs']);
+  // 2.77.0 : « Pour ou contre » et « Le top 3 express », 30 sujets chacun.
+  assert.equal(all.length, 418);
+  assert.equal(new Set(all).size, 418);
+  assert.deepEqual([...p.run('CHAT_FORMATS.map((f) => f.id)')], ['papotage', 'dilemme', 'minijeu', 'rubrique', 'nouvelles', 'pourcontre', 'top3', 'auditeurs']);
   const between = [...p.run('CHAT_TOPICS.entreEux')];
   assert.ok(between.every((x) => !solo.includes(x)));
   // Ni saison, ni météo, ni actualité, ni musique : le papotage reste hors de ces sujets.
@@ -268,11 +269,11 @@ test('bavardage : 358 sujets sans doublon en six formats, rien « entre eux » p
   assert.ok(![...p.run('__f2')].includes('nouvelles'));
 });
 
-test('discussions autour de la musique : quinze types et le jeu, sujets sans doublon, tirés sans reprise', () => {
+test('discussions autour de la musique : seize types (2.77.0 : le pitch) et le jeu, sujets sans doublon, tirés sans reprise', () => {
   const p = loadPanel();
   const T = JSON.parse(JSON.stringify(p.run('ANGLE_TOPICS')));
   const ids = [...p.run("ANGLES_DUO.filter((a) => !/^anecdote/.test(a.id) && a.id !== 'bavardage').map((a) => a.id)")];
-  assert.deepEqual(ids.slice().sort(), ['auditeur', 'aveu', 'chambre', 'coulisses', 'debat', 'defi', 'devinette', 'jeu', 'lien', 'mode_emploi', 'question', 'rappel', 'reaction', 'teaser', 'vanne', 'verdict']);
+  assert.deepEqual(ids.slice().sort(), ['auditeur', 'aveu', 'chambre', 'coulisses', 'debat', 'defi', 'devinette', 'jeu', 'lien', 'mode_emploi', 'pitch', 'question', 'rappel', 'reaction', 'teaser', 'vanne', 'verdict']);
   let n = 0;
   for (const k of Object.keys(T)) {
     assert.ok(ids.includes(k) && k !== 'jeu', k + ' a des sujets mais pas d’angle');

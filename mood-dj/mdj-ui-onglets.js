@@ -1182,7 +1182,13 @@ function tabHistorique() {
   head.textContent = histHeadText(showHistory.length, total);
   const cards = showHistory.map(showCard);
   // Journal d'antenne (2.46) : il sert à ne pas se répéter d'une émission à l'autre.
-  const airHead = airJournal.length ? h('div', { class: 'muted' }, 'Ce que les animateurs ont dit à l’antenne est gardé 30 jours, pour qu’ils ne se répètent pas d’une émission à l’autre. Ouvre une émission pour le lire.') : null;
+  // 2.77.0 : l'historique d'antenne (Luc : « dans l'ordre chronologique… des flash-back »), à télécharger.
+  const hc = historyCounts();
+  const airHead = airJournal.length ? h('div', null,
+    h('div', { class: 'muted' }, 'Ce que les animateurs ont dit à l’antenne est gardé 30 jours, pour qu’ils ne se répètent pas d’une émission à l’autre, et pour leurs flash-back. Ouvre une émission pour le lire.'),
+    h('div', { class: 'row' }, h('span', { class: 'muted' }, rawText(inLang('Historique d’antenne : ' + hc.days + ' jours, ' + hc.tracks + ' titres, ' + hc.air + ' interventions.',
+      'On-air history: ' + hc.days + ' days, ' + hc.tracks + ' tracks, ' + hc.air + ' segments.'))),
+      h('button', { class: 'btn small', type: 'button', title: 'Tout ce qui est passé à l’antenne, jour par jour, dans un fichier texte', onclick: downloadHistory }, 'Télécharger l’historique'))) : null;
   if (isFull()) append(body, [head, airHead, h('div', { class: 'cols n2' }, h('div', { class: 'col' }, cards.filter((_, i) => i % 2 === 0)), h('div', { class: 'col' }, cards.filter((_, i) => i % 2 === 1)))]);
   else append(body, [head, airHead, cards]);
   const foot = h('div', { class: 'foot' },

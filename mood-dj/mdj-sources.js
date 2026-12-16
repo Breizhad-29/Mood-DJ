@@ -43,6 +43,8 @@ function rememberTold(subjects, text) {
 //   2.52 : fam : familles de thèmes (mdj-themes.js : celles du sujet imposé, et celles que l'IA dit avoir abordées) ·
 //   top : le sujet imposé · lo : l'élément de l'univers proposé à l'IA (sa clé)
 //   2.52.1 : mot : les motifs utilisés (objets, personnages, surnoms, gags concrets), nommés par l'IA
+//   2.77.0 : end : la phrase qui lance le titre (les derniers mots) · gm : le jeu et son issue · gu : l'invité au micro
+//   · up : 👍 de l'auditeur sur cette intervention
 // Un seul journal : ce que l'auditeur a entendu, quelle que soit l'équipe (elle est notée sur chaque ligne).
 let airJournal = [];
 let airSaveTimer = null;
@@ -55,7 +57,8 @@ function cleanJournal(x) {
     .map((e) => ({ t: e.t, sid: str(e.sid, 40), team: str(e.team, 40), kind: str(e.kind, 12), cat: str(e.cat, 14), angle: str(e.angle, 24), rub: str(e.rub, 60), who: str(e.who, 120),
       idea: noCoeur(str(e.idea, 160)), open: str(e.open, 40), subj: (Array.isArray(e.subj) ? e.subj : []).filter((k) => typeof k === 'string' && k).slice(0, 10).map((k) => k.slice(0, 90)),
       fam: (Array.isArray(e.fam) ? e.fam : []).filter((k) => typeof k === 'string' && /^[a-z_0-9]{2,20}$/.test(k)).slice(0, 6), top: str(e.top, 160), lo: str(e.lo, 60),
-      mot: (Array.isArray(e.mot) ? e.mot : []).map((k) => str(k, 40)).filter(Boolean).slice(0, 4) }))
+      mot: (Array.isArray(e.mot) ? e.mot : []).map((k) => str(k, 40)).filter(Boolean).slice(0, 4),
+      end: str(e.end, 90), gm: str(e.gm, 140), gu: str(e.gu, 40), up: e.up === true }))
     .sort((a, b) => a.t - b.t).slice(-AIR_MAX);
 }
 function saveJournal() {
@@ -100,6 +103,22 @@ function airArtistSoon(s, artist, now) {
   const share = around.length ? around.filter((t) => t && C.artistKey(t.artist) === C.artistKey(artist)).length / around.length : 0;
   const win = (share > 1 / 3 ? 15 : 45) * 60e3;
   return airJournal.some((e) => e.cat === 'anecdotes' && now - e.t < win && now - e.t >= 0 && e.subj.includes(key));
+}
+// 2.77.0 (journal de Luc du 16 décembre : l'interview d'un personnage de l'univers dans trois des quatre dernières ouvertures) : les
+// ouvertures des émissions d'avant, pour que l'IA n'en reprenne ni le sujet ni la tournure.
+function introsBefore(s, now) {
+  const t = now || Date.now();
+  return airJournal.filter((e) => e.kind === 'intro' && e.sid !== (s && s.id) && t - e.t < AIR_TTL).slice(-5)
+    .map((e) => airAgo(t - e.t) + ' : ' + e.idea + (e.open ? ' (début : « ' + e.open + '… »)' : ''));
+}
+// 2.77.0 : débuts et lancements entendus ces trois derniers jours, hors émission en cours (celle-ci a déjà les siens) :
+// l'IA ne recommence ni ne lance un titre de la même façon d'un jour à l'autre.
+const HEARD_MS = 3 * 86400000;
+function heardLately(s, now) {
+  const t = now || Date.now();
+  const past = airJournal.filter((e) => e.sid !== (s && s.id) && t - e.t < HEARD_MS);
+  const uniq = (list) => list.filter((x, i, a) => x && a.indexOf(x) === i);
+  return { opens: uniq(past.map((e) => e.open)).slice(-12), ends: uniq(past.map((e) => e.end)).slice(-12) };
 }
 // Oublier une émission, ou tout le journal.
 function airForget(sid) {
@@ -367,12 +386,14 @@ async function buildSimilarPool(s) {
   const tgt = s.mix || s;
   tgt.pool = [];
   tgt.poolKeys = new Set();
-  await expandSimilar(s, 8);
+  // 2.77.0 : dix artistes au départ, trois titres chacun (avant : huit, six titres) : plus d'artistes différents.
+  await expandSimilar(s, 10);
   if (session !== s) return;
   if (!tgt.pool.length) throw new Error('aucun titre trouvé chez les artistes similaires');
 }
 
 const SKIP_VERSION = /\b(live|en concert|remix|karaok[ée]|sped up|slowed|nightcore)\b/i;
+const SIM_SONGS = 3;
 // Ajoute à la réserve les titres de quelques artistes similaires de plus.
 async function expandSimilar(s, nArtists) {
   if (!s.sim || s.sim.busy) return 0;
@@ -401,7 +422,7 @@ async function expandSimilar(s, nArtists) {
       }
       let kept = 0;
       for (const it of pg.songs || []) {
-        if (kept >= 6) break;
+        if (kept >= SIM_SONGS) break;
         if (!wantLive && SKIP_VERSION.test(it.title || '')) continue;
         const t = trackFromItem(it, { style: C.onlyStyle(s.sel), sub: C.onlySub(s.sel), energy: s.sim.energy });
         if (!t.artist) { t.artist = artistName; t.key = C.keyOf(t.artist, t.title); }

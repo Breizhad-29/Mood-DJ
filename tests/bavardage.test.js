@@ -256,14 +256,14 @@ test('dernières interventions : une annonce n’y entre que lorsqu’elle passe
   assert.equal(p.run('__s.lastLines.length'), 2);
 });
 
-test('retour à la musique : douze façons, jamais une des quatre dernières, et rien « à deux » pour un animateur seul', () => {
+test('retour à la musique : vingt-quatre façons (2.77.0), jamais une des quatre dernières, et rien « à deux » pour un animateur seul', () => {
   const p = loadPanel();
-  assert.equal(p.run('CHAT_PIVOTS.length'), 12);
-  assert.equal(new Set([...p.run('CHAT_PIVOTS.map((x) => x.t)')]).size, 12);
+  assert.equal(p.run('CHAT_PIVOTS.length'), 24);
+  assert.equal(new Set([...p.run('CHAT_PIVOTS.map((x) => x.t)')]).size, 24);
   p.run("var __s = { variety: {} }; var __p = []; for (var i = 0; i < 200; i++) __p.push(drawPivot(__s, false));");
   const duo = [...p.run('__p')];
   for (let i = 4; i < duo.length; i++) assert.ok(!duo.slice(i - 4, i).includes(duo[i]), 'reprise trop tôt : ' + duo[i]);
-  assert.equal(new Set(duo).size, 11, 'les onze façons à deux sortent toutes');
+  assert.equal(new Set(duo).size, 22, 'les vingt-deux façons à deux sortent toutes');
   p.run("var __s2 = { variety: {} }; var __q = []; for (var i = 0; i < 100; i++) __q.push(drawPivot(__s2, true));");
   const solo = [...p.run('__q')];
   const twoOnly = new Set([...p.run('CHAT_PIVOTS.filter((x) => x.duo).map((x) => x.t)')]);

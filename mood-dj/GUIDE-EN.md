@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.74.2.
+Up to date with version 2.77.0.
 
 ---
 
@@ -278,7 +278,7 @@ With a Claude or Gemini key, Hosts › **The station’s universe** gives the ho
 - **How often the hosts speak**: **Every track**, **One track in three**, **Only when the vibe changes** or **When the AI chooses** (2.58).
 - **When the AI chooses** (2.58): about every six tracks, the AI writes the rundown of the next transitions: for each one, talk or music only. It varies the rhythm like a real station (two or three tracks in a row, then a segment, a track, some chit-chat…). Safety net: never more than 4 tracks in a row without a voice. The intro, dedications, the hosts' picks, the answer to a game, a change of vibe and a guest's arrival or departure are still placed by Mood DJ. **AI's freedom** (saved with the show format): **Following my format** (it only chooses the moment; what they talk about follows "What they talk about", and the breaks follow "Interludes") or **Free rein** (it also chooses the form, a short announcement over the fade or an interlude, and the content: tracks, trivia, music talk, a game or chit-chat; its intention is passed on to the writing; the mix and the interlude slider are no longer used). One more small AI request every six tracks or so. If the rundown hasn't arrived, the hosts speak on one track in three in the meantime. Without an AI to write the scripts, this choice works like One track in three. Now playing shows the next segment the rundown plans.
 - **Announcement timing**: **Over the fade** (default: the host starts talking over the end of the track, the music dips, and the next track rises when they finish) or **Over the next track's intro**.
-- The time comes back every 25 to 30 minutes and the station name every 20 to 25 minutes, never both in the same break (except at the opening), each said in a different way each time (rounded time, "this is Mood DJ", mid-sentence…). The weather comes about once an hour (since 2.71.2), never with the station name: sometimes the weather right now, sometimes the rest of the day (this afternoon, this evening, tonight), tomorrow or the day after, depending on the time of day (no "tomorrow" after midnight).
+- The time comes back every 25 to 30 minutes and the station name every 20 to 25 minutes, never both in the same break (except at the opening), each said in a different way each time (rounded time, "this is Mood DJ", mid-sentence…). The weather comes about once an hour (since 2.71.2), never with the station name: sometimes the weather right now, sometimes the rest of the day (this afternoon, this evening, tonight), tomorrow or the day after, depending on the time of day (no "tomorrow" after midnight). Since 2.77.0 it comes about every two hours, and never twice with the same information in the evening: a forecast already given is not repeated for twelve hours (when nothing is new, there is no weather). Settings › General, next to the city: **Weather on air** — Never, Rare (about every four hours) or Normal.
 - Track names are said without technical tags ("Remastered", "Live", "Official Video"…).
 
 ### The intro
@@ -333,7 +333,7 @@ Show tab › **What they talk about**: five kinds of content share the hosts' se
 - **Introducing the tracks**: they announce what's coming, the lineup when it opens and a simple intro elsewhere.
 - **Trivia**: a true story about the artist or the track, taken from the fact sheets.
 - **Music talk**: a conversation about the music (teasing, a disagreement, a riddle, a dare, a mark out of ten).
-- **Games**: seven games about the next track (true or false, guess the year, who sings?, three answers, odd one out, the duel, where are they from?), with bets and a running score.
+- **Games**: eleven games about the next track (true or false, guess the year, who sings?, three answers, odd one out, the duel, where are they from?, before fame, word for word, higher or lower, myth or fact), with bets and a running score.
 - **Off-topic chit-chat**: studio life, an absurd debate, a "would you rather", a mini-game.
 
 The ready-made mixes that sat above the sliders until 2.46 are now the show formulas (see below).
@@ -353,6 +353,13 @@ The ready-made mixes that sat above the sliders until 2.46 are now the show form
 - Names: a well-known artist goes by the name everyone uses, the track's artist is given once as written, and the people around them (producer, manager, label boss, session players) are referred to by their role, without their name. The record label can be named. About one story in five may name one such person, when they are the heart of the story.
 - They stick to the facts in their sources and never talk about private life, health, deaths or legal affairs. When nothing is found, they tell a music-culture story instead.
 - Small nods: your weather city when a source mentions it; the station's own rotation ("fourth time on air this month"), at most once every 30 minutes. The hosts never mention your likes, your tastes or how a track was picked.
+
+### Segments, flashbacks and ways of saying things (2.77.0)
+
+- **Segments**: "Did you know?", "Trade talk" (a music-business word explained), "The number", "The pitch" (the next track told as a film pitch), "Flashback", "It happened on…", "For or against" and "Quick top 3". All on by default; each can be turned off in the Show tab, under the games (Essential view: in the games card). None costs an extra AI call.
+- **Flashbacks**: now and then (at most twice per show, never within 45 minutes), in a conversation or chit-chat, the hosts come back to a real moment from another show of the same team, at least six hours old, with when it happened ("last night", "Tuesday evening", "last week"): first what involved the artist now playing, then a moment you liked (👍), a game or a guest. The AI gets only what was really said, and the same memory does not come back for fifteen days.
+- **Ways of saying things**: about a hundred ways to open the show, start a segment, introduce the next track, give the weather and say goodbye to a guest are drawn by Mood DJ, never the same one for three days. The AI is also told how the last shows opened and which openings and endings were heard in the last three days, so they are not reused.
+- **Longer memory**: a phrase heard three times in four days rests for five days; an object of the station's place used as a motif rests for three days; an artist from the Similar artists source comes once per hour at most, and an artist heard less than fifteen tracks ago weighs more against being played again.
 
 ### Theme families (2.52)
 
@@ -441,7 +448,7 @@ From time to time, a specialist of the style playing drops by (rock specialist, 
 
 ### Games
 
-The **Games** share of the mix (Show tab › What they talk about; 5 % by default, never at 0 %). Since 2.60, seven games, ticked under the share (all by default, at least one):
+The **Games** share of the mix (Show tab › What they talk about; 5 % by default, never at 0 %). Since 2.77.0, eleven games, ticked under the share (all by default, at least one):
 
 - **True or false** (below).
 - **Guess the year**: one host makes the other guess the release year of the next track, answering only "earlier" or "later". The year is read by Mood DJ from the MusicBrainz sheet.
@@ -450,6 +457,10 @@ The **Games** share of the mix (Show tab › What they talk about; 5 % by defaul
 - **Odd one out**: four musicians, one never played in the next band (a real musician from the track just played, or a famous one).
 - **The duel**: the track just played against the next one, which is longer? Durations are exact.
 - **Where are they from?**: three places, one is right (read from the sheet).
+- **Before fame** (2.77.0): which other job did the artist have, besides music? Three answers, the real one read from Wikidata.
+- **Word for word** (2.77.0): the English title of the next track, translated literally into French; the other host finds the real title.
+- **Higher or lower** (2.77.0): a number to guess (the track's length, the year the band was formed, how many members), answered "higher" or "lower".
+- **Myth or fact** (2.77.0): a surprising story about the artist; Mood DJ draws whether it is true (from the sheet) or a harmless made-up legend, always corrected.
 
 Mood DJ decides the outcome (who wins, at which clue, where the right answer is), keeps the score and the forfeits (since 2.74.0 the AI gets both first names with their roles, the host who asks always opens, and the score comes with who leads; since 2.74.2 the hosts take turns asking, and the point goes to the one who answers if they get it right, otherwise to the one who asked); the same game never comes back before two others. Alone on the mic, the games are put to the listeners with a short pause before the answer. Without a reliable sheet, only the duel can be played.
 
@@ -511,6 +522,8 @@ For the schedule to work, Chrome must be open and the computer on (not asleep). 
 ### History
 
 **Now playing › History** (a tab of its own until 2.46) logs each show as it goes (nothing is lost if the tab closes): date, length, vibe, show formula, tracks (including the ones you skipped), guests, game score and dedications. For each show: view the tracks (and listen to one again), what the guests suggested (2.73.0: their suggestion, the host's counter-offer, their selection, each visit with its own playlist button), **Reuse this vibe**, **Save as playlist**, **Delete**. The last 60 shows are kept.
+
+**On-air history** (2.77.0): under the history, **Download the history** saves a text file with everything that went on air over the last 30 days, day by day and in order: each show, each track (with its time and who picked it), each segment (its kind, what was said, the game and its outcome, the guest, your 👍). The hosts' flashbacks come from the same history.
 
 ---
 

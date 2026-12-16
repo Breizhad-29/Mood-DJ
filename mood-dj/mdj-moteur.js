@@ -130,9 +130,10 @@ function remember(t) {
   saveLearn();
 }
 
-// Artistes déjà passés 2 fois dans la dernière heure (titres prévus compris) : un artiste
-// découvert par les similaires n'est pas reprogrammé avant qu'un autre ait eu sa chance.
-const SIM_CAP = 2;
+// Artistes déjà passés dans la dernière heure (titres prévus compris) : un artiste découvert par les similaires n'est
+// pas reprogrammé avant qu'un autre ait eu sa chance. 2.77.0 (journal de Luc du 16 décembre : Big Earl et Holy Moly
+// trois fois chacun en deux heures, cinq autres artistes deux fois, sur 27 titres) : une fois par heure, au lieu de deux.
+const SIM_CAP = 1;
 function cappedArtists(s) {
   const now = Date.now();
   const count = new Map();
@@ -152,19 +153,23 @@ function simArtistsLeft(s, levels) {
   return left.size;
 }
 // Relance l'exploration quand la réserve n'offre plus assez d'artistes différents (au plus toutes les 3 min).
+// 2.77.0 : dès qu'il en reste moins de 8 (avant : 6).
+const SIM_MIN_LEFT = 8;
 function needSimDiversity(s, levels) {
   if (!s.sim || !s.sim.queue.length || Date.now() - (s.sim.divAt || 0) < 180000) return false;
-  if (simArtistsLeft(s, levels) >= 6) return false;
+  if (simArtistsLeft(s, levels) >= SIM_MIN_LEFT) return false;
   s.sim.divAt = Date.now();
   dlog('similaires', "peu d'artistes différents en réserve : nouvelle exploration", { disponibles: simArtistsLeft(s, levels), en_attente: s.sim.queue.length });
   return true;
 }
 
+const ARTIST_WINDOW = 15;
 function pickCtx(s, target) {
   const seq = s.played.concat(s.current ? [s.current] : [], s.queue);
   // Distance (en titres) depuis le dernier passage de chaque artiste : on évite de le reprogrammer trop tôt.
+  // 2.77.0 : sur les 15 derniers titres (environ une heure), au lieu de 10.
   const artistDist = {};
-  for (let i = seq.length - 1, d = 1; i >= 0 && d <= 10; i--, d++) {
+  for (let i = seq.length - 1, d = 1; i >= 0 && d <= ARTIST_WINDOW; i--, d++) {
     const ak = C.artistKey(seq[i].artist);
     if (!(ak in artistDist)) artistDist[ak] = d;
   }
@@ -462,12 +467,12 @@ function ensureQueue() {
           if (!got && ++s.auto.fails >= 2) s.poolExhausted = true;
         }
         if (s.source === 'similar' && s.sim && (availablePool(s) < 4 || needSimDiversity(s, s.levels)) && !s.poolExhausted) {
-          const got = await expandSimilar(s, 5).catch(() => 0);
+          const got = await expandSimilar(s, 7).catch(() => 0);
           if (session !== s) return;
           if (!got && !s.sim.queue.length) s.poolExhausted = true;
         }
         if (s.mix && s.sim && (availableMix(s) < 4 || needSimDiversity(s, s.mix.levels)) && !s.mix.exhausted) {
-          const got = await expandSimilar(s, 4).catch(() => 0);
+          const got = await expandSimilar(s, 6).catch(() => 0);
           if (session !== s) return;
           if (!got && !s.sim.queue.length) s.mix.exhausted = true;
         }

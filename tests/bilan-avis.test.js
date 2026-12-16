@@ -97,9 +97,9 @@ test('👎 « à côté du sujet » et « pas drôle » : l’angle et la dynami
   assert.ok(!dyns.includes('taquin'), dyns.join(','));
 });
 
-test('une expression entendue quatre fois en deux jours se repose ; elle est refusée avant l’antenne et signalée à l’IA', async () => {
+test('une expression entendue trois fois en quatre jours (2.77.0) se repose ; elle est refusée avant l’antenne et signalée à l’IA', async () => {
   const p = panel();
-  for (let i = 0; i < 3; i++) p.run('__air();');
+  for (let i = 0; i < 2; i++) p.run('__air();');
   assert.deepEqual(J(p.run('restPhrasesNow()')), []);
   p.run('__air();');
   const rest = J(p.run('restPhrasesNow()'));
@@ -112,7 +112,7 @@ test('une expression entendue quatre fois en deux jours se repose ; elle est ref
   assert.match(bg.__calls[0].body.messages[0].content, /EXPRESSIONS AU REPOS \(trop entendues ces derniers jours\) : « reprend la route tranquillement »\. Ne les emploie pas, même un peu changées\./);
 });
 
-test('👎 « déjà entendu » : ce que l’intervention reprenait d’une autre, et ses motifs, se reposent deux jours', () => {
+test('👎 « déjà entendu » : ce que l’intervention reprenait d’une autre, et ses motifs, se reposent cinq jours', () => {
   const p = panel();
   p.run("__air({ lines: [['A1', 'Le grand saut du toit, encore une fois.']] });");
   p.run("__air({ lines: [['B1', 'Pas encore le grand saut du toit !']], mot: ['compteur de cafés'] }); avisVote(lastAir, -1); avisReason(lastAir, 'entendu');");

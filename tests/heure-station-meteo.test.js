@@ -152,11 +152,12 @@ test('plan : l’heure et la station jamais ensemble (sauf l’intro), espacées
   const avg = (a) => a.reduce((n, x) => n + x, 0) / a.length;
   assert.ok(min(gaps('t')) >= 25, 'l’heure, au plus toutes les 25 minutes : ' + min(gaps('t')));
   assert.ok(min(gaps('st')) >= 20, 'la station, au plus toutes les 20 minutes : ' + min(gaps('st')));
-  assert.ok(min(gaps('w')) >= 60, 'la météo, au plus toutes les 60 minutes : ' + min(gaps('w')));
+  // 2.77.0 : la météo toutes les deux heures (réglage « normale »).
+  assert.ok(min(gaps('w')) >= 120, 'la météo, au plus toutes les 120 minutes : ' + min(gaps('w')));
   // Pas oubliées non plus : en moyenne, pas loin de l'écart voulu (des interludes toutes les 9 minutes ici).
   assert.ok(avg(gaps('t')) < 45, 'heure : ' + avg(gaps('t')));
   assert.ok(avg(gaps('st')) < 45, 'station : ' + avg(gaps('st')));
-  assert.ok(avg(gaps('w')) < 90, 'météo : ' + avg(gaps('w')));
+  assert.ok(avg(gaps('w')) < 150, 'météo : ' + avg(gaps('w')));
   // Bien moins souvent qu'avant : moins d'une intervention sur six donne l'heure, moins d'une sur cinq la station.
   assert.ok(rest.filter((x) => x.t).length < rest.length / 6);
   assert.ok(rest.filter((x) => x.st).length < rest.length / 5);

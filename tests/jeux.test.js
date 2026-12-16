@@ -37,10 +37,11 @@ test('ce que Mood DJ lit lui-même dans une fiche : année, origine, membres', (
 
 test('les jeux possibles dépendent de la fiche ; le duel n’a besoin que des durées', () => {
   const p = panel();
-  assert.deepEqual(J(p.run('gamesPossible(__cur, __nx, __fiche)')).sort(), ['annee', 'duel', 'intrus', 'origine', 'qcm', 'quichante', 'vraifaux']);
-  assert.deepEqual(J(p.run("gamesPossible(__cur, __nx, '')")), ['duel']);
-  assert.deepEqual(J(p.run("gamesPossible(__cur, Object.assign({}, __nx, { duration: 350 }), '')")), [], 'quatre secondes d’écart : pas de duel');
-  assert.deepEqual(J(p.run("gamesPossible(__cur, __nx, 'Un groupe de Sydney.')")).sort(), ['duel', 'qcm', 'vraifaux']);
+  // 2.77.0 : « Mot pour mot » (titre anglais), « Plus ou moins » (la durée suffit), « Mythe ou réalité » (fiche riche).
+  assert.deepEqual(J(p.run('gamesPossible(__cur, __nx, __fiche)')).sort(), ['annee', 'duel', 'intrus', 'motpourmot', 'mythe', 'origine', 'plusmoins', 'qcm', 'quichante', 'vraifaux']);
+  assert.deepEqual(J(p.run("gamesPossible(__cur, __nx, '')")), ['duel', 'motpourmot', 'plusmoins']);
+  assert.deepEqual(J(p.run("gamesPossible(__cur, Object.assign({}, __nx, { duration: 350 }), '')")), ['motpourmot', 'plusmoins'], 'quatre secondes d’écart : pas de duel');
+  assert.deepEqual(J(p.run("gamesPossible(__cur, __nx, 'Un groupe de Sydney.')")).sort(), ['duel', 'motpourmot', 'plusmoins', 'qcm', 'vraifaux']);
 });
 
 test('rotation : jamais un des deux derniers jeux, et seulement les jeux cochés', () => {
@@ -53,7 +54,7 @@ test('rotation : jamais un des deux derniers jeux, et seulement les jeux cochés
   assert.ok(two.every((g) => g === 'annee' || g === 'duel'));
   assert.equal(p.run("pickGame(__s, ['vraifaux'])"), null, 'un jeu décoché ne revient pas, même seul possible');
   p.run('settings.gameList = [];');
-  assert.equal(J(p.run('gamesOn()')).length, 7, 'une liste vide vaut « tous »');
+  assert.equal(J(p.run('gamesOn()')).length, 11, 'une liste vide vaut « tous »');
 });
 
 test('devine l’année : les essais encadrent la bonne année, et la dernière est la bonne quand B gagne', async () => {
@@ -174,13 +175,13 @@ test('onglet Émission : les jeux se cochent sous la part « Jeux », au moins u
   const p = panel();
   p.run("var __toasts = []; toast = (m) => __toasts.push(String(m)); render = () => {};");
   const chips = () => J(p.run("__cls(gameChips(), 'chip').map((c) => [__own(c), c.className])"));
-  assert.equal(chips().length, 7);
+  assert.equal(chips().length, 11);
   assert.ok(chips().every((c) => c[1] === 'chip on'), 'tous cochés au départ');
   p.run("__cls(gameChips(), 'chip')[0].on.click()");
-  assert.deepEqual(J(p.run('settings.gameList')), ['annee', 'quichante', 'qcm', 'intrus', 'duel', 'origine']);
+  assert.deepEqual(J(p.run('settings.gameList')), ['annee', 'quichante', 'qcm', 'intrus', 'duel', 'origine', 'avant', 'motpourmot', 'plusmoins', 'mythe']);
   p.run("settings.gameList = ['duel']; __cls(gameChips(), 'chip')[5].on.click()");
   assert.deepEqual(J(p.run('settings.gameList')), ['duel'], 'le dernier jeu ne se décoche pas');
   assert.match(J(p.run('__toasts')).pop(), /Garde au moins un jeu/);
-  p.run("settings.gameList = ['vraifaux', 'annee', 'quichante', 'qcm', 'intrus', 'duel']; __cls(gameChips(), 'chip')[6].on.click()");
+  p.run("settings.gameList = ['vraifaux', 'annee', 'quichante', 'qcm', 'intrus', 'duel', 'avant', 'motpourmot', 'plusmoins', 'mythe']; __cls(gameChips(), 'chip')[6].on.click()");
   assert.equal(p.run('settings.gameList'), null, 'tous cochés : la liste se vide (les jeux à venir seront cochés d’office)');
 });

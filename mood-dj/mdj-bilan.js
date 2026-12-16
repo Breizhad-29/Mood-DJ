@@ -123,13 +123,16 @@ function repeatedPhrases(list, min) {
   }).filter((x) => x.n >= min).sort((a, b) => b.n - a.n);
 }
 // Une expression entendue dans quatre interventions ou plus en deux jours, de la même équipe, se repose deux jours
-// (proposition validée par Luc avec la maquette).
-const REST_PHRASE_MS = 48 * 3600e3;
-const REPEAT_REST = 4;
+// (proposition validée par Luc avec la maquette). 2.77.0 (journal de Luc du 16 décembre : « dans quelques minutes »,
+// « avant le prochain titre », « tu vas me dire que »… revenaient d'un jour à l'autre sans jamais atteindre quatre fois
+// en deux jours) : trois interventions en quatre jours suffisent, et l'expression se repose cinq jours.
+const REST_PHRASE_MS = 5 * 86400000;
+const REPEAT_WINDOW_MS = 4 * 86400000;
+const REPEAT_REST = 3;
 function restRepeated(e) {
   const mine = gramsOf(e);
   if (!mine.size) return;
-  const recent = airStats.filter((x) => x.at >= e.at - REST_PHRASE_MS && x.team === e.team);
+  const recent = airStats.filter((x) => x.at >= e.at - REPEAT_WINDOW_MS && x.team === e.team);
   for (const p of repeatedPhrases(recent, REPEAT_REST)) if (p.text.split(' ').some((w, i, a) => i + 2 < a.length && mine.has(a.slice(i, i + 3).join(' ')))) restPhrase(p.text, 'répétée ' + p.n + ' fois');
 }
 function restPhrase(text, why) {
@@ -138,9 +141,9 @@ function restPhrase(text, why) {
   const now = Date.now();
   const all = Object.assign({}, learn.restPhrases || {});
   for (const k of Object.keys(all)) if (!(all[k] && all[k].until > now)) delete all[k];
-  if (!all[t]) dlog('themes', 'expression au repos deux jours', { expression: t, pourquoi: why });
+  if (!all[t]) dlog('themes', 'expression au repos cinq jours', { expression: t, pourquoi: why });
   all[t] = { until: now + REST_PHRASE_MS, why: String(why || '').slice(0, 40) };
-  const keys = Object.keys(all).sort((a, b) => all[b].until - all[a].until).slice(0, 30);
+  const keys = Object.keys(all).sort((a, b) => all[b].until - all[a].until).slice(0, 60);
   learn.restPhrases = Object.fromEntries(keys.map((k) => [k, all[k]]));
   saveLearn();
 }
@@ -179,7 +182,7 @@ function restPhraseHit(text) {
 //   ton forcé : à ce moment-là (Concentration, Soirée…), le ton automatique descend d'un cran pendant une semaine ;
 //   à côté du sujet : ce genre de sujet (l'angle) se repose une semaine ;
 //   pas drôle : cette façon de jouer le dialogue (la dynamique) se repose une semaine, et l'angle trois jours ;
-//   déjà entendu : ses expressions déjà entendues ces sept jours, et ses motifs, se reposent deux jours.
+//   déjà entendu : ses expressions déjà entendues ces sept jours, et ses motifs, se reposent cinq jours (2.77.0).
 const AVIS_DOWN = [['long', 'Trop long'], ['drole', 'Pas drôle'], ['cote', 'À côté du sujet'], ['entendu', 'Déjà entendu'], ['force', 'Ton forcé']];
 const AVIS_UP = [['drole', 'Drôle'], ['juste', 'Juste'], ['dose', 'Bien dosé'], ['info', 'Bonne info']];
 const AVIS_WEEK = 7 * 864e5;
@@ -197,6 +200,8 @@ function avisVote(e, v) {
   if (!e || !e.ai) return;
   if (e.av && e.av.v === v) return;
   e.av = { v, r: '', msg: '', at: Date.now() };
+  // 2.77.0 : un 👍 marque aussi l'intervention dans le journal d'antenne (les flash-back y puisent).
+  airMarkUp(e.at, v > 0);
   dlog('annonce', 'avis sur l’intervention', { avis: v > 0 ? 'j’aime' : 'je n’aime pas', genre: e.kind, equipe: teamName(e.team) || e.team });
   saveStats();
 }
@@ -222,7 +227,7 @@ function avisReason(e, r) {
       msg = L('Noté : cette façon de plaisanter se repose une semaine.', 'Noted: this kind of joke rests for a week.');
     } else if (r === 'entendu') {
       restHeard(e);
-      msg = L('Noté : ce qu’ils avaient déjà dit se repose deux jours.', 'Noted: what they had already said rests for two days.');
+      msg = L('Noté : ce qu’ils avaient déjà dit se repose cinq jours.', 'Noted: what they had already said rests for five days.');
     }
   } else if (r === 'dose' && avisShorter(e.team) > 0) {
     a.short[e.team] = avisShorter(e.team) - 1;
@@ -236,7 +241,7 @@ function avisReason(e, r) {
   return e.av.msg;
 }
 // « Déjà entendu » : les suites de mots de l'intervention entendues dans une autre ces sept derniers jours, et ses
-// motifs (un objet, un gag…), au repos deux jours.
+// motifs (un objet, un gag…), au repos cinq jours.
 function restHeard(e) {
   const mine = gramsOf(e);
   const seen = new Set();
@@ -485,7 +490,7 @@ function tabBilan() {
     ])),
     d.phrases.length || d.tics.length ? card(h('h2', { class: 'label white' }, 'Ce qui revient'),
       grid(d.phrases.map((p) => [rawText(qt(p.text)), inLang(p.n + ' fois', p.n + ' times'), p.n >= REPEAT_REST ? 'warntext' : '']).concat(d.tics.map((t) => [rawText(qt(t.w)), inLang(t.n + ' fois', t.n + ' times')]))),
-      h('div', { class: 'muted' }, 'Une expression entendue 4 fois ou plus se repose deux jours. Les mots de tous les jours (« allez », « voilà »…) restent.')) : null,
+      h('div', { class: 'muted' }, 'Une expression entendue 3 fois ou plus en quatre jours se repose cinq jours. Les mots de tous les jours (« allez », « voilà »…) restent.')) : null,
     card(h('h2', { class: 'label white' }, 'Avant l’antenne'), grid([
       ['Textes réécrits', Object.keys(d.rew).length ? Object.values(d.rew).reduce((n, x) => n + x, 0) + ' (' + Object.keys(d.rew).map((k) => tr(REWRITE_LABELS[k] || k) + ' ' + d.rew[k]).join(', ') + ')' : '0'],
       ['Voix de l’ordinateur à la place de Gemini', d.voiceFail || inLang('aucune', 'none')]
