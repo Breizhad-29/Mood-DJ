@@ -1392,7 +1392,11 @@ async function writeAnnouncement(p) {
       lines.push('PASSAGE ÉCLAIR : pendant cette intervention, ' + fn + ', ' + String(f.role || '').slice(0, 120) + ', passe en coup de vent' + (fwhere ? ' dans votre lieu (' + fwhere + ')' : ' au studio') +
         ', alors que A et B sont tous les deux au micro. C = ' + fn + ', ' + (ffem ? 'une femme' : 'un homme') + '. A et B commencent ; ' + fn + ' arrive pour une raison simple, tirée de sa fiche, dit une ou deux répliques à la suite, à sa façon, puis repart ; A et B reprennent et lancent le titre. ' +
         'Les répliques de ' + fn + ' commencent par « C: », toutes à la suite, au milieu de l\'échange, jamais en premier ni en dernier ; elles s\'ajoutent aux ' + n + ' répliques d\'A et B (le nombre de mots en tient déjà compte). ' +
-        'Pas de présentation en règle : A et B ' + (ffem ? 'la' : 'le') + ' connaissent bien, et l\'un des deux peut ' + (ffem ? 'la' : 'le') + ' chambrer, ou se faire chambrer. Fiche de ' + fn + ' : ' + ffiche + ' ' +
+        // 2.77.1 (Luc, 16 décembre : il ne distinguait pas le personnage de l'animatrice, « et ça a été renforcé par l'absence
+        // d'arrivée ») : son prénom n'avait pas été dit une seule fois. À la radio, on ne voit personne entrer.
+        'L\'auditeur ne voit personne entrer : la réplique d\'A ou B juste avant la première de ' + fn + ' ' + (ffem ? 'la' : 'le') + ' salue par son prénom (ou le surnom que lui donne sa fiche), à sa façon, comme quand quelqu\'un entre dans la pièce ; ' +
+        'et quand ' + (ffem ? 'elle' : 'il') + ' repart, l\'un des deux ' + (ffem ? 'la' : 'le') + ' nomme encore, en ' + (ffem ? 'la' : 'le') + ' saluant ou en ' + (ffem ? 'la' : 'le') + ' remerciant. ' +
+        'Pas de présentation en règle pour autant : A et B ' + (ffem ? 'la' : 'le') + ' connaissent bien, et l\'un des deux peut ' + (ffem ? 'la' : 'le') + ' chambrer, ou se faire chambrer. Fiche de ' + fn + ' : ' + ffiche + ' ' +
         "N'invente rien sur sa vie au-delà de sa fiche, et ne " + (ffem ? 'la' : 'le') + " fais jamais révéler ce qu'" + (ffem ? 'elle' : 'il') + ' garde pour ' + (ffem ? 'elle' : 'lui') + '.');
     }
     const some = (list, k) => list.slice().sort(() => Math.random() - 0.5).slice(0, k);

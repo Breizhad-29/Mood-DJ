@@ -1,6 +1,40 @@
-MOOD DJ — version 2.77.0
+MOOD DJ — version 2.77.1
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.77.1 : ON L'ENTEND ARRIVER, ON LA RECONNAÎT
+Journal de Luc du 16 décembre à 22 h 35 (2.77.0) : « il s'est passé quoi
+sur l'intervention de 22 h 34 ? quelqu'un est rentré dans le studio ? »,
+puis « j'ai jamais su la différence entre Laeti et Annaëlle, et ça a été
+renforcé par l'absence d'arrivée ».
+- Le passage éclair : Annaëlle était passée au studio sans que son prénom
+  soit dit une seule fois. L'auditeur ne voit personne entrer : juste
+  avant sa première réplique, Laeti ou Jeff la salue par son prénom (ou
+  son surnom, « Anna »), et on la nomme encore quand elle repart. Le
+  journal dit si c'est fait (« prénom à l'entrée et à la sortie »).
+- Sa voix : en automatique, Annaëlle avait Leda (jeune, vive), tirée
+  d'après son prénom, alors que sa fiche la dit calme et posée. La voix
+  automatique d'un personnage suit maintenant le caractère de sa fiche et
+  de sa direction de voix (calme, vive, nette ou avec du grain), et
+  diffère de l'animateur du même genre par son tempérament, et si possible
+  par sa hauteur. Avec les voix de l'équipe livrée : Annaëlle passe à
+  Gacrux (mûre, avec du grain), Marielle à Pulcherrima (directe). Une voix
+  choisie à la main ne change pas.
+- Son ton : en déchaîné, un personnage en passage éclair parle comme en
+  expressif. Annaëlle avait reçu « énergie très haute, théâtrale », comme
+  Laeti, et les deux voix se confondaient.
+- Écouter sa voix : dans la carte d'un personnage, sous le menu « Sa voix
+  », le bouton « Écouter sa voix » lui fait dire une phrase toute faite,
+  avec sa voix et sa direction, en une seule demande de voix, sans
+  intervention écrite par l'IA (pas d'attente, pas de crédits pour rien).
+  « Un passage » (l'ancien « Tester ») joue toujours une vraie
+  intervention.
+- Les expressions répétées : depuis la 2.74.2, un jeu noté dans les
+  statistiques était relu, après un rechargement de l'onglet, avec une
+  donnée cassée, et la mise au repos des expressions plantait ensuite à
+  chaque intervention (« expressions répétées : gramsOf… » dans le
+  journal). C'est corrigé : le repos de cinq jours de la 2.77.0 s'applique
+  pour de bon.
 
 2.77.0 : LA MÉMOIRE LONGUE, LES RUBRIQUES, LES FAÇONS DE DIRE
 Journal de Luc du 16 décembre (en 2.74.2) : « les dialogues sont bons mais

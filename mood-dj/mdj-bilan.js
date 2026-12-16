@@ -19,7 +19,11 @@ const saveStats = debounce(() => store({ airStats, aiCount }), 1500);
 const EMO_ORDER = ['pose', 'expressif', 'dechaine', 'intime', 'sobre'];
 function cleanStats(list) {
   const now = Date.now();
-  return (Array.isArray(list) ? list : []).filter((x) => x && typeof x.at === 'number' && now - x.at < STATS_KEEP_MS && Array.isArray(x.lines)).slice(-STATS_MAX);
+  const out = (Array.isArray(list) ? list : []).filter((x) => x && typeof x.at === 'number' && now - x.at < STATS_KEEP_MS && Array.isArray(x.lines)).slice(-STATS_MAX);
+  // 2.77.1 : les suites de mots d'un jeu (un ensemble vide) étaient enregistrées avec la statistique, et relues comme un
+  // objet vide après un rechargement : la mise au repos des expressions plantait ensuite à chaque intervention.
+  for (const x of out) if (Object.prototype.hasOwnProperty.call(x, '_grams') && !(x._grams instanceof Set)) delete x._grams;
+  return out;
 }
 function cleanAiCount(o) {
   const out = {};
@@ -70,10 +74,12 @@ const TIC_WORDS = ['allez', 'voilà', 'bon', 'bref', 'alors', 'carrément', 'fra
 function wordsOf(text) {
   return String(text || '').toLowerCase().replace(/[’‘]/g, "'").split(/[^\p{L}\p{N}']+/u).map((w) => w.replace(/^'+|'+$/g, '')).filter(Boolean);
 }
+// 2.77.1 : gardées à part de la statistique (jamais enregistrées), et un reste d'une version d'avant est ignoré.
+const keepGrams = (e, set) => { Object.defineProperty(e, '_grams', { value: set, enumerable: false, configurable: true, writable: true }); return set; };
 function gramsOf(e) {
-  if (e._grams) return e._grams;
+  if (e._grams instanceof Set) return e._grams;
   // Un jeu a ses formules (« vrai ou faux », le score) : elles ne comptent pas comme des expressions répétées.
-  if (e.angle === 'jeu') return (e._grams = new Set());
+  if (e.angle === 'jeu') return keepGrams(e, new Set());
   const skip = new Set(wordsOf((e.names || []).join(' ')));
   const out = new Set();
   // Phrase par phrase : une suite ne chevauche pas deux phrases (« … dessus ? Bon, on reprend »).
@@ -86,8 +92,7 @@ function gramsOf(e) {
       out.add(g.join(' '));
     }
   }
-  Object.defineProperty(e, '_grams', { value: out, enumerable: false, configurable: true });
-  return out;
+  return keepGrams(e, out);
 }
 // Des suites qui se chevauchent (« reprend la route » et « la route ce ») se recollent en une seule expression.
 function mergeGrams(list) {

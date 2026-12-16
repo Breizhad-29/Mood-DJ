@@ -219,7 +219,7 @@ const GUIDE = [
         gMark(3, h('div', { class: 'section' }, h('span', { class: 'label white' }, 'Langue de la radio'), gSelect([['fr', 'Français']], 'fr')))),
       items: [
         ['L’univers de la station : son histoire, ses lieux, ses légendes, glissés de temps en temps (le curseur en règle la part).', 'The station’s world: its story, places and legends, slipped in now and then (the slider sets how often).'],
-        ['Personnages : des habitués qui passent au micro, avec leur caractère, et une voix qu’on ne confond pas avec celle des animateurs.', 'Characters: regulars who drop by the mic, each with their own personality, and a voice you can’t mistake for the hosts’.'],
+        ['Personnages : des habitués qui passent au micro, avec leur caractère, et une voix qu’on ne confond pas avec celle des animateurs (en automatique, elle suit leur fiche ; « Écouter sa voix » la fait entendre sans écrire d’intervention).', 'Characters: regulars who drop by the mic, each with their own personality, and a voice you can’t mistake for the hosts’ (automatic voices follow their profile; “Hear their voice” plays it without writing a segment).'],
         ['Langue de la radio : les animateurs peuvent parler une autre langue que celle du panneau.', 'Radio language: the hosts can speak a different language from the panel’s.']],
       go: { tab: 'animateurs' } }] },
 

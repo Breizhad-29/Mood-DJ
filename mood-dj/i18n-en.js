@@ -1750,7 +1750,7 @@ var MDJ_I18N_EN = {
 "Sa voix":"Their voice",
 "ex. : voix vive, répartie rapide, accent du coin":"e.g. lively voice, quick comebacks, local accent",
 "Avec les voix Gemini (carte « Leur voix et leur ton »), chaque personnage a sa propre voix.":"With Gemini voices (“Their voice and tone” card), each character has their own voice.",
-"Une voix qu’on confondrait avec celle d’un animateur (même genre, même hauteur, même tempérament) n’est pas proposée : un personnage ne doit pas sonner comme eux.":"A voice that could be mistaken for a host’s (same gender, same pitch, same temperament) is not offered: a character must not sound like them.",
+"Une voix qu’on confondrait avec celle d’un animateur (même genre, même hauteur, même tempérament) n’est pas proposée : un personnage ne doit pas sonner comme eux. En automatique, la voix suit le caractère de sa fiche et sa direction de voix. « Écouter sa voix » fait entendre une phrase toute faite (une demande de voix) ; « Un passage » écrit et joue une vraie intervention.":"A voice that could be mistaken for a host’s (same gender, same pitch, same temperament) is not offered: a character must not sound like them. Automatic voices follow the character’s profile and voice direction. “Hear their voice” plays a ready-made sentence (one voice request); “A visit” writes and plays a real segment.",
 "Retirer ce personnage":"Remove this character",
 "Pas encore de personnage dans cette équipe.":"No character in this team yet.",
 "Ajouter un personnage":"Add a character",
@@ -2131,4 +2131,9 @@ var MDJ_I18N_EN = {
 "Ça s’est passé un…":"On this day",
 "Pour ou contre":"For or against",
 "Le top 3 express":"Quick top 3",
+"Donne-lui d’abord un prénom.":"Give them a first name first.",
+"Il faut une clé Gemini pour écouter sa voix.":"A Gemini key is needed to hear their voice.",
+"Un passage":"A visit",
+"Écouter sa voix":"Hear their voice",
+"Une phrase toute faite, dite avec sa voix et sa direction : une seule demande de voix, sans intervention écrite par l’IA":"A ready-made sentence in their voice and direction: a single voice request, no segment written by the AI",
 };

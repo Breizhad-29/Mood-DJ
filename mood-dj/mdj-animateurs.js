@@ -217,8 +217,58 @@ function castVoices(list) {
     const mine = c.voice || (settings.guestVoices && settings.guestVoices[c.name]) || '';
     if (mine && guestVoice(who(c), mine) === mine) out[c.key] = mine;
   }
-  for (const c of cast) if (!out[c.key]) out[c.key] = guestVoice(who(c), c.voice, Object.values(out));
+  for (const c of cast) if (!out[c.key]) out[c.key] = castAutoVoice(c, Object.values(out)) || guestVoice(who(c), c.voice, Object.values(out));
   return out;
+}
+// 2.77.1 (Luc, 16 décembre : il ne distinguait pas l'animatrice de l'éclairagiste de l'équipe livrée) : la voix automatique de l'éclairagiste
+// était Leda (jeune, vive), tirée d'après son prénom, alors que sa fiche la dit calme et posée ; la règle de la 2.68.0
+// l'acceptait parce qu'elle est plus aiguë que la voix de l'animatrice. Maintenant, le tempérament de la voix suit la fiche (et
+// la direction de voix), et la voix diffère de l'animateur du même genre par son tempérament, et si possible par sa hauteur.
+const FICHE_MOOD_WORDS = {
+  calme: ['calme', 'calmes', 'posé', 'posée', 'doux', 'douce', 'tranquille', 'paisible', 'réservé', 'réservée', 'discret', 'discrète', 'timide', 'lent', 'lente',
+    'serein', 'sereine', 'zen', 'mesuré', 'mesurée', 'flegmatique', 'pince-sans-rire', 'calm', 'unhurried', 'quiet', 'gentle', 'soft-spoken', 'slow', 'deadpan', 'measured'],
+  vive: ['énergique', 'pétillant', 'pétillante', 'enjoué', 'enjouée', 'enthousiaste', 'bavard', 'bavarde', 'vif', 'vive', 'exubérant', 'exubérante', 'survolté',
+    'survoltée', 'rieur', 'rieuse', 'excité', 'excitée', 'impulsif', 'impulsive', 'lively', 'bubbly', 'energetic', 'cheerful', 'bright', 'quick', 'chatty', 'excited', 'loud'],
+  nette: ['directe', 'franc', 'franche', 'autoritaire', 'sec', 'sèche', 'carré', 'carrée', 'précis', 'précise', 'stricte', 'strict', 'assuré', 'assurée',
+    'firm', 'crisp', 'precise', 'poised', 'controlled', 'brisk', 'authoritative', 'no-nonsense'],
+  grain: ['rocailleux', 'rocailleuse', 'âgé', 'âgée', 'vieux', 'vieille', 'bourru', 'bourrue', 'rauque', 'éraillé', 'éraillée', 'gravelly', 'gruff', 'husky', 'raspy', 'deep', 'elderly', 'weathered']
+};
+// Les tempéraments de voix qui vont à chaque tempérament de fiche, du plus proche au moins proche.
+const MOOD_FIT = { calme: ['calme', 'grain', 'nette'], vive: ['vive', 'nette'], nette: ['nette', 'grain', 'calme'], grain: ['grain', 'nette', 'calme'] };
+function ficheMood(c) {
+  const count = (text, k) => {
+    const w = String(text || '').toLowerCase().replace(/[’]/g, "'").split(/[^\p{L}'-]+/u);
+    return w.filter((x) => FICHE_MOOD_WORDS[k].includes(x)).length;
+  };
+  let best = '';
+  let top = 0;
+  for (const k of Object.keys(FICHE_MOOD_WORDS)) {
+    // La direction de voix décrit la voix elle-même : elle compte double.
+    const n = count(c && c.fiche, k) + 2 * count(c && (c.voiceNote || ''), k);
+    if (n > top) { top = n; best = k; }
+  }
+  return best;
+}
+function castAutoVoice(c, avoid) {
+  const mood = ficheMood(c);
+  if (!mood) return '';
+  const gv = geminiVoices();
+  const hosts = [gv.a, gv.b];
+  const shun = (avoid || []).filter(Boolean);
+  const same = GEMINI_VOICES.filter((x) => x[1] === c.gender);
+  let pool = same.filter((x) => guestVoiceFits(x[0], hosts) && !shun.includes(x[0]));
+  if (!pool.length) pool = same.filter((x) => guestVoiceFits(x[0], hosts));
+  if (!pool.length) return '';
+  const hostRows = hosts.map(geminiVoiceRow).filter((r) => r && r[1] === c.gender);
+  const fit = MOOD_FIT[mood];
+  const score = (x) => (fit.includes(voiceMood(x[0])) ? 3 : 0) + (hostRows.every((r) => voiceMood(r[0]) !== voiceMood(x[0])) ? 3 : 0) +
+    (hostRows.every((r) => voicePitch(r[0]) !== voicePitch(x[0])) ? 1 : 0);
+  const best = Math.max(...pool.map(score));
+  const rank = (x) => { const i = fit.indexOf(voiceMood(x[0])); return i < 0 ? 9 : i; };
+  let top = pool.filter((x) => score(x) === best);
+  const r0 = Math.min(...top.map(rank));
+  top = top.filter((x) => rank(x) === r0);
+  return top[(Number.parseInt(textPrint(c.name || ''), 36) || 0) % top.length][0];
 }
 // La voix d'un personnage, parmi ceux de l'équipe (c remplace sa fiche dans la liste, ou s'y ajoute).
 function castVoiceOf(c) {

@@ -393,10 +393,31 @@ function flashPick(s, kind, busy) {
   let r = Math.random() * list.reduce((n, c) => n + (c.weight || 1), 0);
   const c = list.find((x) => (r -= x.weight || 1) <= 0) || list[list.length - 1];
   const voice = castVoiceOf(c);
-  return { key: c.key, name: c.name, gender: c.gender, role: c.role, fiche: c.fiche, voice, direction: guestDirection({ voice, style: 'chaleureux' }, c, false) };
+  return { key: c.key, name: c.name, gender: c.gender, role: c.role, fiche: c.fiche, voice, direction: guestDirection({ voice, style: 'chaleureux' }, c, sameGenderHostIsB(c.gender)) };
 }
 // Les morceaux de la voix d'un passage éclair : les répliques d'A et B qui se suivent (un dialogue en une demande à
 // Flash TTS ; avec lite, Flash-Lite réplique par réplique), et celles de C, avec sa voix seule.
+// 2.77.1 : l'animateur du même genre qu'un personnage, pour la ligne de contraste de sa voix : B s'il est le seul.
+function sameGenderHostIsB(gender) {
+  const gv = geminiVoices();
+  return genderOfGemini(gv.a) !== gender && genderOfGemini(gv.b) === gender;
+}
+// 2.77.1 : le prénom du personnage (ou son surnom : « dite … », « que les habitués appellent … ») dit par A ou B juste avant
+// sa première réplique, et après sa dernière (journal).
+function flashNicknames(f) {
+  const out = [f.name];
+  const m = String(f.fiche || '').match(/(?:dite?|surnommée?|qu[e’']\s*(?:on|les habitués|tout le monde)\s+appellent?)\s+(\p{Lu}[\p{L}-]+)/u);
+  if (m) out.push(m[1]);
+  return out.filter(Boolean).map((x) => C.norm(x));
+}
+function flashNamed(turns, f) {
+  const names = flashNicknames(f);
+  const has = (t) => !!t && t.speaker !== 'C' && names.some((n) => (' ' + C.norm(t.text) + ' ').includes(' ' + n + ' '));
+  const first = turns.findIndex((t) => t.speaker === 'C');
+  let last = -1;
+  turns.forEach((t, i) => { if (t.speaker === 'C') last = i; });
+  return { in: first > 0 && has(turns[first - 1]), out: last >= 0 && turns.slice(last + 1).some(has) };
+}
 function flashPieces(turns, voices, lite) {
   const groups = [];
   for (const t of turns) {
@@ -1098,6 +1119,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   if (flashAired) {
     s.flashDone = flash.key;
     radioLog(s, 'Passage éclair : ' + flash.name + ' (' + flash.role + ').');
+    const named = flashNamed(turns, flash);
+    dlog('annonce', 'passage éclair : prénom à l’entrée et à la sortie', { entree: named.in, sortie: named.out });
   } else if (flash) dlog('annonce', 'passage éclair prévu, mais l’IA n’a pas écrit de réplique pour ' + flash.name);
   // 2.55.2 : une seule réplique à distance par intervention : celle qui était prévue (posée par Mood DJ si l'IA l'a
   // oubliée) ; une autre, venue de l'IA, n'est gardée qu'en dehors de la pause de 20 minutes.
@@ -1160,11 +1183,14 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       const lvl = emo;
       // 2.70.8 : posé = calme mais vivant, au volume d'une conversation, jamais plat ni chuchoté ; et un invité ou un
       // personnage parle à voix normale, sauf en ton intime (Luc : un invité qui a commencé « par un chuchotement »).
-      const base = (st) => st + (lvl === 'dechaine' ? '. Overall energy: very high, theatrical and over the top, big swings in pitch, pace and volume, laughs come easily and loudly'
-        : lvl === 'intime' ? '. Overall: intimate late-night tone, very close to the microphone, soft, tender and slow, gentle breaths and pauses, never loud'
-        : lvl === 'pose' ? POSE_VOICE : '');
-      const line = (e) => (!e ? '' : lvl === 'intime' ? '. Delivery for this line, softly and intimately: ' + e : lvl === 'dechaine' ? '. Delivery for this line, played BIG and exaggerated, far more intense than a normal radio host: ' + e
-        : lvl === 'pose' ? (noWhisper(e) ? '. Delivery for this line, calm but alive: ' + noWhisper(e) : '') : '. Delivery for this line: ' + e);
+      // 2.77.1 : un personnage en passage éclair garde son caractère : en déchaîné, il parle comme en expressif (journal de
+      // Luc du 16 décembre : l'éclairagiste, « calme, posée », avait reçu « énergie très haute, théâtrale », comme l'animatrice).
+      const lvlOf = (t) => (t && t.speaker === 'C' && flashAired && lvl === 'dechaine' ? 'expressif' : lvl);
+      const base = (st, L) => st + (L === 'dechaine' ? '. Overall energy: very high, theatrical and over the top, big swings in pitch, pace and volume, laughs come easily and loudly'
+        : L === 'intime' ? '. Overall: intimate late-night tone, very close to the microphone, soft, tender and slow, gentle breaths and pauses, never loud'
+        : L === 'pose' ? POSE_VOICE : '');
+      const line = (e, L) => (!e ? '' : L === 'intime' ? '. Delivery for this line, softly and intimately: ' + e : L === 'dechaine' ? '. Delivery for this line, played BIG and exaggerated, far more intense than a normal radio host: ' + e
+        : L === 'pose' ? (noWhisper(e) ? '. Delivery for this line, calm but alive: ' + noWhisper(e) : '') : '. Delivery for this line: ' + e);
       const visitor = (t) => (t.speaker === 'C' && flashAired) || (t.speaker === 'B' && gVoice);
       const volume = (t) => (lvl !== 'intime' && visitor(t) ? GUEST_VOLUME : '');
       const cutIn = '. This line interrupts the other speaker: jump in immediately, no pause before it';
@@ -1174,7 +1200,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       // d'animateur reste pour la dernière réplique (le titre lancé) et pour l'ouverture de l'émission.
       const chatting = (t, i) => isDialog(turns) && i < turns.length - 1 && !(kind === 'intro' && i === 0) && !visitor(t) && t.speaker !== 'C';
       const own = (t) => (t.speaker === 'C' && flashAired ? flash.direction : t.speaker === 'B' ? styleB : asB ? gv.styleB : gv.styleA);
-      const styled = turns.map((t, i) => Object.assign({}, t, { text: voiceCutText(turns, i), style: base(chatting(t, i) ? chatDirection(own(t)) : own(t)) + volume(t) + line(visitor(t) && lvl !== 'intime' ? noWhisper(t.emotion) : t.emotion) + micLine(lvl === 'pose' && micCue(t.emotion) === 'pres' ? '' : t.emotion) + (t.cut ? cutIn : '') + (turns[i + 1] && turns[i + 1].cut ? cutOff : '') }));
+      const styled = turns.map((t, i) => Object.assign({}, t, { text: voiceCutText(turns, i), style: base(chatting(t, i) ? chatDirection(own(t)) : own(t), lvlOf(t)) + volume(t) + line(visitor(t) && lvl !== 'intime' ? noWhisper(t.emotion) : t.emotion, lvlOf(t)) + micLine(lvl === 'pose' && micCue(t.emotion) === 'pres' ? '' : t.emotion) + (t.cut ? cutIn : '') + (turns[i + 1] && turns[i + 1].cut ? cutOff : '') }));
       const vA = asB ? gv.b : gv.a;
       const vB = gVoice ? guest.voice : gv.b;
       // 2.70.7 : passage éclair : A et B ensemble, C avec sa voix seule, puis assemblés. Flash TTS en panne ou en échec
@@ -1975,6 +2001,46 @@ async function testMicPlaces() {
 const VOICE_SOUND_NAMES = { naturel: 'Naturel', radio: 'Radio', fm: 'Radio FM', transistor: 'Transistor' };
 
 let testingVoice = false;
+// 2.77.1 : la voix de test, au modèle de l'antenne ; Flash TTS sans réponse : bascule sur Flash-Lite TTS, et refait avec lui.
+async function askTestVoice(turns, voiceA, voiceB) {
+  const ask = (model, ms) => withTimeout(claude('gemini-tts', { turns, voiceA, voiceB, style: turns[0].style, model }), ms);
+  const first = voiceModel();
+  try {
+    return { buf: b64ToBuffer((await ask(first, first === FLASH_TTS ? FLASH_WAIT : 25000)).b64), used: first };
+  } catch (e) {
+    if (first !== FLASH_TTS || !flashStalled(e)) throw e;
+    switchToLite(e.message);
+    return { buf: b64ToBuffer((await ask(LITE_TTS, LITE_RETRY_WAIT)).b64), used: LITE_TTS };
+  }
+}
+// 2.77.1 (Luc : « juste tester la voix… cela évite de générer une intervention complète… de l'attente et de manger
+// inutilement des crédits ») : une phrase toute faite, dite avec la voix du personnage et sa direction, comme à
+// l'antenne. Une seule demande de voix, aucun texte demandé à l'IA.
+async function testCastVoice(key) {
+  if (testingVoice) return;
+  const raw = castList().map(castClean).filter(Boolean).find((x) => x.key === key);
+  if (!raw || !raw.name) { toast('Donne-lui d’abord un prénom.', null, 4000); return; }
+  if (!hasGemini) { toast('Il faut une clé Gemini pour écouter sa voix.', null, 5000); return; }
+  testingVoice = true;
+  const c = castView(raw);
+  const voice = castVoiceOf(c);
+  const style = guestDirection({ voice, style: 'chaleureux' }, c, sameGenderHostIsB(c.gender)) + GUEST_VOLUME;
+  const text = fbEnglish() ? 'Hi, it\'s ' + c.name + '. <short pause> I\'m just passing through the studio: this is my voice.'
+    : 'Salut, c\'est ' + c.name + '. <short pause> Je ne fais que passer au studio : voilà ma voix.';
+  const label = c.name + inLang(' : ', ': ') + voice;
+  toast(rawText(tr('Test en cours… (') + label + ')'), null, 8000);
+  await callSafe('initAudio');
+  try {
+    const r = await askTestVoice([{ speaker: 'A', text, style }], voice, voice);
+    const p = await call('playVoice', r.buf, voiceOpts('normal')).catch(() => null);
+    if (p && p.ok) toast(rawText(label + (r.used === LITE_TTS ? ' · Flash-Lite TTS' : '') + '.'));
+    else toast('Voix Gemini reçue mais pas lue : ' + (VOICE_REASONS[p && p.reason] || 'lecture impossible') + '.', null, 12000);
+  } catch (e) {
+    toast('Voix Gemini : ' + e.message, null, 15000);
+  } finally {
+    testingVoice = false;
+  }
+}
 async function testGeminiVoice(which) {
   if (testingVoice) return;
   testingVoice = true;
@@ -2012,7 +2078,6 @@ async function testGeminiVoice(which) {
   await callSafe('initAudio');
   try {
     // 2.69.2 : le modèle de l'antenne ; Flash TTS sans réponse : bascule sur Flash-Lite TTS, et le test est refait avec lui.
-    const ask = (model, ms) => withTimeout(claude('gemini-tts', { turns, voiceA: which === 'B' ? gv.b : gv.a, voiceB: gv.b, style: turns[0].style, model }), ms);
     let used = '';
     let buf = null;
     let segs = null;
@@ -2023,18 +2088,9 @@ async function testGeminiVoice(which) {
       buf = d.buf;
       segs = d.segs;
     } else {
-      const first = voiceModel();
-      used = first;
-      let r;
-      try {
-        r = await ask(first, first === FLASH_TTS ? FLASH_WAIT : 25000);
-      } catch (e) {
-        if (first !== FLASH_TTS || !flashStalled(e)) throw e;
-        switchToLite(e.message);
-        used = LITE_TTS;
-        r = await ask(LITE_TTS, LITE_RETRY_WAIT);
-      }
-      buf = b64ToBuffer(r.b64);
+      const r = await askTestVoice(turns, which === 'B' ? gv.b : gv.a, gv.b);
+      used = r.used;
+      buf = r.buf;
     }
     const p = await call('playVoice', buf, Object.assign(voiceOpts('normal'), segs ? { segs } : {})).catch(() => null);
     if (p && p.ok) toast(rawText(label + (used === LITE_TTS ? ' · Flash-Lite TTS' : '') + '.'));
