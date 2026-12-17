@@ -96,8 +96,11 @@ test('la consigne : l’invité parle le plus, une notion, pas deux fois la mêm
     lesson: { hint: 'une technique de jeu', done: ['le riff', 'la distorsion'] } }, extra || {});
   await bg.run("writeAnnouncement(" + JSON.stringify({ kind: 'interlude', host: 'Jeff', duo: true, turns: 7, power: 'max', cohost: 'Tom', next: 'Titre B de Y', guest: guest('passage') }) + ")");
   const txt = bg.__calls[0].body.messages[0].content;
-  assert.match(txt, /RÉPARTITION : Tom \(B\) parle le plus : au moins les deux tiers des mots/);
-  assert.match(txt, /À APPRENDRE AUX AUDITEURS : Tom explique UNE notion/);
+  // 2.74.0 : un peu plus que l'animateur, sans monologue (avant : au moins les deux tiers).
+  assert.match(txt, /RÉPARTITION : Tom \(B\) parle un peu plus que A, sans monologue : environ 55 à 60 % des mots\. Ses répliques font trois phrases au plus/);
+  assert.match(txt, /À APPRENDRE AUX AUDITEURS : Tom fait comprendre UNE notion/);
+  assert.match(txt, /jamais « une question que tout le monde se pose »/);
+  assert.match(txt, /Pas de conseil d'écoute ni d'exercice pour les auditeurs cette fois/);
   assert.match(txt, /Piste pour cette fois : une technique de jeu/);
   assert.match(txt, /Notions déjà expliquées par Tom, à ne pas reprendre, même dites autrement : le riff ; la distorsion/);
   assert.match(txt, /Tu n'entends pas la musique/);

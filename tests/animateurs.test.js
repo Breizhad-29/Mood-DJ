@@ -19,8 +19,9 @@ test('duo Jeff & Laeti : « chef » réservé à Marielle, plus d’image à tou
   assert.doesNotMatch(J.cohostPersona, /appelle l’auditeur/);
   // 2.41 : les graphies du Codex de l'auteur (« cheffe », « Annaëlle »).
   assert.match(J.hostPersona, /Cheffe, c’est le titre qu’il réserve à Marielle/);
-  assert.match(J.stationLore, /Marielle, la journaliste/);
-  assert.match(J.stationLore, /« T’as une sale mine, cheffe »/);
+  // 2.70.5 : Marielle passe au micro ; ses détails sont dans sa fiche de personnage.
+  assert.match(J.stationLore, /Marielle, la patronne, la seule que Jeff appelle cheffe/);
+  assert.match(p.run("teamPack('jefflaeti').settings.cast.find((c) => c.name === 'Marielle').fiche"), /« T’as une sale mine, cheffe »/);
   assert.match(J.stationLore, /Annaëlle, dite Anna, l’éclairagiste/);
   assert.doesNotMatch(all, /Annaelle/);
   // « Cheffe » n'est pas entre guillemets dans la fiche : ce n'est pas une expression fétiche que Mood DJ pourrait proposer.
@@ -63,11 +64,13 @@ test('fiches : expressions fétiches, détails personnels et running gags sont e
   const p = loadPanel();
   const say = p.run('fileSayings(PRESET_JEFF_LAETI.hostPersona, "A").concat(fileSayings(PRESET_JEFF_LAETI.cohostPersona, "B"))');
   const by = (t) => say.find((x) => x.text === t);
-  assert.ok(by('Oki-doki').offer && !by('Oki-doki').rare);
+  // 2.74.2 : « Oki-doki » devient rare (huit fois à l'antenne le 14 décembre).
+  assert.ok(by('Oki-doki').offer && by('Oki-doki').rare);
+  assert.ok(by('C’est cadeau. Service public.').offer && !by('C’est cadeau. Service public.').rare);
   assert.ok(by('Whoa !').offer && by('Whoa !').rare);
   assert.ok(by('Bordel…').rare);
   assert.ok(!by('Hum. Ouais. Bref.').offer, 'une réaction citée est surveillée, pas proposée');
-  assert.equal(p.run('fileGags(PRESET_JEFF_LAETI.duoRelation).length'), 3);
+  assert.equal(p.run('fileGags(PRESET_JEFF_LAETI.duoRelation).length'), 4);
   assert.match(p.run('fileGags(PRESET_JEFF_LAETI.duoRelation)[0]'), /^l’accoutrement \(.*insiste\)$/);
   const facets = p.run('fileFacets(PRESET_JEFF_LAETI.hostPersona, "A").map((x) => x.text)');
   assert.ok(facets.some((x) => /^Manies/.test(x)) && facets.some((x) => /Marielle/.test(x)));
@@ -225,7 +228,7 @@ test('programme : la part des interventions qui deviennent une conversation suit
   assert.equal(p.run('__n'), 0);
 });
 
-test('bavardage : 358 sujets sans doublon en six formats, rien « entre eux » pour un animateur seul, jamais deux fois le même format de suite', () => {
+test('bavardage : 418 sujets sans doublon en huit formats, rien « entre eux » pour un animateur seul, jamais deux fois le même format de suite', () => {
   const p = loadPanel();
   const duo = [...p.run('CHAT_DUO')];
   const solo = [...p.run('CHAT_SOLO')];
@@ -235,9 +238,10 @@ test('bavardage : 358 sujets sans doublon en six formats, rien « entre eux » p
   // grands événements sportifs, les loisirs) et un sujet « entre eux » : 97 sujets.
   assert.equal(duo.length, 243);
   assert.equal(solo.length, 222);
-  assert.equal(all.length, 358);
-  assert.equal(new Set(all).size, 358);
-  assert.deepEqual([...p.run('CHAT_FORMATS.map((f) => f.id)')], ['papotage', 'dilemme', 'minijeu', 'rubrique', 'nouvelles', 'auditeurs']);
+  // 2.77.0 : « Pour ou contre » et « Le top 3 express », 30 sujets chacun.
+  assert.equal(all.length, 418);
+  assert.equal(new Set(all).size, 418);
+  assert.deepEqual([...p.run('CHAT_FORMATS.map((f) => f.id)')], ['papotage', 'dilemme', 'minijeu', 'rubrique', 'nouvelles', 'pourcontre', 'top3', 'auditeurs']);
   const between = [...p.run('CHAT_TOPICS.entreEux')];
   assert.ok(between.every((x) => !solo.includes(x)));
   // Ni saison, ni météo, ni actualité, ni musique : le papotage reste hors de ces sujets.
@@ -265,11 +269,11 @@ test('bavardage : 358 sujets sans doublon en six formats, rien « entre eux » p
   assert.ok(![...p.run('__f2')].includes('nouvelles'));
 });
 
-test('discussions autour de la musique : quinze types et le jeu, sujets sans doublon, tirés sans reprise', () => {
+test('discussions autour de la musique : seize types (2.77.0 : le pitch) et le jeu, sujets sans doublon, tirés sans reprise', () => {
   const p = loadPanel();
   const T = JSON.parse(JSON.stringify(p.run('ANGLE_TOPICS')));
   const ids = [...p.run("ANGLES_DUO.filter((a) => !/^anecdote/.test(a.id) && a.id !== 'bavardage').map((a) => a.id)")];
-  assert.deepEqual(ids.slice().sort(), ['auditeur', 'aveu', 'chambre', 'coulisses', 'debat', 'defi', 'devinette', 'jeu', 'lien', 'mode_emploi', 'question', 'rappel', 'reaction', 'teaser', 'vanne', 'verdict']);
+  assert.deepEqual(ids.slice().sort(), ['auditeur', 'aveu', 'chambre', 'coulisses', 'debat', 'defi', 'devinette', 'jeu', 'lien', 'mode_emploi', 'pitch', 'question', 'rappel', 'reaction', 'teaser', 'vanne', 'verdict']);
   let n = 0;
   for (const k of Object.keys(T)) {
     assert.ok(ids.includes(k) && k !== 'jeu', k + ' a des sujets mais pas d’angle');
@@ -340,7 +344,7 @@ test('cases à remplir et variantes : chaque case a sa liste, deux cases identiq
     "for (var i = 0; i < 600 && !__hit; i++) { var pl = planAnnouncement(__s, 'interlude', { title: 'A', artist: 'B' }, { title: 'C', artist: 'D', key: 'k' + i }, 1e12 + i * 6e5, null, 0, false); if (pl.duo && pl.angle.twist && pl.angle.base !== pl.angle.topic) __hit = pl.angle; }");
   const hit = JSON.parse(JSON.stringify(p.run('__hit')));
   assert.ok(hit, 'un sujet à case avec variante finit par sortir');
-  assert.ok(hit.txt.includes(hit.topic) && hit.txt.includes('Variante de cette fois : ' + hit.twist + '.'));
+  assert.ok(hit.txt.includes(hit.topic) && hit.txt.includes('Variante possible cette fois, seulement si elle colle à ce qui se dit : ' + hit.twist + '.'));
   assert.doesNotMatch(hit.txt, /[{}]/);
 });
 
@@ -351,11 +355,12 @@ test('phrases toutes faites : on parle aux auditeurs (« vous »), sans prénom'
     for (let i = 0; i < 12; i++) {
       for (const text of [p.run("templateLine('" + kind + "', __c)"), p.run("templateDuo('" + kind + "', __c)")]) {
         assert.match(text, /Song 2/);
-        assert.doesNotMatch(text, /\b(tu|toi|te|ton|ta|tes)\b|Luc|Installe-toi/i, text);
+        // 2.71.2 : limites de mots Unicode (« Vous êtes bien sur Mood DJ » ne contient pas « tes »).
+        assert.doesNotMatch(text, /(?<!\p{L})(tu|toi|te|ton|ta|tes)(?!\p{L})|Luc|Installe-toi/iu, text);
       }
     }
   }
-  assert.match(p.run("templateDuo('interlude', __c)"), /Vous écoutez Mood DJ/);
+  assert.match(p.run("templateDuo('interlude', __c)"), /Mood DJ/);
   assert.doesNotMatch(p.run("templateLineEn('intro', Object.assign({ greetEn: 'Good evening', ambianceEn: 'rock' }, __c))"), /Luc/);
 });
 
@@ -372,7 +377,7 @@ test('consignes : vouvoiement, français parlé, aucune allusion aux goûts ; do
   assert.match(system, /ÉCRIS POUR L'OREILLE/);
   assert.match(system, /Ne parle jamais des goûts des auditeurs/);
   assert.doesNotMatch(system + user, /tutoyant|radio musicale personnelle|MODE D'ÉCOUTE|Prénom de l'auditeur|Luc|à la demande de l'auditeur/);
-  assert.match(user, /Dynamique de cette intervention[^\n]*enthousiasme simple et sincère/);
+  assert.match(user, /Dynamique possible cette fois[^\n]*enthousiasme simple et sincère/);
   assert.doesNotMatch(user, /Ils se chambrent/);
   assert.match(user, /commence par « >> »/);
   assert.match(user, /Expression fétiche : une seule au plus, « Oki-doki » \(A, Jeff\)/);

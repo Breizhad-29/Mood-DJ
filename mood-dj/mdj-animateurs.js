@@ -69,7 +69,7 @@ function ensurePersonas() {
 // quel au retour.
 const TEAM_KEYS = ['hostName', 'voiceGender', 'hostStyle', 'hostPersona', 'hostLore', 'hostVoiceNote', 'geminiVoice', 'voiceURI',
   'cohostName', 'cohostGender', 'cohostStyle', 'cohostPersona', 'cohostLore', 'cohostVoiceNote', 'geminiVoiceB',
-  'duo', 'duoRelation', 'stationLore', 'loreLevel', 'castGuests', 'cast', 'presetRev', 'hostCities'];
+  'duo', 'duoRelation', 'stationLore', 'stationPlace', 'loreLevel', 'castGuests', 'cast', 'presetRev', 'hostCities'];
 let teamStore = {};
 const cleanTeams = (x) => {
   const out = {};
@@ -103,13 +103,17 @@ function teamApply(snap) {
 function switchTeam(id) {
   const cur = teamId();
   if (id === cur || !(teamPack(id) || teamStore[id])) return;
-  withUndo(rawText(tr('Équipe à l’antenne : ') + teamName(id)), () => {
-    teamStore[cur] = Object.assign(teamStore[cur] || { name: teamName(cur), made: Date.now() }, teamSnapshot(), { at: Date.now() });
-    const kept = teamStore[id];
-    teamApply(kept && kept.state ? kept : teamFresh(teamPack(id)));
-    settings.team = id;
-    saveTeams();
-  });
+  withUndo(rawText(tr('Équipe à l’antenne : ') + teamName(id)), () => teamSwitchNow(id));
+}
+// 2.72.0 : le changement lui-même, sans message (aussi pour l'assistant de premier lancement).
+function teamSwitchNow(id) {
+  const cur = teamId();
+  if (id === cur || !(teamPack(id) || teamStore[id])) return;
+  teamStore[cur] = Object.assign(teamStore[cur] || { name: teamName(cur), made: Date.now() }, teamSnapshot(), { at: Date.now() });
+  const kept = teamStore[id];
+  teamApply(kept && kept.state ? kept : teamFresh(teamPack(id)));
+  settings.team = id;
+  saveTeams();
 }
 // « Enregistrer comme nouvelle équipe » : l'état du moment devient une équipe à part ; celle d'où l'on vient garde
 // l'état dans lequel on l'avait trouvée.
@@ -213,8 +217,58 @@ function castVoices(list) {
     const mine = c.voice || (settings.guestVoices && settings.guestVoices[c.name]) || '';
     if (mine && guestVoice(who(c), mine) === mine) out[c.key] = mine;
   }
-  for (const c of cast) if (!out[c.key]) out[c.key] = guestVoice(who(c), c.voice, Object.values(out));
+  for (const c of cast) if (!out[c.key]) out[c.key] = castAutoVoice(c, Object.values(out)) || guestVoice(who(c), c.voice, Object.values(out));
   return out;
+}
+// 2.77.1 (Luc, 16 décembre : il ne distinguait pas l'animatrice de l'éclairagiste de l'équipe livrée) : la voix automatique de l'éclairagiste
+// était Leda (jeune, vive), tirée d'après son prénom, alors que sa fiche la dit calme et posée ; la règle de la 2.68.0
+// l'acceptait parce qu'elle est plus aiguë que la voix de l'animatrice. Maintenant, le tempérament de la voix suit la fiche (et
+// la direction de voix), et la voix diffère de l'animateur du même genre par son tempérament, et si possible par sa hauteur.
+const FICHE_MOOD_WORDS = {
+  calme: ['calme', 'calmes', 'posé', 'posée', 'doux', 'douce', 'tranquille', 'paisible', 'réservé', 'réservée', 'discret', 'discrète', 'timide', 'lent', 'lente',
+    'serein', 'sereine', 'zen', 'mesuré', 'mesurée', 'flegmatique', 'pince-sans-rire', 'calm', 'unhurried', 'quiet', 'gentle', 'soft-spoken', 'slow', 'deadpan', 'measured'],
+  vive: ['énergique', 'pétillant', 'pétillante', 'enjoué', 'enjouée', 'enthousiaste', 'bavard', 'bavarde', 'vif', 'vive', 'exubérant', 'exubérante', 'survolté',
+    'survoltée', 'rieur', 'rieuse', 'excité', 'excitée', 'impulsif', 'impulsive', 'lively', 'bubbly', 'energetic', 'cheerful', 'bright', 'quick', 'chatty', 'excited', 'loud'],
+  nette: ['directe', 'franc', 'franche', 'autoritaire', 'sec', 'sèche', 'carré', 'carrée', 'précis', 'précise', 'stricte', 'strict', 'assuré', 'assurée',
+    'firm', 'crisp', 'precise', 'poised', 'controlled', 'brisk', 'authoritative', 'no-nonsense'],
+  grain: ['rocailleux', 'rocailleuse', 'âgé', 'âgée', 'vieux', 'vieille', 'bourru', 'bourrue', 'rauque', 'éraillé', 'éraillée', 'gravelly', 'gruff', 'husky', 'raspy', 'deep', 'elderly', 'weathered']
+};
+// Les tempéraments de voix qui vont à chaque tempérament de fiche, du plus proche au moins proche.
+const MOOD_FIT = { calme: ['calme', 'grain', 'nette'], vive: ['vive', 'nette'], nette: ['nette', 'grain', 'calme'], grain: ['grain', 'nette', 'calme'] };
+function ficheMood(c) {
+  const count = (text, k) => {
+    const w = String(text || '').toLowerCase().replace(/[’]/g, "'").split(/[^\p{L}'-]+/u);
+    return w.filter((x) => FICHE_MOOD_WORDS[k].includes(x)).length;
+  };
+  let best = '';
+  let top = 0;
+  for (const k of Object.keys(FICHE_MOOD_WORDS)) {
+    // La direction de voix décrit la voix elle-même : elle compte double.
+    const n = count(c && c.fiche, k) + 2 * count(c && (c.voiceNote || ''), k);
+    if (n > top) { top = n; best = k; }
+  }
+  return best;
+}
+function castAutoVoice(c, avoid) {
+  const mood = ficheMood(c);
+  if (!mood) return '';
+  const gv = geminiVoices();
+  const hosts = [gv.a, gv.b];
+  const shun = (avoid || []).filter(Boolean);
+  const same = GEMINI_VOICES.filter((x) => x[1] === c.gender);
+  let pool = same.filter((x) => guestVoiceFits(x[0], hosts) && !shun.includes(x[0]));
+  if (!pool.length) pool = same.filter((x) => guestVoiceFits(x[0], hosts));
+  if (!pool.length) return '';
+  const hostRows = hosts.map(geminiVoiceRow).filter((r) => r && r[1] === c.gender);
+  const fit = MOOD_FIT[mood];
+  const score = (x) => (fit.includes(voiceMood(x[0])) ? 3 : 0) + (hostRows.every((r) => voiceMood(r[0]) !== voiceMood(x[0])) ? 3 : 0) +
+    (hostRows.every((r) => voicePitch(r[0]) !== voicePitch(x[0])) ? 1 : 0);
+  const best = Math.max(...pool.map(score));
+  const rank = (x) => { const i = fit.indexOf(voiceMood(x[0])); return i < 0 ? 9 : i; };
+  let top = pool.filter((x) => score(x) === best);
+  const r0 = Math.min(...top.map(rank));
+  top = top.filter((x) => rank(x) === r0);
+  return top[(Number.parseInt(textPrint(c.name || ''), 36) || 0) % top.length][0];
 }
 // La voix d'un personnage, parmi ceux de l'équipe (c remplace sa fiche dans la liste, ou s'y ajoute).
 function castVoiceOf(c) {
@@ -303,15 +357,19 @@ function migrateCastVoices() {
 }
 // Conversation jouée avec un personnage au micro : il n'est pas spécialiste de musique, il n'y a donc pas de fiche.
 const CAST_ANGLES = {
-  arrivee: "Un personnage de l'univers de la station arrive au micro (voir « PERSONNAGE AU MICRO ») : A l'accueille comme une vieille connaissance, l'autre répond avec son caractère, ils échangent sur ce qui l'amène, puis ils lancent le titre.",
+  arrivee: "Un personnage de l'univers de la station arrive au micro (voir « PERSONNAGE AU MICRO ») : A l'accueille comme une vieille connaissance, l'autre répond avec son caractère, ils échangent sur ce qui l'amène, puis A lance le titre.",
   passage: "Le personnage est toujours au micro avec A. Ils font la conversation suivante, chacun avec son caractère (là où la consigne dit « B », « l'un » ou « l'autre », c'est le personnage) :",
-  depart: "Dernière intervention du personnage : un dernier échange avec A, à sa façon, puis c'est le personnage qui lance le titre avant de filer."
+  // 2.73.0 (Luc) : c'est toujours l'animateur qui lance le titre ; le personnage, lui, peut glisser une envie de titre.
+  depart: "Dernière intervention du personnage : un dernier échange avec A, à sa façon, puis A lance le titre et le personnage file.",
+  reco: "Le personnage est toujours au micro avec A : il glisse une envie de titre (voir plus bas), à sa façon, comme un ami de passage au studio ; A réagit comme c'est prévu plus bas, et c'est A qui lance le titre.",
+  reco_titre: "Le titre suivant est celui que le personnage a eu envie d'entendre (voir plus bas)."
 };
 // ------------------------------------------------ mise à jour des textes d'une équipe livrée
 // Quand les fiches d'une équipe livrée changent (2.35, 2.41), les anciens textes sont remplacés par les nouveaux,
 // sans toucher aux voix choisies ni aux souvenirs. Un texte retouché par l'auditeur n'est jamais écrasé : la mise à
 // jour lui est seulement proposée.
-const PRESET_TEXT_KEYS = ['hostPersona', 'cohostPersona', 'duoRelation', 'stationLore'];
+// 2.70.5 : les parcours aussi (hostLore, cohostLore).
+const PRESET_TEXT_KEYS = ['hostPersona', 'cohostPersona', 'duoRelation', 'stationLore', 'hostLore', 'cohostLore'];
 function textPrint(t) {
   const x = String(t || '');
   let hsh = 2166136261;
@@ -347,6 +405,63 @@ function refreshPackTexts(pack, force) {
   }
   return { updated, edited };
 }
+// 2.70.5 : les personnages d'une équipe livrée (pack.settings.cast), une fois, chez qui a cette équipe, à l'antenne
+// ou rangée. Un personnage déjà là (même clé) garde tout ce que l'auditeur a choisi ; seule sa fiche et son rôle
+// changent, et seulement s'ils sont encore ceux d'avant (pack.oldCast, recopiés en 2.50). Un personnage absent est
+// ajouté (six au plus). Renvoie les prénoms ajoutés et le nombre de fiches mises à jour.
+function refreshPackCast(pack) {
+  const fresh = (pack.settings && Array.isArray(pack.settings.cast) ? pack.settings.cast : []).map(castClean).filter(Boolean);
+  const added = [];
+  let updated = 0;
+  if (!fresh.length) return { added, updated };
+  const old = (key) => (pack.oldCast || []).find((c) => c.key === key);
+  const fix = (st) => {
+    if (!st || typeof st !== 'object') return false;
+    let list = Array.isArray(st.cast) ? st.cast.map(castClean).filter(Boolean) : [];
+    let changed = false;
+    for (const c of fresh) {
+      const i = list.findIndex((x) => x.key === c.key);
+      if (i >= 0) {
+        const o = old(c.key);
+        if (o && castLine(list[i].fiche, 1600) === castLine(o.fiche, 1600)) {
+          list[i] = castClean(Object.assign({}, list[i], { fiche: c.fiche, role: castLine(list[i].role, 120) === castLine(o.role, 120) ? c.role : list[i].role }));
+          updated++;
+          changed = true;
+        }
+      } else if (list.length < CAST_MAX) {
+        list = list.concat([clone(c)]);
+        if (!added.includes(c.name)) added.push(c.name);
+        changed = true;
+      }
+    }
+    if (changed) st.cast = list;
+    return changed;
+  };
+  const onAir = settings.team === pack.id && fix(settings);
+  const kept = teamStore[pack.id] && fix(teamStore[pack.id].state);
+  if (onAir) saveSettings();
+  if (kept) saveTeams();
+  if (onAir || kept) dlog('session', 'équipe livrée : personnages', { equipe: pack.name, ajoutes: added, fiches_mises_a_jour: updated });
+  return { added, updated };
+}
+// 2.70.6 : un réglage nouveau d'une équipe livrée (pack.newFields[révision]) est donné à qui a cette équipe, à l'antenne
+// ou rangée, s'il ne l'a pas déjà rempli lui-même. Renvoie le nombre de réglages remplis.
+function fillPackFields(pack, from) {
+  const keys = [].concat(...Object.keys(pack.newFields || {}).filter((r) => Number(r) > from).map((r) => pack.newFields[r]));
+  let n = 0;
+  const fill = (st) => {
+    if (!st || typeof st !== 'object') return false;
+    let changed = false;
+    for (const k of keys) if (!String(st[k] || '').trim() && pack.settings[k] !== undefined) { st[k] = clone(pack.settings[k]); n++; changed = true; }
+    return changed;
+  };
+  if (settings.team === pack.id && fill(settings)) saveSettings();
+  if (teamStore[pack.id] && fill(teamStore[pack.id].state)) saveTeams();
+  if (n) dlog('session', 'équipe livrée : réglages ajoutés', { equipe: pack.name, reglages: keys, remplis: n });
+  return n;
+}
+// Le lieu d'où l'équipe anime, tel qu'envoyé à l'IA quand un invité arrive ({A} et {B} : les prénoms).
+const stationPlaceText = () => loreNames(String(settings.stationPlace || '')).replace(/\s+/g, ' ').trim().slice(0, 600);
 // Au démarrage. 1) Première fois avec les équipes (2.44) : à quelle équipe correspondent les réglages d'aujourd'hui ?
 // Une équipe livrée si ce sont ses animateurs ; l'équipe de la maison si rien n'a été renommé ; sinon une équipe de
 // l'auditeur, créée à son nom. 2) Textes d'une équipe livrée mis à jour depuis la dernière fois.
@@ -383,8 +498,15 @@ function migrateTeams() {
     const from = settings.presetRev || 0;
     if (from >= pack.rev) continue;
     const r = refreshPackTexts(pack, false);
+    const rc = from < 5 ? refreshPackCast(pack) : { added: [] };
+    fillPackFields(pack, from);
     settings.presetRev = pack.rev;
     saveSettings();
+    if (rc.added.length) {
+      setTimeout(() => {
+        try { toast(rawText(tr('L’équipe « ') + pack.name + tr(' » a maintenant ses personnages : ') + rc.added.join(', ') + tr('. Tu peux les modifier ou les retirer dans l’onglet Animateurs.')), null, 16000); } catch (e) { /* ignore */ }
+      }, 9000);
+    }
     if (r.updated) {
       dlog('session', 'équipe livrée : textes mis à jour', Object.assign({ equipe: pack.name, depuis: from }, r));
       toast('L’équipe « ' + pack.name + ' » a été mise à jour. Tes voix et leurs souvenirs sont gardés.', null, 12000);
@@ -543,6 +665,36 @@ const PICK_OLD = { off: 0, rare: 15, souvent: 25 };
 const PICK_MAX = 30;
 const pickPct = () => dose(settings.hostPicks, PICK_OLD, PICK_MAX, 15);
 const pickEvery = () => (pickPct() ? Math.max(3, oneIn(pickPct())) : 0);
+// 2.71.1 (Luc, 14 décembre : « j'entends trop souvent coup de cœur par ci, coup de cœur par là », et ses idées :
+// « musique que j'aime bien, morceau que j'ai aimé dernièrement, musique que j'ai écoutée ce matin, hier soir… ») :
+// la raison d'un choix varie. Mood DJ la tire au moment du choix ; elle suit le titre (l'allusion avant, le
+// lancement, le verdict). from, to : les heures où elle tient (« écouté ce matin » ne se dit pas à 9 h) ; duo :
+// seulement à deux.
+const PICK_REASONS = [
+  { id: 'longtemps', txt: 'un titre aimé depuis longtemps, un vieux compagnon' },
+  { id: 'recent', txt: 'un titre découvert ou aimé ces derniers jours' },
+  { id: 'matin', txt: 'un titre écouté ce matin', from: 11, to: 24 },
+  { id: 'hiersoir', txt: 'un titre écouté hier soir', from: 6, to: 20 },
+  { id: 'nuit', txt: 'un titre qui a tenu compagnie tard hier soir, ou cette nuit', from: 6, to: 12 },
+  { id: 'boucle', txt: 'un titre écouté en boucle en ce moment' },
+  { id: 'tete', txt: 'un titre qui trotte dans la tête depuis quelques jours' },
+  { id: 'retrouve', txt: 'un vieux favori retrouvé, pas écouté depuis longtemps' },
+  { id: 'souvenir', txt: 'un titre attaché à un petit souvenir personnel (un lieu, une période), cohérent avec la fiche' },
+  { id: 'moment', txt: 'un titre qui semble fait pour ce moment-ci (l’heure, le temps qu’il fait, ce qu’on vient d’écouter)' },
+  { id: 'plaisir', txt: 'un plaisir coupable, assumé' },
+  { id: 'defend', txt: 'un titre défendu d’avance, en sachant que l’autre va râler', duo: true }
+];
+// Une raison qui tient à cette heure-ci, et pas une des cinq dernières (gardées d'une émission à l'autre).
+function pickReason(duo, hour) {
+  const recent = Array.isArray(learn.pickReasons) ? learn.pickReasons : [];
+  const fits = PICK_REASONS.filter((a) => (!a.duo || duo) && (a.from == null || (hour >= a.from && hour < a.to)));
+  const fresh = fits.filter((a) => !recent.includes(a.id));
+  const list = fresh.length ? fresh : fits;
+  const a = list[Math.floor(Math.random() * list.length)];
+  learn.pickReasons = recent.filter((x) => x !== a.id).concat([a.id]).slice(-5);
+  saveLearn();
+  return a;
+}
 let pickBusy = false;
 async function maybePlanPick(s) {
   const every = pickEvery();
@@ -563,6 +715,7 @@ async function maybePlanPick(s) {
   const name = (settings[S.name] || S.def).trim();
   const loreOn = lorePct() > 0 && (settings.stationLore || '').trim();
   const kind = loreOn && Math.random() < 0.35 ? 'lore' : 'coeur';
+  const angle = kind === 'coeur' ? pickReason(duo, new Date().getHours()) : null;
   pickBusy = true;
   s.picks.since = 0;
   try {
@@ -572,14 +725,17 @@ async function maybePlanPick(s) {
     const at = (s.playedSec || 0) + (s.current ? s.current.duration || 0 : 0) + sumDur(s.queue.slice(0, slot));
     const aimEnergy = Math.round(C.targetEnergy(s.sel, posFromSec(s, at)));
     const r = await withTimeout(claude('hostpick', {
-      kind, name, persona: settings[S.persona] || '', story: settings[S.story] || '',
+      kind, angle: angle ? angle.txt : '', name, persona: stripTics(settings[S.persona] || ''), story: settings[S.story] || '',
       memories: (hostMemory[who] || []).slice(-8).map((m) => m.t),
       lore: kind === 'lore' ? { text: loreWithCast(), memories: (hostMemory.L || []).slice(-8).map((m) => m.t) } : null,
       // 2.53 : avec une description, les styles du panneau ne comptent plus ; les artistes imposés cadrent le choix.
       ambiance: plainLabel(s.sel), styles: promptUsed(s.sel) ? (s.focus && s.focus.style) || '' : styleText(s.sel), energy: aimEnergy || 3,
       focus: focusSet(s) ? { artists: s.focus.artists, open: s.focus.open } : null,
-      history: pickLog.filter((x) => x.who === who && x.name === name).slice(-6).map((x) => ({ title: x.title, skipped: !!x.skipped })),
-      avoid: (s.played || []).slice(-30).concat(s.queue).map((t) => t.artist + ' – ' + t.title),
+      history: pickLog.filter((x) => x.who === who && x.name === name).slice(-6).map((x) => ({ title: x.title, skipped: !!x.skipped, why: x.why || '' })),
+      // 2.74.2 (journal du 15 décembre : « D.A.N.C.E. » de Justice proposé trois fois, introuvable trois fois).
+      // 2.77.4 : et les titres entendus dans les 24 h, dans les émissions d'avant (Working on the Highway, le 17 décembre :
+      // choix de l'une à 16 h 30, de l'autre à 19 h 20).
+      avoid: (s.played || []).slice(-30).concat(s.queue).map((t) => t.artist + ' – ' + t.title).concat((s.pickMissed || []).slice(-10), focusClosed(s) ? [] : heardNames(s, 30)),
       power: aiPower(), apartOff: apartOff(s.sel)
     }), aiTimeout(25000));
     if (session !== s || !r) return;
@@ -587,10 +743,21 @@ async function maybePlanPick(s) {
     const items = await call('search', r.title + ' ' + r.artist, true).catch(() => null);
     if (session !== s) return;
     const it = C.bestMatch({ artist: r.artist, title: r.title }, items || [], false);
-    if (!it) { dlog('annonce', 'choix de ' + name + ' introuvable', { artiste: r.artist, titre: r.title }); return; }
-    const t = trackFromItem(it, { energy: r.energy || 3 });
+    if (!it) {
+      s.pickMissed = (s.pickMissed || []).concat([r.artist + ' – ' + r.title]).slice(-10);
+      dlog('annonce', 'choix de ' + name + ' introuvable', { artiste: r.artist, titre: r.title });
+      return;
+    }
+    const t = trackFromItem(it, { energy: r.energy || 3, flags: r.flags || '' });
     // 2.70.0 : un « Je n'aime pas » non plus (avant, un animateur pouvait le choisir).
     if (C.isBanned(bannedSet(), t.artist) || s.usedKeys.has(t.key) || s.failedKeys.has(t.key) || isDislikedTrack(t)) { dlog('annonce', 'choix de ' + name + ' écarté (liste noire, je n’aime pas ou déjà passé)', { titre: t.title }); return; }
+    // 2.77.4 : un titre entendu dans les 24 h (une autre émission) : écarté, et pas reproposé.
+    const hf = heardFilter(s);
+    if (hf && hf(t)) {
+      s.pickMissed = (s.pickMissed || []).concat([t.artist + ' – ' + t.title]).slice(-10);
+      dlog('annonce', 'choix de ' + name + ' écarté : déjà entendu dans les dernières 24 heures', { titre: t.title + ' — ' + t.artist });
+      return;
+    }
     // 2.69 : un titre de musique asiatique ou des musiques du monde que rien ne demande.
     if (C.apartOut(t, s.sel, apartOk(s.sel))) { dlog('annonce', 'choix de ' + name + ' écarté : style à part non demandé', { titre: t.title + ' — ' + t.artist, style: t.style }); return; }
     // 2.53 : émission consacrée à quelques artistes : un choix hors de ce cadre est écarté.
@@ -602,12 +769,12 @@ async function maybePlanPick(s) {
       dlog('annonce', 'choix de ' + name + ' écarté : un virage est en route', { titre: t.title + ' — ' + t.artist, virage: s.auto.whim.cap });
       return;
     }
-    const target = Object.assign({}, t, { id: uid(), pick: { who, name, kind, why: r.why || '', title: t.title + ' de ' + t.artist, teased: false, discussed: false } });
+    const target = Object.assign({}, t, { id: uid(), pick: { who, name, kind, angle: angle ? angle.txt : '', why: noCoeur(r.why), title: t.title + ' de ' + t.artist, teased: false, discussed: false } });
     s.usedKeys.add(target.key);
     s.queue.splice(Math.min(lockedCount(s), s.queue.length), 0, target);
     s.picks.last = who;
     s.picks.n++;
-    dlog('annonce', 'choix de ' + name, { titre: t.title + ' — ' + t.artist, sorte: kind === 'lore' ? 'univers' : 'coup de cœur', pourquoi: r.why });
+    dlog('annonce', 'choix de ' + name, { titre: t.title + ' — ' + t.artist, sorte: kind === 'lore' ? 'univers' : 'perso, ' + angle.id, pourquoi: r.why });
     render();
   } catch (e) {
     dlog('annonce', 'choix de ' + name + ' : ' + e.message);
@@ -620,11 +787,12 @@ function logPickOutcome(t) {
   if (!t || !t.pick || t.pick.logged) return;
   t.pick.logged = true;
   t.pick.skipped = !!t.skipped;
-  pickLog = pickLog.concat([{ who: t.pick.who, name: t.pick.name, title: t.pick.title || (t.title + ' de ' + t.artist), skipped: !!t.skipped, at: Date.now() }]).slice(-40);
+  // 2.74.0 : avec sa raison, pour que la suivante ne la reprenne pas.
+  pickLog = pickLog.concat([{ who: t.pick.who, name: t.pick.name, title: t.pick.title || (t.title + ' de ' + t.artist), skipped: !!t.skipped, why: String(t.pick.why || '').slice(0, 200), at: Date.now() }]).slice(-40);
   store({ pickLog });
   dlog('annonce', 'choix de ' + t.pick.name + (t.skipped ? ' zappé' : ' écouté jusqu’au bout'), { titre: t.title });
 }
-// Ce que l'annonce doit savoir des choix des animateurs (le titre suivant, le précédent, un à venir).
+// Ce que l'annonce doit savoir des choix des animateurs (le titre suivant, le précédent).
 // Les références (refs) ne sont marquées « faites » que quand l'annonce passe vraiment (sayIt).
 // stayB : un invité est au micro et c'est le second animateur qui le reçoit (2.42).
 function pickPayload(s, prev, next, duo, guestTalks, soloB, stayB) {
@@ -632,18 +800,16 @@ function pickPayload(s, prev, next, duo, guestTalks, soloB, stayB) {
   const gone = guestTalks ? (stayB ? 'A' : 'B') : '';
   const ok = (k) => k && (soloB && !duo ? k.who === 'B' : !(k.who === gone || (k.who === 'B' && !duo)));
   // Pour l'IA, celui qui reçoit l'invité est « A ».
-  const view = (k, extra) => Object.assign({ who: guestTalks && stayB ? 'A' : k.who, name: k.name, kind: k.kind, why: k.why }, extra || {});
+  const view = (k, extra) => Object.assign({ who: guestTalks && stayB ? 'A' : k.who, name: k.name, kind: k.kind, angle: k.angle || '', why: k.why }, extra || {});
   const now = next && ok(next.pick) ? view(next.pick) : null;
   // Après : le titre qu'on vient d'écouter, ou un choix passé plus tôt dont personne n'a encore reparlé.
   let afterRef = prev && ok(prev.pick) && !prev.pick.discussed ? prev.pick : null;
   if (!afterRef && s && s.pickPending && ok(s.pickPending) && !s.pickPending.discussed) afterRef = s.pickPending;
   const after = afterRef ? view(afterRef, Object.assign(afterRef === (prev && prev.pick) ? {} : { earlier: afterRef.title || '' }, { skipped: !!afterRef.skipped || !!(prev && prev.pick === afterRef && prev.skipped) })) : null;
-  let teaseRef = null;
-  if (!now && s && s.queue) {
-    const later = s.queue.find((t) => t !== next && t.pick && !t.pick.teased && ok(t.pick));
-    if (later && Math.random() < 0.7) teaseRef = later.pick;
-  }
-  return { view: { hostPick: now, hostPickAfter: after, hostPickTease: teaseRef ? view(teaseRef) : null }, refs: { after: afterRef, tease: teaseRef } };
+  // 2.77.4 (Luc, 17 décembre) : plus d'allusion à un choix qui passera plus tard (« À VENIR », depuis la 2.31) : une
+  // demi-phrase sans le nommer, que l'auditeur ne pouvait pas comprendre (« moi, plus tard, je reste loin des
+  // autoroutes »). Le choix est raconté quand il passe.
+  return { view: { hostPick: now, hostPickAfter: after }, refs: { after: afterRef } };
 }
 // Villes des animateurs : tirées une fois près de la ville de l'auditeur (moins de 50 km environ),
 // gardées tant que l'auditeur reste dans le même pays.
@@ -833,10 +999,10 @@ function personaPayload(duo, guestTalks, s, team, stayB) {
   const thread = thread0 && motifFree(thread0, motifsUsed(s)) ? thread0 : '';
   const cities = hostCityPair();
   if (guestTalks && stayB) {
-    return { a: settings.cohostPersona, memA: mem('B'), cityA: cities.b, storyA: settings.cohostLore || '', b: '', memB: [], cityB: '', storyB: '', relation: '', thread: duo ? thread : '' };
+    return { a: stripTics(settings.cohostPersona), memA: mem('B'), cityA: cities.b, storyA: settings.cohostLore || '', b: '', memB: [], cityB: '', storyB: '', relation: '', thread: duo ? thread : '' };
   }
   const withB = (duo && !guestTalks) || !!team;
-  return { a: settings.hostPersona, memA: mem('A'), cityA: cities.a, storyA: settings.hostLore || '', b: withB ? settings.cohostPersona : '', memB: withB ? mem('B') : [], cityB: withB ? cities.b : '',
+  return { a: stripTics(settings.hostPersona), memA: mem('A'), cityA: cities.a, storyA: settings.hostLore || '', b: withB ? stripTics(settings.cohostPersona) : '', memB: withB ? mem('B') : [], cityB: withB ? cities.b : '',
     storyB: withB ? settings.cohostLore || '' : '',
     relation: withB ? settings.duoRelation || '' : '', thread: duo ? thread : '' };
 }
@@ -870,9 +1036,67 @@ function fileSayings(text, who) {
     const from = Math.max(masked.lastIndexOf(';', m.index), lab ? lab.at : 0, 0);
     const to = masked.indexOf(';', m.index);
     const clause = masked.slice(from, to < 0 ? Math.min(masked.length, m.index + m[0].length + 60) : to);
-    out.push({ who, text: m[1].trim(), key, offer: !!(lab && /^(tics?|catchphrases?|expressions?)\b/i.test(lab.name)), rare: /\brare|une fois par|\bonce (?:an?|per|every)\b/i.test(clause) });
+    // 2.74.2 : son usage d'après la fiche (« « Oki-doki » pour valider et enchaîner »), dit à l'IA quand il est permis.
+    const use = src.slice(from, to < 0 ? Math.min(src.length, m.index + m[0].length + 60) : to).replace(/^[\s;.!?»”"]+/, '').replace(TIC_HEAD, '').trim().slice(0, 160);
+    out.push({ who, text: m[1].trim(), key, offer: !!(lab && TIC_LABEL.test(lab.name)), rare: /\brare|une fois par|\bonce (?:an?|per|every)\b/i.test(clause), use });
   }
   return out;
+}
+const TIC_LABEL = /^(tics?|catchphrases?|expressions?)\b/i;
+const TIC_HEAD = /^(tics?|catchphrases?|expressions?)\b[^:«“"]*:\s*/i;
+// 2.74.2 (journaux de Luc des 12 et 14 décembre : dix « Oki-doki » à l'antenne, dont six le 14 sans permission ; la fiche
+// disait « pour valider et enchaîner », et l'IA le ressortait à chaque titre lancé) : la fiche envoyée à l'IA perd sa
+// rubrique « Tics ». Mood DJ dit à chaque intervention lequel est permis, avec son usage (dosage des fiches). La fiche
+// ainsi coupée ne change pas d'une intervention à l'autre : la partie fixe des consignes reste en cache.
+function stripTics(text) {
+  const src = String(text || '');
+  const masked = maskQuotes(src);
+  const reL = /(?:^|[.!?»”"\n]\s+)([A-ZÀ-Ý][^.:;!?«»“”"\n]{0,60}?)\s*:/g;
+  const cuts = [];
+  let m;
+  while ((m = reL.exec(masked))) {
+    if (!TIC_LABEL.test(m[1])) continue;
+    const from = masked.indexOf(m[1], m.index);
+    // Fin de la rubrique : la fin de sa phrase (une autre expression entre guillemets la prolonge), ou une nouvelle
+    // ligne qui commence par une majuscule.
+    const end = /[.!?…][»”"]?(?=\s+[A-ZÀ-Ý]|\s*$)|\n(?=[ \t]*[A-ZÀ-Ý])/g;
+    end.lastIndex = reL.lastIndex;
+    const e = end.exec(masked);
+    const to = e ? e.index + e[0].length : masked.length;
+    // Rien entre guillemets : ce n'est pas une liste de tics.
+    if (!/[«“"]/.test(masked.slice(from, to))) continue;
+    cuts.push([from, to]);
+    reL.lastIndex = to;
+  }
+  let out = src;
+  for (const [a, b] of cuts.reverse()) out = out.slice(0, a) + out.slice(b);
+  return cuts.length ? out.replace(/[ \t]{2,}/g, ' ').replace(/ +\n/g, '\n').trim() : src;
+}
+// Un tic que Mood DJ n'a pas permis, venu quand même en tête de phrase (« Oki-doki, alors on embarque. ») : coupé sur
+// l'ordinateur, sans réécriture par l'IA. Seulement en tête de phrase et suivi d'autre chose : au milieu d'une phrase,
+// le retirer la casserait. Une expression en deux phrases compte aussi par sa première (« C'est cadeau. »).
+function ticPattern(t) {
+  const forms = [String(t || '').trim()];
+  const first = forms[0].match(/^(.+?[.!?…])\s+\S/);
+  if (first && first[1].split(/\s+/).length >= 2) forms.push(first[1]);
+  return forms.map((f) => f.replace(/[.!?…]+$/, '').split(/[\s\-’']+/).map((w) => w.replace(/[.,!?…;:]+$/, '')).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join("[\\s\\-’',.]*")).filter(Boolean);
+}
+function cutTics(text, focus) {
+  if (!focus || focus.hasSayings === false) return { text, cut: [] };
+  const allowed = focus.tic ? normSay(focus.tic.text).trim() : '';
+  // Une expression que la fiche garde ailleurs que dans ses tics (« Pas mal. », sa réaction à un morceau qu'il adore)
+  // reste permise : l'IA la voit encore.
+  const kept = normSay([settings.hostPersona, settings.cohostPersona, settings.duoRelation].map(stripTics).join(' | '));
+  const cut = [];
+  let out = String(text || '');
+  for (const x of sayingsOf().filter((y) => y.offer && y.key !== allowed && !kept.includes(' ' + y.key + ' '))) {
+    for (const pat of ticPattern(x.text)) {
+      // Début de ligne (« B: », « >> », un ton entre accolades) ou fin d'une phrase, puis le tic, sa ponctuation, et la suite.
+      const re = new RegExp("(^|\\n|[.!?…]\\s+)((?:[A-Z]: ?)?(?:>> ?)?(?:\\{[^}]*\\} ?)?)" + pat + "[\\s,.!…]*[,.!…]\\s+(?=[\\p{L}«\"])(\\p{L}?)", 'giu');
+      out = out.replace(re, (all, pre, head, l) => { cut.push(x.text); return pre + head + (l ? l.toUpperCase() : ''); });
+    }
+  }
+  return { text: out, cut: [...new Set(cut)] };
 }
 function sayingsOf() {
   const by = new Map();
@@ -899,24 +1123,51 @@ function fileFacets(text, who) {
     .filter((x) => x.length >= 28 && x.length <= 420 && !/^(tics?|catchphrases?|expressions?|r[ée]actions?|dans le duo|in the duo)\b/i.test(x))
     .map((x) => ({ who, text: x }));
 }
-// Running gags de la relation du duo : la ligne « Running gags… : a ; b ; c », découpée aux points-virgules
-// (hors parenthèses et guillemets).
-function fileGags(relation) {
-  const para = String(relation || '').split('\n').find((p) => /^\s*running gags?\b/i.test(p));
-  if (!para || para.indexOf(':') < 0) return [];
+// Rubriques de la relation du duo (2.70.4, pour toutes les équipes, celles des auditeurs comprises : avant, seul le
+// titre « Running gags » était reconnu). Le titre peut être en gras ou après un tiret ; sous un titre sans rien après
+// les deux-points, une liste (un tiret ou un numéro par ligne).
+const GAG_HEAD = /^[\s\-–—•*#>_]*(?:running[- ]?gags?|running[- ]?jokes?|recurring[- ]?jokes?|inside[- ]?jokes?|private[- ]?jokes?|blagues?\s+(?:r[ée]currentes?|entre eux|maison|privées)|leurs blagues|gags?(?:\s+r[ée]currents?)?)\b/i;
+const TEASE_HEAD = /^[\s\-–—•*#>_]*(?:qui taquine|taquineries?|leurs taquineries|leurs piques|who teases|teasing)\b/i;
+const LIST_ITEM = /^\s*(?:[-–—•*]|\d+[.)])\s+/;
+function headedBlocks(text, head) {
+  const lines = String(text || '').split('\n');
+  const blocks = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].replace(/\*\*|__/g, '');
+    if (!head.test(line)) continue;
+    const c = line.indexOf(':');
+    const inline = c < 0 ? '' : line.slice(c + 1).trim();
+    const items = [];
+    // La liste n'est lue que sous un titre seul : sinon, les lignes à tiret qui suivent sont d'autres rubriques.
+    let j = i + 1;
+    if (!inline) for (; j < lines.length && LIST_ITEM.test(lines[j]); j++) items.push(lines[j].replace(LIST_ITEM, '').replace(/\*\*|__/g, '').trim());
+    if (inline || items.length) blocks.push({ inline, items });
+    i = j - 1;
+  }
+  return blocks;
+}
+// Coupe aux points-virgules, hors parenthèses et guillemets.
+function splitGags(text) {
   const out = [];
   let depth = 0;
   let quote = 0;
   let cur = '';
-  for (const ch of para.slice(para.indexOf(':') + 1)) {
+  for (const ch of String(text || '')) {
     if (ch === '(') depth++;
     else if (ch === ')') depth = Math.max(0, depth - 1);
-    else if (ch === '«') quote++;
-    else if (ch === '»') quote = Math.max(0, quote - 1);
+    else if (ch === '«' || ch === '“') quote++;
+    else if (ch === '»' || ch === '”') quote = Math.max(0, quote - 1);
     if (ch === ';' && !depth && !quote) { out.push(cur); cur = ''; } else cur += ch;
   }
   out.push(cur);
-  return out.map((x) => x.trim().replace(/\.$/, '')).filter((x) => x.length > 8).slice(0, 8);
+  return out;
+}
+// Running gags de la relation du duo : la rubrique « Running gags… : a ; b ; c » (ou sa liste).
+function fileGags(relation) {
+  const b = headedBlocks(relation, GAG_HEAD)[0];
+  if (!b) return [];
+  return splitGags(b.inline).concat(b.items)
+    .map((x) => x.trim().replace(/\.$/, '')).filter((x) => x.length > 8).slice(0, 8);
 }
 // Humeur du jour de chaque animateur : tirée une fois par émission, elle fait varier les émissions entre elles.
 const DAY_MOODS = ['en pleine forme, envie de parler', 'd’humeur taquine', 'd’humeur rêveuse, un peu dans la lune', 'petite fatigue assumée, économie de mots', 'd’humeur nostalgique',
@@ -1016,7 +1267,7 @@ function ficheFocus(s, kind, speakers, atMs) {
   v.moodLast = moodOn;
   // hasSayings, hasFacets : la fiche a-t-elle été comprise ? Une fiche sans guillemets, sans phrases découpables ou
   // écrite dans un autre alphabet n'est pas dosée : l'IA la suit comme avant, sans rien lui interdire.
-  return { tic: tic ? { who: tic.who, text: tic.text } : null, rest: restSay.map((x) => x.text), facet, gag, gagFams: gag ? familiesOf(gag) : [], hasGags: gags.length > 0, hasSayings: all.length > 0, hasFacets: fileN > 0,
+  return { tic: tic ? { who: tic.who, text: tic.text, use: tic.use || '' } : null, rest: restSay.map((x) => x.text), facet, gag, gagFams: gag ? familiesOf(gag) : [], hasGags: gags.length > 0, hasSayings: all.length > 0, hasFacets: fileN > 0,
     mood: { A: moodOn && speakers.includes('A') ? v.mood.A : '', B: moodOn && speakers.includes('B') ? v.mood.B : '' } };
 }
 // Après l'écriture : quelles expressions des fiches ont été dites (elles passent « au repos »).
@@ -1025,7 +1276,10 @@ function noteSayings(s, plain, atMs) {
   const v = s.variety;
   v.said = v.said || {};
   const txt = normSay(plain);
-  const hit = sayingsOf().filter((x) => txt.includes(' ' + x.key + ' '));
+  // 2.74.2 (journal du 15 décembre : « C'est cadeau. » passé sans être compté) : une expression en deux phrases est
+  // entendue aussi par sa première.
+  const short = (x) => { const f = String(x.text || '').match(/^(.+?[.!?…])\s+\S/); return f && f[1].trim().split(/\s+/).length >= 2 ? normSay(f[1]).trim() : ''; };
+  const hit = sayingsOf().filter((x) => txt.includes(' ' + x.key + ' ') || (short(x) && txt.includes(' ' + short(x) + ' ')));
   for (const x of hit) v.said[x.key] = atMs || Date.now();
   return hit.map((x) => x.text);
 }

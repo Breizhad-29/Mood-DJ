@@ -1,5 +1,5 @@
 'use strict';
-// 2.52 : les familles de thèmes (39 au départ). Chaque sujet, élément de l'univers, détail des fiches et intervention passée à
+// 2.52 : les familles de thèmes (39 au départ, 40 depuis la 2.77.3 avec « Pieds et chaussures »). Chaque sujet, élément de l'univers, détail des fiches et intervention passée à
 // l'antenne a une famille ; une famille entendue se repose une heure (l'émission pour les personnages, l'intrigue et
 // les légendes). Et la carte blanche : l'IA invente un sujet, une valeur de case ou une famille, selon le réglage.
 const test = require('node:test');
@@ -9,15 +9,15 @@ const { loadPanel, loadBackground, FAKE_DOM } = require('./helpers');
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const MIN = 60e3;
 
-test('les 39 familles : six groupes, des noms uniques, et chacune a des sujets', () => {
+test('les 40 familles : six groupes, des noms uniques, et chacune a des sujets', () => {
   const p = loadPanel();
   const fams = plain(p.run('THEME_BASE.map((f) => ({ id: f.id, g: f.g, name: f.name, en: f.en, once: !!f.once }))'));
-  assert.equal(fams.length, 39);
-  assert.equal(new Set(fams.map((f) => f.id)).size, 39);
-  assert.equal(new Set(fams.map((f) => f.name)).size, 39);
+  assert.equal(fams.length, 40);
+  assert.equal(new Set(fams.map((f) => f.id)).size, 40);
+  assert.equal(new Set(fams.map((f) => f.name)).size, 40);
   assert.ok(fams.every((f) => f.en && f.name));
   assert.deepEqual([...new Set(fams.map((f) => f.g))], plain(p.run('THEME_GROUPS.map((g) => g[0])')));
-  assert.deepEqual(fams.filter((f) => f.once).map((f) => f.id), ['personnages', 'intrigue', 'legendes']);
+  assert.deepEqual(fams.filter((f) => f.once).map((f) => f.id), ['pieds', 'personnages', 'intrigue', 'legendes']);
   // Chaque famille a au moins un sujet dans les listes (papotage, formats, discussions autour de la musique).
   const count = plain(p.run("(() => { const c = {}; const add = (l, k) => l.forEach((t) => familiesOf(t, k).forEach((f) => { c[f] = (c[f] || 0) + 1; }));" +
     'Object.keys(CHAT_TOPICS).forEach((k) => add(CHAT_TOPICS[k], k)); Object.keys(CHAT_POOL).forEach((k) => add(CHAT_POOL[k], k)); Object.keys(ANGLE_TOPICS).forEach((k) => add(ANGLE_TOPICS[k], k)); return c; })()'));
@@ -346,7 +346,7 @@ test('écran : la carte « Familles de thèmes » et les thèmes de chaque inter
   const closed = text(p.run('themesCard()'));
   assert.match(closed, /Familles de thèmes/);
   assert.match(closed, /Jamais \| À valider \| Libre/);
-  assert.match(closed, /40 familles · 1 créée par l’IA, dont 1 à valider · 1 sujet et 1 valeur inventés\./);
+  assert.match(closed, /41 familles · 1 créée par l’IA, dont 1 à valider · 1 sujet et 1 valeur inventés\./);
   assert.match(closed, /À valider \| Les bonnes manières \| politesse \| Accepter \| Renommer \| Retirer/);
   assert.doesNotMatch(closed, /Boissons chaudes \| au repos/);
   p.run("themeUi.open = true; themeUi.fam = 'boissons';");

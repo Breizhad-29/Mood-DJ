@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.70.0';
+const VERSION = '2.77.4';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -38,14 +38,22 @@ function withTimeout(promise, ms) {
 
 // ============================================================ état
 // 2.65.1 : ce qui change pour une installation neuve (voir loadAll) : ce qui coûte le plus d'IA est éteint au départ.
-const NEW_USER_SETTINGS = { aiPower: 'eco' };
+const NEW_USER_SETTINGS = { aiPower: 'eco', uiLevel: 'essentiel' };
 const DEFAULT_SETTINGS = {
+  // 2.71.0 (Luc, 13 décembre : « l'extension n'est pas très new users friendly ») : l'affichage. « essentiel » (les
+  // nouveaux utilisateurs) garde les réglages principaux et replie le reste ; « tout » (les installations existantes)
+  // montre tout, comme avant. keyNudgeOff : l'invitation à ajouter une clé, refermée par « Plus tard ».
+  uiLevel: 'tout', keyNudgeOff: false,
+  // 2.72.0 : les pannes de YouTube Music écartées par « Plus tard » (le bandeau revient si la liste change).
+  ytCheckLater: '',
+  // 2.72.0 : la bulle d'avis après une intervention (Réglages › Général › Toi).
+  avisBubble: true,
   fade: 6, eq: { bass: 0, mid: 0, treble: 0 }, boost: false, autoSound: true, tempo: 100, skipSilence: true,
   welcomeSeen: false, gameList: null, radio: true, radioFreq: 'third', announceAt: 'fondu', voiceURI: '', voiceGender: 'auto', claudeAnnounce: true, model: 'claude-sonnet-5-5', panelOpen: false, panelFull: false, hideYtBar: false, oneBar: true, lyrics: false, blockAutoplay: true, curveBrush: 'moyen', concerts: false, concertCountry: 'FR', teamCast: '', theme: 'auto', guestFreq: 60, sfx: true, sing: false, voiceSound: 'radio', micDistance: 'auto', micFar: 2, schedule: [], showRecap: true, tight: true, soundKit: 'auto', emotion: 'auto', radioLang: 'fr', uiLang: 'auto', textEngine: 'claude', geminiTextModel: 'gemini-3.8-flash', rhythm: 'naturel',
   hostName: 'Alex', hostStyle: 'chaleureux', listenerName: '', weatherCity: '', interludes: 25, jingles: true, radioBed: true,
   voiceEngine: 'systeme',
   geminiVoice: '', geminiVoiceB: '', geminiModel: 'gemini-3.8-flash-tts', duo: true, priority: true, debugLog: true, similarDepth: 'proche', useLearned: true, cohostName: 'Sam', cohostStyle: 'decale', cohostGender: 'auto',
-  programme: true, aiPower: 'normal', aiCap: 'auto', hostPersona: '', cohostPersona: '', stationLore: '', loreLevel: 15, duoRelation: '', hostVoiceNote: '', cohostVoiceNote: '', hostCities: null, hostLore: '', cohostLore: '', hostPicks: 15, castGuests: true, presetRev: 0,
+  programme: true, aiPower: 'normal', aiCap: 'auto', hostPersona: '', cohostPersona: '', stationLore: '', stationPlace: '', loreLevel: 15, duoRelation: '', hostVoiceNote: '', cohostVoiceNote: '', hostCities: null, hostLore: '', cohostLore: '', hostPicks: 15, castGuests: true, presetRev: 0,
   // 2.45 : « de quoi ils parlent », cinq parts en pourcentages qui font 100 (voir MIX_KEYS). null : pas encore réglé.
   // Les dosages (interludes, hostPicks, loreLevel en % ; guestFreq en minutes) sont des nombres ; les anciens crans
   // (« parfois », « rare »…) restent compris, dans une sauvegarde ou une équipe enregistrée.
@@ -133,10 +141,14 @@ function store(obj) {
 const DEBUG_MAX = 4000;
 let dbgBuf = [];
 let dbgDirty = false;
+// 2.70.1 (demande de Luc, 12 décembre) : le texte entier de chaque intervention et la demande envoyée à Gemini sont
+// gardés en entier (jusqu'à 6 000 signes) ; le reste est coupé à 220 signes, comme avant.
+const FULL_LOG_KEYS = new Set(['texte_complet', 'demande']);
 function short(v) {
   try {
     return JSON.stringify(v, (k, x) => {
       if (x instanceof ArrayBuffer) return '<' + x.byteLength + ' octets>';
+      if (typeof x === 'string' && FULL_LOG_KEYS.has(k)) return x.length > 6000 ? x.slice(0, 6000) + '…' : x;
       if (typeof x === 'string' && x.length > 220) return x.slice(0, 220) + '…';
       if (typeof x === 'number' && !Number.isInteger(x)) return Math.round(x * 100) / 100;
       return x;
@@ -269,7 +281,7 @@ function backupCard() {
 }
 
 async function loadAll() {
-  const d = await chrome.storage.local.get(['lastfmPause', 'settings', 'sel', 'learn', 'resolveCache', 'apiKey', 'likes', 'trackMeta', 'elevenKey', 'geminiKey', 'geminiKey2', 'debugLog', 'learnedCat', 'artistCache', 'wikiCache', 'dataVersion', 'toldCache', 'airJournal', 'savedAmbiances', 'lastfmKey', 'discogsToken', 'setlistfmKey', 'ticketmasterKey', 'hostTeams', 'showFormulas', 'showHistory', 'customStyles', 'customSubs', 'hostMemory', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'aiUsage', 'themeStore']);
+  const d = await chrome.storage.local.get(['keyHealth', 'lastfmPause', 'settings', 'sel', 'learn', 'resolveCache', 'apiKey', 'likes', 'trackMeta', 'elevenKey', 'geminiKey', 'geminiKey2', 'debugLog', 'learnedCat', 'artistCache', 'wikiCache', 'dataVersion', 'toldCache', 'airJournal', 'savedAmbiances', 'lastfmKey', 'discogsToken', 'setlistfmKey', 'ticketmasterKey', 'hostTeams', 'showFormulas', 'showHistory', 'customStyles', 'customSubs', 'hostMemory', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'aiUsage', 'themeStore', 'airStats', 'aiCount']);
   showHistory = Array.isArray(d.showHistory) ? d.showHistory.filter((x) => x && x.id && Array.isArray(x.tracks)) : [];
   hasSetlist = !!d.setlistfmKey;
   // 2.43 : Ticketmaster est retiré. Sa clé ne sert plus à rien : elle est effacée de ce navigateur.
@@ -293,6 +305,9 @@ async function loadAll() {
   // 2.52 : ce que l'IA a créé (familles de thèmes, sujets, valeurs de cases), voir mdj-themes.js.
   themeStore = cleanThemeStore(d.themeStore);
   aiUsage = d.aiUsage && typeof d.aiUsage === 'object' ? d.aiUsage : null;
+  // 2.72.0 : les interventions des sept derniers jours et les demandes à l'IA par émission (bilan d'antenne).
+  airStats = cleanStats(d.airStats);
+  aiCount = cleanAiCount(d.aiCount);
   learned = Array.isArray(d.learnedCat) ? d.learnedCat : [];
   artistCache = d.artistCache && d.artistCache.pages ? d.artistCache : { names: {}, pages: {} };
   if (Array.isArray(d.debugLog)) dbgBuf = d.debugLog.slice(-DEBUG_MAX);
@@ -348,6 +363,9 @@ async function loadAll() {
   hasGemini2 = !!d.geminiKey2;
   hasGemini = hasGemini1 || hasGemini2;
   syncTextKey();
+  // 2.77.2 : l'état des clés d'IA, tenu par le service (mdj-bilan.js).
+  noteKeyPrints(d);
+  keyHealth = d.keyHealth && typeof d.keyHealth === 'object' ? d.keyHealth : {};
   likes = d.likes && Array.isArray(d.likes.items) ? d.likes : { at: 0, items: [] };
   meta = d.trackMeta || {};
   // 2.2 : « Rap » et « Hip-hop » sont séparés. Les titres classés « rap » avant la séparation
@@ -464,6 +482,9 @@ function offerWhenVisible() {
 try { document.addEventListener('visibilitychange', offerWhenVisible); } catch (e) { /* ignore */ }
 try {
   chrome.storage.onChanged.addListener((changes, area) => {
+    // 2.77.2 : une clé refusée, rechargée ou vérifiée (service) : bandeau et Réglages à jour, et une ligne au journal.
+    for (const k of ['apiKey', 'geminiKey', 'geminiKey2']) if (area === 'local' && changes[k]) noteKeyPrints({ [k]: changes[k].newValue });
+    if (area === 'local' && changes.keyHealth) { keyHealthChanged(changes.keyHealth.oldValue, changes.keyHealth.newValue); render(); }
     if (area === 'local' && changes.apiKey) { const had = hasClaude; hasClaude = !!changes.apiKey.newValue; syncTextKey(); if (!had && hasClaude) offerAfterKey({ paid: 'claude' }); render(); }
     // Consommation du jour, tenue par le service : affichée au prochain affichage des Réglages.
     if (area === 'local' && changes.aiUsage) aiUsage = changes.aiUsage.newValue || null;

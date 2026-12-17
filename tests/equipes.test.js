@@ -35,9 +35,12 @@ test('le menu des équipes : la maison d’abord, les équipes livrées, puis ce
   assert.equal(p.run('teamId()'), 'mooddj');
   // Chaque équipe livrée se décrit dans les deux langues de l'interface.
   for (const t of JSON.parse(JSON.stringify(p.run('TEAM_PACKS.map((x) => x.desc)')))) assert.ok(t.fr.length > 40 && t.en.length > 40);
-  // 2.50 : aucune équipe livrée n'a de personnages ; chacun crée les siens (onglet Animateurs).
-  assert.equal(p.run('TEAM_PACKS.some((x) => x.cast)'), false);
-  for (const t of JSON.parse(JSON.stringify(p.run('TEAM_PACKS.map((x) => x.desc)')))) assert.doesNotMatch(t.fr + ' ' + t.en, /personnage|character/i);
+  // 2.50 : aucune équipe livrée n'avait de personnages. 2.70.5 (choix de l'auteur) : Jeff & Laeti arrivent avec les
+  // quatre personnages de leur histoire, et leur description le dit ; l'équipe de la maison n'en a toujours pas.
+  assert.deepEqual(JSON.parse(JSON.stringify(p.run('TEAM_PACKS.map((x) => (x.settings.cast || []).length)'))), [0, 4]);
+  const desc = JSON.parse(JSON.stringify(p.run('TEAM_PACKS.map((x) => x.desc.fr + " " + x.desc.en)')));
+  assert.doesNotMatch(desc[0], /personnage|character/i);
+  assert.match(desc[1], /quatre personnages[^]*four characters/);
 });
 
 test('changer d’équipe : celle qu’on quitte est rangée telle quelle, celle qu’on choisit revient comme on l’a laissée', () => {
@@ -50,15 +53,15 @@ test('changer d’équipe : celle qu’on quitte est rangée telle quelle, celle
   assert.equal(p.run('settings.cohostName'), 'Laeti');
   assert.equal(p.run('settings.duoRelation'), p.run("teamPack('jefflaeti').settings.duoRelation"));
   assert.ok(p.run('settings.duoRelation').length > 500);
-  // 2.50 : une équipe livrée arrive sans personnages.
-  assert.deepEqual(JSON.parse(JSON.stringify(p.run('settings.cast'))), []);
-  assert.equal(p.run('castOn()'), false);
+  // 2.70.5 : l'équipe arrive avec ses quatre personnages (2.50 à 2.70.4 : sans).
+  assert.deepEqual(JSON.parse(JSON.stringify(p.run('teamCast().map((c) => c.name)'))), ['Arthur', 'Camille', 'Marielle', 'Annaëlle']);
+  assert.equal(p.run('castOn()'), true);
   assert.equal(p.run('settings.presetRev'), p.run("teamPack('jefflaeti').rev"));
   assert.deepEqual(JSON.parse(JSON.stringify(p.run('hostMemory'))), { A: [], B: [], L: [] }, 'une équipe arrive avec ses propres souvenirs');
   assert.match(p.run('__toasts[__toasts.length - 1]'), /^Équipe à l’antenne : Jeff & Laeti$/);
   // On la personnalise (un personnage de plus) et elle vit sa vie…
   p.run("settings.hostVoiceNote = 'plus lent'; hostMemory.B = [{ t: 'Un souvenir de la régie.', at: 2 }]; castSet(castAdd().key, { name: 'Lou', role: 'la voisine du studio' });");
-  assert.equal(p.run('castOn()'), true);
+  assert.equal(p.run('teamCast().length'), 5);
   // … puis retour à la maison : on retrouve Alex, sa fiche et son souvenir.
   p.run("switchTeam('mooddj')");
   assert.equal(p.run('settings.hostName'), 'Alex');
@@ -70,7 +73,7 @@ test('changer d’équipe : celle qu’on quitte est rangée telle quelle, celle
   p.run("switchTeam('jefflaeti')");
   assert.equal(p.run('settings.hostVoiceNote'), 'plus lent');
   assert.equal(p.run('hostMemory.B[0].t'), 'Un souvenir de la régie.');
-  assert.deepEqual(JSON.parse(JSON.stringify(p.run('teamCast().map((c) => c.name + "|" + c.role)'))), ['Lou|la voisine du studio']);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.run('teamCast().map((c) => c.name + "|" + c.role)'))).slice(-1), ['Lou|la voisine du studio']);
   // « Annuler » remet l'équipe d'avant, avec ses réglages et ses souvenirs.
   p.run("switchTeam('mooddj'); __undo.fn();");
   assert.equal(p.run('settings.team'), 'jefflaeti');
@@ -104,7 +107,7 @@ test('enregistrer comme nouvelle équipe, la retrouver dans le menu, la supprime
   assert.equal(p.run('hostMemory.A[0].t'), 'Nora veille tard.');
   // Une équipe enregistrée à partir d'une autre garde les personnages qu'on lui a donnés.
   p.run("switchTeam('jefflaeti'); castSet(castAdd().key, { name: 'Lou' }); __name = 'Ma régie'; newTeam();");
-  assert.deepEqual(JSON.parse(JSON.stringify(p.run('teamCast().map((c) => c.name)'))), ['Lou']);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.run('teamCast().map((c) => c.name)'))), ['Arthur', 'Camille', 'Marielle', 'Annaëlle', 'Lou']);
   assert.equal(p.run('castOn()'), true);
   const copy = p.run('settings.team');
   // Supprimer l'équipe à l'antenne : la maison prend le relais ; « Annuler » la fait revenir.
@@ -174,7 +177,7 @@ test('navigation : cinq onglets, Animateurs et Émission sortis des Réglages, q
   assert.match(ui, /tab === 'animateurs'\) content = tabAnimateurs\(\);/);
   const reg = fs.readFileSync(path.join(DIR, 'mdj-ui-reglages.js'), 'utf8');
   const ids = [...reg.slice(reg.indexOf('function tabReglages()')).matchAll(/^\s{4}\['([a-z]+)', /gm)].map((m) => m[1]);
-  assert.deepEqual(ids, ['son', 'cles', 'lecture', 'general']);
+  assert.deepEqual(ids, ['cles', 'son', 'lecture', 'general']); // 2.71.0 : « IA et clés » en premier
   // L'équipe se choisit dans un menu déroulant, en tête de l'onglet Animateurs.
   assert.match(reg, /id: 'mdj-team'[^\n]*onchange: \(e\) => switchTeam\(e\.target\.value\)/);
   assert.match(reg, /function tabAnimateurs\(\)/);

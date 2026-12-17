@@ -84,7 +84,7 @@ test('clés Gemini : la gratuite et la payante se relaient, et le message dit la
   solo.store.geminiKey = 'gratuite';
   solo.__fail = { gratuite: limit('jour') };
   await assert.rejects(solo.run("withGeminiKeys(async (key) => { throw __fail[key]; })"),
-    (e) => e.message === 'La clé Gemini gratuite a atteint sa limite du jour : elle se recharge sous 24 heures. Une clé payante peut prendre le relais entre-temps (Réglages › Clés API).');
+    (e) => e.message === 'La clé Gemini gratuite a atteint sa limite du jour : elle se recharge sous 24 heures. Une clé payante peut prendre le relais entre-temps (Réglages › IA et clés).');
   solo.__fail = { gratuite: limit('minute') };
   await assert.rejects(solo.run("withGeminiKeys(async (key) => { throw __fail[key]; })"), (e) => e.message === 'La clé Gemini gratuite a atteint sa limite par minute : elle revient dans une minute.');
   // Une autre panne (réseau, refus) garde son propre message.
@@ -97,7 +97,7 @@ test('Gemini : un schéma demandé devient une réponse JSON imposée', () => {
   const g = bg.run("geminiTextBody({ max_tokens: 600, messages: [{ role: 'user', content: 'x' }], output_config: { format: { type: 'json_schema', schema: PICK_SCHEMA } } }, false)");
   assert.equal(g.generationConfig.responseMimeType, 'application/json');
   assert.equal(g.generationConfig.responseSchema.type, 'OBJECT');
-  assert.deepEqual(Object.keys(g.generationConfig.responseSchema.properties), ['artiste', 'titre', 'energie', 'pourquoi']);
+  assert.deepEqual(Object.keys(g.generationConfig.responseSchema.properties), ['artiste', 'titre', 'energie', 'humeurs', 'pourquoi']);
 });
 
 test('choix d’un animateur : schéma JSON, énergie visée et choix précédents (zappé ou non) envoyés', async () => {

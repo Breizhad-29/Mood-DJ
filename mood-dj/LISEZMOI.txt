@@ -1,6 +1,849 @@
-MOOD DJ — version 2.70.0
+MOOD DJ — version 2.77.4
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.77.4 : DES CONVERSATIONS QUI SE TIENNENT, ET PAS DEUX FOIS LE MÊME TITRE
+Luc, 17 décembre, avec son journal de 19 h 29 (un autre ordinateur, passé
+de l'ancienne version à la 2.77.1 à 18 h 30) : « peux-tu regarder la
+cohérence des dialogues ? », puis « vérifier la cohérence structurelle de
+la conversation : un animateur parlait d'un truc dont on ne sait rien,
+puis passait brutalement à un autre sujet ». Les jeux étaient justes et la
+suite d'une intervention à l'autre bonne ; mais un interlude recevait en
+moyenne 3,7 consignes en plus de son sujet (jusqu'à 6), et l'IA les
+cochait toutes. Luc a pris les sept corrections.
+- Pas deux fois le même titre en 24 heures, quelle que soit l'émission ou
+  la source (Working on the Highway à 16 h 30, puis à 19 h 20 comme choix
+  de Jeff ; Malt Liquor à 16 h 41, puis à l'ouverture de 18 h 30). Mood DJ
+  s'appuie sur les écoutes datées qu'il garde, aussi sous un autre nom («
+  (2001 Remaster) », « & The Strangers »). Les animateurs et les invités
+  reçoivent la liste à éviter ; un choix déjà entendu est écarté. Sauf une
+  émission consacrée à quelques artistes ; tes dédicaces et tes demandes
+  passent toujours. S'il ne reste rien d'autre, un titre entendu revient
+  plutôt que le silence.
+- Plus d'allusion à un choix d'animateur qui passera plus tard (« moi,
+  plus tard, je reste loin des autoroutes ») : le choix est raconté quand
+  il passe.
+- Les interprètes : un titre est chanté par les artistes crédités,
+  personne d'autre (« Eric Church, avec Springsteen » pour sa chanson «
+  Springsteen »).
+- Un seul fil : un sujet du début à la fin, chaque réplique répond à
+  celle d'avant ; ce qui est demandé en plus se glisse dans ce fil ou se
+  laisse de côté ; l'heure, la météo et la station se disent quand même,
+  vers la fin ; une histoire commencée va jusqu'à sa chute.
+- Un sujet à la fois : le retour à la musique tiré par Mood DJ et
+  l'élément de l'univers comptent dans le plafond de deux ingrédients en
+  plus du sujet (un seul sur le début d'un titre). Une intervention qui a
+  déjà son sujet (sujet imposé, jeu, rubrique, flash-back, invité ou
+  personnage au micro, dédicace, changement d'ambiance) ne reçoit ni le
+  verdict sur un choix (il attend la suivante), ni les promesses (sauf
+  celle qui nomme le titre suivant), ni le sujet laissé en suspens.
+- L'auditeur ne connaît pas vos coulisses : un personnage, un objet du
+  lieu, une affaire en cours ou une blague entre eux s'explique en
+  quelques mots, ou ne se dit pas.
+- Quatre façons de revenir à la musique qui coupaient la conversation
+  avant sa chute sont retirées ; vingt restent.
+- Journal : « un sujet à la fois : en attente », « intervention allégée »
+  (avec retour et univers), « choix de … écarté : déjà entendu dans les
+  dernières 24 heures », « titres de l'IA déjà entendus dans les 24 h,
+  écartés », « titre déjà entendu dans les 24 h, repris faute d'autre ».
+- Onglet Émission › Le choix des animateurs : textes revus (plus «
+  Il le fait attendre » ; « n'a pas été entendu dans les dernières 24
+  heures »).
+
+2.77.3 : MOINS DE PIEDS
+Luc, 17 décembre : « j'ai l'impression que Jeff et Laeti aiment bien
+parler des pieds ». C'est vrai : du 14 au 16 décembre, un texte sur sept
+parlait de pieds, d'orteils, de chaussettes ou de bottes (le 16 au soir,
+7 interventions sur 56). Surtout un running gag que l'IA s'était inventé
+sur Jeff (il ne bouge pas, mais son pied bat la mesure sous la console),
+jamais noté comme motif, et les pieds qu'elle prête à tout le monde pour
+réagir à un titre qu'elle n'entend pas. Luc a pris les trois corrections.
+- Une famille de thèmes « Pieds et chaussures » (la 40e) : pieds, orteils,
+  chaussettes, chaussures, bottes, pantoufles… Une fois passée à
+  l'antenne, elle se repose toute l'émission (choix de Luc) : l'IA est
+  prévenue, et si elle y revient quand même, le texte est réécrit (une
+  fois, s'il reste le temps). Mood DJ la reconnaît dans le texte lui-même,
+  pas seulement quand l'IA dit en avoir parlé. Ne comptent pas : au pied
+  de la lettre, lever le pied, à pied, c'est le pied, casser les pieds,
+  pied de micro, talon d'Achille… ni les mots du titre et de l'artiste («
+  Boot Scootin' Boogie »). Pendant ce repos, aucun sujet, détail des
+  fiches, souvenir ni flash-back qui en parle n'est tiré.
+- Les quatre sujets autour de la musique qui parlaient de pieds sont
+  remplacés : « sa façon de taper du pied à contretemps » → « sa manie de
+  prédire le titre suivant, toujours à côté » ; « qui a tapé du pied » →
+  « qui l'a reconnu en premier » ; le défi « ne pas taper du pied » →
+  « deviner l'année de sortie à deux ans près » ; « l'effet annoncé sur
+  les épaules et sur les pieds » → « l'effet annoncé sur la soirée ».
+- Un geste ou une réaction physique prêtée à quelqu'un pendant un titre
+  compte maintenant comme un motif : l'IA le note sur sa ligne cachée, et
+  il se repose toute l'émission et la suivante, comme le larsen. Le gag
+  du pied ne passera pas à « ta tête qui hoche sous le casque ».
+- Journal : « famille repérée dans le texte » (Pieds et chaussures, et si
+  l'IA l'avait nommée elle-même), puis « thème au repos abordé :
+  réécriture demandée » si les pieds reviennent dans l'émission.
+- Onglet Émission › Créations de l'IA : 40 familles ; le texte de la
+  carte le dit.
+
+2.77.2 : QUAND UNE CLÉ NE MARCHE PLUS
+Question de Luc, 17 décembre : « si une des clés payantes est périmée,
+est-ce que aujourd'hui quelque chose l'indique dans l'extension ? ». Pas
+vraiment : la clé Gemini payante, qui ne sert qu'en relais, pouvait être
+refusée des jours sans qu'on le sache, et on le découvrait le soir où la
+gratuite était à sec. Luc a pris les cinq propositions.
+- L'état de chaque clé d'IA (Claude, Gemini gratuite, Gemini payante) est
+  gardé, avec la date : refusée (supprimée, désactivée ou expirée : elle
+  ne revient pas toute seule), sans crédit (compte Anthropic, ou projet
+  Google prépayé), ou accès refusé (le projet Google refuse). Seule une
+  empreinte de la clé est gardée, jamais la clé : une nouvelle clé repart
+  à zéro.
+- Réglages › IA et clés : sous chaque clé, ce qui ne va pas et depuis
+  quand, ce que Mood DJ fait en attendant, ou « Vérifiée aujourd'hui à … »
+  quand tout va bien. Même chose sur la page des clés.
+- Un bandeau en haut du panneau quand une clé ne marche plus, avec «
+  Ouvrir IA et clés » et « Plus tard » (caché jusqu'au lendemain, ou
+  jusqu'à une autre panne).
+- « Tester » sous chacune des deux clés Gemini, chacune à part (avant, la
+  payante n'était jamais essayée tant que la gratuite tenait) : une toute
+  petite demande de texte avec cette clé seule, une fraction de centime
+  sur la payante.
+- Une fois par jour, au démarrage, chaque clé demande à son service la
+  liste de ses modèles : c'est gratuit, et ça repère une clé supprimée ou
+  expirée avant que la gratuite soit à sec. Ça ne dit pas si la
+  facturation est encore active.
+- Une clé refusée est mise de côté : Mood DJ ne la réessaie plus tant que
+  tu ne la remplaces pas (ou qu'un test passe). Une clé Claude refusée
+  laisse les textes à Gemini s'il a une clé ; une clé Gemini payante
+  refusée ne compte plus comme payante (pas de passage éclair, invités en
+  puissance Normale sauf si tu as choisi Pleine). Sans crédit : Mood DJ
+  réessaie, et ça remarche dès que le compte est rechargé.
+- Les messages : « Crédits Claude épuisés : recharge le compte sur
+  console.anthropic.com » au lieu du message anglais de Claude ; une
+  payante Gemini refusée n'est plus annoncée comme « reviendra toute seule
+  ».
+- Mentions légales : l'état des clés (avec leur empreinte) et le contrôle
+  du jour sont ajoutés, au 17 décembre 2026.
+
+2.77.1 : ON L'ENTEND ARRIVER, ON LA RECONNAÎT
+Journal de Luc du 16 décembre à 22 h 35 (2.77.0) : « il s'est passé quoi
+sur l'intervention de 22 h 34 ? quelqu'un est rentré dans le studio ? »,
+puis « j'ai jamais su la différence entre Laeti et Annaëlle, et ça a été
+renforcé par l'absence d'arrivée ».
+- Le passage éclair : Annaëlle était passée au studio sans que son prénom
+  soit dit une seule fois. L'auditeur ne voit personne entrer : juste
+  avant sa première réplique, Laeti ou Jeff la salue par son prénom (ou
+  son surnom, « Anna »), et on la nomme encore quand elle repart. Le
+  journal dit si c'est fait (« prénom à l'entrée et à la sortie »).
+- Sa voix : en automatique, Annaëlle avait Leda (jeune, vive), tirée
+  d'après son prénom, alors que sa fiche la dit calme et posée. La voix
+  automatique d'un personnage suit maintenant le caractère de sa fiche et
+  de sa direction de voix (calme, vive, nette ou avec du grain), et
+  diffère de l'animateur du même genre par son tempérament, et si possible
+  par sa hauteur. Avec les voix de l'équipe livrée : Annaëlle passe à
+  Gacrux (mûre, avec du grain), Marielle à Pulcherrima (directe). Une voix
+  choisie à la main ne change pas.
+- Son ton : en déchaîné, un personnage en passage éclair parle comme en
+  expressif. Annaëlle avait reçu « énergie très haute, théâtrale », comme
+  Laeti, et les deux voix se confondaient.
+- Écouter sa voix : dans la carte d'un personnage, sous le menu « Sa voix
+  », le bouton « Écouter sa voix » lui fait dire une phrase toute faite,
+  avec sa voix et sa direction, en une seule demande de voix, sans
+  intervention écrite par l'IA (pas d'attente, pas de crédits pour rien).
+  « Un passage » (l'ancien « Tester ») joue toujours une vraie
+  intervention.
+- Les expressions répétées : depuis la 2.74.2, un jeu noté dans les
+  statistiques était relu, après un rechargement de l'onglet, avec une
+  donnée cassée, et la mise au repos des expressions plantait ensuite à
+  chaque intervention (« expressions répétées : gramsOf… » dans le
+  journal). C'est corrigé : le repos de cinq jours de la 2.77.0 s'applique
+  pour de bon.
+
+2.77.0 : LA MÉMOIRE LONGUE, LES RUBRIQUES, LES FAÇONS DE DIRE
+Journal de Luc du 16 décembre (en 2.74.2) : « les dialogues sont bons mais
+je repère des répétitions » (artistes, l'interview d'Arthur en ouverture
+déjà faite la veille, la météo, les mêmes expressions). Les trois versions
+prévues (2.75 mémoire longue, 2.76 rubriques et jeux, 2.77 façons de dire)
+sont livrées d'un coup, avec un historique d'antenne et des flash-back.
+- L'historique d'antenne : tout ce qui est passé à l'antenne ces 30
+  derniers jours, dans l'ordre (émissions, titres avec leur heure et qui
+  les a choisis, interventions, jeux et leur issue, invités, vos 👍).
+  Historique › « Télécharger l'historique » en fait un fichier texte.
+- Les flash-back : de temps en temps (deux fois par émission au plus), en
+  discussion ou en bavardage, les animateurs reviennent sur un vrai moment
+  d'une autre émission de la même équipe, vieux de six heures au moins,
+  avec son moment (« hier soir », « mardi soir », « la semaine dernière »)
+  : d'abord ce qui touche l'artiste qui passe, puis un moment que vous
+  avez aimé, un jeu, un invité. L'IA ne reçoit que ce qui a été dit, et un
+  souvenir ne revient pas avant quinze jours.
+- Les ouvertures : l'IA reçoit les ouvertures des dernières émissions
+  (l'interview d'Arthur revenait dans trois des quatre dernières) et ne
+  doit en reprendre ni le sujet ni la tournure. Elle reçoit aussi les
+  débuts et les lancements entendus ces trois derniers jours (« tu vas me
+  dire que », « celui-là je l'ai en boucle »).
+- Les façons de dire : une centaine de façons d'ouvrir l'émission, de
+  commencer une intervention, de lancer le titre, de dire la météo et de
+  dire au revoir à un invité, tirées par Mood DJ, jamais la même trois
+  jours de suite. Fini « reviens quand tu veux » et « la porte reste
+  ouverte » à chaque départ.
+- La météo : toutes les deux heures environ (au lieu de toutes les
+  heures), et jamais deux fois la même information dans la soirée (deux
+  fois les prévisions de demain en 77 minutes le 16) : une information
+  déjà donnée ne revient pas avant douze heures ; rien de neuf, pas de
+  météo. Réglages › Général, sous la ville : « Météo à l'antenne »,
+  Jamais, Rare (toutes les quatre heures) ou Normale. L'IA la dit avec ses
+  mots (« ciel couvert » neuf fois dans les journaux).
+- Les artistes : Big Earl et Holy Moly trois fois chacun, cinq autres deux
+  fois, en 27 titres (source Artistes similaires). Un seul titre par
+  artiste similaire et par heure, plus d'artistes explorés, et un artiste
+  passé il y a moins de quinze titres pèse plus lourd contre lui.
+- Les expressions : une expression entendue trois fois en quatre jours se
+  repose cinq jours (au lieu de deux). Les objets du lieu qui ont servi de
+  motif (le sous-bock, la boule à neige) se reposent trois jours. Douze
+  façons de revenir à la musique de plus, et quatre façons de mener un
+  dialogue de plus.
+- Les rubriques : « Le saviez-vous ? », « Le mot du métier », « Le chiffre
+  », « Le pitch » (le titre suivant raconté comme un film), « Flash-back
+  », « Ça s'est passé un… », « Pour ou contre » et « Le top 3 express ».
+  Toutes allumées ; chacune s'éteint dans l'onglet Émission, sous les
+  jeux. Aucune ne coûte d'appel d'IA en plus.
+- Quatre jeux de plus (onze en tout) : « Avant la gloire » (l'autre métier
+  de l'artiste), « Mot pour mot » (le titre anglais traduit au pied de la
+  lettre), « Plus ou moins » (la durée du titre, l'année de formation du
+  groupe, le nombre de membres) et « Mythe ou réalité ».
+- Les fiches : les métiers, le nom de naissance, les nominations, le
+  parolier, le lieu d'enregistrement et les classements sont lus dans
+  Wikidata ; une chanson dont l'article français est court prend aussi
+  l'article anglais, à traduire.
+- Les paroles : trois réécritures pour rien le 16 (« A Girl's Gotta Do
+  (What A Girl's Gotta Do) ») : le titre dit à l'antenne ne compte plus
+  comme une citation des paroles.
+
+2.74.2 : LES JEUX À TOUR DE RÔLE, LES TICS DOSÉS POUR DE BON
+Journal de Luc du 15 décembre (en 2.74.0), et ses « Oki-doki » des 12 et
+14 ; carte blanche pour toutes les corrections.
+- Les jeux : depuis la 2.74.0, c'était toujours le même animateur qui
+  posait, et la consigne interdisait de donner le point à celui qui pose ;
+  l'autre a gagné les six jeux de la soirée (« Cinq à zéro pour toi »).
+  Maintenant, celui qui pose change à chaque jeu ; le point va à celui qui
+  répond s'il trouve, sinon à celui qui a posé. Les accords suivent celui
+  qui répond (« elle se trompe »).
+- Le score n'est plus une expression répétée : « zéro pour toi » avait été
+  mis au repos deux jours, et deux jeux ont été réécrits, dont un avec un
+  score faux (« six points d'avance, il en a même sept »). Les nombres, le
+  score et les jeux ne comptent plus ; ce qui avait été mis au repos ainsi
+  est oublié.
+- Le conducteur demandait « un tu préfères » (il était dans ses exemples) :
+  il y en a eu deux dans la soirée, le troisième étant demandé. Il n'est
+  plus en exemple, ni « la vie du studio » (une panne de machine à café
+  inventée) ; le conducteur sait quels formats d'une fois par émission sont
+  déjà faits, et une idée qui en redemande un n'est pas transmise. Un « tu
+  préfères » dit à l'antenne compte comme fait.
+- « Comme promis », « promesse tenue », « ce que j'avais promis » ouvraient
+  trois changements d'ambiance de suite : formule au repos deux jours, sauf
+  quand une promesse faite à l'antenne est vraiment tenue.
+- « D.A.N.C.E. » de Justice, choisi trois fois, était introuvable : les
+  lettres seules étaient écartées de la recherche. Un sigle à points devient
+  un mot (DANCE, REM). Un choix introuvable rejoint la liste à éviter.
+- Les tics : dix « Oki-doki » à l'antenne les 12 et 14, dont six le 14 sans
+  que Mood DJ l'ait permis. La fiche disait « pour valider et enchaîner » :
+  l'IA le ressortait à chaque titre lancé. La rubrique « Tics » des fiches
+  n'est plus envoyée à l'IA (ni pour les choix de titres) ; le tic permis
+  arrive avec son usage. Un tic non permis en tête de phrase est coupé par
+  Mood DJ, sans réécriture (« Oki-doki, alors on embarque. » → « Alors on
+  embarque. »). « C'est cadeau. » compte comme « C'est cadeau. Service
+  public. ». Fiches de l'équipe livrée : « Oki-doki » devient rare et sert
+  à dire oui ; « Présente ! », qui n'est plus dans le roman, est retiré
+  (fiches mises à jour seules si elles n'ont pas été retouchées).
+- Déchaîné : treize interventions de suite pendant la fête. Après trois,
+  une respiration en expressif, sauf sur un temps fort. Jamais de rire pour
+  ouvrir une intervention, jamais de ton las en déchaîné.
+- Tests : nouveau fichier journal-1512 ; jeux et fiches revus.
+
+2.74.1 : « QUI CHANTE ? », LA RÉPONSE DITE PAR CELUI QUI TROUVE
+Journal de Luc du 14 décembre, 23 h 19 (« Jeff a eu un point sans donner de
+réponse ? ») : Laeti donnait les trois indices d'un coup, Jeff disait
+« au premier indice j'ai ma réponse, je garde les deux autres pour la
+prochaine fois », marquait le point sans jamais dire le nom, et Laeti
+donnait la réponse en lançant le titre. Cause : la consigne disait « la
+réponse, c'est le nom de l'artiste, dit en lançant le titre » (c'est
+l'animateur qui lance), et ne donnait pas le déroulé.
+- Le déroulé est donné réplique par réplique : un indice à la fois ; après
+  chaque indice, l'autre propose un nom (un mauvais tant qu'il ne doit pas
+  trouver) ; quand il trouve, il dit le nom lui-même ; les indices suivants
+  ne sont jamais dits ; puis confirmation, score et titre lancé. S'il ne
+  trouve pas, il donne sa langue au chat et la réponse vient avec le titre.
+- Pour tous les jeux : quand celui qui répond trouve, c'est lui qui dit la
+  bonne réponse, en toutes lettres, avant de marquer le point.
+- Tests : jeux revus ; l'horloge est fixée dans les tests du ton posé (ils
+  échouaient après 23 h, le mode Auto passant en intime).
+
+2.74.0 : DES CONVERSATIONS PLUS NATURELLES
+Demandes de Luc du 14 décembre, après son journal (« que vois-tu comme
+amélioration possible pour améliorer le naturel des conversations ? je te
+laisse carte blanche », puis « l'autre sait de quoi il parle ; plutôt que de
+poser des questions, il va dans le sens de l'autre et en rajoute une
+couche ») ; douze propositions, carte blanche pour toutes.
+- Un point de départ par intervention : en plus du sujet, deux ingrédients
+  tirés au plus (variante, expression fétiche, coupure, détail de fiche,
+  dynamique), un seul avec l'idée du conducteur, un de moins avec le running
+  gag ; la variante et la dynamique sont permises, plus imposées. L'idée du
+  conducteur passe d'abord ; un sujet tiré ne s'y ajoute que s'il colle.
+  Journal : « intervention allégée ».
+- Qui sait quoi : quand une intervention raconte l'histoire d'un titre, un
+  seul animateur la connaît (celui qui a choisi le titre, sinon chacun son
+  tour) ; l'autre la découvre, pose de vraies questions, réagit, n'ajoute
+  jamais un fait. Parfois il connaît la chanson mais pas son histoire ;
+  rarement, pour un classique (avant 2001), les deux la connaissent, mais
+  l'un en a une version fausse que l'autre corrige. L'exemple de la consigne
+  (« je sais, tu me l'as racontée dans la voiture ») est retiré. Pareil pour
+  la proposition d'un invité : l'animateur ne connaît pas le titre.
+- Les jeux : les prénoms avec les rôles (celui qui pose ouvre toujours
+  l'intervention), le score avec les prénoms et le meneur. Dans le journal,
+  le score était faux dans trois jeux sur trois.
+- Point de départ concret pour une conversation (le titre qu'on vient
+  d'écouter, une phrase dite plus tôt, l'heure, le lieu), pas d'incident
+  inventé ; « tu préfères », mini-jeu et fausse rubrique une fois par émission.
+- Promesses tenues : une promesse faite à l'antenne (un verdict, une
+  histoire) est notée par l'IA (ligne cachée PROMESSE), rappelée aux deux
+  interventions suivantes, et rayée quand elle est tenue (TENUE).
+- Une fin simple, sans vanne, une fois sur deux. Béquilles au repos deux
+  jours, et dites à l'IA : « ça tombe bien », « c'est parti », « juste là »,
+  « restez avec nous », « pour ceux qui nous écoutent », « je le dis sans
+  trembler », « j'ai rien vu, rien entendu », « dis-le plus fort », une voix
+  reconnue « en deux notes », « une question que tout le monde se pose ».
+- De l'oral : une phrase qui se reprend de temps en temps, pas de maxime ;
+  les nombres comme à l'oral (« en 77 », « presque six minutes ») ; le
+  prénom de l'autre une fois au plus par intervention.
+- Le choix d'un animateur reçoit ses raisons précédentes : il ne reprend
+  plus la même image.
+- Les invités : environ 55 à 60 % de la parole (avant : au moins les deux
+  tiers), des répliques de trois phrases au plus, la notion amenée par une
+  histoire, un conseil d'écoute aux auditeurs une fois par visite, « son
+  avis à lui » au lieu d'« un avis tranché ».
+- La voix : au milieu d'une discussion à deux, chaque réplique est dite
+  comme une conversation, pas comme une annonce ; le ton d'animateur reste
+  pour la réplique qui lance le titre et pour l'ouverture.
+- Les coupures de parole : environ une intervention sur six (avant : une sur
+  quatre à deux sur cinq), et pour une raison.
+- Une dédicace adressée à un animateur se joue à deux : l'autre la lit, il
+  réagit.
+- Corrigé : une ligne cachée « SOUVENIR A : aucun » était gardée comme un
+  souvenir.
+- Nouveau fichier mdj-naturel.js. GUIDE-EN. Test : tests/naturel.test.js
+  (11).
+
+2.73.0 : LES INVITÉS PROPOSENT, L'ANIMATEUR DÉCIDE
+Demande de Luc du 14 décembre (« avoir un invité qui fait une annonce de
+morceau c'est bizarre. peuvent ils faire des recommandations ou proposer des
+titres, que l'animateur validera ou non ? ou fera une contre-offre ? ») ;
+ses choix : proposition et contre-offre, sa sélection à emporter, les
+personnages aussi (une envie de titre), une trace dans l'Historique.
+- L'invité ne lance plus jamais un titre : c'est toujours l'animateur (la
+  consigne le dit à chaque intervention de l'invité, même quand une autre
+  dit « ils lancent le titre »). Pareil pour les personnages de l'équipe.
+- Sa proposition : une fois dans sa visite, à la place de la notion du
+  passage, l'invité propose un titre de son style et le défend en
+  connaisseur. L'animateur l'accepte et le lance, ou fait une contre-offre
+  (un peu moins d'une fois sur deux, s'il reste un passage) : ils en
+  débattent, le titre de l'animateur passe tout de suite, et celui de
+  l'invité passe à son départ, promesse tenue. Sans débat à l'antenne (titre
+  zappé, texte de secours), pas de promesse : une proposition simple.
+- Sa sélection : en partant, un spécialiste laisse deux ou trois titres de
+  son style ; l'animateur les présente juste après son départ (« la
+  sélection de Tom »), puis les rappelle au plus une fois sur deux.
+- Un personnage de l'équipe glisse une envie de titre, comme un ami de
+  passage au studio (sans sélection, sans rien affirmer sur l'artiste).
+- Une seule demande d'IA par visite, faite dès que l'invité est annoncé, à
+  la même pleine puissance que ses interventions : la proposition, la
+  contre-offre et la sélection. Chaque titre est cherché sur YouTube Music,
+  avec les filtres des choix des animateurs (liste noire, « Je n'aime pas »,
+  déjà passé, styles à part, artistes d'une émission spéciale). Mood DJ tire
+  la réponse de l'animateur.
+- La file : la proposition (ou la contre-offre) passe juste après l'arrivée
+  de l'invité, jamais devant un titre annoncé au programme, un sas de
+  changement d'ambiance, le titre que l'intervention en cours annonce ou
+  une voix déjà fabriquée. Ces titres ont toujours leur intervention.
+  « À venir » dit « proposé par Tom », « contre-offre de Jeff » ou
+  « sélection de Tom ». Gardés quand l'ambiance change (sauf la sélection).
+- Historique : chaque visite garde sa proposition, la contre-offre et sa
+  sélection (« Ce que les invités ont proposé »), avec Écouter et « Les
+  titres de Tom en playlist ».
+- Réglages › Émission › Spécialiste invité, pages de confidentialité et
+  guide anglais mis à jour.
+
+2.72.0 : BILAN D'ANTENNE, AVIS, PREMIER LANCEMENT, VRAIS TITRES, VÉRIFICATION
+Demande de Luc du 14 décembre (« de ton point de vue, vois-tu des choses qui
+peuvent être modifiées ou améliorées ? », puis « on va travailler sur les 6
+propositions ») : tout en une version, 👍 / 👎 puis une raison, pas d'extrait
+sonore, maquette d'abord (validée : « je valide »).
+- Ménage des consignes envoyées à l'IA. Mesure : environ 26 000 signes pour
+  une intervention à deux ; la partie fixe (70 %) est surtout la fiche de
+  l'équipe, gardée telle quelle (et mise en cache). Cinq contradictions
+  corrigées : la première ligne (« un mot sur le titre qu'on vient
+  d'écouter ») ne parle plus de contenu quand un angle, un programme, un
+  rappel des titres ou une conversation le dit ; le retour à la musique
+  « au milieu de la conversation » ne contredit plus « la musique ne revient
+  qu'à la fin » ; l'heure et la station « viennent vers la fin, sans couper
+  la conversation » (au lieu de « jamais au milieu », contraire aux façons de
+  les dire de la 2.71.2) ; la consigne de ton ne promet plus de running gag
+  (le dosage des fiches décide) ; un spécialiste invité n'est plus décrit
+  comme un complice de toujours (ni exemple de dialogue entre vieux amis).
+  Doublons retirés (A et B présentés deux fois). Partie variable : 3 à 5 %
+  plus courte.
+- Vrais titres des artistes : une émission consacrée à un à quatre artistes
+  (et aucun autre) prend leurs 50 titres les plus écoutés sur leur page
+  YouTube Music ; l'IA choisit parmi eux, un titre inventé est écarté (noté
+  au journal), et si l'IA n'en trouve aucun, Mood DJ complète avec ces vrais
+  titres. Titres « méconnus » demandés (lu par l'IA dans la description) :
+  les dix plus écoutés de chaque artiste sont retirés. La vidéo vient de la
+  page de l'artiste : plus de recherche ratée.
+- Vérification de YouTube Music, à chaque ouverture : le lecteur, la barre
+  du bas, la recherche, tes J'aime (si tu t'en sers), la page d'un artiste,
+  les paroles (si elles sont allumées). Quelques demandes à YouTube Music
+  lui-même, rien d'envoyé ailleurs. Une panne revue une minute plus tard
+  affiche un bandeau en haut du panneau (« YouTube Music a changé », ce que
+  ça touche, « Signaler », « Plus tard »). Le détail et « Vérifier
+  maintenant » : Réglages › Général.
+- Avis sur les interventions : carte « Dernière intervention » dans En cours
+  › En direct (les répliques, qui parle), et, panneau fermé, une bulle au-
+  dessus de la barre de lecture pendant 30 secondes après chaque
+  intervention écrite par l'IA, une fois la voix finie. 👍 ou 👎, puis une
+  raison facultative. Ce que Mood DJ en retient, pour l'équipe à l'antenne :
+  trop long, un cran plus court (10 %, trois crans au plus ; « bien dosé »
+  en rend un) ; ton forcé, le ton automatique un cran plus bas à ce moment-
+  là pendant une semaine ; à côté du sujet, ce genre de sujet au repos une
+  semaine ; pas drôle, cette façon de jouer le dialogue au repos une semaine
+  (et le sujet trois jours) ; déjà entendu, ce qu'il reprenait, et ses
+  motifs, au repos deux jours. Bulle réglable : Réglages › Général › Toi.
+- Bilan d'antenne : vue « Bilan » d'En cours, sur la dernière émission ou
+  les 7 derniers jours. En bref (ce qui va, ce qui accroche), le ton, l'heure,
+  la station et la météo, ce qui revient, les réécritures et les voix de
+  secours, les invités, tes avis et ce qui en est retenu, l'IA utilisée.
+  « Copier le bilan » pour l'envoyer. Une expression entendue dans quatre
+  interventions en deux jours se repose deux jours (pas les mots de tous les
+  jours) : signalée à l'IA, et un texte qui la redit est réécrit.
+- Premier lancement : un assistant en trois questions remplace l'accueil
+  en quatre pages (l'ambiance prête à l'emploi ; les animateurs, ton prénom
+  et ta ville ; la clé Gemini gratuite, avec « une démonstration,
+  volontairement bridée »), puis « Lancer ». « Passer » laisse le panneau tel
+  quel. Seule une nouvelle installation le voit (« Revoir l'accueil » le
+  rouvre).
+- Mentions légales (ce qui est gardé, la bulle, la vérification), guide,
+  GUIDE-EN, traduction.
+- Tests : menage-consignes (5), discographie (4), verif-youtube (4),
+  bilan-avis (9), assistant (3).
+
+2.71.2 : L'HEURE ET LA STATION VARIÉES, LA MÉTÉO EN PRÉVISIONS
+Demandes de Luc du 14 décembre : « fais aussi pour l'heure et le nom de la
+station », « regarde aussi pour que la météo passe en prévisionnel pour le
+lendemain et/ou le surlendemain », puis « la météo est donnée à l'instant :
+peut-être ajouter le prévisionnel pour la journée en cours, mais du coup il
+faudrait espacer les points météo ».
+- La cause, dans les journaux du 9 au 12 décembre : « vingt et une heures
+  quatre sur Mood DJ » dans près d'une intervention sur quatre. L'heure
+  était demandée tous les quarts d'heure et la station toutes les douze
+  minutes, souvent dans la même intervention, toujours avec la même
+  consigne.
+- L'heure revient toutes les 25 à 30 minutes, le nom de la station toutes
+  les 20 à 25 minutes, et jamais les deux dans la même intervention (sauf
+  à l'ouverture, et alors pas dans la même phrase). Quand les deux sont
+  dus, celui qui attend depuis le plus longtemps passe d'abord.
+- La façon de les dire est tirée par Mood DJ, jamais une des deux
+  dernières : l'heure exacte, arrondie (« un peu après… », « … et
+  quart »), glissée au milieu d'une phrase, juste avant le titre, ou
+  reliée au moment ; « ici Mood DJ », « vous êtes bien sur Mood DJ », au
+  milieu d'une phrase, avant le titre, avec le prénom, ou autrement que
+  « vous écoutez Mood DJ ».
+- « … heures … sur Mood DJ » dans une même phrase devient une formule
+  toute faite : passée à l'antenne, elle part au repos 48 heures (un texte
+  qui la redit est réécrit).
+- La météo : en plus du temps à l'instant, Open-Meteo donne maintenant,
+  dans le même appel et sans compte, la suite de la journée (l'après-midi
+  le matin, la soirée l'après-midi, la nuit jusqu'à 7 h le soir), demain
+  et après-demain (avec le jour : « demain mardi », « mercredi »), les
+  températures et le risque de pluie quand il est réel.
+- Chaque point météo dit une seule chose, tirée selon l'heure, jamais
+  deux fois de suite la même : le temps à l'instant, à l'instant puis la
+  suite de la journée, demain, ou demain et après-demain. Le matin, plutôt
+  la journée ; le soir, plutôt demain ; après minuit, jamais « demain »
+  (on ne saurait plus lequel). Si les prévisions manquent, le temps à
+  l'instant, comme avant.
+- Les points météo sont espacés : environ toutes les heures (60 à
+  75 minutes) au lieu de 35, en vraie pause seulement, et jamais avec le
+  nom de la station.
+- Les phrases toutes faites (sans IA) suivent les mêmes règles.
+- Infobulle de la ville de la météo, GUIDE-EN.
+- Test : heure-station-meteo (9).
+
+2.71.1 : PLUS DE « COUP DE CŒUR » PAR CI, PAR LÀ
+Demande de Luc du 14 décembre : « ajouter des alternatives aux coups de
+cœur : musique que j'aime bien, morceau que j'ai aimé dernièrement,
+musique que j'ai écoutée ce matin, hier soir… J'entends trop souvent coup
+de cœur par ci, coup de cœur par là. »
+- La cause : la consigne disait toujours « c'est son coup de cœur », à
+  l'IA qui choisit le titre comme à celle qui écrit l'annonce, et un même
+  choix est évoqué trois fois (l'allusion avant, le lancement, le
+  verdict). L'expression entrait aussi dans le journal d'antenne et le
+  conducteur, relus ensuite par l'IA, et dans une variante inventée par
+  l'IA et gardée (« le coup de cœur est présenté comme un pari… »).
+- La raison d'un choix varie maintenant, tirée par Mood DJ au moment du
+  choix, et elle suit le titre : un titre aimé depuis longtemps, découvert
+  ces derniers jours, écouté ce matin (à partir de 11 h), hier soir, tard
+  hier soir ou cette nuit (le matin), écouté en boucle en ce moment, qui
+  trotte dans la tête, un vieux favori retrouvé, attaché à un petit
+  souvenir, fait pour ce moment-ci, un plaisir coupable, ou (en duo)
+  défendu d'avance contre l'autre. Jamais une des cinq dernières raisons,
+  d'une émission à l'autre.
+- L'allusion avant le titre peut s'appuyer sur la raison (« un truc
+  écouté ce matin, vous verrez ») sans le nommer.
+- « Coup de cœur » n'est plus demandé ; s'il est dit quand même, il part
+  au repos 48 heures (un texte qui le redit est réécrit, comme les autres
+  formules toutes faites) ; dans le journal d'antenne, la raison d'un
+  choix et le conducteur, il devient « choix » ; une variante qui en parle
+  n'est pas gardée (celle déjà gardée est retirée au démarrage).
+- Infobulle du choix des animateurs et guide revus, GUIDE-EN.
+- Test : coups-de-coeur (4).
+
+2.71.0 : ESSENTIEL OU TOUT VOIR
+Revue de l'ergonomie demandée par Luc le 13 décembre (« l'extension n'est
+pas très new users friendly », « est-ce qu'il est possible de faire du
+regroupage d'option ? »), maquette validée (« vas y envoie »).
+- En haut des onglets Ambiance, Animateurs et Émission, et de Réglages ›
+  IA et clés : « Affichage : Essentiel / Tout voir ». Une installation
+  neuve démarre en Essentiel : chaque onglet garde ses réglages
+  principaux, le reste se replie dans une carte qu'on ouvre d'un clic
+  (« Affiner » dans Ambiance, « Plus de réglages » ailleurs). Tout voir
+  montre tout, comme avant ; une installation existante y reste. Aucun
+  réglage ne disparaît : seul l'affichage change.
+- Ambiance (Essentiel) : « Qu'as-tu envie d'écouter ? » (la
+  description, qui s'appelait « Décris ton ambiance »), « Prêtes à
+  l'emploi » (cinq ambiances toutes faites : Concentration, Matin
+  tranquille, Route de nuit, Soirée entre amis, Fête ; plus tes
+  ambiances enregistrées et « + Enregistrer la mienne »), huit styles
+  et six moments (« + 11 autres », « + 9 autres » ; un choix fait reste
+  toujours visible), l'énergie, « Affiner » (radio automatique, source,
+  clips, sous-styles, humeur, époque, courbe, durée, mode de lecture),
+  et « Les animateurs » en résumé (allumés ou non, qui, à quel rythme,
+  avec des raccourcis vers leurs onglets). En Tout voir, les ambiances
+  prêtes à l'emploi s'ajoutent au-dessus de « Mes ambiances ».
+- Animateurs (Essentiel) : l'équipe et ses animateurs en une ligne
+  chacun (« Modifier » ouvre leurs fiches complètes), la carte « Leur
+  voix et leur ton » (la voix, le ton, le son de la voix), et « Plus de
+  réglages » (gérer l'équipe, personnages, univers et lieu, bruitages et
+  chant, distance au micro, langue de la radio).
+- Émission (Essentiel) : la formule, quand ils parlent (mode radio,
+  fréquence, pauses, bilan), « Les jeux », qui passe au studio,
+  l'habillage ; « Plus de réglages » : le rythme des annonces, de quoi
+  ils parlent (les parts, les paroles, les concerts), le choix des
+  animateurs, les créations de l'IA, la grille.
+- Réglages : « IA et clés » devient le premier sous-onglet (avant :
+  « Clés API », après Son). En Essentiel : « Pour commencer : une clé
+  Gemini gratuite » en trois étapes (ouvrir Google AI Studio, créer une
+  clé, la coller dans la page sécurisée de l'extension), « Pour tout
+  débrider (payant) » (Claude, Gemini payante), la puissance, et les
+  clés facultatives repliées.
+- Regroupés par intention, dans les deux affichages : le ton et le son
+  de la voix rejoignent la voix, dans « Leur voix et leur ton » (onglet
+  Animateurs ; avant : Émission › Habillage et écoute) ; « Toi » (prénom,
+  ville de la météo) passe dans Réglages › Général ; les paroles et les
+  prochains concerts passent dans Émission › De quoi ils parlent (avant :
+  Réglages › Clés API).
+- Le ton : « Posé » remplace « Sobre » dans le menu (Auto, Posé,
+  Expressif, Déchaîné, Intime) ; qui avait choisi Sobre passe en Posé.
+- Sans clé, une invitation (« Ajouter une clé », « Plus tard ») remplace
+  les textes orange ; ce qui demande une clé ou les voix Gemini le dit
+  avec un petit cadenas, sans faire croire à une panne.
+- Le guide : une page « Leur voix et leur ton » (20 pages), les pages
+  Ambiance, Habillage et Clés revues. Traduction, GUIDE-EN.
+- Tests : essentiel (9) ; habillage-blocs, infobulles, guide, paroles,
+  equipes, api, phrases-avec-nom, pose-et-vivant revus.
+
+2.70.8 : POSÉ, CALME, MAIS VIVANT
+Retour de Luc du 13 décembre, après un essai en Concentration sur des
+titres calmes : les animateurs parlaient calmement, « mais peut-être un
+peu trop : une diction beaucoup trop morne pour être naturel », et « un
+invité qui a commencé son discours par un chuchotement ». Son choix :
+« posé et calme, plutôt que ça ».
+- La cause : depuis la 2.70.1, en mode Auto, le travail, la
+  concentration, la détente (et les humeurs mélancoliques) passaient en
+  « sobre » : l'IA n'avait plus le droit de donner un ton aux répliques,
+  et la voix n'avait aucune direction. D'où la diction plate.
+- Nouveau niveau du mode Auto, « posé », à la place de « sobre » :
+  calme mais vivant, au volume d'une conversation normale, avec des
+  intonations et un sourire dans la voix. Un ton par réplique quand il
+  change vraiment (chaleureux, amusé, curieux, taquin, pince-sans-rire,
+  pensif…), trois petits rires ou respirations au plus, pas de
+  bruitages. Jamais morne, monocorde ni chuchoté. « Sobre » reste le
+  réglage fixe de qui le choisit.
+- Après un titre doux, la consigne dit maintenant « à voix posée mais
+  vivante, au volume d'une conversation normale, avec des intonations :
+  jamais chuchotée ni monocorde ».
+- Le chuchotement : sauf en ton intime, un invité ou un personnage
+  parle à voix normale (dit à la voix de synthèse), ses indications de
+  chuchotement sont retirées, et l'IA ne fait jamais chuchoter un
+  invité ni commencer une intervention en chuchotant. L'exemple
+  {whispering} des consignes est retiré. La direction des invités du
+  style « Voix de la nuit » ne dit plus « intime, à mi-voix ».
+- Annaëlle : sa direction de voix disait « soft… low volume », de quoi
+  la faire chuchoter ; elle dit maintenant « réservée, mais à volume
+  normal ». Mise à jour chez qui a déjà l'équipe, si elle n'a pas été
+  retouchée.
+- Infobulle du mode Auto, GUIDE-EN. Test : pose-et-vivant (5).
+
+2.70.7 : LE PASSAGE ÉCLAIR
+Idée proposée à Luc le 12 décembre (« va y. lâche toi »), réglée par ses
+choix : clé payante seulement, une fois par émission au plus, tous les
+personnages.
+- Un personnage de l'équipe peut monter le temps d'une seule
+  intervention, Jeff et Laeti (ou les deux animateurs de l'équipe) au
+  micro tous les deux : trois voix. Il arrive pour une raison simple,
+  tirée de sa fiche, dit une ou deux répliques à sa façon au milieu de
+  l'échange, puis repart ; les deux animateurs reprennent et lancent le
+  titre. Pas de présentation en règle : ils le connaissent, l'un d'eux
+  peut le chambrer ou se faire chambrer. Rien d'inventé au-delà de sa
+  fiche, et il ne révèle jamais ce qu'il garde pour lui.
+- Quand : dans un interlude, après les trois premiers titres, une chance
+  sur quatre à chaque interlude tant qu'il n'a pas eu lieu, une fois par
+  émission au plus. Jamais pendant la visite d'un invité, ni avec une
+  dédicace ou un jeu. Le personnage qui n'est pas encore venu dans
+  l'émission passe d'abord, d'après sa fréquence (souvent, parfois,
+  rare).
+- Ce qu'il faut : le duo, les voix Gemini, des personnages à l'antenne
+  (« Ils passent au micro ») et une clé payante (Claude, ou Gemini avec
+  facturation).
+- La voix : le duo en une demande à Flash TTS, le personnage avec sa
+  voix et sa direction à lui, puis le duo : trois demandes au lieu d'une
+  pour cette intervention, assemblées. Flash TTS en panne : tout en
+  Flash-Lite, une réplique par demande. Le texte demande une trentaine
+  de mots de plus ; aucun autre appel d'IA.
+- Si l'IA n'écrit pas de réplique pour lui, rien n'est consommé : le
+  passage peut revenir plus tard dans l'émission.
+- Onglet Animateurs, sous les personnages : une ligne d'aide le dit.
+- GUIDE-EN, traduction. Test : passage-eclair (5).
+
+2.70.6 : BIENVENUE À BORD
+Demande de Luc du 12 décembre : « saluer les invités quand ils arrivent
+dans le camping-car, leur demander de se mettre à l'aise ou de se servir
+un café ou un thé » ; puis « vas-y, lâche-toi ».
+- Nouveau réglage, onglet Animateurs, sous l'univers : « Le lieu »
+  (facultatif, 600 signes) : d'où ils animent, ce qu'on y trouve,
+  comment on y reçoit. Il est gardé avec l'équipe.
+- À chaque arrivée d'un invité ou d'un personnage, l'accueil s'y fait,
+  d'une façon tirée à chaque fois, jamais la même deux fois de suite :
+  un café ou un thé, la meilleure place, un objet du lieu qui intrigue
+  l'invité (et son histoire en une phrase), les honneurs du lieu avec une
+  pique sur ce qui ne marche jamais, un invité qui arrive à bout de
+  souffle, ou l'accueil sans cérémonie. Jamais avec les mêmes mots, un
+  ou deux détails seulement. Pas au passage ni au départ, et rien sans
+  lieu (l'équipe de la maison n'en a pas).
+- Jeff & Laeti ont le leur : le camping-car poids lourd, trois marches
+  qui grincent, deux micros sur une table pliante, le coin canapé, la
+  machine à café, la bouilloire de Laeti, et des bibelots de voyages et
+  de rencontres (un sous-bock du Ty Loup, une harpe celtique miniature,
+  une boule à neige sans neige, un vieux pulp d'extraterrestres
+  dédicacé, la cassette de la première playlist du retour, un carnet de
+  haïkus oublié par Anna). Chez qui a déjà l'équipe, le lieu est ajouté
+  s'il est vide.
+- Le lieu ne part avec la demande qu'à l'arrivée d'un invité : pas de
+  texte en plus le reste du temps, et aucun appel d'IA en plus.
+- GUIDE-EN. Test : accueil-a-bord (3).
+
+2.70.5 : JEFF & LAETI D'APRÈS LE ROMAN
+Demande de Luc du 12 décembre : revoir les personnalités de Jeff et
+Laeti, leur histoire et leur relation, d'après son roman « Le Voyage »
+(Codex des personnages, résumés des chapitres, manuscrit). Fiches
+relues et validées par Luc dans un document, avant d'entrer dans le
+code.
+- Fidélité : l'accoutrement comme dans le roman. Laeti ne sait pas ce
+  que c'est ; Anna le sait et a fixé son prix (plus de chewing-gum
+  pendant les prises de son, et Jeff doit tout raconter à Laeti). Il
+  repousse ce récit ; elle relance ou tente une supposition absurde.
+- Traits du roman. Jeff : le vertige, 2001 et Mass Effect, la prudence
+  sous la nonchalance, les vannes à références. Laeti : le base jump,
+  l'oreille qui n'oublie aucune voix, Hisaishi, la faim, la vraie
+  question.
+- Relation : elle saute dans le vide, il a le vertige ; Anna, absente,
+  pèse sur eux. Nouveau running gag : le grand saut, raconté une fois
+  de trop. Les SMS de Laeti à Camille dans les piques de Jeff.
+- Gestes plutôt que mots : les réactions se voient sans se dire (le
+  « je la sous-estime exprès » du journal du 12 décembre). 26 petites
+  facettes au lieu de 16, pour que l'antenne varie.
+- L'histoire du roman entre dans l'univers : la radio se place après le
+  premier stream de l'interview d'Arthur ; à sa demande, l'équipe reste
+  casual avec lui. Ce que le stream a révélé reste flou (le roman ne
+  l'a pas encore écrit) et les animateurs n'y reviennent pas. Le studio
+  est dans un camping-car poids lourd (tracteur et remorque, côtés
+  extensibles), avec des bibelots de voyages ; un invité y est reçu
+  comme chez eux.
+- Quatre personnages livrés avec l'équipe (aucun depuis la 2.50) :
+  Arthur (rare), Camille (souvent ; sa relation naissante avec Laeti,
+  leurs SMS et leurs piques), Marielle (rare, en coup de vent) et
+  Annaëlle (de temps en temps). Chacun sa voix Gemini ; Arthur et
+  Camille gardent celles de la 2.68.
+- Mise à jour : les textes de la 2.70.4 (fiches, parcours, relation,
+  univers) sont remplacés s'ils n'ont pas été retouchés ; chez qui a
+  Jeff & Laeti, les fiches d'Arthur et de Camille recopiées en 2.50 sont
+  remplacées si elles n'ont pas été retouchées, et Marielle et Annaëlle
+  arrivent (un message le dit). Les copies de l'équipe faites par
+  l'auditeur reçoivent les textes, pas de nouveaux personnages.
+- Pas encore : un personnage qui passe le temps d'une seule annonce,
+  avec Jeff et Laeti tous les deux au micro (trois voix) ; à proposer.
+- Test : fiches-voyage (5) ; équipes, personnages, animateurs revus.
+
+2.70.4 : LES RUNNING GAGS DE TOUTES LES ÉQUIPES
+Question de Luc du 12 décembre : « est-ce que les modifications ne
+concernent que l'équipe livrée, ou l'ensemble des animateurs que les
+utilisateurs pourraient créer ? » Les règles des 2.70.1 à 2.70.3 valent
+pour tous les animateurs et les invités ; seuls les running gags
+dépendaient de la façon d'écrire la relation du duo (une ligne
+« Running gags : … » ou « Qui taquine : … », le format de l'équipe
+livrée). Pour les équipes des auditeurs :
+- D'autres titres sont reconnus : « Blagues récurrentes », « Blagues
+  entre eux », « Leurs blagues », « Gags », « Private jokes », « Inside
+  jokes », « Running jokes » ; pour les piques : « Taquineries »,
+  « Leurs piques », « Who teases ». Le titre peut être en gras ou après
+  un tiret.
+- Sous un titre seul (rien après les deux-points), une liste : un tiret
+  ou un numéro par gag.
+- Les gags reconnus tournent (un par émission) et leurs mots ne sont
+  jamais mis au repos, comme pour l'équipe livrée. Écrits autrement,
+  l'IA les lit toujours dans la relation, sans rotation.
+- Infobulle de « Relation du duo » : comment écrire les running gags et
+  les piques (traduite). GUIDE-EN.
+- Test : blagues-du-duo (3).
+
+2.70.3 : LEURS BLAGUES RESTENT
+Question de Luc du 12 décembre : « regarde si ces modifications ne
+suppriment pas leur private joke. On peut avoir deux morceaux doux, et
+ils peuvent blaguer entre eux, entre chaque morceau. » Vérification des
+2.70.1 et 2.70.2 : trois endroits pouvaient éteindre leurs vannes.
+- Entre deux titres doux, le niveau d'émotion passait à « sobre », qui
+  ôte le ton des répliques (pas de « taquin », de « faussement outré ») :
+  c'est fini, il reste expressif, sans jamais s'emballer.
+- La consigne « TON DE LA MUSIQUE » disait « pas d'éclat de rire » après
+  un titre doux. Elle dit maintenant : à voix posée, sans crier, les
+  vannes et les piques restent les bienvenues, avec des sourires et de
+  petits rires ; le ton de la musique règle la façon de dire, pas
+  l'envie de blaguer, et leurs running gags ont leur place après un
+  titre doux comme après un titre joyeux.
+- Les mots revenus dans l'émission d'avant (2.70.1) pouvaient mettre au
+  repos les mots de leurs blagues à eux (l'accoutrement, le chewing-gum,
+  les cafés…) : les running gags et les munitions de la fiche du duo
+  (paragraphes « Running gags » et « Qui taquine »), et leurs
+  expressions fétiches, n'y entrent plus.
+- La consigne sur l'ambiance choisie précise que les vannes entre
+  animateurs restent permises, y compris sur leurs goûts (« toi et tes
+  ballades ») ; seuls les reproches faits aux auditeurs sont exclus.
+- Inchangé : les running gags tournent (un par émission), et un motif
+  repéré par l'IA se repose l'émission suivante (2.69, choix de Luc
+  pour le « larsen »).
+- Infobulle des émotions (Auto), GUIDE-EN. Test : ton-des-titres (5).
+
+2.70.2 : DES ÉMOTIONS RACCORD AVEC LES TITRES
+Demande de Luc du 12 décembre : que les animateurs et les invités ne
+soient pas excités après un morceau calme ou doux, ni mornes après un
+morceau joyeux ; raccord avec le type de morceau, pas seulement avec le
+moment. Choix de Luc : le titre qui finit, puis le suivant ; l'énergie
+et les humeurs connues, et l'IA quand il en manque.
+
+- Le caractère d'un titre (trackTone) : son énergie (1 à 5) et ses
+  humeurs (joyeux, dansant, mélancolique, romantique, nostalgique,
+  instrumental). Doux : énergie 1 ou 2, ou mélancolique, romantique ou
+  nostalgique sans être joyeux, jusqu'à l'énergie 3. Joyeux : joyeux ou
+  dansant, ou énergie 4 ou 5.
+- Le niveau d'émotion (Auto) : entre deux titres, il part du titre qui
+  vient de finir ; sur le début d'un titre ou à l'intro, de celui qui
+  commence. Après un titre doux, jamais au-dessus d'expressif (jamais
+  déchaîné) ; entre deux titres doux, sobre ; après un titre joyeux,
+  jamais sobre, même au travail.
+- La demande dit le ton des titres (« TON DE LA MUSIQUE ») : commencer
+  dans le ton du titre qui s'achève (voix posées, pas d'exclamation ni
+  d'éclat de rire après un titre doux ; de l'entrain, jamais mornes,
+  après un titre joyeux), puis aller vers celui du titre qui arrive ;
+  sur le début d'un titre, son ton suit ce titre. Les indications de
+  ton suivent cette courbe.
+- L'IA quand il en manque, sans appel en plus : les titres qu'elle
+  propose (sélection par l'IA, radio automatique) et les choix des
+  animateurs arrivent maintenant avec leur humeur (avant, l'humeur de
+  la sélection par l'IA était même effacée) ; pour un titre dont Mood
+  DJ ne connaît que l'énergie, l'IA qui écrit l'intervention est
+  invitée à se fier à ce qu'elle sait de lui.
+- Infobulle des émotions (Auto), GUIDE-EN.
+- Tests : tests/ton-des-titres.test.js (4) ; api et auto revus.
+
+2.70.1 : DES ANIMATEURS PLUS NATURELS
+D'après le journal de Luc du 12 décembre (54 interventions, du 10 au 12
+décembre), analysé à sa demande (« des loupés, des émotions forcées ou
+mal ajustées, des animateurs qui improvisent »). Luc a validé les cinq
+corrections proposées.
+
+A. Émotions
+- Auto : la concentration et la détente calment comme le travail (avant,
+  Concentration + « motivant » + l'arrivée d'un invité donnait déchaîné,
+  sur des titres d'énergie 2 : 21 interventions sur 54 étaient
+  déchaînées). Déchaîné seulement sur un titre d'énergie 4 ou 5, pour
+  tous les genres d'intervention (avant, seulement la voix sur le début
+  d'un titre), et jamais dans un moment calme.
+- La consigne « déchaîné » n'impose plus de quotas (au moins un fou
+  rire, six à huit balises, une indication extrême sur presque chaque
+  réplique) : les émotions suivent ce qui se dit.
+- Une indication de ton décrit la voix, jamais un geste ou un objet ;
+  Mood DJ retire ce qui n'est pas vocal (« arms wide », « chewing-gum
+  clicking », « bouncing in his chair »), la distance au micro reste.
+- Infobulles du réglage des émotions.
+
+B. Ce que l'IA invente et que Mood DJ garde
+- Une façon de finir, une dynamique ou une variante qui nomme quelqu'un
+  (animateurs, personnages, invités, ou un prénom quelconque) ou un
+  moment précis (« tout à l'heure », « la question de… ») n'est plus
+  gardée ; celles déjà gardées sont retirées au démarrage. Cas du
+  journal : « [l'animateur] lance le titre en répondant à la question
+  de [la serveuse] », inventée pendant sa visite et resservie deux fois
+  les jours suivants : l'animateur répondait à une absente.
+- La consigne de création le dit : générale, sans prénom ni allusion à
+  ce qui se passe cette fois.
+- Un détail personnel ne vient que s'il a un vrai lien avec ce qui se
+  dit, jamais pour décrire ou comparer un morceau (journal : un souvenir
+  sur les génériques d'anime ressorti sur une chanson de Sardou).
+
+C. Les formules
+- Plus d'exemple de phrase à recopier dans les consignes : « J'arrive,
+  j'arrive… voilà » (4 fois en une journée), « Je file en régie »,
+  « Reviens au micro, on t'entend à peine », « tout à l'heure, je vous
+  ai gardé quelque chose » (6 fois en trois jours), « bon, pour revenir
+  à… », et « c'est quoi, au juste… ? » de la 2.70.0. L'endroit d'où
+  revient l'animateur qui arrive au micro change à chaque fois.
+- Une formule toute faite dite à l'antenne se repose deux jours, d'une
+  émission à l'autre (le contrôle des huit dernières interventions ne
+  voyait pas plus loin) : réécriture demandée si elle revient.
+- La promesse d'un titre gardé : une fois sur trois (avant : sept sur
+  dix), et le titre promis reste quand l'ambiance change (journal : un
+  titre promis, puis l'ambiance changée une minute après).
+- L'arrivée d'un invité : quatre façons de dire que l'autre animateur
+  est sorti, tirées au hasard, sans comparaison (« avec la discrétion
+  d'un chat… », « avec l'élégance d'un pigeon… »).
+- Les mots revenus plusieurs fois dans l'émission d'avant (« retours de
+  tournage », « camion », « GPS ») se reposent aussi (jusqu'à six).
+- Une anecdote déjà racontée est reconnue par le résumé de l'IA, et ne
+  sert pas non plus pour un jeu (journal : la même anecdote dans une
+  arrivée d'invité puis dans un jeu, une heure après).
+
+D. Jouer plutôt que dire
+- Les traits des fiches se jouent, ils ne s'annoncent pas (journal :
+  « Celle-là, je la sous-estime exprès, mais c'est mon coup de cœur ») ;
+  aussi pour les choix de titres des animateurs.
+- L'ambiance est celle que l'auditeur a choisie : pas de remarque
+  contre elle, pas de montée annoncée que le titre suivant ne confirme
+  pas (journal, en Concentration : « deux titres au ralenti, j'ai les
+  doigts qui fourmillent »).
+- Pas de description ni de comparaison du son d'un morceau sans fiche.
+
+E. Le journal
+- Le texte entier de chaque intervention (avant : coupé à 220 signes),
+  avec ses indications de ton et ses lignes cachées.
+- La demande envoyée à Gemini pour chaque voix : le modèle, les voix,
+  chaque réplique avec sa direction (jamais la clé).
+
+- Tests : tests/emissions-naturelles.test.js (9) ; voix-son revu.
 
 2.70.0 : DES INVITÉS PÉDAGOGUES, DES ENCHAÎNEMENTS COHÉRENTS, ET UN
 « JE N'AIME PAS » QUI NE COUPE PLUS

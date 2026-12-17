@@ -1,6 +1,6 @@
 # Mood DJ · Mentions légales et confidentialité
 
-Mood DJ, un DJ et une radio animée pour YouTube Music · dernière mise à jour : 4 décembre 2026. [English version](PRIVACY.md)
+Mood DJ, un DJ et une radio animée pour YouTube Music · dernière mise à jour : 17 décembre 2026. [English version](PRIVACY.md)
 
 ## 1. Éditeur
 
@@ -29,9 +29,9 @@ YouTube et YouTube Music sont des marques de Google LLC. Claude est une marque d
 
 Mood DJ ajoute un panneau à la page de YouTube Music et en modifie quelques comportements, pour que l'émission se déroule sans être coupée. Tout est visible à l'écran, et tout redevient normal quand l'émission se termine ou quand Mood DJ se met en pause.
 
-- **Pendant une émission** : le bouton « suivant » passe par Mood DJ ; les boutons « précédent », « répéter » et « aléatoire » sont grisés (la répétition est coupée, puis remise à la fin) ; un bouton « Terminer l'émission » est ajouté à la barre de lecture ; les choix « Démarrer la radio », « Lire ensuite », « Ajouter à la file d'attente » et « Lecture aléatoire » sont cachés dans les menus « … » ; le « Je n'aime pas » de la barre passe le titre et l'écarte des sélections de Mood DJ.
+- **Pendant une émission** : le bouton « suivant » passe par Mood DJ ; les boutons « précédent », « répéter » et « aléatoire » sont grisés (la répétition est coupée, puis remise à la fin) ; un bouton « Terminer l'émission » est ajouté à la barre de lecture ; les choix « Démarrer la radio », « Lire ensuite », « Ajouter à la file d'attente » et « Lecture aléatoire » sont cachés dans les menus « … » ; le « Je n'aime pas » de la barre passe le titre et l'écarte des sélections de Mood DJ ; après une intervention des animateurs, une petite bulle au-dessus de la barre propose de donner ton avis pendant trente secondes (réglable dans Réglages › Général).
 - **Panneau** : sur le côté, il recouvre la colonne « À suivre » de la page du lecteur ; en pleine page, il occupe la page (la barre de lecture reste visible).
-- **Au chargement de la page** : la lecture automatique de YouTube Music est mise en pause (réglable dans Réglages › Lecture et bibliothèque).
+- **Au chargement de la page** : la lecture automatique de YouTube Music est mise en pause (réglable dans Réglages › Lecture et bibliothèque). Mood DJ vérifie aussi, par quelques demandes à YouTube Music lui-même, que ce dont il a besoin marche toujours (le lecteur, la barre, la recherche, tes J'aime si tu t'en sers, la page d'un artiste, les paroles si elles sont allumées) ; rien n'est envoyé ailleurs.
 - **Sur ton compte YouTube Music**, et seulement quand tu le demandes : « J'aime », « Je n'aime pas » et les playlists que tu enregistres.
 
 ## 5. Confidentialité (RGPD)
@@ -40,7 +40,7 @@ Mood DJ ajoute un panneau à la page de YouTube Music et en modifie quelques com
 
 ### Ce qui est gardé dans ton navigateur
 
-Réglages (dont ton prénom et ta ville si tu les indiques), ambiances, formules d'émission, personnalités, relation et souvenirs des animateurs, univers de la station, historique des émissions, résumé de ce que les animateurs ont dit à l'antenne (gardé 30 jours), titres aimés ou écartés, liste noire, grille des émissions, styles et sous-styles que tu as créés, caches des recherches et des anecdotes, journal technique (les 4 000 derniers événements) et clés API. Tout est stocké dans l'espace de l'extension et n'est envoyé à personne. Les paroles de chansons lues pour les animateurs ne sont pas enregistrées : elles sont oubliées quand la page se ferme. Le journal et la sauvegarde ne sortent du navigateur que si tu cliques pour les télécharger, et ils ne contiennent aucune clé API. Le journal contient en revanche tes réglages (dont ton prénom, ta ville et les fiches des animateurs) : relis-le avant de l'envoyer à quelqu'un.
+Réglages (dont ton prénom et ta ville si tu les indiques), ambiances, formules d'émission, personnalités, relation et souvenirs des animateurs, univers de la station, historique des émissions (avec les titres proposés par les invités), résumé de ce que les animateurs ont dit à l'antenne (gardé 30 jours), textes de leurs interventions et tes avis sur elles pour le bilan d'antenne (gardés 7 jours), titres aimés ou écartés, liste noire, grille des émissions, styles et sous-styles que tu as créés, caches des recherches et des anecdotes, journal technique (les 4 000 derniers événements), clés API et état de chaque clé d'IA (refusée, sans crédit ou vérifiée, avec la date, et une empreinte de la clé pour savoir si elle a changé : jamais la clé elle-même). Tout est stocké dans l'espace de l'extension et n'est envoyé à personne. Les paroles de chansons lues pour les animateurs ne sont pas enregistrées : elles sont oubliées quand la page se ferme. Le journal et la sauvegarde ne sortent du navigateur que si tu cliques pour les télécharger, et ils ne contiennent aucune clé API. Le journal contient en revanche tes réglages (dont ton prénom, ta ville et les fiches des animateurs) : relis-le avant de l'envoyer à quelqu'un.
 
 ### Ce qui part vers d'autres services
 
@@ -48,7 +48,7 @@ Réglages (dont ton prénom et ta ville si tu les indiques), ambiances, formules
 | --- | --- | --- |
 | YouTube Music (Google) | Toujours : c'est la page où tourne l'extension | Recherches de titres et de clips, lecture, pages des artistes, « J'aime » et « Je n'aime pas », playlists que tu enregistres sur ton compte ; et, si « Paroles des chansons » est allumé, la demande des paroles du titre en cours et du suivant. |
 | Claude (Anthropic), sur api.anthropic.com | Avec ta clé Claude | Ambiance choisie et description que tu as écrite, titres joués et à venir (en radio automatique, aussi ceux de tes émissions des trois dernières semaines), artistes et titres de tes « J'aime » (pour les classer par style et énergie), artistes de ta liste noire, prénoms, personnalités, relation et souvenirs des animateurs, univers de la station, résumé de ce qu'ils ont déjà dit à l'antenne, ton prénom si tu l'as indiqué, ville et météo, texte des dédicaces, anecdotes trouvées, nom et précisions des styles et sous-styles que tu crées ; et, si « Paroles des chansons » est allumé, le début des paroles du titre précédent et du suivant. |
-| Gemini (Google), sur generativelanguage.googleapis.com | Avec ta clé Gemini | Le texte des annonces à lire, pour fabriquer la voix. Si Gemini écrit les textes (ton choix, ou en relais de Claude) : les mêmes données que pour Claude. Si « Prochains concerts » est allumé : le nom de l'artiste, le titre du morceau et le pays choisi, pour une recherche Google faite par Gemini. |
+| Gemini (Google), sur generativelanguage.googleapis.com | Avec ta clé Gemini | Le texte des annonces à lire, pour fabriquer la voix. Si Gemini écrit les textes (ton choix, ou en relais de Claude) : les mêmes données que pour Claude. Si « Prochains concerts » est allumé : le nom de l'artiste, le titre du morceau et le pays choisi, pour une recherche Google faite par Gemini. Une fois par jour, au démarrage, chaque clé (Claude et Gemini) demande à son service la liste de ses modèles : rien d'autre n'est envoyé, et ce n'est pas facturé. |
 | Open-Meteo | Si la météo est activée | Le nom de la ville choisie, puis ses coordonnées. |
 | Wikipédia, Wikidata, MusicBrainz, Deezer | Pour les anecdotes | Noms d'artistes et titres de morceaux. |
 | Last.fm, Discogs, Setlist.fm | Avec la clé du service | Noms d'artistes et titres de morceaux. |

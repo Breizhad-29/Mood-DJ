@@ -277,8 +277,11 @@ var MDJ_CORE = (function () {
       .trim();
   }
 
+  // 2.74.2 (journal du 15 décembre : « D.A.N.C.E. » de Justice introuvable) : un sigle à points devient un mot
+  // (« D.A.N.C.E. » → « DANCE », « R.E.M. » → « REM ») ; sinon ses lettres seules étaient toutes écartées.
   function tokens(s) {
-    return norm(s).split(' ').filter((w) => w && (w.length > 1 || /\d/.test(w)) && !STOP.has(w));
+    const raw = String(s || '').replace(/\b(?:[\p{L}\d]\.){2,}[\p{L}\d]?\.?/gu, (m) => m.replace(/\./g, ''));
+    return norm(raw).split(' ').filter((w) => w && (w.length > 1 || /\d/.test(w)) && !STOP.has(w));
   }
 
   function keyOf(artist, title) {
@@ -466,7 +469,8 @@ var MDJ_CORE = (function () {
     // Même artiste passé il y a peu : pénalité forte dans les 3 derniers titres, puis dégressive jusqu'à 10.
     if (ctx.artistDist) {
       const d = ctx.artistDist[ak];
-      if (d) s += imposed ? (d === 1 ? 6 : d === 2 ? 0.6 : d === 3 ? 0.3 : 0) : d <= 3 ? 6 : d <= 6 ? 3 : 1.2;
+      // 2.77.0 : la fenêtre va jusqu'à 15 titres (environ une heure), et la pénalité reste nette jusqu'au bout.
+      if (d) s += imposed ? (d === 1 ? 6 : d === 2 ? 0.6 : d === 3 ? 0.3 : 0) : d <= 3 ? 6 : d <= 8 ? 4 : 2.2;
     } else if (ctx.lastArtists && ctx.lastArtists.includes(ak)) s += imposed ? (ctx.lastArtists[ctx.lastArtists.length - 1] === ak ? 2.5 : 0) : 2.5;
     const sk = imposed ? 0 : (ctx.skips && ctx.skips[ak]) || 0;
     s += Math.min(3, sk * 0.8);
@@ -584,11 +588,17 @@ var MDJ_CORE = (function () {
     const a = norm(String(artist || '').split(/\s*(?:,|&|\bfeat\.?\s|\bft\.?\s|\sx\s|\swith\s|\set\s|\sand\s)\s*/i)[0]);
     return a + '|' + norm(String(title || '').replace(/\s+[-–—]\s+.*$/, ''));
   }
+  // 2.77.4 : ctx.heard (une fonction) écarte les titres entendus dans les dernières 24 heures, toutes émissions
+  // confondues ; s'il ne reste qu'eux, ils reviennent plutôt que le silence.
   function pickTrack(levels, ctx) {
+    if (ctx.heard) return pickFrom(levels, ctx) || pickFrom(levels, Object.assign({}, ctx, { heard: null }));
+    return pickFrom(levels, ctx);
+  }
+  function pickFrom(levels, ctx) {
     // 2.70.0 : un invité en studio (ctx.guestStyles) : son style ou un voisin d'abord, dans chaque réserve ; sinon,
     // comme d'habitude.
     if (ctx.guestStyles && ctx.guestStyles.size) {
-      const t = pickTrack(levels.map((pool) => pool.filter((x) => ctx.guestStyles.has(x.style))), Object.assign({}, ctx, { guestStyles: null }));
+      const t = pickFrom(levels.map((pool) => pool.filter((x) => ctx.guestStyles.has(x.style))), Object.assign({}, ctx, { guestStyles: null }));
       if (t) return t;
     }
     for (const pool of levels) {
@@ -596,6 +606,7 @@ var MDJ_CORE = (function () {
       let bestScore = Infinity;
       for (const t of pool) {
         if (ctx.used && ctx.used.has(t.key)) continue;
+        if (ctx.heard && ctx.heard(t)) continue;
         if (ctx.banned && isBanned(ctx.banned, t.artist)) continue;
         if (ctx.failed && ctx.failed.has(t.key)) continue;
         if (ctx.disliked && ctx.disliked.size && ctx.disliked.has(looseKey(t.artist, t.title))) continue;

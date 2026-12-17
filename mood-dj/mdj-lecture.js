@@ -357,13 +357,17 @@ function tightSegueOk(s, nx) {
 // « Changer maintenant » : la nouvelle ambiance commence dès le titre suivant, sans attendre les
 // 3 titres déjà prévus. Restent seulement le prochain titre si son annonce est déjà en route, et
 // les titres demandés ou dédicacés.
+// 2.70.1 : gardés quand l'ambiance change : les dédicaces et les demandes, et le titre qu'un animateur a promis à
+// l'antenne (journal du 12 décembre : un titre promis, puis l'ambiance changée une minute après, et il n'est jamais venu).
+// 2.73.0 : et la proposition d'un invité ou la contre-offre de l'animateur (dites ou promises à l'antenne).
+const keepOnChange = (t) => !!((t.dedic && !t.dedic.done) || (t.pick && t.pick.teased) || (t.gpick && t.gpick.kind !== 'sel'));
 function changeAmbianceNow() {
   const s = session;
   if (!s || s.status !== 'playing' || !s.ambianceChange || s.ambianceChange.done || s.switching) return;
   const keep = s.fadeVoice ? 1 : 0;
   const head = s.queue.slice(0, keep);
   const rest = s.queue.slice(keep);
-  const asked = rest.filter((t) => t.dedic && !t.dedic.done);
+  const asked = rest.filter(keepOnChange);
   for (const t of rest) if (!asked.includes(t)) s.usedKeys.delete(t.key);
   // Pour « Annuler » : les titres de l'ancienne ambiance retirés ici reviendraient.
   if (s.ambUndo) {
@@ -453,7 +457,7 @@ function applyAmbiance(now) {
   const keepN = lockedCount(s);
   const cut = s.queue.splice(keepN);
   for (const t of cut) {
-    if (t.dedic && !t.dedic.done) { s.queue.push(t); continue; }
+    if (keepOnChange(t)) { s.queue.push(t); continue; }
     s.usedKeys.delete(t.key);
     undo.removed.push(t);
   }
@@ -509,7 +513,7 @@ async function switchSource(now) {
   const lockedKeys = s.queue.slice(0, keepN).map((t) => t.key);
   const removed = [];
   for (const t of s.queue.splice(keepN)) {
-    if (t.dedic && !t.dedic.done) { s.queue.push(t); continue; }
+    if (keepOnChange(t)) { s.queue.push(t); continue; }
     s.usedKeys.delete(t.key);
     removed.push(t);
   }
@@ -631,7 +635,9 @@ function recordShow(s) {
   const e = {
     id: s.id, at: s.startedAt, end: Date.now(), label: selLabel(s.sel), styles: styleText(s.sel),
     moment: C.momentById(s.sel.moment).label, mode: s.mode, sel: clone(ambSnap(s.sel)),
-    tracks: played.slice(-300).map((t) => ({ a: t.artist, t: t.title, v: t.videoId || '', sk: !!t.skipped, g: !!t.guest })),
+    // 2.77.0 : l'heure de chaque titre et qui l'a choisi (historique d'antenne).
+    tracks: played.slice(-300).map((t) => ({ a: t.artist, t: t.title, v: t.videoId || '', sk: !!t.skipped, g: !!t.guest, at: t.playAt || 0,
+      p: (t.pick && (t.pick.name || t.pick.host)) || (t.gpick && t.gpick.name) || '' })),
     guests: (s.guestList || []).slice(0, 10), dedics: (s.dedicList || []).slice(0, 20), score: s.score || null, sec: Math.round(s.playedSec || 0),
     host: (settings.hostName || 'Alex').trim() || 'Alex', cohost: (settings.cohostName || 'Sam').trim() || 'Sam',
     // 2.47 : la formule d'émission à l'antenne, gardée avec l'émission.

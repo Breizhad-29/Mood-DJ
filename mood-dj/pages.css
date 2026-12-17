@@ -32,6 +32,7 @@ input[type=password]:focus { outline: none; border-color: var(--focus); box-shad
 .pill { font-size: 12px; padding: 3px 10px; border-radius: 12px; background: var(--ctl); color: var(--muted); }
 .pill.on { background: var(--ok-bg); color: var(--ok); }
 .msg { min-height: 1.4em; color: var(--ok); font-size: 13.5px; }
+.msg.bad { color: #f0a020; }
 .foot { text-align: center; color: var(--muted); font-size: 13px; }
 .toc { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
 .todo { background: var(--todo-bg); color: var(--todo); padding: 1px 6px; border-radius: 4px; }

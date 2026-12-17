@@ -62,8 +62,8 @@ test('onglet Ambiance : chaque explication rejoint le titre de son réglage, rie
   assert.equal(p.run("__box.querySelectorAll('.tiphint').length"), 0);
   const tips = J(p.run('__tips(__box)'));
   const of = (title) => tips.find((t) => t.title === title);
-  // Le mémo de la description (2.53) : dans l'infobulle de « Décris ton ambiance », avec le modèle qui la lit.
-  assert.match(of('Décris ton ambiance').text, /^Envoyé à [^\n]+\n\nTa description a le dernier mot[^]*« Spécial ZZ Top et AC\/DC »[^]*Avec Découverte : leurs faces B/);
+  // Le mémo de la description (2.53) : dans l'infobulle de sa question (2.71.0 : « Qu’as-tu envie d’écouter ? »).
+  assert.match(of('Qu’as-tu envie d’écouter ?').text, /^Envoyé à [^\n]+\n\nTa description a le dernier mot[^]*« Spécial ZZ Top et AC\/DC »[^]*Avec Découverte : leurs faces B/);
   assert.match(of('Source des titres').text, /Tes titres J'aime, filtrés selon l'ambiance/);
   assert.match(of('Mélanger avec des titres similaires').text, /Un titre de tes J'aime, puis deux titres/);
   // Le mode d'emploi de la courbe va sur son titre, pas sur le réglage du pinceau juste au-dessus.
@@ -90,9 +90,10 @@ test('radio automatique : le mémo de la consigne rejoint « Consigne pour la ra
 
 test('ce qui reste affiché : avertissements, informations, nombres de titres ; et une explication sans titre', () => {
   const p = panel();
-  // Sans clé : l'avertissement sous la description reste visible.
+  // Sans clé : la ligne sous la description reste visible (2.71.0 : neutre, avec un cadenas, plus en orange).
   p.run("hasKey = false; sel = clone(DEFAULT_SEL); var __box = __draw(tabAmbiance()); hintsToTips(__box);");
-  assert.ok(J(p.run("__box.querySelectorAll('.warn').map((e) => e.textContent)")).includes('Ajoute une clé Claude ou Gemini dans Réglages pour utiliser ce champ.'));
+  assert.ok(J(p.run("__box.querySelectorAll('.needkey').map((e) => e.textContent)")).includes('Avec une clé Claude ou Gemini ; sinon, compose-la juste en dessous.'));
+  assert.equal(p.run("__box.querySelectorAll('.warn').length"), 0);
   // Gérer les styles : le nombre de titres de chaque style reste affiché.
   p.run("hasKey = true; stylesView = { add: false }; var __st = __draw(tabAmbiance()); stylesView = null; hintsToTips(__st);");
   assert.ok(J(p.run("__st.querySelectorAll('.muted').map((e) => e.textContent)")).some((t) => / titres au catalogue$/.test(t)));
@@ -124,11 +125,10 @@ test('les autres onglets : Animateurs, Émission et les quatre rubriques des Ré
     assert.equal(p.run("__o.querySelectorAll('.tiphint').length"), 0, name);
     assert.ok(p.run('__n') >= 3, name + ' : ' + p.run('__n'));
   }
-  // La météo : sur le champ de sa ville, pas sur l'habillage sonore juste au-dessus.
-  p.run("var __em = __draw(tabEmission()); hintsToTips(__em);");
-  const tips = J(p.run('__tips(__em)'));
-  assert.match(tips.find((t) => /^Ville pour la météo/.test(t.title)).text, /Open-Meteo/);
-  assert.doesNotMatch(tips.find((t) => t.title === 'Habillage sonore').text, /Open-Meteo/);
+  // La météo : sur le champ de sa ville (2.71.0 : carte « Toi », Réglages › Général), et plus sur l'habillage sonore.
+  p.run("var __gen = __draw((regTab = 'general', tabReglages())); hintsToTips(__gen); var __em = __draw(tabEmission()); hintsToTips(__em);");
+  assert.match(J(p.run('__tips(__gen)')).find((t) => /^Ville pour la météo/.test(t.title)).text, /Open-Meteo/);
+  assert.doesNotMatch(J(p.run('__tips(__em)')).find((t) => t.title === 'Habillage sonore').text, /Open-Meteo/);
 });
 
 // 2.58 : « Au choix de l'IA » : son explication sur « Fréquence des interventions », celle de sa liberté sur son titre.
@@ -145,7 +145,7 @@ test('en anglais : la bulle montre la traduction', () => {
   const p = panel('en');
   p.run("sel = Object.assign(clone(DEFAULT_SEL), { prompt: '' }); var __box = __draw(tabAmbiance()); hintsToTips(__box);");
   const tips = J(p.run('__tips(__box)'));
-  assert.match(tips.find((t) => t.title === 'Describe your vibe').text, /Your description has the final say/);
+  assert.match(tips.find((t) => t.title === 'What do you feel like hearing?').text, /Your description has the final say/);
 });
 
 // 2.55.1 : en 2.55.0, la bulle s'ouvrait sous le panneau (niveau 10 contre 2 147 482 999) : invisible.

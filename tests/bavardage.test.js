@@ -256,14 +256,14 @@ test('dernières interventions : une annonce n’y entre que lorsqu’elle passe
   assert.equal(p.run('__s.lastLines.length'), 2);
 });
 
-test('retour à la musique : douze façons, jamais une des quatre dernières, et rien « à deux » pour un animateur seul', () => {
+test('retour à la musique : vingt façons (24 en 2.77.0, quatre qui coupaient retirées en 2.77.4), jamais une des quatre dernières, et rien « à deux » pour un animateur seul', () => {
   const p = loadPanel();
-  assert.equal(p.run('CHAT_PIVOTS.length'), 12);
-  assert.equal(new Set([...p.run('CHAT_PIVOTS.map((x) => x.t)')]).size, 12);
+  assert.equal(p.run('CHAT_PIVOTS.length'), 20);
+  assert.equal(new Set([...p.run('CHAT_PIVOTS.map((x) => x.t)')]).size, 20);
   p.run("var __s = { variety: {} }; var __p = []; for (var i = 0; i < 200; i++) __p.push(drawPivot(__s, false));");
   const duo = [...p.run('__p')];
   for (let i = 4; i < duo.length; i++) assert.ok(!duo.slice(i - 4, i).includes(duo[i]), 'reprise trop tôt : ' + duo[i]);
-  assert.equal(new Set(duo).size, 11, 'les onze façons à deux sortent toutes');
+  assert.equal(new Set(duo).size, 18, 'les dix-huit façons à deux sortent toutes');
   p.run("var __s2 = { variety: {} }; var __q = []; for (var i = 0; i < 100; i++) __q.push(drawPivot(__s2, true));");
   const solo = [...p.run('__q')];
   const twoOnly = new Set([...p.run('CHAT_PIVOTS.filter((x) => x.duo).map((x) => x.t)')]);
@@ -280,5 +280,5 @@ test('consignes : la façon de revenir à la musique est transmise, sans mot de 
   await bg.run("writeAnnouncement({ kind: 'talkover', host: 'Laeti', cohost: 'Jeff', duo: true, turns: 3, next: 'X de Y', chatMode: true, pivot: 'le titre suivant sert de chute', angle: 'Un moment de bavardage.' })");
   const user = bg.__calls[0].body.messages[0].content;
   assert.match(user, /RETOUR À LA MUSIQUE, cette fois : le titre suivant sert de chute\. Pas de mot de liaison passe-partout/);
-  assert.match(user, /l'heure, la météo ou le nom de la station, s'ils sont demandés, se disent à ce moment-là, jamais au milieu de la conversation/);
+  assert.match(user, /L'heure, la météo ou le nom de la station, s'ils sont demandés, viennent vers la fin, sans couper la conversation/);
 });

@@ -149,8 +149,10 @@ test('IA : une réplique à distance seulement quand la demande le dit (2.55.2),
   assert.doesNotMatch(rules({ mic: true, emotion: 'intime' }), /away from the mic/);
   // La consigne de cette intervention, avec le prénom de celui qui bouge, et ce qu'il faut écrire.
   const plan = (m, o) => bg.run('micPlanLines(' + JSON.stringify(Object.assign({ tags: true, mic: true, duo: true, host: 'Jeff', cohost: 'Laeti', micPlan: m }, o || {})) + ').join("\\n")');
-  assert.match(plan({ cue: 'entree', who: 'B' }), /^DISTANCE AU MICRO, CETTE FOIS : Laeti \(B\) arrive au micro en parlant[^]*sa première réplique commence par \{coming up to the mic\}[^]*« J'arrive, j'arrive… voilà »[^]*L'autre peut le remarquer/);
-  assert.match(plan({ cue: 'loin', who: 'A' }), /Jeff \(A\) lance une réplique depuis l'autre bout du studio[^]*\{away from the mic\}[^]*« Reviens au micro, on t'entend à peine ! »[^]*de retour au micro/);
+  // 2.70.1 : plus de phrase toute faite à recopier (« J'arrive, j'arrive… voilà » revenait sans cesse).
+  assert.match(plan({ cue: 'entree', who: 'B' }), /^DISTANCE AU MICRO, CETTE FOIS : Laeti \(B\) arrive au micro en parlant \(il revenait de [^)]+\)[^]*sa première réplique commence par \{coming up to the mic\}[^]*Pas de formule toute faite \(pas de « j'arrive, j'arrive »[^]*L'autre peut le remarquer/i);
+  assert.match(plan({ cue: 'loin', who: 'A' }), /Jeff \(A\) lance une réplique depuis l'autre bout du studio[^]*\{away from the mic\}[^]*pas de « reviens au micro, on t'entend à peine »[^]*de retour au micro/);
+  for (let i = 0; i < 20; i++) assert.doesNotMatch(plan({ cue: i % 2 ? 'entree' : 'sortie', who: 'A' }, { duo: i % 3 > 0 }), /« J'arrive, j'arrive… voilà »|« Je file en régie/);
   assert.match(plan({ cue: 'sortie', who: 'A' }), /Jeff \(A\) s'éloigne du micro en finissant : la DERNIÈRE réplique de l'intervention est la sienne, elle commence par \{walking away from the mic\}/);
   assert.match(plan({ cue: 'entree', who: 'B', guest: true }, { cohost: 'Camille' }), /Camille \(B\), l'invité, entre dans le studio et arrive au micro en parlant/);
   assert.match(plan({ cue: 'sortie', who: 'B', guest: true }, { cohost: 'Camille' }), /Camille \(B\), l'invité, repart en parlant : la DERNIÈRE réplique/);

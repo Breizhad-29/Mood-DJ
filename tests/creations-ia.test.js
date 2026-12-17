@@ -200,9 +200,9 @@ test('écran : la carte « Créations de l’IA », la façon de jouer à valide
   assert.match(closed, /Façon de jouer \|[^|]*\| Voir la façon de jouer/);
   p.run('themeUi.play = true;');
   const open = text(p.run('themesCard()'));
-  assert.match(open, /Dynamiques de dialogue \| 10 de départ · 1 inventé par l’IA/);
+  assert.match(open, /Dynamiques de dialogue \| 14 de départ · 1 inventé par l’IA/);
   assert.match(open, /Variantes de sujet \| \d+ de départ · 1 inventé par l’IA \| raconté comme un bulletin météo \| Modifier \| Retirer/);
-  assert.match(open, /Retours à la musique \| 12 de départ · 0 inventé par l’IA/);
+  assert.match(open, /Retours à la musique \| 20 de départ · 0 inventé par l’IA/);
   // Accepter, modifier, retirer.
   p.run("madeAccept('d', themeStore.dyns[0].t);");
   assert.equal(p.run('themeStore.dyns[0].status'), 'ok');

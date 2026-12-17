@@ -170,7 +170,7 @@ function subStyleCard(v) {
     h('input', { class: 'input', id: 'mdj-substyle-d', type: 'text', maxlength: '200', value: v.subDetails || '', placeholder: 'ex. des groupes bretons, des années 70 à aujourd’hui', disabled: v.subBusy, oninput: (e) => { v.subDetails = e.target.value; } }),
     h('div', { class: 'label' }, 'Nombre de titres'),
     seg([['40', '40'], ['60', '60']], String(v.subCount || 40), (id) => { v.subCount = Number(id); render(); }, 'Nombre de titres'),
-    !hasKey ? h('div', { class: 'muted' }, 'Il faut une clé Claude ou Gemini (Réglages › Clés API).') : null,
+    !hasKey ? h('div', { class: 'muted' }, 'Il faut une clé Claude ou Gemini (Réglages › IA et clés).') : null,
     h('div', { class: 'btns' }, h('button', { class: 'btn primary small', type: 'button', disabled: v.subBusy || !hasKey, onclick: generateSub },
       v.subBusy ? "L'IA cherche… " + Math.round((Date.now() - (v.subBusyAt || Date.now())) / 1000) + ' s' : "Créer avec l'IA")),
     v.subBusy ? h('div', { class: 'muted' }, 'Ça peut prendre une minute : l’IA cherche de vrais titres de ce sous-style.') : null,
@@ -232,7 +232,7 @@ function tabStyles() {
     h('input', { class: 'input', id: 'mdj-newstyle-d', type: 'text', maxlength: '200', value: v.details || '', placeholder: 'ex. plutôt festif, années 70 à aujourd’hui, avec du fest-noz', disabled: v.busy, oninput: (e) => { v.details = e.target.value; } }),
     h('div', { class: 'label' }, 'Nombre de titres'),
     seg([['60', '60'], ['100', '100'], ['120', '120']], String(v.count || 100), (id) => { v.count = Number(id); render(); }, 'Nombre de titres'),
-    !hasKey ? h('div', { class: 'muted' }, 'Il faut une clé Claude ou Gemini (Réglages › Clés API).') : null,
+    !hasKey ? h('div', { class: 'muted' }, 'Il faut une clé Claude ou Gemini (Réglages › IA et clés).') : null,
     h('div', { class: 'btns' }, h('button', { class: 'btn primary small', type: 'button', disabled: v.busy || !hasKey, onclick: generateStyle }, v.busy ? "L'IA cherche… " + Math.round((Date.now() - (v.busyAt || Date.now())) / 1000) + ' s' : "Créer avec l'IA")),
     v.busy ? h('div', { class: 'muted' }, 'Ça peut prendre une ou deux minutes : l’IA cherche de vrais titres, puis chacun est vérifié.') : null,
     v.error ? h('div', { class: 'muted', role: 'alert' }, v.error) : null,
@@ -336,7 +336,7 @@ function tabAmbiance() {
     if (on) {
       autoBack = { style: sel.style, sub: sel.sub, mood: sel.mood, era: sel.era, prompt: sel.prompt, source: sel.source, seed: sel.seed, likesMix: sel.likesMix };
       sel = autoSnap(sel);
-      if (!hasKey) toast('La radio automatique demande une clé Claude ou Gemini (Réglages › Clés API).', null, 8000);
+      if (!hasKey) toast('La radio automatique demande une clé Claude ou Gemini (Réglages › IA et clés).', null, 8000);
     } else {
       Object.assign(sel, autoBack && autoBack.source !== 'auto' ? autoBack : { source: 'all' });
       autoBack = null;
@@ -413,7 +413,8 @@ function tabAmbiance() {
   });
   const modelName = (C.MODELS.find((m) => m[0] === settings.model) || C.MODELS[0])[1].split(' · ')[0];
   const promptSec = (h('div', { class: 'section' },
-    h('label', { class: 'label white', for: 'mdj-prompt' }, 'Décris ton ambiance'),
+    // 2.71.0 : « Décris ton ambiance » devient une question.
+    h('label', { class: 'label white', for: 'mdj-prompt' }, 'Qu’as-tu envie d’écouter ?'),
     h('div', { class: 'row' }, input,
       // 2.55 : une croix pour vider la case (une description oubliée passe devant la source choisie).
       sel.prompt && sel.prompt.trim() ? h('button', {
@@ -424,7 +425,8 @@ function tabAmbiance() {
         class: 'sq', type: 'button', 'aria-label': live ? 'Appliquer à l’émission en cours' : 'Demander à Claude', title: live ? 'Appliquer à l’émission en cours' : 'Demander à Claude',
         onclick: () => { if (!sel.prompt.trim()) { input.focus(); return; } launchOrApply(); }
       }, icon('sparkle', 20))),
-    h('div', { class: hasKey ? 'muted tiphint' : 'muted warn' }, hasKey ? 'Envoyé à ' + (settings.textEngine === 'gemini' && hasGemini || !hasClaude ? 'Gemini' : modelName) : 'Ajoute une clé Claude ou Gemini dans Réglages pour utiliser ce champ.'),
+    // 2.71.0 : sans clé, une ligne neutre (avant : un texte orange, qui faisait croire à une panne).
+    hasKey ? h('div', { class: 'muted tiphint' }, 'Envoyé à ' + (settings.textEngine === 'gemini' && hasGemini || !hasClaude ? 'Gemini' : modelName)) : needKey('Avec une clé Claude ou Gemini ; sinon, compose-la juste en dessous.'),
     // 2.53 : petit mémo sur la description qui a le dernier mot, et ce que l'IA en a compris pour l'émission en cours.
     hasKey ? promptMemo() : null,
     hasKey ? promptUnderstood() : null));
@@ -435,8 +437,17 @@ function tabAmbiance() {
   const multiChips = (options, isOn, onPick) => h('div', { class: 'chips' }, options.map((o) => h('button', {
     type: 'button', class: 'chip' + (isOn(o[0]) ? ' on' : ''), 'aria-pressed': String(isOn(o[0])), onclick: () => onPick(o[0])
   }, o[1])));
+  // 2.71.0 : en Essentiel, huit styles (et ceux qui sont choisis), puis « + N autres ».
+  const ESS_STYLES = ['all', 'rock', 'pop', 'electro', 'hiphop', 'jazz', 'lofi', 'classique'];
+  const ess = essentiel();
+  const shownStyles = C.STYLES.filter((x) => !ess || ambMore.styles || ESS_STYLES.includes(x.id) || styles.includes(x.id));
+  const hiddenStyles = C.STYLES.length - shownStyles.length;
+  const styleBtns = h('div', { class: 'btns' },
+    h('button', { class: 'btn small', type: 'button', onclick: () => { stylesView = { add: true }; render(); } }, '+ Ajouter un style'),
+    h('button', { class: 'btn small', type: 'button', onclick: () => { stylesView = { add: false, subStyle: styles.length === 1 ? styles[0] : '' }; render(); } }, '+ Ajouter un sous-style'),
+    h('button', { class: 'btn small', type: 'button', onclick: () => { stylesView = { add: false }; render(); } }, 'Gérer les styles'));
   const styleSec = section('Style', [
-    multiChips(C.STYLES.map((x) => [x.id, styleShown(x)]), (id) => (id === 'all' ? !styles.length : styles.includes(id)), (id) => {
+    multiChips(shownStyles.map((x) => [x.id, styleShown(x)]), (id) => (id === 'all' ? !styles.length : styles.includes(id)), (id) => {
       sel.style = C.toggleStyle(sel.style, id);
       sel.sub = C.cleanSubs(sel);
       selChanged();
@@ -447,10 +458,9 @@ function tabAmbiance() {
     styles.length > 1 ? h('div', { class: 'muted tiphint' }, styles.length + ' styles, enchaînés en douceur : quelques titres d’un style, puis on glisse vers un autre, d’abord le plus proche (du hip-hop vers la soul plutôt que vers le rock), chacun à parts égales. Touche un style pour le retirer, « Tous les styles » pour tout effacer.') : null,
     // 2.69 : la musique asiatique et les musiques du monde sont à part.
     h('div', { class: 'muted tiphint' }, 'La Pop asiatique et les Musiques du monde ne passent que si tu les choisis (ou si ta description les demande) : « Tous les styles » ne les prend pas, et un titre asiatique n’entre pas dans une émission rock ou pop.'),
-    h('div', { class: 'btns' },
-      h('button', { class: 'btn small', type: 'button', onclick: () => { stylesView = { add: true }; render(); } }, '+ Ajouter un style'),
-      h('button', { class: 'btn small', type: 'button', onclick: () => { stylesView = { add: false, subStyle: styles.length === 1 ? styles[0] : '' }; render(); } }, '+ Ajouter un sous-style'),
-      h('button', { class: 'btn small', type: 'button', onclick: () => { stylesView = { add: false }; render(); } }, 'Gérer les styles'))]);
+    hiddenStyles ? h('div', { class: 'chips' }, h('button', { type: 'button', class: 'chip more', onclick: () => { ambMore.styles = true; render(); } },
+      rawText(inLang('+ ' + hiddenStyles + ' autres', '+ ' + hiddenStyles + ' more')))) : null,
+    ess ? null : styleBtns]);
   const subSec = styles.filter((id) => C.styleById(id).subs.length).map((id) => {
     const st = C.styleById(id);
     const mine = C.subsOf(sel, id);
@@ -458,14 +468,22 @@ function tabAmbiance() {
       (x) => (x === 'all' ? !mine.length : mine.includes(x)),
       (x) => { sel.sub = C.toggleSub(sel, id, x); selChanged(); }));
   });
-  const momentSec = (section('Moment', chips(C.MOMENTS.map((m) => [m.id, m.label]), sel.moment, (id) => {
+  // 2.71.0 : en Essentiel, six moments (et celui qui est choisi), puis « + N autres ».
+  const ESS_MOMENTS = ['concentration', 'travail', 'route', 'soiree', 'fete', 'detente'];
+  const shownMoments = C.MOMENTS.filter((m) => !ess || ambMore.moments || ESS_MOMENTS.includes(m.id) || m.id === sel.moment);
+  const hiddenMoments = C.MOMENTS.length - shownMoments.length;
+  const momentMore = hiddenMoments ? h('button', { type: 'button', class: 'chip more', onclick: () => { ambMore.moments = true; render(); } },
+    rawText(inLang('+ ' + hiddenMoments + ' autres', '+ ' + hiddenMoments + ' more'))) : null;
+  const momentChips = chips(shownMoments.map((m) => [m.id, m.label]), sel.moment, (id) => {
     sel.moment = id;
     sel.energy = C.momentById(id).energy;
     // Un nouveau moment apporte sa propre courbe : la courbe personnalisée est remplacée.
     if (C.hasCustomCurve(sel)) toast("Courbe d'énergie du moment « " + momentName(id) + ' » reprise à la place de ta courbe personnalisée.', null, 4000);
     sel.curve = null;
     selChanged();
-  })));
+  });
+  if (momentMore) momentChips.appendChild(momentMore);
+  const momentSec = section('Moment', momentChips);
 
   R.energyVal = h('span', { class: 'label white' }, energyText());
   const range = h('input', {
@@ -534,7 +552,34 @@ function tabAmbiance() {
     h('div', { class: 'btns' },
       h('button', { class: 'btn small', type: 'button', onclick: () => setTab('animateurs') }, 'Régler l’équipe'),
       h('button', { class: 'btn small', type: 'button', onclick: () => setTab('emission') }, 'Régler la formule')));
-  if (isFull()) {
+  // 2.71.0 : sans clé, une invitation à en ajouter une (à la place des textes orange) ; « Plus tard » la referme.
+  const keyInvite = !hasKey && !settings.keyNudgeOff ? h('div', { class: 'card keyinvite' },
+    h('span', { class: 'kicon' }, icon('key', 22)),
+    h('div', { class: 'kbody' },
+      h('div', null, 'Avec une clé Gemini gratuite, l’IA choisit tes titres et les animateurs écrivent chaque annonce. Deux minutes suffisent.'),
+      h('div', { class: 'btns' },
+        h('button', { class: 'btn small', type: 'button', onclick: goKeys }, 'Ajouter une clé'),
+        h('button', { class: 'btn small', type: 'button', onclick: () => { settings.keyNudgeOff = true; saveSettings(); render(); } }, 'Plus tard')))) : null;
+  if (ess && !auto) {
+    // 2.71.0 (maquette validée par Luc, 13 décembre) : l'essentiel (décrire, prêtes à l'emploi, style, moment,
+    // énergie), le reste replié dans « Affiner », et l'émission en résumé.
+    const hn = (settings.hostName || 'Alex').trim() || 'Alex';
+    const cn = (settings.cohostName || 'Sam').trim() || 'Sam';
+    const names = settings.duo && useGemini() ? inLang(hn + ' et ' + cn, hn + ' and ' + cn) : hn;
+    const freq = (C.FREQS.find((f) => f[0] === settings.radioFreq) || C.FREQS[0])[1];
+    const radioSum = card(
+      h('div', { class: 'row' }, h('h2', { class: 'label white' }, 'Les animateurs'),
+        switchBtn('Mode radio', settings.radio, (v) => { settings.radio = v; saveSettings(); render(); })),
+      h('div', { class: 'muted' }, settings.radio ? [rawText(names + ' · '), freq] : 'Mode radio coupé : la musique seule, sans voix.'),
+      h('div', { class: 'btns' },
+        h('button', { class: 'btn small', type: 'button', onclick: () => setTab('animateurs') }, 'Choisir l’équipe'),
+        h('button', { class: 'btn small', type: 'button', onclick: () => setTab('emission') }, 'Quand ils parlent')));
+    const affiner = foldCard('amb-affiner', 'Affiner', 'Radio automatique, source des titres, clips, sous-styles, humeur, époque, courbe d’énergie, durée, mode de lecture',
+      () => [autoCard, srcSec, clipSec, styleBtns, subSec, curve, cycleSec, moodSec, eraSec, modeSec, timing]);
+    const top = [mixCard(), keyInvite, promptSec, presetSection(true)];
+    if (isFull()) append(body, [levelBar(), cols([top, radioSum], [styleSec, momentSec, energySec, affiner])]);
+    else append(body, [levelBar(), top, divider, styleSec, momentSec, energySec, affiner, radioSum]);
+  } else if (isFull()) {
     // Trois colonnes dans l'ordre où l'on compose : d'où viennent les titres, quelle musique, quel rythme.
     // Au centre, cinq colonnes côte à côte, de gauche à droite : style → sous-style → moment → humeur → époque.
     const pcol = (kids) => h('div', { class: 'pcol' }, kids);
@@ -544,13 +589,13 @@ function tabAmbiance() {
     // Radio automatique : le format et son sous-format tiennent lieu de style, de sous-style, d'humeur et d'époque ;
     // reste le moment.
     const autoPicker = auto ? h('div', { class: 'picker' }, pcol(formatSec), pcol(subFmtSec), pcol(momentSec)) : null;
-    append(body, h('div', { class: 'ambgrid' },
-      h('div', { class: 'col aleft' }, colTitle('Point de départ'), mixCard(), autoCard, auto ? null : promptSec, card(ambianceSection()), auto ? null : srcSec, card(clipSec), card(showSec)),
+    append(body, [levelBar(), h('div', { class: 'ambgrid' },
+      h('div', { class: 'col aleft' }, colTitle('Point de départ'), mixCard(), keyInvite, autoCard, auto ? null : promptSec, auto ? null : card(presetSection(false)), card(ambianceSection()), auto ? null : srcSec, card(clipSec), card(showSec)),
       h('div', { class: 'col amid' }, colTitle(auto ? 'Compose ta radio' : 'Compose ton ambiance'), auto ? autoPicker : picker),
-      h('div', { class: 'col aright' }, colTitle('Énergie et durée'), energySec, curve, cycleSec, modeSec, timing)));
+      h('div', { class: 'col aright' }, colTitle('Énergie et durée'), energySec, curve, cycleSec, modeSec, timing))]);
   } else {
-    append(body, auto ? [mixCard(), autoCard, formatSec, subFmtSec, ambianceSection(), momentSec, energySec, curve, cycleSec, modeSec, timing, clipSec, showSec]
-      : [mixCard(), autoCard, promptSec, ambianceSection(), srcSec, clipSec, divider, styleSec, subSec, momentSec, energySec, curve, cycleSec, moodSec, eraSec, modeSec, timing, showSec]);
+    append(body, [levelBar(), auto ? [mixCard(), keyInvite, autoCard, formatSec, subFmtSec, ambianceSection(), momentSec, energySec, curve, cycleSec, modeSec, timing, clipSec, showSec]
+      : [mixCard(), keyInvite, autoCard, promptSec, presetSection(false), ambianceSection(), srcSec, clipSec, divider, styleSec, subSec, momentSec, energySec, curve, cycleSec, moodSec, eraSec, modeSec, timing, showSec]]);
   }
 
   const foot = h('div', { class: 'foot' });
@@ -708,6 +753,9 @@ function tabEnCours() {
         h('button', { class: 'btn primary grow', type: 'button', onclick: resume }, 'Reprendre'),
         h('button', { class: 'btn grow', type: 'button', onclick: () => { s.status = 'ended'; render(); } }, 'Terminer'))));
   }
+  // 2.72.0 : la dernière intervention et ton avis (👍 / 👎, puis une raison).
+  const avisEl2 = avisCard(s);
+  if (avisEl2) colA.push(avisEl2);
   // 2.53 : ce que l'IA a compris de la description (affiché tel quel).
   // 2.56 : ce que l'IA a compris de la consigne d'une radio automatique.
   if ((s.source === 'claude' || s.source === 'auto') && s.focus && s.focus.sum) colA.push(understoodLine(s));
@@ -785,6 +833,8 @@ function tabEnCours() {
           t.dedic && !t.dedic.done ? h('span', { class: 'qlock', title: t.dedic.to ? rawText(inLang('Pour ', 'For ') + t.dedic.to) : '' }, t.request ? ' · demande' : ' · dédicace') : null,
           // La raison du choix est écrite par l'IA : au survol, telle quelle.
           t.pick ? h('span', { class: 'qlock', title: rawText(t.pick.why) }, rawText(tr(' · choix de ') + t.pick.name)) : null,
+          // 2.73.0 : un titre proposé par un invité, la contre-offre de l'animateur, la sélection de l'invité.
+          t.gpick ? h('span', { class: 'qlock', title: rawText(t.gpick.why || '') }, rawText(gpickLabel(t.gpick))) : null,
           t.clip ? h('span', { class: 'qlock', title: 'Clip officiel : il passe en version vidéo' }, ' · clip') : null)),
       energyBars(t.energy),
       s.status === 'ended' ? null : h('button', {
@@ -1063,6 +1113,7 @@ function showCard(e) {
         title: open ? 'Replier' : 'Voir les titres', onclick: () => { if (open) histOpen.delete(e.id); else histOpen.add(e.id); render(); } }, icon(open ? 'shrink' : 'expand', 18))),
     pills,
     list,
+    open ? guestRecoHist(e) : null,
     open ? saidList(e) : null,
     h('div', { class: 'btns' },
       e.sel ? h('button', {
@@ -1088,6 +1139,34 @@ function showCard(e) {
         }
       }, 'Supprimer')));
 }
+// 2.73.0 : les titres proposés par les invités de l'émission (sa proposition, la contre-offre, sa sélection), à
+// écouter ou à garder en playlist.
+function guestRecoHist(e) {
+  const visits = (e.guests || []).filter((g) => g && g.reco && g.reco.prop);
+  if (!visits.length) return null;
+  const row = (x, note) => h('div', { class: 'qitem' },
+    h('div', { class: 'qtext' }, h('span', { class: 'qt' }, trackTitle(x.t)), h('span', { class: 'qa' }, rawText(x.a), h('span', { class: 'qlock' }, rawText(note)))),
+    x.v ? h('button', {
+      class: 'x', type: 'button', 'aria-label': rawText(inLang('Écouter ', 'Listen to ') + x.t), title: djActive() ? 'Ouvrir dans un nouvel onglet (une sélection est en cours)' : 'Écouter ce titre',
+      onclick: () => { if (djActive()) { window.open('https://music.youtube.com/watch?v=' + encodeURIComponent(x.v), '_blank'); return; } autoplayGuardOn = false; callSafe('play', x.v, {}); }
+    }, icon('play', 14)) : null);
+  const day = new Date(e.at).toLocaleDateString(uiLocale(), { day: '2-digit', month: '2-digit' });
+  return h('div', { class: 'section', style: { gap: '6px' } },
+    h('div', { class: 'label' }, 'Ce que les invités ont proposé'),
+    visits.map((g) => {
+      const r = g.reco;
+      const all = [r.prop].concat(r.contre ? [r.contre] : [], r.sel || []);
+      return h('div', { class: 'histlist' },
+        h('div', { class: 'muted' }, rawText(g.name + ', ' + g.role)),
+        row(r.prop, inLang(' · sa proposition', ' · their suggestion')),
+        r.contre ? row(r.contre, inLang(' · contre-offre de ', ' · counter-offer from ') + (r.host || e.host || '')) : null,
+        (r.sel || []).map((x) => row(x, inLang(' · sa sélection', ' · their selection'))),
+        h('div', { class: 'btns' }, h('button', {
+          class: 'btn small', type: 'button', title: 'Une playlist avec ces titres, dans ta bibliothèque YouTube Music',
+          onclick: () => playlistFromTracks('Mood DJ · ' + inLang('Les titres de ', 'Picks from ') + g.name + ' · ' + day, all.map((x) => x.v))
+        }, rawText(inLang('Les titres de ' + g.name + ' en playlist', g.name + '’s tracks as a playlist')))));
+    }));
+}
 function tabHistorique() {
   const body = h('div', { class: 'body' });
   body.appendChild(liveNav());
@@ -1103,7 +1182,13 @@ function tabHistorique() {
   head.textContent = histHeadText(showHistory.length, total);
   const cards = showHistory.map(showCard);
   // Journal d'antenne (2.46) : il sert à ne pas se répéter d'une émission à l'autre.
-  const airHead = airJournal.length ? h('div', { class: 'muted' }, 'Ce que les animateurs ont dit à l’antenne est gardé 30 jours, pour qu’ils ne se répètent pas d’une émission à l’autre. Ouvre une émission pour le lire.') : null;
+  // 2.77.0 : l'historique d'antenne (Luc : « dans l'ordre chronologique… des flash-back »), à télécharger.
+  const hc = historyCounts();
+  const airHead = airJournal.length ? h('div', null,
+    h('div', { class: 'muted' }, 'Ce que les animateurs ont dit à l’antenne est gardé 30 jours, pour qu’ils ne se répètent pas d’une émission à l’autre, et pour leurs flash-back. Ouvre une émission pour le lire.'),
+    h('div', { class: 'row' }, h('span', { class: 'muted' }, rawText(inLang('Historique d’antenne : ' + hc.days + ' jours, ' + hc.tracks + ' titres, ' + hc.air + ' interventions.',
+      'On-air history: ' + hc.days + ' days, ' + hc.tracks + ' tracks, ' + hc.air + ' segments.'))),
+      h('button', { class: 'btn small', type: 'button', title: 'Tout ce qui est passé à l’antenne, jour par jour, dans un fichier texte', onclick: downloadHistory }, 'Télécharger l’historique'))) : null;
   if (isFull()) append(body, [head, airHead, h('div', { class: 'cols n2' }, h('div', { class: 'col' }, cards.filter((_, i) => i % 2 === 0)), h('div', { class: 'col' }, cards.filter((_, i) => i % 2 === 1)))]);
   else append(body, [head, airHead, cards]);
   const foot = h('div', { class: 'foot' },

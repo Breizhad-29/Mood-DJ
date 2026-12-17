@@ -13,7 +13,7 @@ function fakeWiki(pages, search, log) {
     const u = new URL(url);
     const lang = u.hostname.split('.')[0];
     const q = u.searchParams;
-    if (log) log.push(lang + ' ' + (q.get('list') === 'search' ? 'recherche « ' + q.get('srsearch') + ' »' : (q.get('exintro') ? 'débuts ' : 'article ') + q.get('titles')));
+    if (log) log.push(lang + ' ' + (q.get('list') === 'search' ? 'recherche « ' + q.get('srsearch') + ' »' : (q.get('prop') === 'langlinks' ? 'liens ' : q.get('exintro') ? 'débuts ' : 'article ') + q.get('titles')));
     if (q.get('list') === 'search') return json({ query: { search: ((search || {})[lang] || []).map((title) => ({ title })) } });
     const out = {};
     let id = 1;

@@ -83,7 +83,7 @@ test('réponse de l’IA : les titres et la lecture de la description, nettoyée
   assert.equal(r.focus.sum, 'ZZ Top + AC/DC · rock · toutes époques');
   // Une description vague : pas d'artiste imposé, la lecture reste montrée.
   bg.__lecture = { artistes: [], ouvert: false, resume: 'rock tranquille · soirée' };
-  assert.deepEqual(J(await bg.run("proposeTracks({ prompt: 'rock tranquille', count: 2 })")).focus, { artists: [], open: true, style: '', era: '', sum: 'rock tranquille · soirée' });
+  assert.deepEqual(J(await bg.run("proposeTracks({ prompt: 'rock tranquille', count: 2 })")).focus, { artists: [], open: true, style: '', era: '', sum: 'rock tranquille · soirée', rare: false });
   // Rien de lisible : pas de lecture.
   bg.__lecture = null;
   assert.equal(J(await bg.run("proposeTracks({ prompt: 'x', count: 2 })")).focus, null);
@@ -119,7 +119,7 @@ const STUB = "var __toasts = []; toast = (m) => { __toasts.push(isRaw(m) ? m.raw
   "claude = async (action, payload) => { if (action !== 'tracks') return {}; __asked.push(JSON.parse(JSON.stringify(payload))); __round++;" +
   "  var tr = []; for (var i = 0; i < 6; i++) { tr.push({ artist: 'ZZ Top', title: 'ZZ ' + __round + '-' + i, energy: 3 }); tr.push({ artist: 'AC/DC', title: 'AC ' + __round + '-' + i, energy: 3 }); }" +
   "  return { tracks: tr, focus: { artists: ['ZZ Top', 'AC/DC'], open: false, style: 'rock', era: '', sum: 'ZZ Top + AC/DC · rock · toutes époques' } }; };" +
-  "resolveTrack = async (t) => ({ videoId: 'v' + (++__n), duration: 200, type: '' });" +
+  "artistByName = async () => null; resolveTrack = async (t) => ({ videoId: 'v' + (++__n), duration: 200, type: '' });" +
   "var s = null; var __go = async (snap) => { s = newSession(snap, {}); session = s; await prepareSource(s); s.status = 'playing';" +
   "  await ensureQueue(); s.current = s.queue.shift(); await ensureQueue(); return s.source; };";
 
