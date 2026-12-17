@@ -174,7 +174,7 @@ function pickCtx(s, target) {
     if (!(ak in artistDist)) artistDist[ak] = d;
   }
   return {
-    target, used: s.usedKeys, failed: s.failedKeys, artistDist, banned: bannedSet(),
+    target, used: s.usedKeys, failed: s.failedKeys, artistDist, banned: bannedSet(), heard: heardFilter(s),
     lastArtists: seq.slice(-3).map((t) => C.artistKey(t.artist)),
     skips: learn.skips, recent: recentSet(), sel: s.sel, apartOk: apartOk(s.sel),
     excluded: s.discover ? discoverExcluded() : null,
@@ -256,6 +256,60 @@ function discoverExcluded() {
   return ex;
 }
 
+// 2.77.4 (Luc, 17 décembre : Working on the Highway à 16 h 30 puis à 19 h 20, Malt Liquor à 16 h 41 puis à 18 h 31,
+// dans deux émissions) : un titre entendu dans les dernières 24 heures, quelle que soit l'émission ou la source, ne
+// revient pas. D'après les écoutes datées (learn.plays) ; aussi sous un autre nom (« (2001 Remaster) », « & The
+// Strangers »). Pas pour une émission consacrée à quelques artistes (focusClosed) ; les dédicaces et les demandes de
+// l'auditeur ne passent pas par là. S'il ne reste rien d'autre, C.pickTrack reprend sans ce filtre.
+const TRACK_HEARD_MS = 24 * 3600e3;
+const HEARD_TAIL = /\s(?:\d{4}\s)?(?:digital(?:ly)?\s)?remaster(?:ed)?(?:\s\d{4})?(?:\sversion)?$|\s(?:single|album|radio)\s(?:version|edit)$|\s(?:mono|stereo)$/;
+function heardKey(key) {
+  const i = String(key || '').indexOf('|');
+  if (i < 0) return '';
+  const a = key.slice(0, i).split(/\s(?:and|feat|ft|with|x|et)\s/)[0].trim();
+  return '~' + a + '|' + key.slice(i + 1).replace(HEARD_TAIL, '').trim();
+}
+let heardCache = { at: 0, set: null };
+function heardRecently(now) {
+  const t = now || Date.now();
+  if (heardCache.set && t >= heardCache.at && t - heardCache.at < 30000) return heardCache.set;
+  const out = new Set();
+  const plays = learn.plays || {};
+  for (const k of Object.keys(plays)) {
+    if (k.startsWith('a:') || !Array.isArray(plays[k])) continue;
+    if (!plays[k].some((x) => t - x < TRACK_HEARD_MS && t - x > -60000)) continue;
+    out.add(k);
+    out.add(heardKey(k));
+  }
+  heardCache = { at: t, set: out };
+  return out;
+}
+function heardIn(set, t) {
+  if (!set || !t || !t.artist) return false;
+  const k = C.keyOf(t.artist, t.title);
+  return set.has(t.key || k) || set.has(k) || set.has(heardKey(k));
+}
+// Le filtre de cette émission : une fonction pour C.pickTrack, ou null (émission consacrée à quelques artistes).
+function heardFilter(s) {
+  if (focusClosed(s)) return null;
+  const set = heardRecently();
+  return set.size ? (t) => heardIn(set, t) : null;
+}
+// Les titres entendus dans les 24 h, en toutes lettres (historique des émissions), pour les demandes à l'IA.
+function heardNames(s, max) {
+  const now = Date.now();
+  const out = [];
+  for (const e of showHistory || []) {
+    if (!e || (s && e.id === s.id) || now - (e.end || e.at || 0) > TRACK_HEARD_MS) continue;
+    for (const t of (e.tracks || []).slice().reverse()) {
+      if (!t || !t.a || !t.t || now - (t.at || e.at || 0) > TRACK_HEARD_MS) continue;
+      const line = t.a + ' – ' + t.t;
+      if (!out.includes(line)) out.push(line);
+    }
+  }
+  return out.slice(0, max || 40);
+}
+
 function availablePool(s) {
   return s.pool.filter((t) => !s.usedKeys.has(t.key) && !s.failedKeys.has(t.key)).length;
 }
@@ -311,7 +365,8 @@ async function fetchClaudePool(s, count) {
   s.fetchingPool = true;
   try {
     const seq = s.played.concat(s.current ? [s.current] : [], s.queue, s.pool);
-    const exclude = seq.map((t) => t.artist + ' – ' + t.title).slice(-120);
+    // 2.77.4 : et les titres entendus dans les 24 h, dans les émissions d'avant.
+    const exclude = seq.map((t) => t.artist + ' – ' + t.title).slice(-120).concat(focusClosed(s) ? [] : heardNames(s, 40));
     const fs = focusSet(s);
     let disco = await focusDiscography(s);
     const avoidArtists = Object.keys(learn.skips || {})
@@ -347,6 +402,8 @@ async function fetchClaudePool(s, count) {
       if (!disco) disco = await focusDiscography(s);
     }
     const dropped = [];
+    const hf = heardFilter(s);
+    const heardOut = [];
     let kept = 0;
     for (const t0 of list) {
       const found = disco ? discoFind(disco, t0) : null;
@@ -354,6 +411,7 @@ async function fetchClaudePool(s, count) {
       const t = found ? Object.assign({}, t0, { artist: found.artist, title: found.title }) : t0;
       const key = C.keyOf(t.artist, t.title);
       if (s.poolKeys.has(key) || s.usedKeys.has(key) || C.isBanned(bannedSet(), t.artist)) continue;
+      if (hf && hf(t)) { heardOut.push(t.artist + ' – ' + t.title); continue; }
       // 2.69 : un titre asiatique que ni le panneau ni la description ne demandent est écarté.
       // 2.70.2 : l'humeur donnée par l'IA est gardée (avant, effacée), pour le ton des animateurs.
       const one = markApart({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: t.flags || '', style: t.style || '', sub: '', key });
@@ -363,6 +421,7 @@ async function fetchClaudePool(s, count) {
       s.pool.push(one);
       kept++;
     }
+    if (heardOut.length) dlog('piste', 'titres de l’IA déjà entendus dans les 24 h, écartés', { nombre: heardOut.length, titres: heardOut.slice(0, 8).join(' ; ') });
     if (dropped.length) dlog('piste', 'titres de l’IA absents de la discographie, écartés', { nombre: dropped.length, titres: dropped.slice(0, 12).join(' ; ') });
     // Trop peu de titres retenus : la discographie complète la réserve elle-même, dans son ordre (énergie moyenne).
     if (disco && kept < Math.min(5, count)) {
@@ -397,11 +456,27 @@ function availableMix(s) {
   return s.mix ? s.mix.pool.filter((t) => !s.usedKeys.has(t.key) && !s.failedKeys.has(t.key)).length : 0;
 }
 
+// 2.77.4 : un titre entendu dans les 24 h, repris faute d'autre, est noté au journal (une fois par émission).
 function pickFor(s, target) {
+  const t = pickForSource(s, target);
+  if (t && !s.heardNoted) {
+    const hf = heardFilter(s);
+    if (hf && hf(t)) {
+      s.heardNoted = true;
+      dlog('piste', 'titre déjà entendu dans les 24 h, repris faute d’autre', { titre: t.artist + ' – ' + t.title });
+    }
+  }
+  return t;
+}
+function pickForSource(s, target) {
   // Radio automatique : l'ordre est celui voulu par l'IA, pas un tirage selon la courbe d'énergie.
   // 2.70.0 : sans les « Je n'aime pas » ; pendant la visite d'un invité, un titre de son style passe devant.
   if (s.source === 'auto') {
-    const w = autoWaiting(s).filter((t) => !C.isBanned(bannedSet(), t.artist) && !isDislikedTrack(t));
+    const w0 = autoWaiting(s).filter((t) => !C.isBanned(bannedSet(), t.artist) && !isDislikedTrack(t));
+    // 2.77.4 : pas un titre entendu dans les 24 h, s'il en reste d'autres.
+    const hf = heardFilter(s);
+    const fresh = hf ? w0.filter((t) => !hf(t)) : w0;
+    const w = fresh.length ? fresh : w0;
     const gs = guestStyles(s);
     return (gs && w.find((t) => gs.has(t.style))) || w[0] || null;
   }

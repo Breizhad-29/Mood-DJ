@@ -1,6 +1,54 @@
-MOOD DJ — version 2.77.3
+MOOD DJ — version 2.77.4
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.77.4 : DES CONVERSATIONS QUI SE TIENNENT, ET PAS DEUX FOIS LE MÊME TITRE
+Luc, 17 décembre, avec son journal de 19 h 29 (un autre ordinateur, passé
+de l'ancienne version à la 2.77.1 à 18 h 30) : « peux-tu regarder la
+cohérence des dialogues ? », puis « vérifier la cohérence structurelle de
+la conversation : un animateur parlait d'un truc dont on ne sait rien,
+puis passait brutalement à un autre sujet ». Les jeux étaient justes et la
+suite d'une intervention à l'autre bonne ; mais un interlude recevait en
+moyenne 3,7 consignes en plus de son sujet (jusqu'à 6), et l'IA les
+cochait toutes. Luc a pris les sept corrections.
+- Pas deux fois le même titre en 24 heures, quelle que soit l'émission ou
+  la source (Working on the Highway à 16 h 30, puis à 19 h 20 comme choix
+  de Jeff ; Malt Liquor à 16 h 41, puis à l'ouverture de 18 h 30). Mood DJ
+  s'appuie sur les écoutes datées qu'il garde, aussi sous un autre nom («
+  (2001 Remaster) », « & The Strangers »). Les animateurs et les invités
+  reçoivent la liste à éviter ; un choix déjà entendu est écarté. Sauf une
+  émission consacrée à quelques artistes ; tes dédicaces et tes demandes
+  passent toujours. S'il ne reste rien d'autre, un titre entendu revient
+  plutôt que le silence.
+- Plus d'allusion à un choix d'animateur qui passera plus tard (« moi,
+  plus tard, je reste loin des autoroutes ») : le choix est raconté quand
+  il passe.
+- Les interprètes : un titre est chanté par les artistes crédités,
+  personne d'autre (« Eric Church, avec Springsteen » pour sa chanson «
+  Springsteen »).
+- Un seul fil : un sujet du début à la fin, chaque réplique répond à
+  celle d'avant ; ce qui est demandé en plus se glisse dans ce fil ou se
+  laisse de côté ; l'heure, la météo et la station se disent quand même,
+  vers la fin ; une histoire commencée va jusqu'à sa chute.
+- Un sujet à la fois : le retour à la musique tiré par Mood DJ et
+  l'élément de l'univers comptent dans le plafond de deux ingrédients en
+  plus du sujet (un seul sur le début d'un titre). Une intervention qui a
+  déjà son sujet (sujet imposé, jeu, rubrique, flash-back, invité ou
+  personnage au micro, dédicace, changement d'ambiance) ne reçoit ni le
+  verdict sur un choix (il attend la suivante), ni les promesses (sauf
+  celle qui nomme le titre suivant), ni le sujet laissé en suspens.
+- L'auditeur ne connaît pas vos coulisses : un personnage, un objet du
+  lieu, une affaire en cours ou une blague entre eux s'explique en
+  quelques mots, ou ne se dit pas.
+- Quatre façons de revenir à la musique qui coupaient la conversation
+  avant sa chute sont retirées ; vingt restent.
+- Journal : « un sujet à la fois : en attente », « intervention allégée »
+  (avec retour et univers), « choix de … écarté : déjà entendu dans les
+  dernières 24 heures », « titres de l'IA déjà entendus dans les 24 h,
+  écartés », « titre déjà entendu dans les 24 h, repris faute d'autre ».
+- Onglet Émission › Le choix des animateurs : textes revus (plus «
+  Il le fait attendre » ; « n'a pas été entendu dans les dernières 24
+  heures »).
 
 2.77.3 : MOINS DE PIEDS
 Luc, 17 décembre : « j'ai l'impression que Jeff et Laeti aiment bien

@@ -919,10 +919,28 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     const shift = ch || soon ? null : styleShiftOf(s, prev, next);
     // 2.74.0 : une intervention, un point de départ ; le reste allégé (lightenPlan).
     if (!s.demo) {
-      const lt = lightenPlan(plan, { dyn, focus: focusView, idea: iaIdea, solo: !duo });
+      const lt = lightenPlan(plan, { dyn, focus: focusView, idea: iaIdea, solo: !duo, lore, talkover: kind === 'talkover' });
       dyn = lt.dyn;
       focusView = lt.focus;
+      // 2.77.4 : l'élément de l'univers laissé de côté ne passe pas au repos (il n'est pas dit).
+      if (lore && !lt.lore) {
+        const keepFams = new Set(famImposed.concat((focus && focus.gagFams) || []));
+        famAired = famAired.filter((f) => keepFams.has(f) || !(lore.fams || []).includes(f));
+        lore = null;
+      }
       if (lt.dropped.length) dlog('annonce', 'intervention allégée', { retire: lt.dropped.join(', '), garde: lt.kept.join(', ') || 'rien' });
+    }
+    // 2.77.4 (choix de Luc : « un sujet à la fois ») : une intervention qui a déjà son sujet (un sujet imposé ou laissé à
+    // l'IA, un jeu, une rubrique, un flash-back, un invité ou un personnage au micro, un passage éclair, une dédicace, un
+    // changement d'ambiance) ne reçoit ni le verdict sur un choix d'animateur (il attend la suivante : s.pickPending),
+    // ni les promesses (sauf celle qui nomme le titre suivant), ni le sujet laissé en suspens. Le 15 décembre, « un
+    // verdict tiède » tombait au milieu de « ce qu'on ne sait pas faire à son âge ».
+    const ownSubject = !s.demo && !!((plan.angle && (plan.angle.topic || plan.angle.cb || plan.angle.id === 'jeu')) || hook || hookAnswer || express || rub || fb || gTalks || flash || dedic || ch);
+    const waiting = [];
+    if (ownSubject && picks && picks.view.hostPickAfter) {
+      picks.view.hostPickAfter = null;
+      picks.refs.after = null;
+      waiting.push('verdict sur un choix');
     }
     // 2.74.0 (Luc, 14 décembre : « l'autre sait de quoi il parle ; plutôt que de poser des questions, il va dans le sens
     // de l'autre et en rajoute une couche ») : qui connaît l'histoire du titre, et ce que sait l'autre.
@@ -930,7 +948,12 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       ? drawKnows(s, plan.angle.facts === 'prev' ? prev : next, picks) : null;
     // 2.74.0 : pas une chute à chaque fois.
     const plainEnd = !s.demo && plainEndFor(s, kind, { duo, game: !!(hook || hookAnswer || express), dedic: !!dedic, guest: gTalks, change: !!ch });
-    const promises = !s.demo && kind !== 'intro' ? promisesNow(s) : [];
+    let promises = !s.demo && kind !== 'intro' ? promisesNow(s) : [];
+    if (ownSubject && promises.length) {
+      const due = promises.filter((x) => promiseNamesNext(x.t, next));
+      if (due.length < promises.length) waiting.push('promesses');
+      promises = due;
+    }
     offeredPromises = promises;
     const payload = {
         kind, host: me.name, style: me.style, solo: duo ? '' : soloB ? 'B' : 'A', sparse: settings.radioFreq === 'change', time: tp.time, partOfDay: tp.part, lang: radioLang(),
@@ -984,6 +1007,11 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         gameAsker: (hook && hook.asker) || (express && express.asker) || (hookAnswer && hookAnswer.asker) || 'A',
         ...(picks ? picks.view : {})
       };
+    if (ownSubject && payload.persona && payload.persona.thread) {
+      payload.persona = Object.assign({}, payload.persona, { thread: '' });
+      waiting.push('sujet en suspens');
+    }
+    if (waiting.length) dlog('annonce', 'un sujet à la fois : en attente', { attend: waiting.join(', ') });
     // Lignes cachées (jeu, mémoire, carnet) : jamais lues à l'antenne.
     const readOut = (raw) => {
       let t = typeof raw === 'string' ? raw : '';
@@ -1437,7 +1465,6 @@ async function sayIt(ann, opts) {
   // 2.74.2 (journal du 15 décembre : trois « tu préfères », venus des idées du conducteur) : dit une fois, il est fait.
   if (s && s.variety && /\btu préf[èe]res\b/i.test(ann.text || '')) s.variety.chatOnce = [...new Set((s.variety.chatOnce || []).concat(['dilemme']))];
   if (s && !s.demo && ann.pickRefs) {
-    if (ann.pickRefs.tease) ann.pickRefs.tease.teased = true;
     if (ann.pickRefs.after) { ann.pickRefs.after.discussed = true; if (s.pickPending === ann.pickRefs.after) s.pickPending = null; }
   }
   if (s && ann.hook) {

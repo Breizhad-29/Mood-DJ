@@ -1507,14 +1507,14 @@ function drawCat(mix, can) {
 // Retour à la musique, à la fin d'une conversation. Chacune finit par lancer un titre : sans consigne, l'IA
 // revenait presque toujours par le même mot (« Bref, … » cinq fois sur dix au premier essai réel). La façon de
 // revenir est donc tirée à chaque fois, jamais une des quatre dernières. duo : il faut être deux.
+// 2.77.4 (Luc, 17 décembre : des conversations qui changent brutalement de sujet) : quatre façons qui coupaient la
+// conversation avant sa chute sont retirées (« l'un coupe court d'un mot », « sans aucune transition, en coupant la
+// conversation dans son élan », « pendant que l'autre n'a pas tout à fait fini », « l'heure qui tourne… sans finir son
+// idée ») : vingt restent.
 const CHAT_PIVOTS = [
-  { t: "l'un coupe court d'un mot et lance le titre", duo: true },
-  // 2.72.0 : « au milieu de la conversation » contredisait « la musique ne revient qu'à la fin ».
-  { t: "le titre arrive sans aucune transition, en coupant la conversation dans son élan, comme si de rien n'était" },
   { t: "celui qui est en train de perdre la discussion lance le titre pour changer de sujet", duo: true },
   { t: "l'un rappelle qu'il y a quand même une émission à faire, et lance le titre", duo: true },
   { t: "le titre suivant sert de chute ou de réponse à ce qui vient d'être dit" },
-  { t: "l'un lance le titre pendant que l'autre n'a pas tout à fait fini", duo: true },
   { t: "ils remettent la suite de la conversation à après le titre, et le lancent", duo: true },
   { t: "la question est laissée aux auditeurs, puis le titre est lancé" },
   { t: "un petit temps, puis le titre est lancé très simplement, sans mot de liaison" },
@@ -1523,7 +1523,6 @@ const CHAT_PIVOTS = [
   { t: "tu t'interromps toi-même, amusé d'être parti si loin, et tu lances le titre", solo: true },
   // 2.77.0 : douze façons de plus (Luc, 16 décembre : « une énormité d'options »).
   { t: "l'un tranche la discussion d'une phrase, et le titre sert de verdict", duo: true },
-  { t: "l'un fait remarquer l'heure qui tourne, et lance le titre sans finir son idée", duo: true },
   { t: "ils tombent d'accord sur un seul point, et lancent le titre là-dessus", duo: true },
   { t: "l'un promet de reprendre la discussion plus tard, et tient la porte au titre", duo: true },
   { t: "la dernière réplique est une question, et le titre y répond à sa place" },

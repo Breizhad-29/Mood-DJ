@@ -39,6 +39,9 @@ async function guestRecoTrack(s, x, mark) {
     dlog('annonce', 'proposition de ' + mark.name + ' écartée (liste noire, je n’aime pas ou déjà passé)', { titre: t.title + ' — ' + t.artist, sorte: mark.kind });
     return null;
   }
+  // 2.77.4 : pas un titre entendu dans les 24 h, dans une autre émission.
+  const hf = heardFilter(s);
+  if (hf && hf(t)) { dlog('annonce', 'proposition de ' + mark.name + ' écartée : déjà entendue dans les dernières 24 heures', { titre: t.title + ' — ' + t.artist, sorte: mark.kind }); return null; }
   if (C.apartOut(t, s.sel, apartOk(s.sel))) { dlog('annonce', 'proposition de ' + mark.name + ' écartée : style à part non demandé', { titre: t.title + ' — ' + t.artist, style: t.style }); return null; }
   if (focusClosed(s) && !C.artistIn(focusSet(s), t.artist)) { dlog('annonce', 'proposition de ' + mark.name + ' écartée : hors des artistes de l’émission', { titre: t.title + ' — ' + t.artist }); return null; }
   s.usedKeys.add(t.key);
@@ -65,7 +68,7 @@ async function planGuestReco(s) {
       styles: gs ? [...gs].map((id) => (C.styleById(id) || {}).label || id).join(', ') : promptUsed(s.sel) ? (s.focus && s.focus.style) || '' : styleText(s.sel),
       energy: Math.round(C.targetEnergy(s.sel, posFromSec(s, at))) || 3,
       focus: focusSet(s) ? { artists: s.focus.artists, open: s.focus.open } : null,
-      avoid: (s.played || []).slice(-30).concat(s.queue).map((t) => t.artist + ' – ' + t.title),
+      avoid: (s.played || []).slice(-30).concat(s.queue).map((t) => t.artist + ' – ' + t.title).concat(focusClosed(s) ? [] : heardNames(s, 30)),
       power: guestPower(), apartOff: apartOff(s.sel)
     }), Math.max(60000, aiTimeout(25000)));
     if (session !== s || s.guest !== g) return drop('l’invité est déjà reparti');

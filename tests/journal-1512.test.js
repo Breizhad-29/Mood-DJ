@@ -95,7 +95,7 @@ test('« D.A.N.C.E. » se retrouve, et un choix introuvable n’est plus repropo
   assert.equal(C.bestMatch({ artist: 'Justice', title: 'D.A.N.C.E.' }, items, false).videoId, 'd');
   const p = loadPanel();
   const src = String(p.run('maybePlanPick'));
-  assert.match(src, /concat\(\(s\.pickMissed \|\| \[\]\)\.slice\(-10\)\)/);
+  assert.match(src, /concat\(\(s\.pickMissed \|\| \[\]\)\.slice\(-10\)/);
   assert.match(src, /s\.pickMissed = \(s\.pickMissed \|\| \[\]\)\.concat\(\[r\.artist \+ ' – ' \+ r\.title\]\)/);
 });
 

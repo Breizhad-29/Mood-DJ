@@ -82,10 +82,10 @@ test('plus de phrase toute faite à recopier : micro, titre promis, arrivée d�
     places.add(t.match(/il revenait de ([^)]+)\)/)[1]);
   }
   assert.ok(places.size >= 3, 'l’endroit change');
-  // Le titre promis.
+  // Le titre promis : depuis la 2.77.4, plus d'allusion du tout à un choix qui passera plus tard.
   await bg.run("writeAnnouncement({ kind: 'talkover', host: 'Jeff', cohost: 'Laeti', duo: true, turns: 3, next: 'Tush de ZZ Top', hostPickTease: { who: 'A', title: 'X de Y' } })");
   const txt = bg.__calls[0].body.messages[0].content;
-  assert.match(txt, /À VENIR : [^\n]*avec tes mots à toi[^\n]*pas de « je vous ai gardé quelque chose »/);
+  assert.doesNotMatch(txt, /À VENIR/);
   assert.doesNotMatch(txt, /Glisse une allusion \(« tout à l’heure/);
   // L'arrivée d'un invité.
   const bg2 = loadBackground();
@@ -100,9 +100,9 @@ test('plus de phrase toute faite à recopier : micro, titre promis, arrivée d�
     ways.add(t.match(/a quitté le micro quelques minutes : ([^(]+)\(/)[1]);
   }
   assert.ok(ways.size >= 2, 'la façon change');
-  // La promesse revient moins souvent.
+  // La promesse ne revient plus (2.77.4 ; 0,35 de chance de la 2.70.1 à la 2.77.3).
   const p = loadPanel();
-  assert.match(String(p.run('pickPayload')), /TEASE_CHANCE = 0\.35/);
+  assert.doesNotMatch(String(p.run('pickPayload')), /TEASE_CHANCE|hostPickTease/);
 });
 
 test('les formules toutes faites se reposent deux jours, d’une émission à l’autre', () => {

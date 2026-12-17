@@ -25,21 +25,29 @@ function hostNamed(to) {
 
 // Une intervention, un point de départ : au plus deux ingrédients en plus du sujet (un seul avec l'intention du
 // conducteur, un de moins avec le running gag). Ce qui part d'abord : la variante, l'expression fétiche, la coupure,
-// le détail de fiche, puis la dynamique. Ce que l'IA invente elle-même (dynamique ou variante « carte blanche ») reste.
-const LIGHT_ORDER = ['variante', 'tic', 'coupure', 'detail', 'dynamique'];
+// la façon de revenir à la musique, l'élément de l'univers, le détail de fiche, puis la dynamique. Ce que l'IA invente
+// elle-même (dynamique, variante ou retour « carte blanche ») reste.
+// 2.77.4 (Luc, 17 décembre : « un animateur parlait d'un truc dont on ne sait rien, puis passait brutalement à un autre
+// sujet ») : le retour à la musique tiré par Mood DJ et l'élément de l'univers à placer comptent aussi (un interlude
+// en recevait 3,7 en moyenne, jusqu'à 6) ; sur le début d'un titre (talkover), un seul.
+const LIGHT_ORDER = ['variante', 'tic', 'coupure', 'retour', 'univers', 'detail', 'dynamique'];
 function lightenPlan(plan, x) {
   const a = plan.angle || {};
   let focus = x.focus || null;
   let dyn = x.dyn || null;
+  let lore = x.lore || null;
   const has = {
     variante: !!a.twist,
     tic: !!(focus && focus.tic),
     coupure: plan.cuts === 1,
+    retour: !!plan.pivot && plan.pivot !== PIVOT_CARTE,
+    // L'univers est le sujet (« nouvelles de la station ») : il ne compte pas.
+    univers: !!(lore && !lore.focus),
     detail: !!(focus && focus.facet),
     dynamique: !!(dyn && !dyn.carte)
   };
   const gag = !!(focus && focus.gag);
-  const max = Math.max(0, 2 - (x.idea ? 1 : 0) - (gag ? 1 : 0));
+  const max = Math.max(0, (x.talkover ? 1 : 2) - (x.idea ? 1 : 0) - (gag ? 1 : 0));
   let kept = LIGHT_ORDER.filter((k) => has[k]);
   const dropped = [];
   for (const k of LIGHT_ORDER) {
@@ -50,10 +58,12 @@ function lightenPlan(plan, x) {
     if (k === 'variante') plan.angle = Object.assign({}, a, { twist: '', txt: String(a.txt || '').replace(twistText(a.twist), '') });
     else if (k === 'tic') focus = Object.assign({}, focus, { tic: null });
     else if (k === 'coupure') plan.cuts = 0;
+    else if (k === 'retour') plan.pivot = '';
+    else if (k === 'univers') lore = null;
     else if (k === 'detail') focus = Object.assign({}, focus, { facet: null });
     else if (k === 'dynamique') dyn = null;
   }
-  return { dyn, focus, dropped, kept: kept.concat(gag ? ['gag'] : [], x.idea ? ['conducteur'] : []) };
+  return { dyn, focus, lore, dropped, kept: kept.concat(gag ? ['gag'] : [], x.idea ? ['conducteur'] : []) };
 }
 
 // Qui connaît l'histoire du titre (les fiches) : celui qui l'a choisi, sinon chacun son tour. L'autre la découvre le
@@ -85,6 +95,14 @@ const PROMISES_KEPT = 3;
 function promisesNow(s) {
   const v = s && s.variety;
   return v && Array.isArray(v.promises) ? v.promises.filter((x) => x && x.t && x.left > 0).slice(0, 2) : [];
+}
+// 2.77.4 : une promesse qui nomme le titre suivant (son titre ou son artiste) se tient même quand l'intervention a
+// déjà son sujet.
+function promiseNamesNext(text, next) {
+  if (!next || !text) return false;
+  const t = ' ' + themeNorm(text).replace(/[^a-z0-9]+/g, ' ') + ' ';
+  const has = (x) => { const k = themeNorm(x).replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim(); return k.length >= 4 && t.includes(' ' + k + ' '); };
+  return has(next.title) || has(next.artist);
 }
 function promisesAired(s, pr) {
   if (!s || !pr) return;

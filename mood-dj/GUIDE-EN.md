@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.77.3.
+Up to date with version 2.77.4.
 
 ---
 
@@ -258,8 +258,8 @@ Show tab › **The hosts' picks**: a slider, **Share of tracks**, from Never to 
 
 - Now and then, a host picks a track themselves: a track they like, matching their personality, or a track brought in by the station's universe (the ongoing plot, a character, a legend).
 - Since 2.71.1, the reason for a pick varies, drawn by Mood DJ when the pick is made: a track loved for years, one discovered lately, heard this morning (after 11 am), last night, late at night (in the morning), on repeat at the moment, stuck in their head, an old favourite rediscovered, tied to a small personal memory, made for this very moment, a guilty pleasure, or (in a duo) one defended in advance against the other's grumbling. Never one of the last five reasons. The hosts no longer say "my favourite" ("coup de cœur" in French) every time: the expression rests for 48 hours once said, and it is kept out of the on-air log and of AI-invented variants, so it doesn't come back that way.
-- The track always fits your mood (style, energy), is checked on YouTube Music, respects your blocklist and is never one already played. It is slotted in after the locked tracks and shows up in **Up next** marked "pick by …" — you can remove it.
-- The hosts make the most of it: a teaser beforehand (hinting at the reason, without naming the track), the host who chose it introduces it with their story, and after it the other one gives a verdict.
+- The track always fits your mood (style, energy), is checked on YouTube Music, respects your blocklist and is never one already played in the show, nor (since 2.77.4) heard in the last 24 hours. It is slotted in after the locked tracks and shows up in **Up next** marked "pick by …" — you can remove it.
+- The hosts make the most of it: the host who chose it introduces it with their story, and after it the other one gives a verdict (since 2.77.4, no more teaser beforehand, and the verdict waits when the next segment already has its own topic).
 - One extra AI call per pick. Not used in **Economy** mode, nor without an AI key.
 
 ### The station's universe
@@ -398,6 +398,14 @@ The **Music talk**, **Games** and **Off-topic chit-chat** shares of the mix are 
   - **Spoken, not written.** Now and then a sentence restarts or trails off, no neat maxims, and numbers as people say them ("in '77", "nearly six minutes"). A host names the other at most once per segment.
   - **A host's pick** gets their previous reasons, so the next one doesn't reuse the same image.
   - **The voice.** In the middle of a two-host conversation, each line is voiced as a chat across the table, not as an announcement; the presenter tone stays for the line that introduces the track and for the opening of the show.
+- **Conversations that hold together (2.77.4)**, from Luc's log of 17 December ("a host talked about something we know nothing about, then jumped to another topic"): an interlude used to get 3.7 instructions on top of its topic on average, up to 6, and the AI ticked them all.
+  - **One thread.** A fixed rule: one topic from start to finish, each line answers or extends the one before; whatever is asked on top (a profile detail, a world element, a dynamic, a twist) slips into that thread or is left out. Time, weather and the station name are still said, near the end. A story that starts gets to its punchline before the track is launched.
+  - **One topic at a time.** The way back to the music drawn by Mood DJ and the world element to place now count in the cap of two extras (one over the start of a track). A segment that already has its own topic (an imposed or AI-chosen topic, a game, a segment, a flashback, a guest or character at the mic, a dedication, a change of mood) gets neither the verdict on a host's pick (it waits for the next segment), nor the pending promises (except one naming the next track), nor the thread left hanging. Log: "un sujet à la fois : en attente".
+  - **The listener doesn't know your backstage.** Neither the profiles, nor the station's world, nor the hosts' private jokes: a character, an object of the place, an ongoing affair or a running joke is explained in the sentence itself (who, what, in a few words), or not mentioned.
+  - **No more ways back that cut.** Four ways back to the music that cut the conversation off before its punchline are gone ("one cuts it short with a word", "without any transition, cutting the conversation off", "while the other hasn't quite finished", "the time is running… without finishing the thought"): twenty remain.
+  - **No more hints at a pick coming later.** The half-sentence hint at a host's pick still to come, without naming it, is gone: the listener couldn't make sense of it ("me, later, I'm staying away from highways"). The pick is told when it plays.
+  - **The credited performers.** A track is sung by the artists credited for it, nobody else: a song named after an artist doesn't make them sing ("Springsteen" by Eric Church is not a duet).
+- **No track twice in 24 hours (2.77.4).** A track heard in the last 24 hours, in any show and from any source, doesn't come back: Working on the Highway had played at 4:30 pm and came back at 7:20 pm as the other host's pick; Malt Liquor at 4:41 pm and again to open the 6:30 pm show. Mood DJ goes by the dated plays it keeps (also under another name: "(2001 Remaster)", "& The Strangers"); the hosts and guests are told which tracks to avoid, and a pick heard anyway is set aside ("choix de … écarté : déjà entendu dans les dernières 24 heures"). Not for a show devoted to a few artists; your dedications and requests always play. If nothing else is left, a heard track comes back rather than silence ("titre déjà entendu dans les 24 h, repris faute d'autre").
 - When conversations take 90 % of the mix or more, the whole show takes the tone of two friends at the mic. With a single host, conversations become asides to the listeners.
 
 ### Host emotions

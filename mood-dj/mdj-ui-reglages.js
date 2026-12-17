@@ -458,13 +458,13 @@ function settingsParts() {
   }
   const pickCard = hasKey ? h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Le choix des animateurs'),
-    h('div', { class: 'muted tiphint' }, 'De temps en temps, un animateur choisit lui-même un titre : un titre qu’il aime (écouté ce matin, retrouvé après des années, en boucle en ce moment…), ou un titre amené par l’univers de la station. Il le fait attendre, le lance avec son histoire, et l’autre donne son verdict.'),
+    h('div', { class: 'muted tiphint' }, 'De temps en temps, un animateur choisit lui-même un titre : un titre qu’il aime (écouté ce matin, retrouvé après des années, en boucle en ce moment…), ou un titre amené par l’univers de la station. Il le lance avec son histoire, et l’autre donne son verdict.'),
     aiPower() === 'eco' ? h('div', { class: 'muted' }, 'En mode Économe, les animateurs ne choisissent pas de titres.')
       : doseRow('mdj-picks', 'Part des titres', pickPct(), {
         max: PICK_MAX, text: (v) => (v > 0 ? v + ' % des titres' : 'Jamais'), set: (v) => { settings.hostPicks = v; },
         note: (v) => (v > 0 ? 'Environ un titre sur ' + Math.max(3, oneIn(v)) + ', toujours dans ton ambiance.' : 'Seule ta sélection choisit les titres.')
       }),
-    h('div', { class: 'muted tiphint' }, 'Le titre est vérifié sur YouTube Music, respecte ta liste noire et apparaît dans « À suivre » avec la mention « choix de … » : tu peux le retirer. Un appel d’IA de plus par titre choisi.')) : null;
+    h('div', { class: 'muted tiphint' }, 'Le titre est vérifié sur YouTube Music, respecte ta liste noire, n’a pas été entendu dans les dernières 24 heures et apparaît dans « À suivre » avec la mention « choix de … » : tu peux le retirer. Un appel d’IA de plus par titre choisi.')) : null;
   const hostCard = h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Animateurs'),
     subhead(hg === 'femme' ? 'Animatrice principale' : 'Animateur principal', 'Parle seul, ou mène le duo.'),

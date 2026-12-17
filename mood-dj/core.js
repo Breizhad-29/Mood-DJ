@@ -588,11 +588,17 @@ var MDJ_CORE = (function () {
     const a = norm(String(artist || '').split(/\s*(?:,|&|\bfeat\.?\s|\bft\.?\s|\sx\s|\swith\s|\set\s|\sand\s)\s*/i)[0]);
     return a + '|' + norm(String(title || '').replace(/\s+[-–—]\s+.*$/, ''));
   }
+  // 2.77.4 : ctx.heard (une fonction) écarte les titres entendus dans les dernières 24 heures, toutes émissions
+  // confondues ; s'il ne reste qu'eux, ils reviennent plutôt que le silence.
   function pickTrack(levels, ctx) {
+    if (ctx.heard) return pickFrom(levels, ctx) || pickFrom(levels, Object.assign({}, ctx, { heard: null }));
+    return pickFrom(levels, ctx);
+  }
+  function pickFrom(levels, ctx) {
     // 2.70.0 : un invité en studio (ctx.guestStyles) : son style ou un voisin d'abord, dans chaque réserve ; sinon,
     // comme d'habitude.
     if (ctx.guestStyles && ctx.guestStyles.size) {
-      const t = pickTrack(levels.map((pool) => pool.filter((x) => ctx.guestStyles.has(x.style))), Object.assign({}, ctx, { guestStyles: null }));
+      const t = pickFrom(levels.map((pool) => pool.filter((x) => ctx.guestStyles.has(x.style))), Object.assign({}, ctx, { guestStyles: null }));
       if (t) return t;
     }
     for (const pool of levels) {
@@ -600,6 +606,7 @@ var MDJ_CORE = (function () {
       let bestScore = Infinity;
       for (const t of pool) {
         if (ctx.used && ctx.used.has(t.key)) continue;
+        if (ctx.heard && ctx.heard(t)) continue;
         if (ctx.banned && isBanned(ctx.banned, t.artist)) continue;
         if (ctx.failed && ctx.failed.has(t.key)) continue;
         if (ctx.disliked && ctx.disliked.size && ctx.disliked.has(looseKey(t.artist, t.title))) continue;

@@ -1346,7 +1346,13 @@ async function writeAnnouncement(p) {
     "N'invente jamais de fait sur un artiste ou un morceau : une anecdote doit venir de la fiche fournie ou de ce que tu sais avec certitude, sinon donne plutôt un ressenti. Les animateurs, eux, peuvent avoir des goûts, des manies et des petits souvenirs du quotidien.",
     "Quand tu racontes un fait, garde exactement qui a fait ou dit quoi, quand et où, comme dans la fiche : n'attribue jamais à un membre du groupe ce qu'un autre a fait, et ne change ni l'année ni le lieu. " +
       "N'ajoute aucun détail qui n'est pas dans la fiche (nationalité, origine, date, chiffre) : même pour une blague, une personne réelle garde sa vraie nationalité.",
+    // 2.77.4 (journal de Luc du 17 décembre : « Eric Church, avec Springsteen », pour sa chanson « Springsteen »).
+    "LES INTERPRÈTES : un titre est chanté par les artistes qui lui sont crédités (après « de », ou « avec » dans le titre), personne d'autre ; un titre qui porte le nom d'un artiste ne le fait ni chanter ni jouer dessus.",
     "Chaque intervention doit sonner neuve : change d'attaque, de construction et de vocabulaire par rapport aux précédentes, sans formule rituelle.",
+    // 2.77.4 (Luc, 17 décembre : « un animateur parlait d'un truc dont on ne sait rien, puis passait brutalement à un autre
+    // sujet ») : un interlude recevait en moyenne 3,7 consignes en plus de son sujet, et l'IA les cochait toutes.
+    "UN SEUL FIL : une intervention suit un seul sujet, du début à la fin, et chaque réplique (ou chaque phrase, seul au micro) répond à celle d'avant ou la prolonge ; on ne saute pas d'un sujet à l'autre en cours de route. Ce qui t'est demandé en plus (un détail des fiches, un élément de l'univers, une façon de jouer, une variante, un clin d'œil) se glisse dans ce fil, en passant ; s'il n'y entre pas naturellement, laisse-le de côté : mieux vaut un ingrédient de moins qu'un coq-à-l'âne. L'heure, la météo et le nom de la station, s'ils sont demandés, se disent quand même, vers la fin. Une histoire commencée va jusqu'à sa chute avant qu'on lance le titre.",
+    "L'AUDITEUR NE CONNAÎT PAS VOS COULISSES : ni vos fiches, ni l'univers de la station, ni vos blagues entre vous. Un personnage, un objet du lieu, une affaire en cours, un gag ou un souvenir commun se comprend dans la phrase même (qui c'est, de quoi il s'agit, en quelques mots), sinon n'en parle pas ; jamais d'allusion à quelque chose qui n'est ni expliqué, ni déjà raconté à l'antenne.",
     // 2.52 : les familles de thèmes. La liste ne change qu'avec une famille créée, acceptée ou retirée : elle reste dans
     // la partie fixe (en cache).
     ...(Array.isArray(p.themes) && p.themes.length ? ["FAMILLES DE THÈMES (Mood DJ s'en sert pour que les mêmes thèmes ne reviennent pas trop souvent ; tu les nommes sur la ligne cachée CARNET, en recopiant leurs noms tels quels) : " +
@@ -1563,11 +1569,7 @@ async function writeAnnouncement(p) {
     const k = p.hostPickAfter;
     lines.push((k.earlier ? 'Un titre passé un peu plus tôt (« ' + pq(k.earlier, 150) + ' ») était' : "Le titre qu'on vient d'écouter était") + ' le choix de ' + pickWho(k) + (p.duo ? " : l'autre peut rendre son verdict (conquis, pas convaincu, une vanne ou une concession), et " + pickWho(k) + ' défendre son choix en une ligne.' : ' : dis en une demi-phrase si ça a fait son effet.'));
   }
-  if (p.hostPickTease) {
-    const k = p.hostPickTease;
-    // 2.70.1 : l'exemple entre guillemets était recopié mot pour mot (« tout à l'heure, je vous ai gardé quelque chose »).
-    lines.push('À VENIR : ' + pickWho(k) + ' a choisi un titre qui passera un peu plus tard' + (k.kind !== 'lore' && pq(k.angle, 200) ? ' (' + pq(k.angle, 200) + ')' : '') + '. Glisses-y une allusion, sans le nommer, en une demi-phrase, avec tes mots à toi et en rapport avec ce qui se dit (pas de « je vous ai gardé quelque chose », ni de « titre secret »)' + (p.duo ? ', et l’autre peut essayer de deviner ou se méfier.' : '.'));
-  }
+  // 2.77.4 : plus de ligne « À VENIR » (allusion à un choix qui passera plus tard) : voir pickPayload.
   // 2.74.0 : les promesses faites à l'antenne et pas encore tenues.
   const prs = (Array.isArray(p.promises) ? p.promises : []).map((x) => String(x || '').replace(/[«»"\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean).slice(0, 2);
   if (prs.length) lines.push("PROMESSES FAITES À L'ANTENNE ET PAS ENCORE TENUES : " + prs.map((x) => '« ' + x + ' »').join(' ; ') + ". Tiens-en une cette fois si ça vient naturellement (le verdict promis, l'histoire promise, la revanche) ; si le titre suivant est celui qui était promis, tiens-la forcément. Sinon, n'en parle pas.");

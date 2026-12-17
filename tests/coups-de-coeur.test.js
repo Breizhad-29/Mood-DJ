@@ -47,8 +47,9 @@ test('à l’antenne : l’allusion avant, le lancement, avec la raison ; jamais
   assert.match(now, /CHOIX DE B \(JEFF\) : [^\n]*B \(Jeff\) l'a choisi : un titre écouté en boucle en ce moment\. Ce qu’il y a à en dire : « la basse »\./);
   assert.match(now, /Dis la raison du choix avec tes mots, pas avec l'expression « coup de cœur », déjà trop entendue\./);
   assert.doesNotMatch(now, /c’est son coup de cœur/);
+  // 2.77.4 : plus d'allusion à un choix qui passera plus tard.
   const soon = await ask({ hostPickTease: { who: 'B', name: 'Jeff', kind: 'coeur', angle: 'un titre écouté ce matin', why: '' } });
-  assert.match(soon, /À VENIR : B \(Jeff\) a choisi un titre qui passera un peu plus tard \(un titre écouté ce matin\)\./);
+  assert.doesNotMatch(soon, /À VENIR/);
   // Le choix amené par l'univers garde sa raison.
   assert.match(await ask({ hostPick: { who: 'B', name: 'Jeff', kind: 'lore', why: '' } }), /parce qu'il est amené par l'univers de la station/);
 });

@@ -733,7 +733,9 @@ async function maybePlanPick(s) {
       focus: focusSet(s) ? { artists: s.focus.artists, open: s.focus.open } : null,
       history: pickLog.filter((x) => x.who === who && x.name === name).slice(-6).map((x) => ({ title: x.title, skipped: !!x.skipped, why: x.why || '' })),
       // 2.74.2 (journal du 15 décembre : « D.A.N.C.E. » de Justice proposé trois fois, introuvable trois fois).
-      avoid: (s.played || []).slice(-30).concat(s.queue).map((t) => t.artist + ' – ' + t.title).concat((s.pickMissed || []).slice(-10)),
+      // 2.77.4 : et les titres entendus dans les 24 h, dans les émissions d'avant (Working on the Highway, le 17 décembre :
+      // choix de l'une à 16 h 30, de l'autre à 19 h 20).
+      avoid: (s.played || []).slice(-30).concat(s.queue).map((t) => t.artist + ' – ' + t.title).concat((s.pickMissed || []).slice(-10), focusClosed(s) ? [] : heardNames(s, 30)),
       power: aiPower(), apartOff: apartOff(s.sel)
     }), aiTimeout(25000));
     if (session !== s || !r) return;
@@ -749,6 +751,13 @@ async function maybePlanPick(s) {
     const t = trackFromItem(it, { energy: r.energy || 3, flags: r.flags || '' });
     // 2.70.0 : un « Je n'aime pas » non plus (avant, un animateur pouvait le choisir).
     if (C.isBanned(bannedSet(), t.artist) || s.usedKeys.has(t.key) || s.failedKeys.has(t.key) || isDislikedTrack(t)) { dlog('annonce', 'choix de ' + name + ' écarté (liste noire, je n’aime pas ou déjà passé)', { titre: t.title }); return; }
+    // 2.77.4 : un titre entendu dans les 24 h (une autre émission) : écarté, et pas reproposé.
+    const hf = heardFilter(s);
+    if (hf && hf(t)) {
+      s.pickMissed = (s.pickMissed || []).concat([t.artist + ' – ' + t.title]).slice(-10);
+      dlog('annonce', 'choix de ' + name + ' écarté : déjà entendu dans les dernières 24 heures', { titre: t.title + ' — ' + t.artist });
+      return;
+    }
     // 2.69 : un titre de musique asiatique ou des musiques du monde que rien ne demande.
     if (C.apartOut(t, s.sel, apartOk(s.sel))) { dlog('annonce', 'choix de ' + name + ' écarté : style à part non demandé', { titre: t.title + ' — ' + t.artist, style: t.style }); return; }
     // 2.53 : émission consacrée à quelques artistes : un choix hors de ce cadre est écarté.
@@ -783,7 +792,7 @@ function logPickOutcome(t) {
   store({ pickLog });
   dlog('annonce', 'choix de ' + t.pick.name + (t.skipped ? ' zappé' : ' écouté jusqu’au bout'), { titre: t.title });
 }
-// Ce que l'annonce doit savoir des choix des animateurs (le titre suivant, le précédent, un à venir).
+// Ce que l'annonce doit savoir des choix des animateurs (le titre suivant, le précédent).
 // Les références (refs) ne sont marquées « faites » que quand l'annonce passe vraiment (sayIt).
 // stayB : un invité est au micro et c'est le second animateur qui le reçoit (2.42).
 function pickPayload(s, prev, next, duo, guestTalks, soloB, stayB) {
@@ -797,14 +806,10 @@ function pickPayload(s, prev, next, duo, guestTalks, soloB, stayB) {
   let afterRef = prev && ok(prev.pick) && !prev.pick.discussed ? prev.pick : null;
   if (!afterRef && s && s.pickPending && ok(s.pickPending) && !s.pickPending.discussed) afterRef = s.pickPending;
   const after = afterRef ? view(afterRef, Object.assign(afterRef === (prev && prev.pick) ? {} : { earlier: afterRef.title || '' }, { skipped: !!afterRef.skipped || !!(prev && prev.pick === afterRef && prev.skipped) })) : null;
-  let teaseRef = null;
-  const TEASE_CHANCE = 0.35;
-  if (!now && s && s.queue) {
-    const later = s.queue.find((t) => t !== next && t.pick && !t.pick.teased && ok(t.pick));
-    // 2.70.1 : une fois sur trois (avant : sept sur dix ; la promesse revenait sans cesse).
-    if (later && Math.random() < TEASE_CHANCE) teaseRef = later.pick;
-  }
-  return { view: { hostPick: now, hostPickAfter: after, hostPickTease: teaseRef ? view(teaseRef) : null }, refs: { after: afterRef, tease: teaseRef } };
+  // 2.77.4 (Luc, 17 décembre) : plus d'allusion à un choix qui passera plus tard (« À VENIR », depuis la 2.31) : une
+  // demi-phrase sans le nommer, que l'auditeur ne pouvait pas comprendre (« moi, plus tard, je reste loin des
+  // autoroutes »). Le choix est raconté quand il passe.
+  return { view: { hostPick: now, hostPickAfter: after }, refs: { after: afterRef } };
 }
 // Villes des animateurs : tirées une fois près de la ville de l'auditeur (moins de 50 km environ),
 // gardées tant que l'auditeur reste dans le même pays.
