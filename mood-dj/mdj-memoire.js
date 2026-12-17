@@ -199,11 +199,15 @@ function flashbackPick(s, prev, next, atMs) {
   const used = learn.flashUsed && typeof learn.flashUsed === 'object' ? learn.flashUsed : {};
   const team = teamId();
   const keys = new Set([prev, next].filter(Boolean).map((x) => 'a:' + C.artistKey(x.artist)));
+  // 2.77.3 : ni un souvenir d'une famille au repos (les pieds, une fois passés dans l'émission), ni d'un motif épuisé.
+  const rest = themeResting(s, now);
+  const mots = motifsUsed(s, now);
   const scored = [];
   for (const e of airJournal) {
     if (e.sid === (s && s.id) || e.team !== team || e.kind === 'intro' || now - e.t < FLASHBACK_MIN_AGE || now - e.t >= AIR_TTL) continue;
     if (used[e.t] && now - used[e.t] < FLASHBACK_REUSE) continue;
     if (!e.idea || e.idea.length < 20) continue;
+    if (themeHits(withSeen(familiesOf(e.idea), e.idea), rest).length || !motifFree(e.idea, mots)) continue;
     const same = e.subj.some((k) => keys.has(k));
     const sc = (same ? 5 : 0) + (e.up ? 3 : 0) + (e.gm ? 2 : 0) + (e.gu ? 2 : 0) + (e.cat === 'anecdotes' || e.cat === 'discussions' ? 1 : 0) + (now - e.t < 3 * 86400000 ? 1 : 0);
     if (sc >= 2) scored.push({ e, sc, same });

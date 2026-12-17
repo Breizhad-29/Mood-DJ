@@ -1214,7 +1214,7 @@ function themesCard() {
       pending.map((f) => h('div', { class: 'section', style: { gap: '4px' } }, h('div', { class: 'swtitle' }, rawText(f.name)), aiTools(f))),
       madePending.map((y) => h('div', { class: 'section', style: { gap: '4px' } }, h('div', { class: 'swtitle' }, MADE_SHOWN[y.w]), madeRow(y.w, y.x)))) : null,
     h('div', { class: 'label' }, 'Familles de thèmes'),
-    h('div', { class: 'muted tiphint' }, 'Chaque sujet, chaque élément de l’univers et chaque détail des fiches appartient à une famille (les boissons chaudes, le studio, les voyages…). Une famille qui vient de passer à l’antenne se repose une heure, et toute l’émission pour les personnages, l’intrigue et les légendes de la station : les animateurs n’y reviennent pas, même par un détour.'),
+    h('div', { class: 'muted tiphint' }, 'Chaque sujet, chaque élément de l’univers et chaque détail des fiches appartient à une famille (les boissons chaudes, le studio, les voyages…). Une famille qui vient de passer à l’antenne se repose une heure, et toute l’émission pour les personnages, l’intrigue et les légendes de la station, et pour les pieds et les chaussures : les animateurs n’y reviennent pas, même par un détour.'),
     h('div', { class: 'btns' }, h('button', {
       class: 'btn small', type: 'button', 'aria-expanded': themeUi.open ? 'true' : 'false',
       onclick: () => { themeUi.open = !themeUi.open; render(); }

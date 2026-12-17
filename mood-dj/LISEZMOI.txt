@@ -1,6 +1,40 @@
-MOOD DJ — version 2.77.2
+MOOD DJ — version 2.77.3
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.77.3 : MOINS DE PIEDS
+Luc, 17 décembre : « j'ai l'impression que Jeff et Laeti aiment bien
+parler des pieds ». C'est vrai : du 14 au 16 décembre, un texte sur sept
+parlait de pieds, d'orteils, de chaussettes ou de bottes (le 16 au soir,
+7 interventions sur 56). Surtout un running gag que l'IA s'était inventé
+sur Jeff (il ne bouge pas, mais son pied bat la mesure sous la console),
+jamais noté comme motif, et les pieds qu'elle prête à tout le monde pour
+réagir à un titre qu'elle n'entend pas. Luc a pris les trois corrections.
+- Une famille de thèmes « Pieds et chaussures » (la 40e) : pieds, orteils,
+  chaussettes, chaussures, bottes, pantoufles… Une fois passée à
+  l'antenne, elle se repose toute l'émission (choix de Luc) : l'IA est
+  prévenue, et si elle y revient quand même, le texte est réécrit (une
+  fois, s'il reste le temps). Mood DJ la reconnaît dans le texte lui-même,
+  pas seulement quand l'IA dit en avoir parlé. Ne comptent pas : au pied
+  de la lettre, lever le pied, à pied, c'est le pied, casser les pieds,
+  pied de micro, talon d'Achille… ni les mots du titre et de l'artiste («
+  Boot Scootin' Boogie »). Pendant ce repos, aucun sujet, détail des
+  fiches, souvenir ni flash-back qui en parle n'est tiré.
+- Les quatre sujets autour de la musique qui parlaient de pieds sont
+  remplacés : « sa façon de taper du pied à contretemps » → « sa manie de
+  prédire le titre suivant, toujours à côté » ; « qui a tapé du pied » →
+  « qui l'a reconnu en premier » ; le défi « ne pas taper du pied » →
+  « deviner l'année de sortie à deux ans près » ; « l'effet annoncé sur
+  les épaules et sur les pieds » → « l'effet annoncé sur la soirée ».
+- Un geste ou une réaction physique prêtée à quelqu'un pendant un titre
+  compte maintenant comme un motif : l'IA le note sur sa ligne cachée, et
+  il se repose toute l'émission et la suivante, comme le larsen. Le gag
+  du pied ne passera pas à « ta tête qui hoche sous le casque ».
+- Journal : « famille repérée dans le texte » (Pieds et chaussures, et si
+  l'IA l'avait nommée elle-même), puis « thème au repos abordé :
+  réécriture demandée » si les pieds reviennent dans l'émission.
+- Onglet Émission › Créations de l'IA : 40 familles ; le texte de la
+  carte le dit.
 
 2.77.2 : QUAND UNE CLÉ NE MARCHE PLUS
 Question de Luc, 17 décembre : « si une des clés payantes est périmée,

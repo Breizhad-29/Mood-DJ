@@ -1020,7 +1020,10 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         const motHit = dup ? [] : motifHits(first, mots, new Set([...skipWords].map(themeNorm)));
         // 2.52 : l'IA dit (ligne CARNET) de quelles familles de thèmes elle a parlé. Une famille au repos qu'elle a
         // rejointe d'elle-même, par un détour (un souvenir, un objet, une allusion), demande aussi une réécriture.
-        const drift = dup || motHit.length ? [] : themeHits(themeIdsFromNames(out.hidden.themes), new Set(famRest));
+        // 2.77.3 : et une famille « vue » (les pieds) reconnue dans le texte même, que l'IA la nomme ou non.
+        const famSpoken = themeIdsFromNames(out.hidden.themes);
+        for (const f of themesSeen(first, new Set([...skipWords].map(themeNorm)))) if (!famSpoken.includes(f)) famSpoken.push(f);
+        const drift = dup || motHit.length ? [] : themeHits(famSpoken, new Set(famRest));
         // Une seule réécriture, s'il reste le temps : d'abord pour une redite, puis pour un motif, puis pour un thème.
         const redo = dup ? { why: dup.why, quote: dup.quote, cat: 'annonce', msg: 'trop proche d’une intervention récente', data: { raison: dup.why, extrait: dup.quote } }
           : motHit.length ? { why: 'motif', quote: motHit.map((m) => m.name).join(', '), cat: 'themes', msg: 'motif épuisé revenu', data: { motifs: motHit.map((m) => m.name).join(', ') } }
@@ -1050,6 +1053,11 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       // 2.52 : les familles dont l'intervention a parlé, et ce que l'IA a inventé (sujet, famille, case).
       const famSaid = themeIdsFromNames(hidden.themes);
       for (const f of famSaid) if (!famAired.includes(f)) famAired.push(f);
+      // 2.77.3 : les familles « vues » dans le texte (les pieds) passent au repos même si l'IA ne les a pas nommées.
+      const famSeen = s.demo ? [] : themesSeen(stripTags(takeMarks(parseTurns(text, duo, !!flash)).turns.map((x) => x.text).join(' ')),
+        new Set([...airSkipWords(s, prev, next, rub ? [rub.name] : [])].map(themeNorm)));
+      for (const f of famSeen) if (!famAired.includes(f)) famAired.push(f);
+      if (famSeen.length) dlog('themes', 'famille repérée dans le texte', { themes: famSeen.map(famName).join(', '), nommee_par_l_ia: famSeen.every((f) => famSaid.includes(f)) });
       if (!s.demo && plan.angle && (plan.angle.cb || plan.angle.open)) {
         create = { list: plan.angle.cb || (plan.angle.open && plan.angle.open.list) || '', duo: !!duo, sujet: plan.angle.cb ? String(hidden.sujet || '') : '',
           famNew: plan.angle.cb && hidden.famNew ? hidden.famNew : null, cases: hidden.cases || {}, fams: famSaid };

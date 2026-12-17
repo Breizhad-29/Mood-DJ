@@ -10,13 +10,14 @@
 // étaient pour lui des sujets différents, et pour l'auditeur la même conversation. L'univers de la station et les
 // souvenirs des animateurs, renvoyés à presque chaque intervention, ramenaient eux aussi les mêmes thèmes.
 // Chaque sujet, chaque élément de l'univers, chaque détail des fiches et chaque intervention passée à l'antenne a donc
-// maintenant une ou deux familles de thèmes (39 au départ, d'autres créées par l'IA si l'auditeur le permet) ; une
+// maintenant une ou deux familles de thèmes (39 au départ, 40 depuis la 2.77.3, d'autres créées par l'IA si l'auditeur le permet) ; une
 // famille qui vient de passer à l'antenne est « au repos » une heure (une émission entière pour les personnages,
 // l'intrigue et les légendes de la station), quel que soit le chemin par lequel elle reviendrait.
 'use strict';
 
-// ------------------------------------------------ les 39 familles de départ
+// ------------------------------------------------ les 40 familles de départ (39 jusqu'à la 2.77.2)
 // g : le groupe (pour l'écran). once : au repos jusqu'à la fin de l'émission, pas seulement une heure.
+// seen (2.77.3) : reconnue aussi dans le texte même, sur l'ordinateur (themesSeen), que l'IA la nomme ou non.
 // re : les mots qui la trahissent, cherchés dans un texte sans accents et en minuscules (themeNorm). Quelques mots
 // anglais aussi : les souvenirs d'une radio en anglais sont écrits en anglais.
 const THEME_GROUPS = [
@@ -47,6 +48,14 @@ const THEME_BASE = [
     re: /\b(trajets?|voitures?|conduire|conduit|conduite|routes?|trains?|bus|metro|tram|embouteillages?|bouchons|parking|lit la carte|orientation|gps|escaliers?|ascenseur|circulation|avions?|aeroport|camion|drive|driving|commute|traffic)\b/ },
   { id: 'vetements', g: 'quotidien', name: 'Vêtements', en: 'Clothes',
     re: /\b(vetements?|pulls?|chaussettes?|chaussures?|chemises?|bonnets?|vestes?|tee-shirts?|t-shirts?|tenues?|sweat|echarpes?|manteaux?|costumes?|deguisements?|accoutrement|pyjamas?|lunettes|clothes|shirts?|sweaters?|socks|shoes)\b/ },
+  // 2.77.3 (Luc, 17 décembre : les animateurs parlaient beaucoup de pieds ; un texte sur sept du 14 au 16 décembre,
+  // surtout le pied de l'animateur impassible qui bat la mesure sous la console). Une fois par émission, et
+  // reconnue dans le texte même (seen), pas seulement quand l'IA dit en avoir parlé. Les tournures où le pied n'est
+  // pas un pied ne comptent pas : au pied de la lettre, lever le pied, à pied, c'est le pied, prendre son pied, casser
+  // les pieds, perdre pied, pied de micro, pied-de-biche, sur un pied d'égalité, mettre les pieds dans le plat,
+  // pied-à-terre, talon d'Achille ; ni « foot », qui est aussi le football.
+  { id: 'pieds', g: 'quotidien', name: 'Pieds et chaussures', en: 'Feet and shoes', once: true, seen: true,
+    re: /(?<!\b(?:au|a) )(?<!\bc'est (?:pas )?le )(?<!\blev\w* le )(?<!\b(?:prend\w*|pris) (?:son|mon|ton|leur|notre|votre) )(?<!\bcass\w* les )(?<!\bcasse-)(?<!\bperd\w* )\bpieds?\b(?! de (?:micro|la lettre|nez|vigne|table|lampe|biche|poule|guerre)\b)(?!-de-)(?! d'(?:egalite|oeuvre))(?! dans le plat)(?!-a-terre| a terre)|\b(?:orteils?|chaussettes?|chaussons?|pantoufles?|chaussures?|godasses?|bottes?|bottines?|semelles?|sandales?|tongs?|trepign\w*|feet|toes?|socks?|shoes?|boots?|slippers?|sneakers?|barefoot|tiptoe\w*)\b|\btalons?\b(?! d'achille)|\b(?:tap|taps|tapping|tapped|stomp\w*) (?:your|my|his|her|their|a|the) foot\b/ },
   { id: 'famille', g: 'quotidien', name: 'Famille et proches', en: 'Family and loved ones',
     re: /\b(famille|familles|freres?|soeurs?|mere|pere|parents?|grand-mere|grand-pere|grands-parents|grand-parent|cousins?|cousines?|tantes?|oncles?|neveux?|nieces?|beau-frere|belle-soeur|voisins?|voisines?|family|brothers?|sisters?|mother|father|mum|mom|dad|grandma|grandpa|aunt|uncle|neighbou?rs?)\b|\bproches?\b(?! de la station)/ },
   { id: 'courses', g: 'quotidien', name: 'Achats et courses', en: 'Shopping and errands',
@@ -242,7 +251,7 @@ function cleanThemeStore(x) {
 }
 const saveThemes = debounce(() => store({ themeStore }), 800);
 
-// Toutes les familles : les 39 de départ, puis celles de l'IA (acceptées ou en attente).
+// Toutes les familles : les 40 de départ, puis celles de l'IA (acceptées ou en attente).
 function themeFamilies() {
   return THEME_BASE.map((f) => ({ id: f.id, name: f.name, en: f.en, g: f.g, once: !!f.once, base: true, status: 'ok' }))
     .concat(themeStore.fams.map((f) => ({ id: f.id, name: f.name, en: f.name, g: 'ia', once: false, base: false, status: f.status, desc: f.desc })));
@@ -283,6 +292,26 @@ function themeAlike(a, b, min) {
   for (const w of A) if (B.has(w)) n++;
   return n >= Math.min(2, A.size, B.size) && n / Math.min(A.size, B.size) >= (min || 0.6);
 }
+// 2.77.3 : les familles « vues » (seen) reconnues dans un texte même, sur l'ordinateur : l'IA ne nommait pas toujours
+// les pieds sur sa ligne CARNET (le 16 décembre, « un orteil qui triche » est passé avec « Danser et bouger » au
+// repos). skip : les mots du titre, de l'artiste et des prénoms (« Boot Scootin' Boogie » n'est pas une histoire de
+// bottes), en minuscules et sans accents.
+function themesSeen(text, skip) {
+  const t = themeNorm(text);
+  const out = [];
+  if (!t) return out;
+  for (const f of THEME_BASE) {
+    if (!f.seen) continue;
+    const re = new RegExp(f.re.source, 'g');
+    let m;
+    while ((m = re.exec(t))) {
+      if (!skip || !m[0].split(/[\s'-]+/).some((w) => skip.has(w))) { out.push(f.id); break; }
+    }
+  }
+  return out;
+}
+// Les familles d'un texte, plus celles qu'on y voit (un souvenir classé avant la 2.77.3 n'avait pas les pieds).
+const withSeen = (fams, text) => { const out = (fams || []).slice(); for (const f of themesSeen(text)) if (!out.includes(f)) out.push(f); return out; };
 // Les familles nommées par l'IA (ligne CARNET, souvenir) : leurs noms tels qu'écrits dans la liste, ou presque.
 function themeIdsFromNames(names) {
   const out = [];
@@ -339,8 +368,10 @@ const aiSubject = (text) => themeStore.subjects.find((x) => x.t === text) || nul
 // Familles d'un sujet : celles que l'IA lui a données s'il vient d'elle, sinon celles que trahissent ses mots.
 function subjectFams(text, list) {
   const ai = aiSubject(text);
-  if (ai) return ai.f.slice();
-  return familiesOf(text, list === 'papotage' ? papotageKey(text) : list);
+  if (ai) return withSeen(ai.f, text);
+  // 2.77.3 : plus les familles vues dans le sujet, même au-delà des deux premières (un sujet sur les chaussettes ne sort
+  // pas quand les pieds se reposent).
+  return withSeen(familiesOf(text, list === 'papotage' ? papotageKey(text) : list), text);
 }
 // Un angle de discussion (ou un format de bavardage) a-t-il encore un sujet dont aucune famille n'est au repos ?
 const listAwake = (list, key, rest) => list.some((x) => !themeHits(subjectFams(x, key), rest).length);
@@ -606,7 +637,8 @@ function loreDraw(s, focus, atMs) {
 
 // ------------------------------------------------ détails des fiches et souvenirs
 // Familles d'un détail de fiche ou d'un souvenir (ceux d'avant la 2.52 n'en ont pas : leurs mots les trahissent).
-const facetFams = (x) => (x && Array.isArray(x.f) && x.f.length ? x.f.slice() : familiesOf(x && x.text));
+// 2.77.3 : plus les familles vues dans le texte (un souvenir gardé avant la 2.77.3 n'avait pas les pieds).
+const facetFams = (x) => withSeen(x && Array.isArray(x.f) && x.f.length ? x.f : familiesOf(x && x.text), x && x.text);
 
 // ------------------------------------------------ prompt
 // Les noms des familles, pour la liste envoyée à l'IA (partie fixe des consignes : elle ne change qu'avec une famille

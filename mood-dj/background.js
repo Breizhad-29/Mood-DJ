@@ -1597,10 +1597,12 @@ async function writeAnnouncement(p) {
   // Journal d'antenne (2.46) : une ligne cachée dit de quoi ils viennent de parler ; elle sera rappelée aux
   // interventions suivantes, et aux émissions suivantes quand le sujet revient.
   if (p.kind !== 'outro') {
+    // 2.77.3 (Luc, 17 décembre) : un geste prêté à quelqu'un pendant un titre est un motif comme un autre ; le pied de
+    // l'animateur impassible qui battait la mesure sous la console revenait d'une émission à l'autre sans être noté.
     lines.push(themeOn
       ? "CARNET (ligne cachée, jamais lue à l'antenne, hors du nombre de mots) : après le texte, sur sa propre ligne, écris « CARNET : … » : en quinze mots au plus, de qui ou de quoi vous venez de parler et l'idée ou la chute, " +
         "puis « | thèmes : » et la ou les familles de thèmes de la liste dont vous avez parlé (deux au plus), ou « aucun » pour une histoire sur un artiste ou un morceau, ou une simple présentation de titre, " +
-        "puis « | motifs : » et les choses que vous avez utilisées et qui pourraient devenir une manie : un objet, un personnage, un surnom, un gag, un bruit ou un incident du studio, une image ou une formule de votre invention (trois au plus, un nom court, le nom d'abord : « pendule du camion », « arbitre imaginaire »), ou « aucun ». " +
+        "puis « | motifs : » et les choses que vous avez utilisées et qui pourraient devenir une manie : un objet, un personnage, un surnom, un gag, un bruit ou un incident du studio, une image ou une formule de votre invention, un geste ou une réaction physique prêtée à quelqu'un pendant un titre (trois au plus, un nom court, le nom d'abord : « pendule du camion », « arbitre imaginaire »), ou « aucun ». " +
         "Exemples : « CARNET : The Police, la chanson d'amour qui parle en fait de surveillance | thèmes : aucun | motifs : aucun » ; « CARNET : le cinquième café de la matinée, l'autre tient les comptes | thèmes : Boissons chaudes | motifs : compteur de cafés »."
       : "CARNET (ligne cachée, jamais lue à l'antenne, hors du nombre de mots) : après le texte, sur sa propre ligne, écris « CARNET : … » : en quinze mots au plus, de qui ou de quoi vous venez de parler et l'idée ou la chute. " +
         "Exemple : « CARNET : The Police, la chanson d'amour qui parle en fait de surveillance ».");
