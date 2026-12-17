@@ -196,7 +196,7 @@ const guestVisiting = (s) => !!(s && s.guest && !s.guest.cast);
 // Choix de Luc (« les invités ne passent que de temps en temps : on peut consommer plus d'IA ») : la pleine puissance
 // (le meilleur modèle, plus de répliques et de mots) quel que soit le réglage. Avec une clé gratuite seulement (la
 // démonstration bridée), la puissance Normale, ou la pleine si elle est choisie.
-const guestPower = () => (hasClaude || hasGemini2 || aiPower() === 'max' ? 'max' : 'normal');
+const guestPower = () => (paidKey() || aiPower() === 'max' ? 'max' : 'normal');
 // La musique de sa visite : le style qui l'a fait venir, et les styles voisins (une disquaire rock entend aussi du
 // pop-rock, du metal ou du blues ; jamais de la musique de film). Seulement parmi les styles de la sélection : les
 // réserves de titres n'en contiennent pas d'autres.
@@ -380,7 +380,7 @@ const isDialog = (turns) => (turns || []).some((t) => t.speaker === 'B') && (tur
 // interlude, après les premiers titres ; jamais pendant la visite d'un invité, ni avec une dédicace ou un jeu.
 const FLASH_CHANCE = 0.25;
 const FLASH_AFTER = 3;
-const flashOn = () => castOn() && !!settings.duo && useGemini() && hasGemini && (hasClaude || hasGemini2) && !!settings.claudeAnnounce;
+const flashOn = () => castOn() && !!settings.duo && useGemini() && hasGemini && paidKey() && !!settings.claudeAnnounce;
 function flashPick(s, kind, busy) {
   if (!s || s.demo || s.flashDone || kind !== 'interlude' || !flashOn()) return null;
   if (s.guest || (busy && (busy.dedic || busy.game))) return null;

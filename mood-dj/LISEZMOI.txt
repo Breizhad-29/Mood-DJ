@@ -1,6 +1,45 @@
-MOOD DJ — version 2.77.1
+MOOD DJ — version 2.77.2
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.77.2 : QUAND UNE CLÉ NE MARCHE PLUS
+Question de Luc, 17 décembre : « si une des clés payantes est périmée,
+est-ce que aujourd'hui quelque chose l'indique dans l'extension ? ». Pas
+vraiment : la clé Gemini payante, qui ne sert qu'en relais, pouvait être
+refusée des jours sans qu'on le sache, et on le découvrait le soir où la
+gratuite était à sec. Luc a pris les cinq propositions.
+- L'état de chaque clé d'IA (Claude, Gemini gratuite, Gemini payante) est
+  gardé, avec la date : refusée (supprimée, désactivée ou expirée : elle
+  ne revient pas toute seule), sans crédit (compte Anthropic, ou projet
+  Google prépayé), ou accès refusé (le projet Google refuse). Seule une
+  empreinte de la clé est gardée, jamais la clé : une nouvelle clé repart
+  à zéro.
+- Réglages › IA et clés : sous chaque clé, ce qui ne va pas et depuis
+  quand, ce que Mood DJ fait en attendant, ou « Vérifiée aujourd'hui à … »
+  quand tout va bien. Même chose sur la page des clés.
+- Un bandeau en haut du panneau quand une clé ne marche plus, avec «
+  Ouvrir IA et clés » et « Plus tard » (caché jusqu'au lendemain, ou
+  jusqu'à une autre panne).
+- « Tester » sous chacune des deux clés Gemini, chacune à part (avant, la
+  payante n'était jamais essayée tant que la gratuite tenait) : une toute
+  petite demande de texte avec cette clé seule, une fraction de centime
+  sur la payante.
+- Une fois par jour, au démarrage, chaque clé demande à son service la
+  liste de ses modèles : c'est gratuit, et ça repère une clé supprimée ou
+  expirée avant que la gratuite soit à sec. Ça ne dit pas si la
+  facturation est encore active.
+- Une clé refusée est mise de côté : Mood DJ ne la réessaie plus tant que
+  tu ne la remplaces pas (ou qu'un test passe). Une clé Claude refusée
+  laisse les textes à Gemini s'il a une clé ; une clé Gemini payante
+  refusée ne compte plus comme payante (pas de passage éclair, invités en
+  puissance Normale sauf si tu as choisi Pleine). Sans crédit : Mood DJ
+  réessaie, et ça remarche dès que le compte est rechargé.
+- Les messages : « Crédits Claude épuisés : recharge le compte sur
+  console.anthropic.com » au lieu du message anglais de Claude ; une
+  payante Gemini refusée n'est plus annoncée comme « reviendra toute seule
+  ».
+- Mentions légales : l'état des clés (avec leur empreinte) et le contrôle
+  du jour sont ajoutés, au 17 décembre 2026.
 
 2.77.1 : ON L'ENTEND ARRIVER, ON LA RECONNAÎT
 Journal de Luc du 16 décembre à 22 h 35 (2.77.0) : « il s'est passé quoi

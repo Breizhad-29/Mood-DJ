@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.77.1';
+const VERSION = '2.77.2';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -281,7 +281,7 @@ function backupCard() {
 }
 
 async function loadAll() {
-  const d = await chrome.storage.local.get(['lastfmPause', 'settings', 'sel', 'learn', 'resolveCache', 'apiKey', 'likes', 'trackMeta', 'elevenKey', 'geminiKey', 'geminiKey2', 'debugLog', 'learnedCat', 'artistCache', 'wikiCache', 'dataVersion', 'toldCache', 'airJournal', 'savedAmbiances', 'lastfmKey', 'discogsToken', 'setlistfmKey', 'ticketmasterKey', 'hostTeams', 'showFormulas', 'showHistory', 'customStyles', 'customSubs', 'hostMemory', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'aiUsage', 'themeStore', 'airStats', 'aiCount']);
+  const d = await chrome.storage.local.get(['keyHealth', 'lastfmPause', 'settings', 'sel', 'learn', 'resolveCache', 'apiKey', 'likes', 'trackMeta', 'elevenKey', 'geminiKey', 'geminiKey2', 'debugLog', 'learnedCat', 'artistCache', 'wikiCache', 'dataVersion', 'toldCache', 'airJournal', 'savedAmbiances', 'lastfmKey', 'discogsToken', 'setlistfmKey', 'ticketmasterKey', 'hostTeams', 'showFormulas', 'showHistory', 'customStyles', 'customSubs', 'hostMemory', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'aiUsage', 'themeStore', 'airStats', 'aiCount']);
   showHistory = Array.isArray(d.showHistory) ? d.showHistory.filter((x) => x && x.id && Array.isArray(x.tracks)) : [];
   hasSetlist = !!d.setlistfmKey;
   // 2.43 : Ticketmaster est retiré. Sa clé ne sert plus à rien : elle est effacée de ce navigateur.
@@ -363,6 +363,9 @@ async function loadAll() {
   hasGemini2 = !!d.geminiKey2;
   hasGemini = hasGemini1 || hasGemini2;
   syncTextKey();
+  // 2.77.2 : l'état des clés d'IA, tenu par le service (mdj-bilan.js).
+  noteKeyPrints(d);
+  keyHealth = d.keyHealth && typeof d.keyHealth === 'object' ? d.keyHealth : {};
   likes = d.likes && Array.isArray(d.likes.items) ? d.likes : { at: 0, items: [] };
   meta = d.trackMeta || {};
   // 2.2 : « Rap » et « Hip-hop » sont séparés. Les titres classés « rap » avant la séparation
@@ -479,6 +482,9 @@ function offerWhenVisible() {
 try { document.addEventListener('visibilitychange', offerWhenVisible); } catch (e) { /* ignore */ }
 try {
   chrome.storage.onChanged.addListener((changes, area) => {
+    // 2.77.2 : une clé refusée, rechargée ou vérifiée (service) : bandeau et Réglages à jour, et une ligne au journal.
+    for (const k of ['apiKey', 'geminiKey', 'geminiKey2']) if (area === 'local' && changes[k]) noteKeyPrints({ [k]: changes[k].newValue });
+    if (area === 'local' && changes.keyHealth) { keyHealthChanged(changes.keyHealth.oldValue, changes.keyHealth.newValue); render(); }
     if (area === 'local' && changes.apiKey) { const had = hasClaude; hasClaude = !!changes.apiKey.newValue; syncTextKey(); if (!had && hasClaude) offerAfterKey({ paid: 'claude' }); render(); }
     // Consommation du jour, tenue par le service : affichée au prochain affichage des Réglages.
     if (area === 'local' && changes.aiUsage) aiUsage = changes.aiUsage.newValue || null;

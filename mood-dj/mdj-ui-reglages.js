@@ -64,6 +64,8 @@ function settingsParts() {
       o.has ? 'Changer la clé…' : 'Saisir la clé…'), h('span', { class: 'muted' }, 'dans une page sécurisée de l’extension'));
     return h('div', { class: 'keyblock' },
       h('div', { class: 'row' }, h('span', { class: 'label white' }, o.title), pill(o.has ? 'Clé enregistrée' : 'Aucune clé')),
+      // 2.77.2 : refusée, sans crédit, ou vérifiée (Claude, Gemini gratuite et payante).
+      o.has ? keyHealthLine(o.storeKey) : null,
       h('div', { class: 'muted tiphint' }, o.use),
       entry,
       o.extra || o.has ? h('div', { class: 'btns' },
@@ -100,13 +102,15 @@ function settingsParts() {
       id: 'mdj-gemini', title: 'Gemini (Google) · clé gratuite', storeKey: 'geminiKey', has: hasGemini1, placeholder: 'Colle ta clé Google AI Studio ici',
       use: 'Les voix Gemini des animateurs et le duo à deux voix, à choisir dans l’onglet Animateurs › Leur voix et leur ton (la voix de l’ordinateur reste au micro tant que tu ne les choisis pas : chaque voix Gemini compte une requête). Utilisée en premier.',
       help: 'Crée une clé sur aistudio.google.com (bouton « Get API key »), dans un projet sans facturation, puis colle-la ici.',
-      removed: () => { hasGemini1 = false; hasGemini = hasGemini2; syncTextKey(); toast('Clé Gemini supprimée.'); }
+      removed: () => { hasGemini1 = false; hasGemini = hasGemini2; syncTextKey(); toast('Clé Gemini supprimée.'); },
+      extra: testGeminiKeyBtn('geminiKey', hasGemini1)
     }),
     keyBlock({
       id: 'mdj-gemini2', title: 'Gemini (Google) · clé payante, en relais', storeKey: 'geminiKey2', has: hasGemini2, placeholder: 'Colle ta clé Gemini payante ici (facultatif)',
       use: "Prend le relais seulement quand la clé gratuite atteint sa limite (par minute ou du jour). Chaque voix passée par elle est facturée par Google : sur tes crédits, puis sur ta carte.",
       help: "Une clé créée dans un projet Google Cloud lié à un compte de facturation (marquée « Paid » dans AI Studio). Pense à fixer une alerte de budget dans la console Google Cloud.",
-      removed: () => { hasGemini2 = false; hasGemini = hasGemini1; syncTextKey(); toast('Clé Gemini payante supprimée.'); }
+      removed: () => { hasGemini2 = false; hasGemini = hasGemini1; syncTextKey(); toast('Clé Gemini payante supprimée.'); },
+      extra: testGeminiKeyBtn('geminiKey2', hasGemini2)
     }),
     h('div', { class: 'muted tiphint' }, "Chaque clé reste dans ce navigateur et n'est envoyée qu'à son service (Anthropic, Google, Last.fm, Discogs ou Setlist.fm)." +
       ' Elles n\'apparaissent jamais dans le journal technique, ni dans la sauvegarde.')];

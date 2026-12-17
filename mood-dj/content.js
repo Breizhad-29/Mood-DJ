@@ -39,6 +39,8 @@ async function init() {
   setTimeout(() => { try { offerOnLoad(); } catch (e) { /* ignore */ } }, 4000);
   // 2.72.0 : ce dont Mood DJ a besoin dans YouTube Music est vérifié à chaque ouverture.
   setTimeout(() => { checkYouTubeMusic().catch((e) => dlog('youtube', 'vérification impossible : ' + e.message)); }, 12000);
+  // 2.77.2 : les clés d'IA, une fois par jour (gratuit).
+  try { checkKeysDaily(); } catch (e) { /* ignore */ }
   setTimeout(() => checkGridPending(), 1500);
   if (elevenRemoved) dlog('session', 'ElevenLabs retiré de Mood DJ', elevenRemoved);
   if (dataMigration) {

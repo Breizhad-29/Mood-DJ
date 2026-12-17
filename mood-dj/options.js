@@ -5,10 +5,10 @@ const KEYS = [
   { name: 'apiKey', title: 'Claude (Anthropic)', test: 'test', site: 'console.anthropic.com',
     use: 'Écrit les annonces, compose les sélections décrites en toutes lettres et classe tes titres.',
     help: 'Clé à créer dans la console Anthropic, rubrique API Keys.' },
-  { name: 'geminiKey', title: 'Gemini (Google) · clé gratuite', site: 'aistudio.google.com',
+  { name: 'geminiKey', title: 'Gemini (Google) · clé gratuite', test: 'gemini', site: 'aistudio.google.com',
     use: 'Les voix Gemini des animateurs et le duo à deux voix, une fois choisies dans Animateurs › Leur voix et leur ton (Mood DJ te le propose à l’arrivée de la clé). Peut aussi écrire les textes à la place de Claude (Réglages › IA et clés › « Qui écrit les textes ? »). Utilisée en premier.',
     help: 'Sur aistudio.google.com, bouton « Get API key », dans un projet sans facturation.' },
-  { name: 'geminiKey2', title: 'Gemini (Google) · clé payante, en relais', site: 'aistudio.google.com',
+  { name: 'geminiKey2', title: 'Gemini (Google) · clé payante, en relais', test: 'gemini', site: 'aistudio.google.com',
     use: 'Prend le relais seulement quand la clé gratuite atteint sa limite. Chaque voix passée par elle est facturée par Google.',
     help: 'Une clé d’un projet Google Cloud lié à un compte de facturation. Fixe une alerte de budget dans la console Google Cloud.' },
   { name: 'lastfmKey', title: 'Last.fm · clé gratuite', test: 'lastfm', site: 'last.fm/api/account/create',
@@ -58,8 +58,24 @@ function savedNote(name, before) {
   return 'Clé enregistrée.';
 }
 
+// 2.77.2 : l'état de la clé tenu par le service (refusée, sans crédit, vérifiée), avec la même empreinte que lui.
+const HEALTH_STATES = { refused: 'Refusée', credits: 'Sans crédit', acces: 'Accès refusé' };
+function keyPrintOf(k) {
+  let x = 0x811c9dc5;
+  for (const ch of String(k || '')) { x ^= ch.codePointAt(0); x = Math.imul(x, 0x01000193) >>> 0; }
+  return x.toString(36) + ':' + String(k || '').length;
+}
+const when = (at) => new Date(at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+function healthLine(k, value, health) {
+  const x = health && health[k.name];
+  if (!value || !x || x.print !== keyPrintOf(value)) return null;
+  if (x.state === 'ok') return x.checked ? el('p', { class: 'muted' }, '✓ Vérifiée le ' + when(x.checked) + '.') : null;
+  return el('p', { class: 'msg bad', role: 'status' }, '⚠ ' + (HEALTH_STATES[x.state] || x.state) + ' depuis le ' + when(x.at) + (x.why ? ' : ' + x.why : '') + '.' +
+    (x.state === 'refused' ? ' Colle une nouvelle clé ci-dessus, puis Enregistrer.' : ''));
+}
+
 async function render() {
-  const have = await chrome.storage.local.get(KEYS.map((k) => k.name));
+  const have = await chrome.storage.local.get(KEYS.map((k) => k.name).concat(['keyHealth']));
   const box = document.getElementById('keys');
   box.textContent = '';
   for (const k of KEYS) {
@@ -85,6 +101,7 @@ async function render() {
       el('div', { class: 'row' },
         el('h2', null, el('label', { for: 'in-' + k.name }, k.title)),
         el('span', { class: has ? 'pill on' : 'pill' }, has ? 'Clé enregistrée' : 'Aucune clé')),
+      healthLine(k, have[k.name], have.keyHealth),
       el('p', { class: 'muted' }, k.use),
       el('div', { class: 'row' }, inp, el('button', { type: 'button', class: 'btn primary', onclick: save }, 'Enregistrer')),
       el('div', { class: 'row btns' },
@@ -93,10 +110,18 @@ async function render() {
           onclick: async () => {
             msg.textContent = 'Test en cours…';
             try {
-              const r = k.test === 'test' ? await ask('test') : await ask('testsource', { which: k.test });
-              msg.textContent = k.test === 'test' ? 'Connexion à Claude réussie' + (r && r.model ? ' (' + r.model + ')' : '') + '.'
-                : (r && r.ok ? 'Connexion réussie.' : 'Le service ne répond pas comme prévu.');
-            } catch (e) { msg.textContent = e.message; }
+              const r = k.test === 'test' ? await ask('test') : k.test === 'gemini' ? await ask('testgeminikey', { which: k.name }) : await ask('testsource', { which: k.test });
+              await render();
+              const m = document.querySelector('#card-' + k.name + ' .msg:not(.bad)');
+              const text = k.test === 'test' ? 'Connexion à Claude réussie' + (r && r.model ? ' (' + r.model + ')' : '') + '.'
+                : k.test === 'gemini' ? 'La clé marche' + (r && r.limit ? ', mais elle a atteint sa limite ' + (r.limit === 'jour' ? 'du jour' : 'par minute') : '') + (r && r.model ? ' (' + r.model + ')' : '') + '.'
+                  : (r && r.ok ? 'Connexion réussie.' : 'Le service ne répond pas comme prévu.');
+              if (m) m.textContent = text;
+            } catch (e) {
+              await render();
+              const m = document.querySelector('#card-' + k.name + ' .msg:not(.bad)');
+              if (m) m.textContent = e.message;
+            }
           }
         }, 'Tester') : null,
         has ? el('button', {

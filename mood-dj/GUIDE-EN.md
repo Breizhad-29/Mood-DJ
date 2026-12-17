@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.77.1.
+Up to date with version 2.77.2.
 
 ---
 
@@ -607,6 +607,17 @@ Settings › **AI and keys** (the first sub-tab since 2.71.0) › **Enter key…
 1. On claude.ai: Settings › Billing, "API credits" section, then "Link organization" to activate the API credits included in a Max subscription.
 2. On platform.claude.com, create an API key just for Mood DJ. You can set a spending limit there.
 3. Paste it in Mood DJ, then **Test**.
+
+### When a key stops working (2.77.2)
+
+Mood DJ keeps the status of each AI key (Claude, free Gemini, paid Gemini), with the date: **refused** (deleted, disabled or expired: it won't come back by itself), **out of credit** (Anthropic account or prepaid Google project) or **access denied** (the Google project refuses). It keeps only a fingerprint of the key, never the key itself, so a new key starts afresh.
+
+- Under each key in Settings › AI & keys: what's wrong and since when, what Mood DJ does meanwhile, or "Checked today at…" when all is well.
+- A banner at the top of the panel when a key no longer works, with **Open AI & keys** and **Later** (hidden until the next day, or until something else breaks).
+- A refused key is set aside: Mood DJ no longer tries it until you replace it (or a **Test** succeeds). A refused Claude key hands the texts to Gemini if it has a key; a refused paid Gemini key no longer counts as paid (no flash visits, guests at Normal power unless you chose Full). Out of credit: Mood DJ keeps trying, and it works again as soon as the account is topped up.
+- **Test** under each Gemini key, free and paid separately (before, the paid key was never tried while the free one held up): a tiny text request with that key only — a fraction of a cent on the paid key. Also on the keys page.
+- Once a day, at startup, each key asks its service for its list of models: free, and enough to spot a deleted or expired key before the free key runs out. It does not tell whether billing is still active.
+- Messages: "Claude credits used up" in plain words, with the link to console.anthropic.com; a refused paid Gemini key is no longer announced as coming back by itself.
 
 ### Other keys
 

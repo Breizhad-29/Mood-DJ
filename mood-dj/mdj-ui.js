@@ -640,7 +640,7 @@ function render() {
   else content = tabAmbiance();
   hideTip();
   // 2.72.0 : le bandeau « YouTube Music a changé », au-dessus des onglets.
-  panelEl.replaceChildren(...[header(), guide || !ytBannerOn() ? null : ytBanner(), guide ? null : tabsBar(), ...content, miniShown() ? miniPlayer() : null, welcomeStep >= 0 ? welcomeView() : null].filter(Boolean));
+  panelEl.replaceChildren(...[header(), guide || !ytBannerOn() ? null : ytBanner(), guide || !keyBannerOn() ? null : keyBanner(), guide ? null : tabsBar(), ...content, miniShown() ? miniPlayer() : null, welcomeStep >= 0 ? welcomeView() : null].filter(Boolean));
   hintsToTips(panelEl);
   panelEl.dataset.tab = guide ? 'guide-' + (guide.toc ? 'toc' : guide.ch + '-' + guide.pg) : tab;
   const nb = panelEl.querySelector('.body');

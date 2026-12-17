@@ -534,6 +534,117 @@ function ytReport() {
   store({ debugLog: dbgBuf.slice(-DEBUG_MAX) });
   toast('Panne notée dans le journal technique : télécharge-le, puis envoie-le par mail (Réglages › Général).', { label: 'Télécharger', fn: () => downloadDebug() }, 12000);
 }
+// ------------------------------------------------------ état des clés d'IA
+// 2.77.2 (Luc, 17 décembre : « si une des clés payantes est périmée, est-ce que quelque chose l'indique dans
+// l'extension ? »). Le service note l'état de chaque clé (keyHealth, avec une empreinte de la clé, jamais la clé) ;
+// le panneau le montre sous la clé (Réglages › IA et clés), dans un bandeau quand une clé ne marche plus, et vérifie
+// les clés une fois par jour au démarrage (une demande gratuite : la liste des modèles).
+let keyHealth = {};
+const keyPrints = {};
+const HEALTH_NAMES = ['apiKey', 'geminiKey2', 'geminiKey'];
+const KEY_LABELS = { apiKey: 'Clé Claude', geminiKey: 'Clé Gemini gratuite', geminiKey2: 'Clé Gemini payante' };
+const KEY_STATES = { refused: 'refusée', credits: 'sans crédit', acces: 'accès refusé' };
+// Même empreinte que le service (background.js keyPrint).
+function keyPrintOf(k) {
+  let x = 0x811c9dc5;
+  for (const ch of String(k || '')) { x ^= ch.codePointAt(0); x = Math.imul(x, 0x01000193) >>> 0; }
+  return x.toString(36) + ':' + String(k || '').length;
+}
+function noteKeyPrints(d) {
+  for (const n of HEALTH_NAMES) if (d && n in d) keyPrints[n] = d[n] ? keyPrintOf(d[n]) : '';
+}
+// L'état noté pour la clé enregistrée aujourd'hui (celui d'une clé remplacée ne compte plus).
+function keyStateOf(name) {
+  const x = keyHealth && keyHealth[name];
+  return x && keyPrints[name] && x.print === keyPrints[name] ? x : null;
+}
+const keyBad = (name) => { const x = keyStateOf(name); return x && x.state !== 'ok' ? x : null; };
+// Une clé payante refusée ne compte plus comme payante (passage éclair, pleine puissance des invités…).
+const paidKey = () => (hasClaude && (keyBad('apiKey') || {}).state !== 'refused') || (hasGemini2 && (keyBad('geminiKey2') || {}).state !== 'refused');
+function keyHealthChanged(before, after) {
+  keyHealth = after && typeof after === 'object' ? after : {};
+  for (const n of HEALTH_NAMES) {
+    const a = (before || {})[n];
+    const b = keyHealth[n];
+    if (!b || (a && a.print === b.print && a.state === b.state && a.why === b.why)) continue;
+    dlog('cles', KEY_LABELS[n] + (b.state === 'ok' ? ' : elle marche' : ' : ' + KEY_STATES[b.state]), { pourquoi: b.why || '', verifiee: !!b.checked });
+  }
+}
+const keyDayLabel = (at) => {
+  const d = new Date(at);
+  const today = new Date();
+  const yest = new Date(Date.now() - 86400000);
+  return d.toDateString() === today.toDateString() ? inLang('aujourd’hui', 'today')
+    : d.toDateString() === yest.toDateString() ? inLang('hier', 'yesterday')
+      : d.toLocaleDateString(inLang('fr-FR', 'en-GB'), { day: 'numeric', month: 'long' });
+};
+const keyWhenLabel = (at) => keyDayLabel(at) + inLang(' à ', ' at ') + hourFmt(at);
+// Ce qui se passe pendant ce temps-là, et quoi faire.
+function keyEffect(name, x) {
+  if (x.state === 'credits') return name === 'apiKey'
+    ? 'Mood DJ réessaie à chaque demande : elle remarchera dès que le compte Anthropic sera rechargé. En attendant, les textes passent par Gemini s’il a une clé, sinon les animateurs disent des phrases toutes faites.'
+    : 'Mood DJ réessaie à chaque demande : elle remarchera dès que le projet Google aura de nouveau du crédit.';
+  if (x.state === 'acces') return 'Mood DJ réessaie à chaque demande. Vérifie la clé dans la console de son service (API activée, restrictions, facturation).';
+  return name === 'apiKey' ? 'Mood DJ ne s’en sert plus : les textes passent par Gemini s’il a une clé, sinon les animateurs disent des phrases toutes faites. Remplace-la, ou supprime-la.'
+    : name === 'geminiKey2' ? 'Mood DJ ne s’en sert plus : la clé gratuite continue seule et, à sa limite, la voix de l’ordinateur prend le relais. Remplace-la, ou supprime-la.'
+      : 'Mood DJ ne s’en sert plus' + (hasGemini2 ? ' : la clé payante fait tout (facturée).' : '.') + ' Remplace-la, ou supprime-la.';
+}
+// La ligne sous la clé, dans Réglages › IA et clés.
+function keyHealthLine(name) {
+  const x = keyStateOf(name);
+  if (!x) return null;
+  if (x.state === 'ok') return x.checked ? h('div', { class: 'muted keyok' }, icon('check', 14), rawText(' ' + inLang('Vérifiée ', 'Checked ') + keyWhenLabel(x.checked) + '.')) : null;
+  return h('div', { class: 'keybad', role: 'status' },
+    h('div', { class: 'row' }, icon('warn', 16), h('strong', null, rawText(cap1(tr(KEY_STATES[x.state] || x.state)) + inLang(' depuis ', ' since ') + keyWhenLabel(x.at)))),
+    x.why ? h('div', null, rawText(keyWhy(x) + '.')) : null,
+    h('div', { class: 'muted' }, keyEffect(name, x)));
+}
+const cap1 = (t) => String(t || '').charAt(0).toUpperCase() + String(t || '').slice(1);
+// La raison, avec une majuscule (traduite quand c'est une raison connue).
+const keyWhy = (x) => tr(String(x.why || '').charAt(0).toUpperCase() + String(x.why || '').slice(1));
+function keyBannerItems() { return HEALTH_NAMES.map((n) => [n, keyBad(n)]).filter((x) => x[1]); }
+const keyBannerSig = () => keyBannerItems().map(([n, x]) => n + ':' + x.state + ':' + x.print).join('|');
+function keyBannerOn() {
+  const sig = keyBannerSig();
+  const later = settings.keyBannerLater;
+  return !!sig && !(later && later.sig === sig && Date.now() < later.until);
+}
+function keyBanner() {
+  const items = keyBannerItems();
+  return h('div', { class: 'ytbanner', role: 'status' },
+    h('div', { class: 'row' }, icon('warn', 18), h('strong', { class: 'grow' }, items.length > 1 ? 'Des clés d’IA ne marchent plus'
+      : rawText(tr(KEY_LABELS[items[0][0]]) + ' ' + tr(KEY_STATES[items[0][1].state] || '')))),
+    items.map(([n, x]) => h('div', null, items.length > 1 ? h('strong', null, rawText(tr(KEY_LABELS[n]) + inLang(' : ', ': '))) : null,
+      x.why ? rawText(keyWhy(x) + '. ') : null, keyEffect(n, x))),
+    h('div', { class: 'btns' },
+      h('button', { class: 'btn small primary', type: 'button', onclick: () => goKeys() }, 'Ouvrir IA et clés'),
+      h('button', { class: 'btn small', type: 'button', onclick: () => { settings.keyBannerLater = { sig: keyBannerSig(), until: Date.now() + 20 * 3600000 }; saveSettings(); render(); } }, 'Plus tard')));
+}
+// Le bouton « Tester » d'une clé Gemini, chacune à part.
+function testGeminiKeyBtn(name, has) {
+  return h('button', {
+    class: 'btn small', type: 'button', disabled: !has,
+    title: name === 'geminiKey2' ? 'Une toute petite demande de texte avec cette clé seule (quelques mots, facturés une fraction de centime)' : 'Une toute petite demande de texte avec cette clé seule',
+    onclick: () => {
+      toast('Test de la clé…', null, 3000);
+      claude('testgeminikey', { which: name }).then((r) => toast(rawText(tr(KEY_LABELS[name]) + inLang(' : elle marche', ': it works') +
+        (r && r.limit ? inLang(', mais elle a atteint sa limite ', ', but it has reached its limit ') + (r.limit === 'jour' ? inLang('du jour', 'for the day') : inLang('par minute', 'per minute')) : '') +
+        (r && r.model ? ' (' + r.model + ')' : '') + '.'), null, 6000))
+        .catch((e) => toast(rawText(tr(KEY_LABELS[name]) + inLang(' : ', ': ') + e.message), null, 12000));
+    }
+  }, 'Tester');
+}
+// Le contrôle du jour, au démarrage : gratuit (la liste des modèles), une fois par jour, sans retarder l'émission.
+const KEY_CHECK_DELAY = 20000;
+function checkKeysDaily() {
+  const day = new Date().toDateString();
+  if (!(hasClaude || hasGemini) || (learn && learn.keyCheckDay === day)) return;
+  setTimeout(() => {
+    if (learn) { learn.keyCheckDay = day; saveLearn(); }
+    claude('checkkeys', {}).then((r) => dlog('cles', 'contrôle du jour', r || {})).catch((e) => dlog('cles', 'contrôle du jour impossible : ' + e.message));
+  }, KEY_CHECK_DELAY);
+}
+
 function ytBanner() {
   const fails = String(ytCheck.fails || '').split(',').filter(Boolean);
   return h('div', { class: 'ytbanner', role: 'status' },

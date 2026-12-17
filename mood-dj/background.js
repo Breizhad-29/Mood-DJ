@@ -96,13 +96,76 @@ function recordClaudeUsage(model, u) {
   bumpUsage((m) => { m.claudeUsd += usd; m.claudeCalls++; });
 }
 
-async function callClaude(body, forceModel) {
+// ------------------------------------------------------ état des clés d'IA
+// 2.77.2 (Luc, 17 décembre : « si une des clés payantes est périmée, est-ce que quelque chose l'indique dans
+// l'extension ? »). Avant, rien ne le gardait : la payante Gemini, qui ne sert qu'en relais, pouvait être refusée des
+// jours sans qu'on le sache, et une clé refusée était réessayée à chaque demande. L'état de chaque clé est gardé avec
+// une empreinte de la clé (jamais la clé) : une clé changée repart à zéro.
+// state : ok, refused (ne revient pas toute seule : mise de côté), credits (plus de crédit), acces (accès refusé par
+// le projet). at : depuis quand ; checked : dernière vérification (test ou contrôle du jour).
+const HEALTH_KEYS = ['apiKey', 'geminiKey', 'geminiKey2'];
+function keyPrint(k) {
+  let x = 0x811c9dc5;
+  for (const ch of String(k || '')) { x ^= ch.codePointAt(0); x = Math.imul(x, 0x01000193) >>> 0; }
+  return x.toString(36) + ':' + String(k || '').length;
+}
+let healthMem = null;
+async function keyHealthAll() {
+  if (!healthMem) {
+    const d = await chrome.storage.local.get('keyHealth').catch(() => ({}));
+    healthMem = d && d.keyHealth && typeof d.keyHealth === 'object' ? d.keyHealth : {};
+  }
+  return healthMem;
+}
+async function keyHealthOf(name, key) {
+  const h = (await keyHealthAll())[name];
+  return key && h && h.print === keyPrint(key) ? h : null;
+}
+async function noteKeyHealth(name, key, state, why, checked) {
+  if (!key || !HEALTH_KEYS.includes(name)) return;
+  const all = await keyHealthAll();
+  const print = keyPrint(key);
+  const cur = all[name] && all[name].print === print ? all[name] : null;
+  const now = Date.now();
+  // Un appel réussi n'écrit rien quand la clé allait déjà bien : pas d'écriture à chaque demande.
+  if (state === 'ok' && !checked && (!cur || cur.state === 'ok')) return;
+  if (cur && cur.state === state && (cur.why || '') === (why || '') && !checked) return;
+  all[name] = { print, state, why: String(why || '').slice(0, 240), at: cur && cur.state === state ? cur.at : now, checked: checked ? now : (cur && cur.checked) || 0 };
+  try { await chrome.storage.local.set({ keyHealth: all }); } catch (e) { /* ignore */ }
+}
+// Une clé changée ou supprimée : son état d'avant ne vaut plus.
+try {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes.keyHealth) healthMem = changes.keyHealth.newValue || {};
+    const gone = HEALTH_KEYS.filter((k) => changes[k] && healthMem && healthMem[k] && healthMem[k].print !== keyPrint(changes[k].newValue));
+    if (!gone.length) return;
+    for (const k of gone) delete healthMem[k];
+    chrome.storage.local.set({ keyHealth: healthMem }).catch(() => {});
+  });
+} catch (e) { /* ignore */ }
+const KEY_FIX = {
+  refused: 'à remplacer dans Réglages › IA et clés',
+  credits: 'à recharger, ou à remplacer dans Réglages › IA et clés',
+  acces: 'à vérifier dans la console de son service'
+};
+const CLAUDE_REFUSED = 'Claude ne reconnaît plus cette clé (supprimée ou désactivée sur console.anthropic.com)';
+
+async function callClaude(body, forceModel, opts) {
   const { apiKey, model: chosen } = await getSettings();
   const wanted = forceModel || chosen;
   const model = CLAUDE_MODELS.includes(wanted) ? wanted : DEFAULT_MODEL;
   body = adaptForModel(body, model);
   const asTool = body.asTool;
   if (!apiKey) throw new Error('Aucune clé API enregistrée (onglet Réglages).');
+  // 2.77.2 : une clé refusée ne revient pas toute seule : plus de demande avec elle (sauf un test), et les textes
+  // passent à Gemini s'il a une clé (callText).
+  const known = opts && opts.force ? null : await keyHealthOf('apiKey', apiKey);
+  if (known && known.state === 'refused') {
+    const e = new Error('Clé Claude refusée : ' + (known.why || CLAUDE_REFUSED) + '. Remplace-la dans Réglages › IA et clés.');
+    e.keyState = 'refused';
+    throw e;
+  }
   const send = () => fetch(API_URL, {
     method: 'POST',
     headers: {
@@ -123,6 +186,7 @@ async function callClaude(body, forceModel) {
   let data = null;
   try { data = await res.json(); } catch (e) { /* ignore */ }
   if (res.ok && data) recordClaudeUsage(data.model || model, data.usage);
+  if (res.ok) await noteKeyHealth('apiKey', apiKey, 'ok', '', opts && opts.force);
   if (res.ok && data && asTool) {
     const txt = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
     const input = parseJsonText(txt);
@@ -130,7 +194,23 @@ async function callClaude(body, forceModel) {
   }
   if (!res.ok) {
     const msg = (data && data.error && data.error.message) || ('HTTP ' + res.status);
-    if (res.status === 401) throw new Error('Clé API refusée : vérifie-la dans les Réglages.');
+    if (res.status === 401) {
+      await noteKeyHealth('apiKey', apiKey, 'refused', CLAUDE_REFUSED, opts && opts.force);
+      const e = new Error('Clé Claude refusée : ' + CLAUDE_REFUSED + '. Remplace-la dans Réglages › IA et clés.');
+      e.keyState = 'refused';
+      throw e;
+    }
+    // 2.77.2 : plus de crédit sur le compte (Claude le dit en anglais : « Your credit balance is too low… »).
+    if (/credit balance/i.test(msg)) {
+      await noteKeyHealth('apiKey', apiKey, 'credits', 'plus de crédit sur le compte Anthropic', opts && opts.force);
+      const e = new Error('Crédits Claude épuisés : recharge le compte sur console.anthropic.com (Plans & Billing), ou laisse Gemini écrire les textes.');
+      e.keyState = 'credits';
+      throw e;
+    }
+    if (res.status === 403) {
+      await noteKeyHealth('apiKey', apiKey, 'acces', 'Claude refuse l’accès avec cette clé : ' + msg.slice(0, 160), opts && opts.force);
+      throw new Error('Claude refuse l’accès avec cette clé (code 403) : ' + msg);
+    }
     if (res.status === 429) throw new Error('Trop de demandes ou crédits épuisés : ' + msg);
     if (res.status === 529) throw new Error('Claude est surchargé pour le moment : ' + msg);
     throw new Error('Claude : ' + msg);
@@ -3103,7 +3183,7 @@ async function getWeather(p) {
 }
 
 async function testKey() {
-  const data = await callClaude({ max_tokens: 10, messages: [{ role: 'user', content: 'Réponds simplement : OK' }] });
+  const data = await callClaude({ max_tokens: 10, messages: [{ role: 'user', content: 'Réponds simplement : OK' }] }, null, { force: true });
   return { ok: true, model: data.model || '' };
 }
 
@@ -3138,11 +3218,14 @@ function explainKeys(e, has, used, scope) {
   // Seule la clé gratuite, à sa limite.
   if (used === 'gratuite' && free && !has.paid) {
     e.message = 'La clé Gemini gratuite a atteint sa limite ' + (free === 'jour' ? 'du jour' : 'par minute') + ' : ' + FREE_BACK[free] + '.' +
-      (free === 'jour' ? ' Une clé payante peut prendre le relais entre-temps (Réglages › IA et clés).' : '');
+      (has.paidDead ? ' La clé payante, refusée par Google, ne prend plus le relais : elle est à remplacer dans Réglages › IA et clés.'
+        : free === 'jour' ? ' Une clé payante peut prendre le relais entre-temps (Réglages › IA et clés).' : '');
   } else if (used === 'payante' && has.free && Date.now() < rest.until && FREE_BACK[rest.kind]) {
     // La gratuite se repose et la payante ne répond pas non plus : les deux sont à sec.
+    // 2.77.2 : une payante refusée ne revient pas toute seule (avant : « Les voix Gemini reviendront toutes seules »).
     e.message = 'Les deux clés Gemini sont à sec. La gratuite a atteint sa limite ' + (rest.kind === 'jour' ? 'du jour' : 'par minute') + ' (' + FREE_BACK[rest.kind] +
-      '). La payante : ' + String(e.message || 'ne répond pas').replace(/\.$/, '') + '. Les voix Gemini reviendront toutes seules.';
+      '). La payante : ' + String(e.message || 'ne répond pas').replace(/\.$/, '') + '.' +
+      (KEY_FIX[e.keyState] ? ' Les voix Gemini reviendront avec la gratuite ; la payante, elle, est ' + KEY_FIX[e.keyState] + '.' : ' Les voix Gemini reviendront toutes seules.');
   }
   e.explained = true;
   return e;
@@ -3164,21 +3247,32 @@ async function speakGemini(p) {
 async function withGeminiKeys(fn, scope) {
   const { geminiKey, geminiKey2 } = await chrome.storage.local.get(['geminiKey', 'geminiKey2']);
   const keys = [];
-  const freeDead = geminiKey && geminiKey === refusedFreeKey && geminiKey2;
-  if (geminiKey && !freeDead && (Date.now() >= restOf(scope).until || !geminiKey2)) keys.push({ id: 'gratuite', key: geminiKey });
-  if (geminiKey2) keys.push({ id: 'payante', key: geminiKey2 });
+  // 2.77.2 : une clé refusée (gardée d'une session à l'autre) n'est plus essayée, tant que ce n'est pas une autre clé.
+  const dead1 = geminiKey && (geminiKey === refusedFreeKey || ((await keyHealthOf('geminiKey', geminiKey)) || {}).state === 'refused');
+  const dead2 = geminiKey2 && ((await keyHealthOf('geminiKey2', geminiKey2)) || {}).state === 'refused';
+  const freeDead = dead1 && geminiKey2 && !dead2;
+  if (geminiKey && !freeDead && !(dead1 && dead2) && (Date.now() >= restOf(scope).until || !geminiKey2 || dead2)) keys.push({ id: 'gratuite', key: geminiKey, name: 'geminiKey' });
+  if (geminiKey2 && !dead2) keys.push({ id: 'payante', key: geminiKey2, name: 'geminiKey2' });
+  if (!keys.length && (dead1 || dead2)) {
+    const why = [dead1 ? 'gratuite' : '', dead2 ? 'payante' : ''].filter(Boolean).join(' et ');
+    const e = new Error('Clé Gemini ' + why + ' refusée par Google : ' + (dead1 && dead2 ? 'elles sont' : 'elle est') + ' à remplacer dans Réglages › IA et clés.');
+    e.keyState = 'refused';
+    throw e;
+  }
   if (!keys.length) throw new Error('Aucune clé Gemini enregistrée.');
-  const has = { free: !!geminiKey, paid: !!geminiKey2 };
+  const has = { free: !!geminiKey, paid: !!geminiKey2 && !dead2, paidDead: !!dead2 };
   let last = null;
   for (let i = 0; i < keys.length; i++) {
     try {
       const r = await fn(keys[i].key);
+      await noteKeyHealth(keys[i].name, keys[i].key, 'ok');
       if (r && typeof r === 'object') r.cle = keys[i].id + (keys[i].id === 'payante' && geminiKey ? ' (relais)' : '');
       bumpUsage((m) => { if (keys[i].id === 'payante') m.geminiPaid++; else m.geminiFree++; });
       return r;
     } catch (e) {
       last = e;
-      if (e.limit && keys[i].id === 'gratuite' && geminiKey2) {
+      if (e.keyState) await noteKeyHealth(keys[i].name, keys[i].key, e.keyState, e.why || e.message);
+      if (e.limit && keys[i].id === 'gratuite' && geminiKey2 && !dead2) {
         setRest(scope, Date.now() + (e.limit === 'jour' ? 3600000 : 60000), e.limit);
         continue;
       }
@@ -3264,8 +3358,11 @@ function geminiHttpError(res, data, what) {
   {
     const google = (data && data.error && data.error.message) || '';
     if (res.status === 402) {
-      throw new Error("Google demande un paiement (code 402) : le projet de cette clé est passé en facturation prépayée et n'a plus de crédit. " +
+      const err = new Error("Google demande un paiement (code 402) : le projet de cette clé est passé en facturation prépayée et n'a plus de crédit. " +
         'Crée une clé dans un nouveau projet sans facturation sur aistudio.google.com, ou ajoute des crédits.');
+      err.keyState = 'credits';
+      err.why = 'le projet Google de cette clé n’a plus de crédit';
+      throw err;
     }
     if (res.status === 429) {
       // Google précise quel plafond est atteint (par minute ou par jour) et combien de temps attendre.
@@ -3285,9 +3382,16 @@ function geminiHttpError(res, data, what) {
           : /not valid|invalid/i.test(google) ? 'Google ne la reconnaît pas (clé supprimée, mal copiée ou incomplète)' : '';
       const err = new Error('Clé Gemini refusée' + (why ? ' : ' + why : '') + ' (code ' + res.status + (google ? ', Google : « ' + google.slice(0, 160) + ' »' : '') + ').');
       err.refused = true;
+      err.keyState = 'refused';
+      err.why = why || 'Google ne l’accepte plus' + (google ? ' (« ' + google.slice(0, 120) + ' »)' : '');
       throw err;
     }
-    if (res.status === 403) throw new Error("Google refuse l'accès " + (what === 'texte' ? 'aux textes' : 'à la voix') + ' pour ce projet (code 403)' + (google ? ' : ' + google : '.'));
+    if (res.status === 403) {
+      const err = new Error("Google refuse l'accès " + (what === 'texte' ? 'aux textes' : 'à la voix') + ' pour ce projet (code 403)' + (google ? ' : ' + google : '.'));
+      err.keyState = 'acces';
+      err.why = 'Google refuse l’accès pour le projet de cette clé' + (google ? ' (« ' + google.slice(0, 120) + ' »)' : '');
+      throw err;
+    }
     if (res.status === 404) {
       const err = new Error(what === 'texte' ? 'Modèle de texte Gemini introuvable (code 404).' : 'Modèle de voix introuvable (code 404) : essaie l\'autre modèle dans les Réglages.');
       err.notFound = true;
@@ -3431,6 +3535,65 @@ async function callText(body, forceClaudeModel, opts) {
   }
   if (errs.length > 1) throw new Error(errs.map((e, i) => (order[i] === 'claude' ? 'Claude' : 'Gemini') + ' : ' + e.message).join(' · Relais ') );
   throw errs[0];
+}
+
+// 2.77.2 : tester une clé Gemini à part (la payante n'était jamais essayée tant que la gratuite tenait) : une toute
+// petite demande de texte, avec cette clé seule. Une limite atteinte prouve que la clé marche.
+async function testGeminiKey(p) {
+  const name = p && p.which === 'geminiKey2' ? 'geminiKey2' : 'geminiKey';
+  const d = await chrome.storage.local.get([name, 'settings']);
+  const key = d[name];
+  if (!key) throw new Error('Aucune clé enregistrée.');
+  let model = (d.settings && d.settings.geminiTextModel) || GEMINI_TEXT_DEFAULT;
+  const body = { max_tokens: 10, messages: [{ role: 'user', content: 'Réponds simplement : OK' }] };
+  try {
+    let data;
+    try {
+      data = await geminiGenerate(key, model, body, 'low');
+    } catch (e) {
+      if (!e.notFound) throw e;
+      model = await findGeminiTextModel(key).catch(() => '');
+      if (!model) throw e;
+      data = await geminiGenerate(key, model, body, 'low');
+    }
+    await noteKeyHealth(name, key, 'ok', '', true);
+    return { ok: true, model: (data && data.model) || model };
+  } catch (e) {
+    if (e.limit) { await noteKeyHealth(name, key, 'ok', '', true); return { ok: true, limit: e.limit, model }; }
+    if (e.keyState) await noteKeyHealth(name, key, e.keyState, e.why || e.message, true);
+    throw e;
+  }
+}
+// 2.77.2 : le contrôle du jour, gratuit : la liste des modèles, avec chaque clé (Claude et Gemini). Il dit si la clé
+// existe et est acceptée ; il ne dit pas si la facturation est active. Une panne réseau ne change rien.
+async function checkOneKey(name, key) {
+  try {
+    const res = name === 'apiKey'
+      ? await fetch('https://api.anthropic.com/v1/models?limit=1', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } })
+      : await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': key } });
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* ignore */ }
+    const msg = (data && data.error && data.error.message) || '';
+    if (res.ok) { await noteKeyHealth(name, key, 'ok', '', true); return 'ok'; }
+    if (name === 'apiKey') {
+      if (res.status === 401) { await noteKeyHealth(name, key, 'refused', CLAUDE_REFUSED, true); return 'refused'; }
+      if (res.status === 403) { await noteKeyHealth(name, key, 'acces', 'Claude refuse l’accès avec cette clé : ' + msg.slice(0, 160), true); return 'acces'; }
+      return 'inconnu (code ' + res.status + ')';
+    }
+    try { geminiHttpError(res, data, 'texte'); } catch (e) {
+      if (e.keyState) { await noteKeyHealth(name, key, e.keyState, e.why || e.message, true); return e.keyState; }
+      if (e.limit) { await noteKeyHealth(name, key, 'ok', '', true); return 'ok'; }
+    }
+    return 'inconnu (code ' + res.status + ')';
+  } catch (e) {
+    return 'injoignable';
+  }
+}
+async function checkKeys() {
+  const d = await chrome.storage.local.get(HEALTH_KEYS);
+  const out = {};
+  for (const name of HEALTH_KEYS) if (d[name]) out[name] = await checkOneKey(name, d[name]);
+  return out;
 }
 
 async function testGeminiText() {
@@ -3586,6 +3749,8 @@ function runAction(msg) {
             : msg.action === 'concerts' ? concertsAhead(msg.payload || {})
             : msg.action === 'testsource' ? testSourceKey(msg.payload || {})
             : msg.action === 'testgeminitext' ? testGeminiText()
+            : msg.action === 'testgeminikey' ? testGeminiKey(msg.payload || {})
+            : msg.action === 'checkkeys' ? checkKeys()
             : msg.action === 'newstyle' ? newStyle(msg.payload || {})
               : msg.action === 'gemini-tts' ? speakGemini(msg.payload || {})
       : msg.action === 'test' ? testKey()

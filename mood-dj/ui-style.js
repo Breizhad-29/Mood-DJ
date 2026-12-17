@@ -522,6 +522,13 @@ textarea.input { color: var(--text); }
   padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45; }
 .ytbanner strong { color: var(--text); font-size: 14px; }
 .ytbanner svg { color: var(--amber); flex: none; }
+/* 2.77.2 : état d'une clé d'IA, sous la clé (Réglages › IA et clés). */
+.keybad { display: flex; flex-direction: column; gap: 4px; background: var(--amber-bg); color: var(--amber-text); border: 1px solid var(--amber-line); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+.keybad strong { color: var(--text); }
+.keybad .row { justify-content: flex-start; gap: 6px; }
+.keybad svg { color: var(--amber); flex: none; }
+.keyok { display: flex; align-items: center; gap: 4px; }
+.keyok svg { color: var(--ok); flex: none; }
 .ytbanner .muted { color: var(--amber-text); }
 .checklist { display: flex; flex-direction: column; font-size: 13px; }
 .checkrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
