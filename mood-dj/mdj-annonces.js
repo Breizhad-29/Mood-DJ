@@ -49,10 +49,17 @@ const guestOn = () => guestEvery() > 0 && useGemini() && hasKey && settings.clau
 // Un nom de l'entourage d'un artiste (producteur, patron de label…) : chance par intervention avec fiche. Comme il
 // n'est jamais permis deux fois de suite, 0,25 donne environ une intervention sur cinq.
 const NAME_CHANCE = 0.25;
+const GUEST_REST_MS = 4 * 86400000;
 function guestRoleFor(s, next) {
   const st = (next && next.style) || C.onlyStyle(s.sel) || '';
-  const list = GUEST_ROLES[st] || GUEST_ROLES.all;
-  return list[Math.floor(Math.random() * list.length)];
+  const own = GUEST_ROLES[st] || GUEST_ROLES.all;
+  // 2.77.5 (journal du 24 décembre : le même spécialiste deux soirs de suite) : un invité venu ces derniers jours laisse la
+  // place à un autre spécialiste du style, puis à ceux qui parlent de toutes les musiques ; sinon, le plus ancien revient.
+  const last = (r) => { const p = learn.guests && learn.guests[r[0]]; return (p && p.last) || 0; };
+  const rested = (l) => l.filter((r) => Date.now() - last(r) > GUEST_REST_MS);
+  const list = rested(own).length ? rested(own) : rested(GUEST_ROLES.all);
+  if (list.length) return pick(list);
+  return own.concat(GUEST_ROLES.all).sort((a, b) => last(a) - last(b))[0];
 }
 // Un invité par spécialité, retenu d'une émission à l'autre : si Gwen revient, c'est la même Gwen.
 function guestProfile(role) {
@@ -263,6 +270,17 @@ function guestLessonAired(s, lesson) {
   if (p && lesson.text) { p.notions = (Array.isArray(p.notions) ? p.notions : []).concat([lesson.text]).slice(-LESSONS_KEPT); saveLearn(); }
 }
 // Une intervention avec l'invité a été dite : on passe à l'étape suivante.
+// 2.77.5 : sa visite compte dès son arrivée (avant : à son départ ; une émission arrêtée avant, et il revenait le lendemain
+// comme un inconnu). g.visits, le nombre de ses visites d'avant, ne change pas tant qu'il est là.
+function guestCame(s, g) {
+  if (!g || g.came || s.demo) return;
+  g.came = true;
+  const p = learn.guests && learn.guests[g.key];
+  const n = hostNames();
+  // with : l'animateur qui l'a reçu, pour que ce soit l'autre la prochaine fois.
+  if (p) { p.visits = (p.visits || 0) + 1; p.last = Date.now(); p.with = g.stay === 'B' ? n.B : n.A; }
+  saveLearn();
+}
 function guestAdvance(s, phase) {
   const g = s && s.guest;
   if (!g || g.phase !== phase) return;
@@ -273,14 +291,12 @@ function guestAdvance(s, phase) {
     g.entry = { name: g.name, role: g.role };
     s.guestList = (s.guestList || []).concat([g.entry]);
     guestRecoEntry(g);
+    guestCame(s, g);
   }
   else if (phase === 'passage') { g.done++; if (g.done >= g.passages) g.phase = 'depart'; }
   else if (phase === 'depart') {
-    const p = learn.guests && learn.guests[g.key];
     const n = hostNames();
-    // with : l'animateur qui l'a reçu, pour que ce soit l'autre la prochaine fois.
-    if (p) { p.visits = (p.visits || 0) + 1; p.last = Date.now(); p.with = g.stay === 'B' ? n.B : n.A; }
-    saveLearn();
+    guestCame(s, g);
     s.guestsSeen = (s.guestsSeen || 0) + 1;
     guestRecoLeave(s, g);
     s.guest = null;
@@ -429,7 +445,8 @@ function flashPieces(turns, voices, lite) {
   const pieces = [];
   for (const g of groups) {
     if (g.c) {
-      pieces.push({ turns: g.turns, model: lite ? LITE_TTS : voiceModel(),
+      // 2.77.5 : sa place au micro (de loin, puis à sa place : il entre en parlant).
+      pieces.push({ turns: g.turns, model: lite ? LITE_TTS : voiceModel(), mic: settings.micDistance !== 'off' && micCue(g.turns[0].emotion) === 'entree' ? 'entree' : 'normal',
         req: { turns: g.turns.map((t) => Object.assign({}, t, { speaker: 'A' })), voiceA: voices.C, voiceB: voices.C, style: g.turns[0].style } });
     } else if (!lite && isDialog(g.turns)) {
       pieces.push({ turns: g.turns, model: FLASH_TTS, req: { turns: g.turns, voiceA: voices.A, voiceB: voices.B, style: g.turns[0].style } });
@@ -438,6 +455,17 @@ function flashPieces(turns, voices, lite) {
     }
   }
   return pieces;
+}
+// Les morceaux qui se suivent à la même place au micro n'en font qu'un pour la page.
+function micMerge(segs, pieces) {
+  const merged = [];
+  segs.forEach((sg, i) => {
+    const mic = pieces[i].mic || 'normal';
+    const last = merged[merged.length - 1];
+    if (last && last.mic === mic) last.dur = Math.round((sg.at + sg.dur - last.at) * 1000) / 1000;
+    else merged.push({ at: sg.at, dur: sg.dur, mic });
+  });
+  return merged;
 }
 // Les morceaux demandés deux à la fois (cap : pour l'ensemble, 30 s au plus chacun), puis assemblés.
 async function ttsPieces(pieces, cap) {
@@ -455,7 +483,8 @@ async function ttsPieces(pieces, cap) {
   await Promise.all(Array.from({ length: Math.min(LINE_BY_LINE_AT_ONCE, pieces.length) }, worker));
   const joined = joinWavs(parts.map((x) => b64ToBuffer(x.b64)), pieces.slice(1).map((pc) => (pc.turns[0].cut ? 0.08 : 0.28)));
   if (!joined) throw new Error('morceaux de voix illisibles');
-  return { buf: joined.buf, cle: parts.map((x) => x.cle).filter(Boolean)[0] || '' };
+  const merged = micMerge(joined.segs, pieces);
+  return { buf: joined.buf, segs: merged.length > 1 ? merged : null, cle: parts.map((x) => x.cle).filter(Boolean)[0] || '' };
 }
 const flashUp = () => Date.now() >= flashDownUntil;
 // Pour un dialogue, Flash-Lite réplique par réplique sert après tout échec de Flash TTS (limite du jour de ce modèle,
@@ -492,13 +521,7 @@ async function ttsLineByLine(pieces, vA, vB, model, cap) {
   const gaps = pieces.slice(1).map((pc) => (pc.turns[0].cut ? 0.08 : 0.28));
   const joined = joinWavs(parts.map((x) => b64ToBuffer(x.b64)), gaps);
   if (!joined) throw new Error('morceaux de voix illisibles');
-  const merged = [];
-  joined.segs.forEach((sg, i) => {
-    const mic = pieces[i].mic || 'normal';
-    const last = merged[merged.length - 1];
-    if (last && last.mic === mic) last.dur = Math.round((sg.at + sg.dur - last.at) * 1000) / 1000;
-    else merged.push({ at: sg.at, dur: sg.dur, mic });
-  });
+  const merged = micMerge(joined.segs, pieces);
   return { buf: joined.buf, segs: merged.length > 1 ? merged : null, mic: merged.length === 1 ? merged[0].mic : 'normal', cle: parts.map((x) => x.cle).filter(Boolean)[0] || '' };
 }
 // Un dialogue en entier (test du duo, bilan) : Flash TTS d'abord, sinon Flash-Lite TTS réplique par réplique.
@@ -825,8 +848,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   if (s && !s.demo) s.lastEmotion = emo;
   // 2.55.2 : la distance au micro est décidée avant l'écriture (une arrivée, une remarque lancée de loin, un départ,
   // l'arrivée ou le départ d'un invité), pour que le texte, la voix et le son racontent le même déplacement.
-  const micPlan = live ? micPlanFor(s, kind, emo, { duo, gTalks, gPhase, opener: plan.opener }) : null;
-  if (micPlan) dlog('annonce', 'distance au micro prévue', { qui: micPlan.who, quoi: MIC_NAMES[micPlan.cue] || micPlan.cue, invite: !!micPlan.guest });
+  let micPlan = live ? micPlanFor(s, kind, emo, { duo, gTalks, gPhase, opener: plan.opener }) : null;
+  const noteMic = () => dlog('annonce', 'distance au micro prévue', { qui: micPlan.who, quoi: MIC_NAMES[micPlan.cue] || micPlan.cue, invite: !!micPlan.guest });
+  if (micPlan) noteMic();
   if (emotionSetting() === 'auto') dlog('annonce', 'émotions auto : ' + emo, { kind, energie: next && next.energy, moment: (s.sel || sel).moment, humeur: (s.sel || sel).mood || '' });
   let text = '';
   let hidden = {};
@@ -865,6 +889,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   if (flash) {
     plan.turns = Math.max(plan.turns || 0, 4);
     dlog('annonce', 'passage éclair prévu', { nom: flash.name, voix: flash.voice });
+    // 2.77.5 : lui aussi entre en parlant ; c'est la seule réplique à distance de l'intervention.
+    micPlan = settings.micDistance !== 'off' && emo !== 'sobre' ? { cue: 'entree', who: 'C', guest: true } : null;
+    if (micPlan) noteMic();
   }
   let memory = null;
   // 2.74.0 : les promesses montrées à l'IA cette fois (promisesNow), comptées quand l'intervention passe.
@@ -956,7 +983,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     }
     offeredPromises = promises;
     const payload = {
-        kind, host: me.name, style: me.style, solo: duo ? '' : soloB ? 'B' : 'A', sparse: settings.radioFreq === 'change', time: tp.time, partOfDay: tp.part, lang: radioLang(),
+        kind, host: me.name, style: me.style, solo: duo ? '' : soloB ? 'B' : 'A', sparse: settings.radioFreq === 'change', time: tp.time, partOfDay: tp.part, today: dateParts(new Date(now)), lang: radioLang(),
         ambiance: oldAmb || (plan.momentOk || promptUsed(s.sel) ? c.ambiance : isAuto(s.sel) ? autoLabel(s.sel) : styleText(s.sel)),
         // 2.53 : ce que l'IA a compris de la description (pas pendant un changement d'ambiance encore en route).
         cadre: !oldAmb && s.focus && s.focus.sum ? s.focus.sum : '',
@@ -995,6 +1022,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         micPlan: micPlan ? { cue: micPlan.cue, who: micPlan.who, guest: !!micPlan.guest } : null,
         power, persona: personaPayload(duo, gTalks, s, team, stayB), lore,
         // 2.52 : les familles de thèmes (pour la ligne CARNET), et celles qui sont au repos.
+        // 2.77.5 : les personnages déjà nommés dans une ouverture récente, sauf s'ils sont là ou dans ce qui est à dire.
+        loreRest: s.demo ? [] : loreRestNow([guest && guest.name, flash && flash.name, dedic && [dedic.to, dedic.msg, dedic.from].join(' ')].concat([prev, next].concat(progShown || [], upcoming || []).map((t) => t && t.artist + ' ' + t.title)), now),
         themes: themeNamesForPrompt(), themeRest: famRest.map(famName).filter(Boolean), motifs: mots.map((m) => m.name),
         focus: focusView, dynamic: dyn ? dyn.txt : '', cuts: duo && !gTalks ? plan.cuts : undefined,
         // 2.57 : ce que l'IA invente cette fois (une dynamique, une variante, une façon de revenir à la musique).
@@ -1248,7 +1277,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
           tried = lite ? LITE_TTS : FLASH_TTS;
           const r = await ttsPieces(pieces, Math.min(left, 45000));
           audio = r.buf;
-          segs = null;
+          segs = r.segs;
           mic = 'normal';
           voiceInfo = 'Gemini en passage éclair, ' + pieces.length + ' morceaux' + (lite ? ' (Flash-Lite)' : '') + ' (' + secs(Date.now() - t1) + (r.cle && hasGemini2 ? ', clé ' + r.cle : '') + ')';
         };
@@ -1348,6 +1377,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   // 2.71.1 : « coup de cœur » n'entre pas dans le journal (il était relu par l'IA, et revenait ainsi à l'antenne).
   const idea = noCoeur(String(hidden.carnet || '').trim() || plain.split(/(?<=[.!?…])\s+/)[0].slice(0, 120));
   const air = fromClaude && !s.demo && kind !== 'outro' ? {
+    nm: kind === 'intro' ? loreNamed(plain) : undefined,
     sid: s.id || '', team: teamId(), kind, cat: plan.cat || '', angle: plan.angle ? plan.angle.id : '', rub: rub ? rub.name : '', who: next ? desc(next) : '', idea,
     // 2.53 : six familles au plus (quatre avant : celles du sujet et de ses cases passaient d'abord, et une famille
     // que l'IA disait avoir abordée pouvait être coupée, donc jamais mise au repos).
@@ -1365,7 +1395,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const leadTone = (kind === 'talkover' || kind === 'intro' || !trackTone(prev)) ? trackTone(next) : trackTone(prev);
   const gWords = (who) => turns.filter((t) => (t.speaker === 'B') === (who === 'B')).map((t) => stripTags(t.text)).join(' ').split(/\s+/).filter(Boolean).length;
   const stat = s.demo || kind === 'outro' ? null : {
-    sid: s.id || '', team: teamId(), kind, duo: !!duo, emo, calm: !!(leadTone && leadTone.calm), moment: (s.sel && s.sel.moment) || '',
+    sid: s.id || '', team: teamId(), kind, duo: !!duo, emo, calm: !!(leadTone && leadTone.calm), moment: (s.sel && momentKnown(s) && s.sel.moment) || '',
     time: !!plan.sayTime, station: !!plan.sayStation, weather: c.weatherWhen || (c.weather ? 'now' : ''),
     ai: !!fromClaude, gemini: useGemini(), rewrite: rewritten || '', angle: plan.angle ? plan.angle.id : '', dyn: dyn && dyn.id !== 'carte' ? dyn.id : '',
     mot: air ? (air.mot || []).slice(0, 4) : [],
@@ -1879,15 +1909,16 @@ const MIC_STAGES = ['entree', 'loin', 'sortie'];
 const MIC_GAP = 20 * 60000;
 const micResting = (s) => !!(s && s.micLast && Date.now() - s.micLast < MIC_GAP);
 // La distance de cette intervention, décidée avant l'écriture : { cue, who, guest }, ou rien. Jamais en ton Sobre ;
-// un invité arrive ou repart en parlant une fois sur deux ; sinon, une réplique à distance de temps en temps (une
+// un invité arrive et repart toujours en parlant (2.77.5, Luc, 24 décembre : des invités « en train de monter dans le
+// camion » qu'on entendait « déjà installés au micro » ; avant, une fois sur deux) ; sinon, une réplique à distance de temps en temps (une
 // intervention sur quatre en duo, une sur huit en solo), jamais dans les 20 minutes qui suivent la précédente.
 function micPlanFor(s, kind, emo, o, rnd) {
   const r = rnd || Math.random;
   const x = o || {};
   if (settings.micDistance === 'off' || !useGemini() || emo === 'sobre' || kind === 'outro') return null;
   if (x.gTalks && x.duo) {
-    if (x.gPhase === 'arrivee' && r() < 0.5) return { cue: 'entree', who: 'B', guest: true };
-    if (x.gPhase === 'depart' && r() < 0.5) return { cue: 'sortie', who: 'B', guest: true };
+    if (x.gPhase === 'arrivee') return { cue: 'entree', who: 'B', guest: true };
+    if (x.gPhase === 'depart') return { cue: 'sortie', who: 'B', guest: true };
     return null;
   }
   if (micResting(s)) return null;
@@ -1916,7 +1947,9 @@ function applyMicPlan(turns, plan, freeOk) {
     keep = list.findIndex((t) => cueOf(t) === plan.cue && (list.length === 1 || t.speaker === plan.who));
     if (keep < 0) {
       const mine = list.map((t, i) => (list.length === 1 || t.speaker === plan.who ? i : -1)).filter((i) => i >= 0);
-      keep = plan.cue === 'sortie' ? (mine.includes(list.length - 1) ? list.length - 1 : -1) : mine.length ? mine[0] : -1;
+      // 2.77.5 : un invité s'éloigne sur sa dernière réplique, même si A lance ensuite le titre.
+      const last = mine.length ? mine[mine.length - 1] : -1;
+      keep = plan.cue === 'sortie' ? (last === list.length - 1 || plan.guest ? last : -1) : mine.length ? mine[0] : -1;
       if (keep >= 0) {
         const t = list[keep];
         const rest = stripMicCue(t.emotion);
@@ -2355,7 +2388,10 @@ async function advance(reason) {
     if (!next) { await endSession('vide', 0); return; }
     s.note = '';
     s.transitions++;
-    let kind = announceKind(s, s.transitions, reason, false, next);
+    // 2.77.5 : l'intervention n'a pas pu être préparée à temps (engineTick) : la musique enchaîne, elle est reportée.
+    const why = reason === 'ended' && s.noTime && s.noTime === next.key ? 'late' : reason;
+    s.noTime = '';
+    let kind = announceKind(s, s.transitions, why, false, next);
     const ch = changeFor(s, next);
     if (ch && kind) { ch.done = true; dlog('session', "nouvelle ambiance annoncée", { de: ch.from, vers: ch.to, titre: next.title }); }
     dlog('piste', 'enchaînement (' + reason + ')', { rang: s.transitions, prevu: kind || 'rien', report: s.pendingKind || '', suivant: next ? next.title : '', restait: s.lastRemaining, etat: snapshot() });
@@ -2363,7 +2399,7 @@ async function advance(reason) {
       if (s.fadeVoice.key === next.key && reason === 'ended') kind = 'fadevoice';
       else { hush(); s.fadeVoice = null; s.announcing = false; }
     }
-    if (!kind) radioLog(s, quietReason(s.transitions, reason, s.pendingKind));
+    if (!kind) radioLog(s, quietReason(s.transitions, why, s.pendingKind));
     if (kind === 'interlude') {
       await runInterlude(s, cur, next);
       if (session !== s || s.status !== 'playing') return;

@@ -45,6 +45,7 @@ function rememberTold(subjects, text) {
 //   2.52.1 : mot : les motifs utilisés (objets, personnages, surnoms, gags concrets), nommés par l'IA
 //   2.77.0 : end : la phrase qui lance le titre (les derniers mots) · gm : le jeu et son issue · gu : l'invité au micro
 //   · up : 👍 de l'auditeur sur cette intervention
+//   2.77.5 : nm : les personnages de l'univers nommés dans une ouverture (loreResting, mdj-themes.js)
 // Un seul journal : ce que l'auditeur a entendu, quelle que soit l'équipe (elle est notée sur chaque ligne).
 let airJournal = [];
 let airSaveTimer = null;
@@ -58,7 +59,7 @@ function cleanJournal(x) {
       idea: noCoeur(str(e.idea, 160)), open: str(e.open, 40), subj: (Array.isArray(e.subj) ? e.subj : []).filter((k) => typeof k === 'string' && k).slice(0, 10).map((k) => k.slice(0, 90)),
       fam: (Array.isArray(e.fam) ? e.fam : []).filter((k) => typeof k === 'string' && /^[a-z_0-9]{2,20}$/.test(k)).slice(0, 6), top: str(e.top, 160), lo: str(e.lo, 60),
       mot: (Array.isArray(e.mot) ? e.mot : []).map((k) => str(k, 40)).filter(Boolean).slice(0, 4),
-      end: str(e.end, 90), gm: str(e.gm, 140), gu: str(e.gu, 40), up: e.up === true }))
+      end: str(e.end, 90), gm: str(e.gm, 140), gu: str(e.gu, 40), up: e.up === true, nm: Array.isArray(e.nm) ? e.nm.map((k) => str(k, 40)).filter(Boolean).slice(0, 8) : undefined }))
     .sort((a, b) => a.t - b.t).slice(-AIR_MAX);
 }
 function saveJournal() {

@@ -11,6 +11,39 @@ const styleText = (s) => C.styleText(s);
 function promptUsed(s) {
   return !!(s && !isAuto(s) && s.prompt && String(s.prompt).trim() && hasKey);
 }
+// 2.77.5 (Luc, 24 décembre : « chansons de Noël » pour une soirée cosy, et du rock et de la country de Noël au milieu ; les
+// styles joués avant étaient restés choisis au panneau et partaient avec la description) : la description compte seule,
+// sauf si l'auditeur allume « Diriger avec mes réglages ». Les réglages du panneau sont alors en pause : l'émission ne
+// les voit plus nulle part (titres, courbe, ton, fond sonore), et sel.panel les garde pour l'onglet Ambiance,
+// l'historique et « Annuler ». Le moment et l'énergie sont ceux que l'IA lit dans la description (s.focus).
+const PANEL_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'curve'];
+const promptAlone = (s) => promptUsed(s) && !s.promptPlus;
+function aloneSel(snap, focus) {
+  if (!promptAlone(snap)) return snap;
+  const raw = panelSel(snap);
+  const panel = {};
+  for (const k of PANEL_KEYS) panel[k] = raw[k] === undefined ? DEFAULT_SEL[k] : raw[k];
+  const f = focus || {};
+  const mo = C.MOMENTS.find((m) => m.id === f.moment);
+  return Object.assign({}, snap, { style: 'all', sub: 'all', mood: null, era: 'all', curve: null, panel,
+    moment: mo ? mo.id : DEFAULT_SEL.moment, energy: f.energy || (mo ? mo.energy : DEFAULT_SEL.energy) });
+}
+// Les réglages tels que l'auditeur les a choisis au panneau.
+function panelSel(s) {
+  if (!s || !s.panel) return s;
+  const o = Object.assign({}, s, s.panel);
+  delete o.panel;
+  return o;
+}
+// L'IA ne répond pas : la description ne sert plus à choisir les titres, les réglages du panneau reprennent.
+function panelBack(s) {
+  if (!s.sel.panel) return;
+  s.sel = panelSel(s.sel);
+  s.loop = C.momentById(s.sel.moment).loop;
+  setSpan(s, C.cycleMinutes(s.sel));
+}
+// Le moment est-il connu ? Pas quand la description compte seule et n'en évoque aucun.
+const momentKnown = (s) => !s.sel.panel || !!(s.focus && s.focus.moment);
 // 2.69 : les styles à part (musique asiatique, musiques du monde) que la description, ou la consigne de la radio
 // automatique, demande en toutes lettres : ils passent même s'ils ne sont pas choisis au panneau.
 function apartOk(snap) {
@@ -56,6 +89,7 @@ function sourceOf(snap) {
   return 'catalog';
 }
 function newSession(snap, opts) {
+  snap = aloneSel(snap);
   const mo = C.momentById(snap.moment);
   const source = sourceOf(snap);
   const s = {
@@ -174,7 +208,7 @@ function pickCtx(s, target) {
     if (!(ak in artistDist)) artistDist[ak] = d;
   }
   return {
-    target, used: s.usedKeys, failed: s.failedKeys, artistDist, banned: bannedSet(), heard: heardFilter(s),
+    target, used: s.usedKeys, failed: s.failedKeys, artistDist, banned: bannedSet(), heard: heardFilter(s), sameSong: sameSongFilter(s),
     lastArtists: seq.slice(-3).map((t) => C.artistKey(t.artist)),
     skips: learn.skips, recent: recentSet(), sel: s.sel, apartOk: apartOk(s.sel),
     excluded: s.discover ? discoverExcluded() : null,
@@ -295,6 +329,37 @@ function heardFilter(s) {
   const set = heardRecently();
   return set.size ? (t) => heardIn(set, t) : null;
 }
+// 2.77.5 (journal du 24 décembre : Run Rudolph Run par Miranda Lambert, puis par Keith Urban) : une chanson déjà passée ou
+// prévue dans l'émission ne revient pas, même par un autre artiste. Pas en musique classique ni de film (« Nocturne »,
+// « Main Theme » : un même nom, d'autres œuvres), ni quand la description demande plusieurs versions d'une chanson
+// (s.covers) ; les dédicaces et les demandes de l'auditeur ne passent pas par là.
+const songOf = (t) => (!t || t.style === 'classique' || t.style === 'bo' ? '' : C.songKey(t.title));
+function sameSongFilter(s) {
+  if (!s || s.covers) return null;
+  const r = (s.guest && s.guest.reco) || {};
+  const set = new Set((s.played || []).concat(s.current ? [s.current] : [], s.queue || [], r.prop || [], r.contre || [], r.sel || []).map(songOf).filter(Boolean));
+  return set.size ? (t) => set.has(songOf(t)) : null;
+}
+// Les titres proposés par l'IA, sans une chanson déjà passée ni deux fois la même. Trois versions d'une chanson dans la
+// liste : c'est ce que la description demande, le filtre se coupe pour l'émission.
+function songsOnce(s, list) {
+  const n = {};
+  for (const t of list) { const k = songOf(t); if (k) n[k] = (n[k] || 0) + 1; }
+  if (!s.covers && Object.values(n).some((x) => x >= 3)) { s.covers = true; dlog('piste', 'plusieurs versions d’une même chanson demandées : elles passent toutes'); }
+  if (s.covers) return list;
+  const onAir = sameSongFilter(s);
+  const seen = new Set((s.pool || []).map(songOf));
+  const out = [];
+  const cut = [];
+  for (const t of list) {
+    const k = songOf(t);
+    if (k && (seen.has(k) || (onAir && onAir(t)))) { cut.push(t.artist + ' – ' + t.title); continue; }
+    if (k) seen.add(k);
+    out.push(t);
+  }
+  if (cut.length) dlog('piste', 'même chanson déjà passée ou prévue, écartée', { titres: cut.slice(0, 8).join(' ; ') });
+  return out;
+}
 // Les titres entendus dans les 24 h, en toutes lettres (historique des émissions), pour les demandes à l'IA.
 function heardNames(s, max) {
   const now = Date.now();
@@ -378,15 +443,17 @@ async function fetchClaudePool(s, count) {
       styleHint: C.styleList(s.sel.style).length ? styleText(s.sel) : '',
       // 2.67.0 : plusieurs styles : l'IA dit lequel chaque titre représente, pour le glissement de l'un à l'autre.
       styleChoices: C.styleList(s.sel.style).length >= 2 ? C.styleList(s.sel.style).map((id) => ({ id, label: (C.styleById(id) || {}).label || id })) : [],
-      moment: C.momentById(s.sel.moment).label,
-      energy: s.sel.energy,
+      // 2.77.5 : description seule : aucun réglage du panneau ne part avec elle.
+      alone: !!s.sel.panel,
+      moment: s.sel.panel ? '' : C.momentById(s.sel.moment).label,
+      energy: s.sel.panel ? 0 : s.sel.energy,
       mood: moodLabel(s.sel.mood),
       era: s.sel.era && s.sel.era !== 'all' ? eraLabel(s.sel.era) : '',
       instrumental: s.sel.moment === 'concentration' || s.sel.moment === 'meditation',
       count, exclude, avoidArtists, bannedArtists: Object.values(learn.banned || {}).slice(0, 60), apartOff: apartOff(s.sel),
       discover: !!s.discover,
       knownArtists: s.discover ? knownArtists().filter((a) => !(fs && C.artistIn(fs, a))) : [],
-      focus: s.focus ? { artists: s.focus.artists, open: s.focus.open, style: s.focus.style, era: s.focus.era, sum: s.focus.sum, rare: !!s.focus.rare } : null,
+      focus: s.focus ? { artists: s.focus.artists, open: s.focus.open, style: s.focus.style, era: s.focus.era, sum: s.focus.sum, rare: !!s.focus.rare, energy: s.focus.energy || 0, moment: s.focus.moment || '' } : null,
       // 2.72.0 : les vrais titres des artistes de l'émission, à choisir parmi eux.
       available: disco ? disco.list.filter((x) => !s.usedKeys.has(C.keyOf(x.artist, x.title)) && !s.poolKeys.has(C.keyOf(x.artist, x.title))).slice(0, 160).map((x) => x.artist + ' – ' + x.title) : [],
       rare: !!(s.focus && s.focus.rare)
@@ -395,7 +462,13 @@ async function fetchClaudePool(s, count) {
     const list = Array.isArray(res) ? res : (res && res.tracks) || [];
     if (session === s && !s.focus && res && res.focus) {
       s.focus = res.focus;
-      dlog('session', 'description comprise', { compris: res.focus.sum, artistes_imposes: res.focus.artists, autres_artistes: res.focus.artists.length ? (res.focus.open ? 'proches acceptés' : 'aucun') : '', style: res.focus.style, epoque: res.focus.era });
+      dlog('session', 'description comprise', { compris: res.focus.sum, artistes_imposes: res.focus.artists, autres_artistes: res.focus.artists.length ? (res.focus.open ? 'proches acceptés' : 'aucun') : '', style: res.focus.style, epoque: res.focus.era, energie: res.focus.energy || '', moment: res.focus.moment || '', reglages: s.sel.panel ? 'en pause' : 'ajoutés' });
+      // 2.77.5 : description seule : la courbe, le ton et le fond sonore suivent le moment et l'énergie qu'elle évoque.
+      if (s.sel.panel) {
+        s.sel = aloneSel(s.sel, s.focus);
+        s.loop = C.momentById(s.sel.moment).loop;
+        setSpan(s, C.cycleMinutes(s.sel));
+      }
       render();
       // 2.72.0 : la description lue à l'instant consacre l'émission à quelques artistes : ce premier lot passe aussi
       // par leur discographie.
@@ -405,7 +478,7 @@ async function fetchClaudePool(s, count) {
     const hf = heardFilter(s);
     const heardOut = [];
     let kept = 0;
-    for (const t0 of list) {
+    for (const t0 of songsOnce(s, list)) {
       const found = disco ? discoFind(disco, t0) : null;
       if (disco && !found) { dropped.push(t0.artist + ' – ' + t0.title); continue; }
       const t = found ? Object.assign({}, t0, { artist: found.artist, title: found.title }) : t0;
@@ -446,7 +519,7 @@ function pickMix(s, target) {
   const m = s.mix;
   const wantSim = m.n % (m.ratio + 1) !== 0;
   const fromSim = () => (m.levels && m.levels.length
-    ? C.pickTrack(m.levels, Object.assign(pickCtx(s, target), { capped: cappedArtists(s) })) || C.pickTrack(m.levels, pickCtx(s, target)) : null);
+    ? C.pickTrack(m.levels, Object.assign(pickCtx(s, target), { capped: cappedArtists(s), songStrict: true })) || C.pickTrack(m.levels, pickCtx(s, target)) : null);
   const fromLikes = () => C.pickTrack(s.levels, pickCtx(s, target));
   const t = wantSim ? (fromSim() || fromLikes()) : (fromLikes() || fromSim());
   if (t) m.n++;
@@ -475,8 +548,11 @@ function pickForSource(s, target) {
     const w0 = autoWaiting(s).filter((t) => !C.isBanned(bannedSet(), t.artist) && !isDislikedTrack(t));
     // 2.77.4 : pas un titre entendu dans les 24 h, s'il en reste d'autres.
     const hf = heardFilter(s);
-    const fresh = hf ? w0.filter((t) => !hf(t)) : w0;
-    const w = fresh.length ? fresh : w0;
+    // 2.77.5 : ni une chanson déjà passée dans l'émission.
+    const ss = sameSongFilter(s);
+    const once = ss ? w0.filter((t) => !ss(t)) : w0;
+    const fresh = hf ? once.filter((t) => !hf(t)) : once;
+    const w = fresh.length ? fresh : once.length ? once : w0;
     const gs = guestStyles(s);
     return (gs && w.find((t) => gs.has(t.style))) || w[0] || null;
   }
@@ -485,7 +561,7 @@ function pickForSource(s, target) {
     const m = pickMix(s, target);
     if (m) return m;
   }
-  let t = s.source === 'similar' ? C.pickTrack(s.levels, Object.assign(pickCtx(s, target), { capped: cappedArtists(s) })) : null;
+  let t = s.source === 'similar' ? C.pickTrack(s.levels, Object.assign(pickCtx(s, target), { capped: cappedArtists(s), songStrict: true })) : null;
   if (!t) t = C.pickTrack(s.levels, pickCtx(s, target));
   if (!t && s.source !== 'catalog' && s.discover) return null;
   if (!t) {
@@ -560,6 +636,7 @@ function ensureQueue() {
         }
         if (!cand && s.source === 'claude') {
           s.source = 'catalog';
+          panelBack(s);
           s.levels = C.catalogLevels(CATALOG, s.sel, apartOk(s.sel));
           toast('Claude ne propose plus de titres : je continue avec le catalogue intégré.');
           cand = pickFor(s, target);
@@ -692,6 +769,8 @@ async function prepareSource(s) {
       if (!s.pool.length) throw new Error('aucun titre reçu');
     } catch (e) {
       s.source = 'catalog';
+      panelBack(s);
+      s.levels = C.catalogLevels(CATALOG, s.sel, apartOk(s.sel));
       toast('Claude : ' + e.message + '. Je prends le catalogue intégré.');
     }
     if (session !== s) return 'replaced';
@@ -721,7 +800,7 @@ async function startSession(snap, opts) {
   checkDuplicate(true);
   dlog('session', 'lancement', {
     source: snap.source, format: snap.source === 'auto' ? snap.format : undefined, sous_format: snap.source === 'auto' ? autoSub(snap).id : undefined, liberte: snap.source === 'auto' ? libertyOf(snap) + ' %' : undefined, consigne: snap.source === 'auto' ? consigneText(snap) || undefined : undefined, mode: snap.mode, style: snap.style, sous: snap.sub, moment: snap.moment, energie: snap.energy, humeur: snap.mood,
-    epoque: snap.era, cycle: snap.cycle, duree: snap.duration, libre: snap.prompt ? 'oui' : 'non', melange: snap.source === 'likes' ? snap.likesMix || 'off' : undefined,
+    epoque: snap.era, cycle: snap.cycle, duree: snap.duration, libre: snap.prompt ? 'oui' : 'non', reglages: promptUsed(snap) ? (snap.promptPlus ? 'ajoutés à la description' : 'en pause') : undefined, melange: snap.source === 'likes' ? snap.likesMix || 'off' : undefined,
     fondu: effectiveFade(), radio: settings.radio, formule: formulaName(formulaId()), annonces: settings.radioFreq, programme: programmeOn(), interludes: ilPct() + ' %', contenu: mixLine(), invites: guestEvery() ? 'toutes les ' + guestEvery() + ' min' : 'non', choix_animateurs: pickPct() + ' %', univers: lorePct() + ' %', moment_annonce: settings.announceAt,
     voix: settings.voiceEngine, duo: settings.duo, prioritaire: settings.priority, jingles: settings.jingles, fond: settings.radioBed, claude: settings.claudeAnnounce
   });

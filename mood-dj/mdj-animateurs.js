@@ -727,7 +727,7 @@ async function maybePlanPick(s) {
     const r = await withTimeout(claude('hostpick', {
       kind, angle: angle ? angle.txt : '', name, persona: stripTics(settings[S.persona] || ''), story: settings[S.story] || '',
       memories: (hostMemory[who] || []).slice(-8).map((m) => m.t),
-      lore: kind === 'lore' ? { text: loreWithCast(), memories: (hostMemory.L || []).slice(-8).map((m) => m.t) } : null,
+      lore: kind === 'lore' ? { text: loreTextFree(), memories: (hostMemory.L || []).slice(-8).map((m) => m.t) } : null,
       // 2.53 : avec une description, les styles du panneau ne comptent plus ; les artistes imposés cadrent le choix.
       ambiance: plainLabel(s.sel), styles: promptUsed(s.sel) ? (s.focus && s.focus.style) || '' : styleText(s.sel), energy: aimEnergy || 3,
       focus: focusSet(s) ? { artists: s.focus.artists, open: s.focus.open } : null,
@@ -756,6 +756,13 @@ async function maybePlanPick(s) {
     if (hf && hf(t)) {
       s.pickMissed = (s.pickMissed || []).concat([t.artist + ' – ' + t.title]).slice(-10);
       dlog('annonce', 'choix de ' + name + ' écarté : déjà entendu dans les dernières 24 heures', { titre: t.title + ' — ' + t.artist });
+      return;
+    }
+    // 2.77.5 : ni une chanson déjà passée ou prévue dans l'émission, même par un autre artiste.
+    const ss = sameSongFilter(s);
+    if (ss && ss(t)) {
+      s.pickMissed = (s.pickMissed || []).concat([t.artist + ' – ' + t.title]).slice(-10);
+      dlog('annonce', 'choix de ' + name + ' écarté : même chanson déjà passée ou prévue', { titre: t.title + ' — ' + t.artist });
       return;
     }
     // 2.69 : un titre de musique asiatique ou des musiques du monde que rien ne demande.

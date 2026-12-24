@@ -218,6 +218,8 @@ async function callClaude(body, forceModel, opts) {
   return data;
 }
 
+// 2.77.5 : les moments que la lecture d'une description peut nommer (les mêmes que C.MOMENTS, core.js).
+const READING_MOMENTS = ['reveil', 'matinee', 'concentration', 'travail', 'menage', 'route', 'sport', 'repas', 'apero', 'soiree', 'fete', 'balade', 'detente', 'meditation', 'coucher'];
 const PLAYLIST_TOOL = {
   name: 'proposer_titres',
   description: 'Renvoie la liste des titres choisis pour la sélection musicale.',
@@ -253,7 +255,10 @@ const PLAYLIST_TOOL = {
           epoque: { type: 'string', description: 'Époque que la description impose, vide sinon.' },
           resume: { type: 'string', description: 'Ce que tu as compris, en quelques mots, par exemple « ZZ Top + AC/DC · rock · toutes époques ».' },
           // 2.72.0 : des titres peu connus demandés (Mood DJ retire alors les plus écoutés de la discographie).
-          meconnus: { type: 'boolean', description: 'true si la description demande des titres peu connus (« méconnus », « faces B », « raretés », « pas les tubes »).' }
+          meconnus: { type: 'boolean', description: 'true si la description demande des titres peu connus (« méconnus », « faces B », « raretés », « pas les tubes »).' },
+          // 2.77.5 : la courbe, le ton des animateurs et le fond sonore suivent la description, plus le panneau.
+          energie: { type: 'integer', minimum: 1, maximum: 5, description: 'Énergie moyenne qui convient à la description : 1 très calme, 5 à fond (une soirée cosy : 2 ; une soirée dansante : 4).' },
+          moment: { type: 'string', description: 'Moment que la description évoque, un seul identifiant parmi : ' + READING_MOMENTS.join(', ') + '. Vide si elle n\'en évoque aucun.' }
         },
         required: ['artistes', 'ouvert', 'resume']
       }
@@ -305,6 +310,10 @@ function cleanFocus(l) {
     return true;
   }).slice(0, 8);
   const f = { artists, open: artists.length ? l.ouvert === true : true, style: q(l.style, 60), era: q(l.epoque, 60), sum: q(l.resume, 120), rare: l.meconnus === true };
+  const en = Math.round(Number(l.energie) || 0);
+  if (en >= 1 && en <= 5) f.energy = en;
+  const mo = q(l.moment, 20).toLowerCase();
+  if (READING_MOMENTS.includes(mo)) f.moment = mo;
   if (!f.sum) f.sum = [artists.join(' + '), f.style, f.era].filter(Boolean).join(' · ');
   return f.sum || artists.length ? f : null;
 }
@@ -325,13 +334,15 @@ function buildPlaylistPrompt(p) {
   const lines = [];
   // 2.53 : la description d'abord, puis la lecture déjà faite (les recharges gardent la même), puis les réglages
   // du panneau, présentés comme un complément.
-  const f = p.focus && typeof p.focus === 'object' ? cleanFocus({ artistes: p.focus.artists, ouvert: p.focus.open, style: p.focus.style, epoque: p.focus.era, resume: p.focus.sum, meconnus: p.focus.rare }) : null;
+  const f = p.focus && typeof p.focus === 'object' ? cleanFocus({ artistes: p.focus.artists, ouvert: p.focus.open, style: p.focus.style, epoque: p.focus.era, resume: p.focus.sum, meconnus: p.focus.rare, energie: p.focus.energy }) : null;
   const imposed = f ? f.artists : [];
   if (p.prompt) lines.push('DESCRIPTION DE L\'UTILISATEUR (elle a le dernier mot) : « ' + p.prompt + ' »');
   if (f) {
     lines.push('Lecture déjà faite de cette description, à garder : ' + f.sum +
-      (imposed.length ? '. Artistes imposés : ' + imposed.join(', ') + (f.open ? ', et des artistes proches autour.' : ', et aucun autre.') : '.'));
+      (imposed.length ? '. Artistes imposés : ' + imposed.join(', ') + (f.open ? ', et des artistes proches autour.' : ', et aucun autre.') : '.') + (p.alone && f.energy ? ' Énergie moyenne : ' + f.energy + ' sur 5.' : ''));
   }
+  // 2.77.5 (Luc, 24 décembre) : la description compte seule, les réglages du panneau sont en pause.
+  if (p.prompt && p.alone) lines.push("L'utilisateur n'a rien réglé d'autre : n'ajoute ni style, ni époque, ni ambiance que sa description ne demande pas.");
   const panel = [];
   if (p.styleHint) panel.push('Style : ' + p.styleHint);
   if (p.moment) panel.push('Moment : ' + p.moment);
@@ -356,6 +367,8 @@ function buildPlaylistPrompt(p) {
   }
   lines.push('Nombre de morceaux demandés : ' + p.count);
   if (p.exclude && p.exclude.length) lines.push('Liste d\'exclusion (déjà joués ou prévus) :\n- ' + p.exclude.join('\n- '));
+  // 2.77.5 : Run Rudolph Run deux fois dans la soirée, par deux artistes.
+  lines.push('Une même chanson une seule fois, quel que soit l\'interprète (ni une autre version d\'un titre de la liste d\'exclusion), sauf si la description demande plusieurs versions d\'une chanson.');
   const isImposed = (a) => imposed.some((x) => x.toLowerCase() === String(a).toLowerCase());
   const avoid = (p.avoidArtists || []).filter((a) => !isImposed(a));
   if (avoid.length) lines.push('Artistes que l\'utilisateur passe souvent, à éviter (sauf ceux que la description impose) : ' + avoid.join(', '));
@@ -1061,8 +1074,11 @@ function micPlanLines(p) {
   if (!m || !p.tags || !p.mic || !['entree', 'loin', 'sortie'].includes(m.cue)) return [];
   const q = (x) => String(x || '').replace(/[«»"\n]/g, ' ').trim().slice(0, 40);
   const duo = !!p.duo;
-  const name = !duo ? '' : m.who === 'B' ? q(p.cohost) || 'B' : q(p.host) || 'A';
-  const label = duo ? ' (' + (m.who === 'B' ? 'B' : 'A') + ')' : '';
+  const visitor = m.who === 'C' ? p.flash : m.guest ? p.guest : null;
+  const fem = !!(visitor && visitor.gender === 'femme');
+  const il = fem ? 'elle' : 'il';
+  const name = !duo ? '' : m.who === 'C' ? q(p.flash && p.flash.name) || 'C' : m.who === 'B' ? q(p.cohost) || 'B' : q(p.host) || 'A';
+  const label = duo ? ' (' + (['B', 'C'].includes(m.who) ? m.who : 'A') + ')' : '';
   const head = 'DISTANCE AU MICRO, CETTE FOIS : ';
   // 2.70.1 (journal du 12 décembre : « J'arrive, j'arrive… voilà » quatre fois en une journée) : plus d'exemple de
   // phrase à recopier ; l'endroit d'où il revient change à chaque fois.
@@ -1070,14 +1086,14 @@ function micPlanLines(p) {
     if (!duo) {
       return [head + "tu arrives au micro en parlant (tu revenais de " + micWhere() + "). Commence ton texte par {coming up to the mic}, et écris le début comme quelqu'un qui parle en marchant puis s'installe, en phrases courtes, avec tes mots à toi : " + MIC_NO_STOCK + " Ensuite, tu es au micro."];
     }
-    return [head + name + label + (m.guest ? ", l'invité, entre dans le studio et arrive au micro en parlant : sa première réplique commence par {coming up to the mic} ; il salue en approchant, en phrases courtes, et s'installe."
+    return [head + name + label + (m.guest ? (m.who === 'C' ? ',' : fem ? ", l'invitée," : ", l'invité,") + " entre dans le studio et arrive au micro en parlant : sa première réplique commence par {coming up to the mic} ; " + il + " salue en approchant, en phrases courtes" + (m.who === 'C' ? '.' : ", et s'installe. Avant cette réplique, " + il + " n'est ni assis" + (fem ? 'e' : '') + " ni au micro.")
       : " arrive au micro en parlant (il revenait de " + micWhere() + ") : sa première réplique commence par {coming up to the mic} ; écris-la comme quelqu'un qui parle en marchant puis s'installe, en phrases courtes, avec ses mots à lui : " + MIC_NO_STOCK + " L'autre peut le remarquer d'un mot. Ensuite, il est au micro.")];
   }
   if (m.cue === 'sortie') {
     if (!duo) {
       return [head + "tu t'éloignes du micro en finissant : ta dernière phrase se dit en partant (dis où tu vas, à ta façon, sans formule toute faite). Commence ton texte par {walking away from the mic}."];
     }
-    return [head + name + label + (m.guest ? ", l'invité, repart en parlant : la DERNIÈRE réplique de l'intervention est la sienne, elle commence par {walking away from the mic} ; il salue en s'éloignant. Aucune réplique après."
+    return [head + name + label + (m.guest ? (fem ? ", l'invitée," : ", l'invité,") + " repart en parlant : sa dernière réplique commence par {walking away from the mic} ; " + il + " salue en s'éloignant. Ensuite, " + il + " n'est plus au micro : A finit seul et lance le titre."
       : " s'éloigne du micro en finissant : la DERNIÈRE réplique de l'intervention est la sienne, elle commence par {walking away from the mic} et se termine en partant (il dit où il va, à sa façon, sans formule toute faite). Aucune réplique après.")];
   }
   return [head + name + label + " lance une réplique depuis l'autre bout du studio (la console, la fenêtre, la porte) : elle commence par {away from the mic} ; courte, un peu forte, comme quand on parle de loin. " +
@@ -1620,6 +1636,9 @@ async function writeAnnouncement(p) {
   if (toneLine(p)) lines.push(toneLine(p));
   lines.push(...micPlanLines(p));
   // 2.52 : les familles de thèmes au repos, déjà abordées dans l'heure (ou dans l'émission).
+  // 2.77.5 : les personnages de l'univers déjà nommés dans une ouverture de ces derniers jours.
+  const lr = (Array.isArray(p.loreRest) ? p.loreRest : []).map((x) => String(x || '').replace(/[«»"\n]/g, ' ').trim().slice(0, 40)).filter(Boolean).slice(0, 6);
+  if (lr.length && p.kind !== 'outro') lines.push('AU REPOS CETTE FOIS : ' + lr.join(', ') + " (on a parlé d'eux il y a peu à l'ouverture d'une émission). N'en dis pas un mot : ni leur prénom, ni une allusion à ce qu'ils ont fait.");
   if (Array.isArray(p.themeRest) && p.themeRest.length && p.kind !== 'outro') {
     lines.push("THÈMES AU REPOS, déjà abordés tout à l'heure : n'y va pas, même par un détour, un souvenir, un objet ou une allusion : " +
       p.themeRest.slice(0, 30).map((x) => String(x).replace(/[«»"\n]/g, ' ').trim().slice(0, 40)).join(', ') + '.');
@@ -1860,6 +1879,15 @@ async function writeAnnouncement(p) {
   // intervention sur quatre) : l'heure et le nom de la station ne sont plus demandés ensemble (sauf à l'intro), et la
   // façon de les dire varie (timeWay, stationWay, tirées par Mood DJ dans ses propres listes).
   const way = (x) => String(x || '').replace(/\s+/g, ' ').slice(0, 200).trim();
+  // 2.77.5 : la date du jour et les grandes fêtes (dateParts, mdj-radio.js).
+  const td = p.today && typeof p.today === 'object' && p.today.date ? p.today : null;
+  if (td) {
+    const feast = way(td.feast);
+    lines.push('Date : ' + way(td.date) + (feast ? ', ' + feast : way(td.near) ? ' (' + way(td.near) + ')' : '') + '. ' +
+      (feast && p.kind === 'intro' ? "C'est un jour particulier : l'ouverture en parle, en quelques mots à toi, sans réciter la date."
+        : feast ? "Tu peux y faire allusion si ça vient tout seul, mais pas si les dernières interventions l'ont déjà fait."
+          : "Pour ne pas te tromper de saison : inutile de la dire.") + (feast ? '' : ' Ne parle pas d’une fête comme si c’était aujourd’hui.'));
+  }
   if (p.time && p.sayTime !== false) lines.push('Heure : ' + p.time + (p.partOfDay ? ' (' + p.partOfDay + ')' : '') + ', donne-la' + (way(p.timeWay) ? ' : ' + way(p.timeWay) : '') + '.');
   else {
     if (p.partOfDay) lines.push('Pour le ton, moment de la journée : ' + p.partOfDay + ' (inutile de le dire).');

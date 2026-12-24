@@ -42,6 +42,8 @@ async function guestRecoTrack(s, x, mark) {
   // 2.77.4 : pas un titre entendu dans les 24 h, dans une autre émission.
   const hf = heardFilter(s);
   if (hf && hf(t)) { dlog('annonce', 'proposition de ' + mark.name + ' écartée : déjà entendue dans les dernières 24 heures', { titre: t.title + ' — ' + t.artist, sorte: mark.kind }); return null; }
+  const ss = sameSongFilter(s);
+  if (ss && ss(t)) { dlog('annonce', 'proposition de ' + mark.name + ' écartée : même chanson déjà passée ou prévue', { titre: t.title + ' — ' + t.artist, sorte: mark.kind }); return null; }
   if (C.apartOut(t, s.sel, apartOk(s.sel))) { dlog('annonce', 'proposition de ' + mark.name + ' écartée : style à part non demandé', { titre: t.title + ' — ' + t.artist, style: t.style }); return null; }
   if (focusClosed(s) && !C.artistIn(focusSet(s), t.artist)) { dlog('annonce', 'proposition de ' + mark.name + ' écartée : hors des artistes de l’émission', { titre: t.title + ' — ' + t.artist }); return null; }
   s.usedKeys.add(t.key);

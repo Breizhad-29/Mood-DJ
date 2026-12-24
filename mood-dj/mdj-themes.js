@@ -610,6 +610,47 @@ function loreElements() {
   loreCut = { text, els };
   return els;
 }
+// 2.77.5 (journal du 24 décembre : les deux mêmes personnages dans quatre ouvertures sur cinq, alors que la consigne était
+// de ne pas y revenir : c'est Mood DJ qui retirait leur élément au sort) : après une ouverture qui les nomme, les
+// personnages de l'univers se reposent quelques jours, et leurs éléments ne sont plus tirés.
+const LORE_REST_MS = 4 * 86400000;
+// Leurs prénoms : ceux de la liste des personnages, sinon les noms propres des éléments qui parlent d'eux. Pas les animateurs.
+function loreNamesAll() {
+  const hosts = Object.values(hostNames()).map(themeNorm);
+  const cast = castList().map((c) => String((c && c.name) || '').trim()).filter((n) => n.length >= 3);
+  const named = cast.length ? [] : loreElements().filter((e) => e.fams.includes('personnages'))
+    .flatMap((e) => e.text.split(/\s+/).slice(1).join(' ').match(/(?<![\p{L}'’-])\p{Lu}\p{Ll}{2,}(?![\p{L}])/gu) || []);
+  return [...new Set(cast.concat(named))].filter((n) => !hosts.includes(themeNorm(n)) && !/^(madame|monsieur|mrs|mister)$/.test(themeNorm(n)));
+}
+function loreNamed(text) {
+  const t = ' ' + themeNorm(text).replace(/[^a-z0-9]+/g, ' ') + ' ';
+  return loreNamesAll().filter((n) => t.includes(' ' + themeNorm(n).replace(/[^a-z0-9]+/g, ' ').trim() + ' '));
+}
+// Au repos : { names, keys } d'après les ouvertures des derniers jours (e.nm : les personnages qu'elles ont nommés ; une
+// ouverture d'avant la 2.77.5 n'en a pas : l'élément qui lui avait été donné les trahit).
+function loreResting(atMs) {
+  const now = atMs || Date.now();
+  const names = new Set();
+  const keys = new Set();
+  for (const e of airJournal) {
+    if (e.kind !== 'intro' || now - e.t > LORE_REST_MS || now - e.t < -60000) continue;
+    if (e.lo) keys.add(e.lo);
+    const el = !e.nm && e.lo ? loreElements().find((x) => x.key === e.lo) : null;
+    for (const n of e.nm || loreNamed(e.idea + ' ' + (el ? el.text : ''))) names.add(n);
+  }
+  return { names: [...names], keys };
+}
+// Les noms au repos à ne pas dire cette fois (payload loreRest). except : ce qui les rend légitimes (invité, dédicace, titre).
+function loreRestNow(except, atMs) {
+  const ok = loreNamed((except || []).filter(Boolean).join(' '));
+  return loreResting(atMs).names.filter((n) => !ok.includes(n)).slice(0, 6);
+}
+const loreFree = (e, r) => !r.keys.has(e.key) && !loreNamed(e.text).some((n) => r.names.includes(n));
+// L'univers sans les éléments au repos (choix d'un titre amené par l'univers) ; entier s'il ne reste rien.
+function loreTextFree() {
+  const r = loreResting();
+  return loreElements().filter((e) => loreFree(e, r)).map((e) => e.text).join(' ') || loreWithCast();
+}
 // L'élément de l'univers de cette intervention, ou null s'il n'y en a aucun de permis (pas d'allusion cette fois).
 // focus : le bavardage porte sur l'univers (« des nouvelles de la station ») : il en faut un.
 function loreDraw(s, focus, atMs) {
@@ -620,7 +661,9 @@ function loreDraw(s, focus, atMs) {
   const rest = themeResting(s, atMs);
   // 2.52.1 : un élément qui contient un motif déjà épuisé dans l'émission non plus.
   const mots = motifsUsed(s, atMs);
-  let pool = els.filter((e) => !used.includes(e.key) && !themeHits(e.fams, rest).length && motifFree(e.text, mots));
+  const lr = loreResting(atMs);
+  let pool = els.filter((e) => !used.includes(e.key) && !themeHits(e.fams, rest).length && motifFree(e.text, mots) && loreFree(e, lr));
+  if (!pool.length && focus) pool = els.filter((e) => !used.includes(e.key) && loreFree(e, lr));
   if (!pool.length && focus) pool = els.filter((e) => !used.includes(e.key));
   if (!pool.length && focus) pool = els.slice();
   if (!pool.length) return null;

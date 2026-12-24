@@ -145,7 +145,7 @@ test('émission : la lecture est gardée, appliquée au choix des titres, et mon
   // Le panneau : le mémo sous la case, et ce que l'IA a compris.
   p.run('sel = clone(s.sel);');
   const muted = J(p.run("__cls(tabAmbiance(), 'muted').map(__own)"));
-  assert.ok(muted.includes('Ta description a le dernier mot : ce qu’elle précise (artistes, style, époque, énergie) passe devant les réglages, qui complètent le reste.'));
+  assert.ok(muted.includes('Ta description a le dernier mot : ce qu’elle précise (artistes, style, époque, énergie) passe devant tes réglages. Ils ne s’y ajoutent que si tu allumes « Diriger avec mes réglages ».'));
   assert.ok(muted.some((m) => m.startsWith('« Spécial ZZ Top et AC/DC » : uniquement eux')));
   assert.ok(muted.includes('Compris : ZZ Top + AC/DC · rock · toutes époques'));
   assert.ok(!muted.some((m) => /n'est pas utilisée/.test(m)));

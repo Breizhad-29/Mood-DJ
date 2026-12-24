@@ -181,7 +181,7 @@ function claude(action, payload) {
 
 // ======================================================== son
 function soundSel() {
-  return session && session.status !== 'ended' ? session.sel : sel;
+  return session && session.status !== 'ended' ? session.sel : aloneSel(sel);
 }
 function effectiveEq() {
   return settings.autoSound ? C.autoEq(soundSel()) : settings.eq;
@@ -211,7 +211,8 @@ async function resolveClip(t) {
   const lenient = t.style === 'classique' || t.style === 'bo';
   const ck = t.key + '|clip';
   const c = cache[ck];
-  if (c) {
+  // 2.77.5 : une vidéo trop longue gardée par une version d'avant est cherchée de nouveau.
+  if (c && !(c.v && C.tooLong({ duration: c.d, type: c.t }, lenient))) {
     if (c.v) return { videoId: c.v, duration: c.d || 0, type: c.t || CLIP_TYPES[0], ytTitle: c.n || t.title, clip: true };
     if (Date.now() - (c.at || 0) < 7 * 864e5) return null;
   }
@@ -240,7 +241,7 @@ async function resolveFor(s, cand) {
 async function resolveTrack(t) {
   const lenient = t.style === 'classique' || t.style === 'bo';
   const c = cache[t.key];
-  if (c) {
+  if (c && !(c.v && C.tooLong({ duration: c.d, type: c.t }, lenient))) {
     if (c.v) return { videoId: c.v, duration: c.d || 0, type: c.t || '', ytTitle: c.n || t.title };
     if (Date.now() - (c.at || 0) < 7 * 864e5) return null;
   }

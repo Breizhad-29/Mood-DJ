@@ -118,6 +118,9 @@ test('personnages : au micro, une conversation à leur façon (pas de fiche du t
     DUO + "Object.assign(settings, { radioFreq: 'every', programme: true, rhythm: 'regulier', chat: 'off' });" +
     "var __t = (k) => ({ key: k, title: 'Titre ' + k, artist: 'Artiste ' + k, energy: 3, style: 'rock' });" +
     "var __mk = (phase, who) => ({ id: 's1', sel: clone(DEFAULT_SEL), queue: ['b', 'c', 'd'].map(__t), played: [], lastLines: [], startedAt: Date.now(), transitions: 3, programme: { keys: ['a', 'b', 'c'], at: 0 }, guest: castGuest(CAST_JEFF_LAETI[who], phase) });");
+  // 2.77.5 : sans l'allègement de la 2.77.4 (il retire parfois le retour à la musique, selon les tirages) : c'est le plan
+  // qui est vérifié ici ; l'allègement a ses tests (tests/naturel.test.js, tests/coherence.test.js).
+  p.run("lightenPlan = (plan, x) => ({ dyn: x.dyn || null, focus: x.focus || null, lore: x.lore || null, dropped: [], kept: [] });");
   // Arrivée de Camille, sur le créneau de la chronique : pas d'anecdote, pas de fiche cherchée, plus de « chronique ».
   p.run("var __s = __mk('arrivee', 0);");
   await p.run("prepareAnnouncement(__s, 'interlude', __t('a'), __s.queue[0], Date.now() + 6e4)");

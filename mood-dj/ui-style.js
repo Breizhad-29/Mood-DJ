@@ -148,6 +148,10 @@ input[type=range].cyclebar.auto { accent-color: var(--text-3); }
 /* 2.53 : mémo sous « Décris ton ambiance », et ce que l'IA en a compris. */
 .memo { display: flex; flex-direction: column; gap: 3px; padding-left: 8px; border-left: 2px solid var(--line-2); }
 .muted.understood { color: var(--text); }
+/* 2.77.5 : « Diriger avec mes réglages » éteint : les réglages du panneau sont en pause. */
+.section.steer { gap: 2px; }
+.paused { opacity: .4; }
+.paused:hover, .paused:focus-within { opacity: .75; }
 .section > .input, .section > .select { flex: none; }
 
 .btn { height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line-2); background: var(--ctl); color: var(--text);

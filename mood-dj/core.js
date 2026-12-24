@@ -590,9 +590,20 @@ var MDJ_CORE = (function () {
   }
   // 2.77.4 : ctx.heard (une fonction) écarte les titres entendus dans les dernières 24 heures, toutes émissions
   // confondues ; s'il ne reste qu'eux, ils reviennent plutôt que le silence.
+  // 2.77.5 : ctx.sameSong écarte de même une chanson déjà passée dans l'émission, même par un autre artiste. Le filtre des
+  // 24 heures cède le premier. ctx.songStrict : rien plutôt que la même chanson (une autre réserve prend le relais).
   function pickTrack(levels, ctx) {
-    if (ctx.heard) return pickFrom(levels, ctx) || pickFrom(levels, Object.assign({}, ctx, { heard: null }));
-    return pickFrom(levels, ctx);
+    const free = (o) => pickFrom(levels, Object.assign({}, ctx, o));
+    let t = pickFrom(levels, ctx);
+    if (!t && ctx.heard) t = free({ heard: null });
+    if (!t && ctx.sameSong && !ctx.songStrict) t = (ctx.heard && free({ sameSong: null })) || free({ sameSong: null, heard: null });
+    return t;
+  }
+  // La chanson, quel que soit l'interprète : le titre sans ses mentions de version, avec les mêmes graphies (« Comin' » et
+  // « Coming », « Let It Snow! Let It Snow! Let It Snow! » et « Let It Snow »).
+  const SONG_TAIL = /\s(?:\d{4}\s)?(?:digital(?:ly)?\s)?remaster(?:ed)?(?:\s\d{4})?(?:\sversion)?$|\s(?:single|album|radio|acoustic)\s(?:version|edit)$|\s(?:mono|stereo)$/;
+  function songKey(title) {
+    return norm(String(title || '').replace(/['’]/g, '')).replace(SONG_TAIL, '').replace(/([a-z]{3})ing\b/g, '$1in').replace(/^(.{4,}?)(?: \1)+$/, '$1').trim();
   }
   function pickFrom(levels, ctx) {
     // 2.70.0 : un invité en studio (ctx.guestStyles) : son style ou un voisin d'abord, dans chaque réserve ; sinon,
@@ -607,6 +618,7 @@ var MDJ_CORE = (function () {
       for (const t of pool) {
         if (ctx.used && ctx.used.has(t.key)) continue;
         if (ctx.heard && ctx.heard(t)) continue;
+        if (ctx.sameSong && ctx.sameSong(t)) continue;
         if (ctx.banned && isBanned(ctx.banned, t.artist)) continue;
         if (ctx.failed && ctx.failed.has(t.key)) continue;
         if (ctx.disliked && ctx.disliked.size && ctx.disliked.has(looseKey(t.artist, t.title))) continue;
@@ -663,8 +675,16 @@ var MDJ_CORE = (function () {
     s -= Math.min(1.2, pen);
     s += typeBonus(item);
     if (item.duration && item.duration < 60) s -= 1;
+    // 2.77.5 (journal du 24 décembre : une vidéo de 43 minutes prise pour un titre de Weezer) : trop long pour une chanson.
+    if (tooLong(item, lenientArtist)) return -1;
     if (item.duration > 900 && !lenientArtist) s -= 0.5;
     return s;
+  }
+  // Plus de 15 minutes : une compilation, un concert ou une boucle, pas un titre. Un enregistrement publié comme titre
+  // (ATV) peut aller jusqu'à 30 minutes (les longues pièces du rock progressif). Musique classique et de film : libre.
+  function tooLong(item, lenient) {
+    if (!item || lenient) return false;
+    return (item.duration || 0) > (item.type === 'MUSIC_VIDEO_TYPE_ATV' ? 1800 : 900);
   }
 
   function bestMatch(want, items, lenientArtist) {
@@ -774,7 +794,7 @@ var MDJ_CORE = (function () {
     STYLES, MOMENTS, MOODS, ERAS, SOURCES, VOICE_GENDERS, ENERGY_LABELS, DURATIONS, CYCLES, TIMERS, MODELS, FREQS,
     clamp, styleById, momentById, moodFits, cycleMinutes, liveQuery, liveQueries, isBanned, artistIn,
     styleList, subPairs, styleFits, subFits, APART_STYLES, apartOut, apartAsked, asianScript, hasSubs, mainStyle, subsOf, onlyStyle, onlySub, toggleStyle, toggleSub, cleanSubs, styleText, norm, tokens, keyOf, artistKey,
-    parseCatalog, eraMatch, eraList, toggleEra, eraText, catalogLevels, poolLevels, styleFlow, flowCost, styleDist, looseKey,
+    parseCatalog, eraMatch, eraList, toggleEra, eraText, catalogLevels, poolLevels, styleFlow, flowCost, styleDist, looseKey, songKey, tooLong,
     curveDelta, targetEnergy, curvePath, curveY, CURVE_POINTS, CURVE_CHOICES, hasCustomCurve, curvePattern, resampleCurve,
     scoreTrack, pickTrack, matchScore, bestMatch,
     autoEq, autoFade, describeAuto,

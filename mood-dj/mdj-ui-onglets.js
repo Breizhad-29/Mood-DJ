@@ -404,14 +404,23 @@ function tabAmbiance() {
       : clipNow === 'prefer' ? 'Quand un titre a un clip officiel, Mood DJ lance le clip (version vidéo) ; sinon la version titre. Repère « clip » dans À suivre.'
         : 'Mood DJ lance la version titre (le son de l’album). Le bouton Titre / Vidéo de YouTube Music permet toujours de passer au clip.'));
   const live = showLive();
+  let steerRow = null;
   const input = h('input', {
     class: 'input', id: 'mdj-prompt', type: 'text', placeholder: 'ex. rock pour rouler la nuit sous la pluie', value: sel.prompt,
-    oninput: (e) => { sel.prompt = e.target.value; saveSel(); updateSummary(); },
+    oninput: (e) => { sel.prompt = e.target.value; saveSel(); updateSummary(); if (steerRow) steerRow.hidden = !sel.prompt.trim(); },
     // 2.56.1 : le bandeau « Mettre à jour l'ambiance » apparaît dès qu'on quitte la case.
     onchange: () => liveUpdate(),
     onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); launchOrApply(); } }
   });
   const modelName = (C.MODELS.find((m) => m[0] === settings.model) || C.MODELS[0])[1].split(' · ')[0];
+  // 2.77.5 (Luc, 24 décembre ; maquette validée le même jour) : la description compte seule ; ce bouton lui ajoute les
+  // réglages du panneau. Visible seulement quand la case est remplie.
+  const filled = () => !!(hasKey && sel.prompt && sel.prompt.trim());
+  const alone = filled() && !sel.promptPlus;
+  steerRow = hasKey ? h('div', { class: 'section steer' },
+    switchRow('Diriger avec mes réglages', 'Coupé : ta description compte seule, et tes réglages (style, moment, énergie, humeur, époque) sont en pause. Allumé : ils s’ajoutent à ta description pour choisir les titres et donner le ton. Aucune demande à l’IA en plus.', !!sel.promptPlus, (v) => { sel.promptPlus = v; selChanged(); }),
+    sel.promptPlus ? h('div', { class: 'muted' }, rawText(steerText())) : null) : null;
+  if (steerRow) steerRow.hidden = !filled();
   const promptSec = (h('div', { class: 'section' },
     // 2.71.0 : « Décris ton ambiance » devient une question.
     h('label', { class: 'label white', for: 'mdj-prompt' }, 'Qu’as-tu envie d’écouter ?'),
@@ -429,8 +438,9 @@ function tabAmbiance() {
     hasKey ? h('div', { class: 'muted tiphint' }, 'Envoyé à ' + (settings.textEngine === 'gemini' && hasGemini || !hasClaude ? 'Gemini' : modelName)) : needKey('Avec une clé Claude ou Gemini ; sinon, compose-la juste en dessous.'),
     // 2.53 : petit mémo sur la description qui a le dernier mot, et ce que l'IA en a compris pour l'émission en cours.
     hasKey ? promptMemo() : null,
+    steerRow,
     hasKey ? promptUnderstood() : null));
-  const divider = h('div', { class: 'divider' }, 'ou compose-la');
+  const divider = h('div', { class: 'divider' }, alone ? 'réglages en pause' : filled() ? 'et dirige-la' : 'ou compose-la');
 
   // Styles et sous-styles : on peut en allumer plusieurs. Un style sans sous-style choisi est pris en entier.
   const styles = C.styleList(sel.style);
@@ -506,6 +516,8 @@ function tabAmbiance() {
         ? "Actuel : tes J'aime sortis ces 12 derniers mois (date estimée)."
         : "Actuel : titres tirés des playlists de nouveautés de YouTube Music pour ce style.") : null]));
 
+  // 2.77.5 : en pause, les réglages restent là, en gris (on peut les changer : ils serviront si on les rallume).
+  if (alone) for (const el of [styleSec, styleBtns, momentSec, energySec, curve, moodSec, eraSec].concat(subSec)) el.classList.add('paused');
   const modeSec = (h('div', { class: 'section' },
     h('h2', { class: 'label' }, 'Mode de lecture'),
     seg([['continu', 'En continu'], ['fixe', 'Sélection fixe']], sel.mode, (id) => { sel.mode = id; saveSel(); render(); }, 'Mode de lecture'),
@@ -591,7 +603,7 @@ function tabAmbiance() {
     const autoPicker = auto ? h('div', { class: 'picker' }, pcol(formatSec), pcol(subFmtSec), pcol(momentSec)) : null;
     append(body, [levelBar(), h('div', { class: 'ambgrid' },
       h('div', { class: 'col aleft' }, colTitle('Point de départ'), mixCard(), keyInvite, autoCard, auto ? null : promptSec, auto ? null : card(presetSection(false)), card(ambianceSection()), auto ? null : srcSec, card(clipSec), card(showSec)),
-      h('div', { class: 'col amid' }, colTitle(auto ? 'Compose ta radio' : 'Compose ton ambiance'), auto ? autoPicker : picker),
+      h('div', { class: 'col amid' }, colTitle(auto ? 'Compose ta radio' : alone ? 'Réglages en pause' : filled() ? 'Dirige ta description' : 'Compose ton ambiance'), auto ? autoPicker : picker),
       h('div', { class: 'col aright' }, colTitle('Énergie et durée'), energySec, curve, cycleSec, modeSec, timing))]);
   } else {
     append(body, [levelBar(), auto ? [mixCard(), keyInvite, autoCard, formatSec, subFmtSec, ambianceSection(), momentSec, energySec, curve, cycleSec, modeSec, timing, clipSec, showSec]
@@ -729,8 +741,8 @@ function tabEnCours() {
       pill({ auto: 'Radio automatique', claude: 'Proposé par Claude', likes: "Mes J'aime", live: 'Nouveautés YouTube Music', similar: 'Artistes similaires' }[s.source] || 'Catalogue intégré'),
       s.source === 'auto' ? pill(libertyPill(s.sel)) : null,
       s.discover ? pill('Découverte') : null,
-      promptUsed(s.sel) ? null : pillRaw(styleTextUi(s.sel)),
-      pill(C.momentById(s.sel.moment).label),
+      promptUsed(s.sel) && !s.sel.promptPlus ? null : pillRaw(styleTextUi(s.sel)),
+      momentKnown(s) ? pill(C.momentById(s.sel.moment).label) : null,
       pill(inLang('Énergie ', 'Energy ') + s.sel.energy),
       s.sel.mood ? pill(moodLabel(s.sel.mood)) : null,
       pill(s.mode === 'fixe' ? 'Sélection fixe · ' + C.fmtDuration(s.targetSec / 60) : 'En continu'),
@@ -1066,7 +1078,8 @@ const histHeadText = (shows, tracks) => histText('shows', shows) + ', ' + histTe
 // Le moment d'une émission est enregistré par son libellé français. Son identifiant est gardé avec l'ambiance :
 // on repart de lui pour avoir le libellé d'aujourd'hui ; sans lui, le libellé enregistré passe par le dictionnaire.
 function showMoment(e) {
-  const mo = e.sel && C.MOMENTS.find((m) => m.id === e.sel.moment);
+  // 2.77.5 : une description seule a son propre moment, pas celui du panneau (gardé avec l'ambiance).
+  const mo = e.sel && !(e.sel.prompt && !e.sel.promptPlus) && C.MOMENTS.find((m) => m.id === e.sel.moment);
   return tr(mo ? mo.label : e.moment || '');
 }
 // Le titre d'une émission passée est enregistré en français : en anglais, il est refait d'après son ambiance
@@ -1347,9 +1360,17 @@ function promptMemo() {
   const over = !!(sel.prompt && sel.prompt.trim()) && (sel.source === 'likes' || sel.source === 'similar');
   return h('div', { class: 'memo' },
     over ? h('div', { class: 'muted' }, sel.source === 'likes' ? 'Ta description passe devant « Mes J’aime ».' : 'Ta description passe devant « Similaires ».') : null,
-    h('div', { class: 'muted tiphint' }, 'Ta description a le dernier mot : ce qu’elle précise (artistes, style, époque, énergie) passe devant les réglages, qui complètent le reste.'),
+    h('div', { class: 'muted tiphint' }, 'Ta description a le dernier mot : ce qu’elle précise (artistes, style, époque, énergie) passe devant tes réglages. Ils ne s’y ajoutent que si tu allumes « Diriger avec mes réglages ».'),
     h('div', { class: 'muted tiphint' }, '« Spécial ZZ Top et AC/DC » : uniquement eux, sans limite de morceaux. Ajoute « et ce genre de groupes » pour ouvrir à des artistes proches.'),
     h('div', { class: 'muted tiphint' }, 'Avec Découverte : leurs faces B et albums moins connus. La liste noire reste prioritaire.'));
+}
+// 2.77.5 : ce que « Diriger avec mes réglages » ajoute à la description, sous le bouton.
+function steerText() {
+  const en = uiIsEnglish();
+  const list = [C.styleList(sel.style).length ? (en ? styleTextUi(sel) : styleTextUi(sel).toLowerCase()) : '', momentName(sel.moment).toLowerCase(),
+    en ? 'energy ' + sel.energy + ' out of 5' : 'énergie ' + sel.energy + ' sur 5', sel.mood ? tr(moodLabel(sel.mood)).toLowerCase() : '',
+    sel.era && sel.era !== 'all' ? tr(C.eraText(sel.era)).toLowerCase() : ''];
+  return (en ? 'Added: ' : 'S’ajoutent : ') + list.filter(Boolean).join(' · ');
 }
 // Ce que l'IA a compris de la description de l'émission en cours (tant que le champ n'a pas changé).
 function promptUnderstood() {

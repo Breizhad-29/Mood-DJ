@@ -1,6 +1,47 @@
-MOOD DJ — version 2.77.4
+MOOD DJ — version 2.77.5
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.77.5 : TA DESCRIPTION COMPTE SEULE, ET PLUS DE BLANCS
+Luc, 24 décembre, avec son journal de 18 h 33 : « j'avais demandé des
+chansons de Noël pour une soirée cosy, et les animateurs ont gardé en
+mémoire l'ambiance rock et country que j'avais jouée avant » ; et des
+invités qui montent dans le camion « déjà équipés et installés au micro ».
+Le journal montrait sept autres défauts. Luc a tout pris.
+- « Diriger avec mes réglages » (onglet Ambiance, sous « Qu'as-tu envie
+  d'écouter ? », visible quand la case est remplie). Coupé au départ : ta
+  description compte seule, et le style, le moment, l'énergie, l'humeur et
+  l'époque du panneau sont en pause, grisés ; le rythme et le ton suivent
+  ce que l'IA lit dans tes mots. Allumé : tes réglages s'ajoutent à la
+  description pour ce qu'elle ne dit pas, et une ligne dit lesquels.
+  Avant, ils partaient toujours avec elle, et l'IA partageait même les
+  titres entre les styles du panneau.
+- Invités : la voix part de loin à chaque arrivée et s'éloigne à chaque
+  départ (avant : une fois sur deux), y compris pour un passage éclair.
+- Bouton Titre / Vidéo : un aller-retour rapide ne jette plus
+  l'intervention prête (23 secondes de blanc le 24 à 18 h 33).
+- Plus le temps de préparer un interlude avant la fin du titre (après une
+  longue pause, par exemple) : la musique enchaîne, et l'interlude attend
+  le titre suivant (23 secondes de blanc le 22 à 22 h 46).
+- Une vidéo de plus de 15 minutes n'est plus prise pour un titre (Weezer :
+  43 minutes), sauf en musique classique et de film ; un morceau publié
+  comme titre peut aller jusqu'à 30 minutes. Celles déjà gardées en
+  mémoire sont cherchées de nouveau.
+- Une même chanson une seule fois par émission, même par un autre artiste
+  (Run Rudolph Run par Miranda Lambert, puis par Keith Urban). Sauf en
+  classique et en musique de film, quand ta description demande plusieurs
+  versions d'une chanson, et pour tes dédicaces et tes demandes.
+- Univers : les personnages nommés à l'ouverture d'une émission se
+  reposent quatre jours. Mood DJ ne tire plus leurs éléments au sort, et
+  l'IA est prévenue (sauf s'ils sont invités, ou dans une dédicace).
+- Invités spécialistes : la visite compte dès l'arrivée ; un invité venu
+  ces quatre derniers jours laisse la place à un autre.
+- La date et les grandes fêtes : les animateurs savent quel jour on est.
+  L'ouverture en parle, le reste de l'émission seulement si ça vient tout
+  seul. Les jours fériés français, si la station est en France.
+- Journal : « plus le temps de préparer », « même chanson déjà passée ou
+  prévue, écartée », « plusieurs versions d'une même chanson demandées ».
+- Aucun appel à l'IA en plus.
 
 2.77.4 : DES CONVERSATIONS QUI SE TIENNENT, ET PAS DEUX FOIS LE MÊME TITRE
 Luc, 17 décembre, avec son journal de 19 h 29 (un autre ordinateur, passé

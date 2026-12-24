@@ -308,12 +308,13 @@ async function jingle(s, variant) {
 function quietReason(idx, reason, pending) {
   if (!settings.radio) return 'Mode radio coupé : pas d\'annonce.';
   if (reason === 'takeover' && !pending) return "Titre remplacé par YouTube Music : pas d'annonce.";
-  if ((reason === 'skip' || reason === 'failed' || reason === 'takeover' || reason === 'guest') && pending) {
-    const who = { skip: 'Titre passé', failed: 'Titre illisible', takeover: 'Titre remplacé par YouTube Music', guest: 'Titre choisi dans YouTube Music' }[reason];
+  if (SKIP_REASONS.includes(reason) && pending) {
+    const who = { late: 'Plus le temps de préparer', skip: 'Titre passé', failed: 'Titre illisible', takeover: 'Titre remplacé par YouTube Music', guest: 'Titre choisi dans YouTube Music' }[reason];
     return who + ' : ' +
       (pending === 'interlude' ? "l'interlude prévu est reporté" : "l'annonce prévue est reportée") + ' au prochain enchaînement.';
   }
   if (reason === 'skip') return "Titre passé : pas d'annonce, pour ne pas couper ton geste.";
+  if (reason === 'late') return "Plus le temps de préparer l'annonce : la musique enchaîne.";
   if (reason === 'failed') return "Titre précédent illisible : pas d'annonce.";
   if (settings.radioFreq === 'change') return "Pas d'annonce : réglage « seulement quand l'ambiance change ».";
   if (iaMode()) return "Pas d'annonce : l'IA laisse la musique enchaîner.";
@@ -503,14 +504,15 @@ function announceKind(s, idx, reason, peek, nextTrack) {
   if (!peek && iaMode() && s && s.queue) iaNote(s, idx, nextTrack, k);
   return k;
 }
-const SKIP_REASONS = ['skip', 'failed', 'takeover', 'guest'];
+// « late » (2.77.5) : plus le temps de préparer l'intervention.
+const SKIP_REASONS = ['skip', 'failed', 'takeover', 'guest', 'late'];
 function announceKindBase(s, idx, reason, peek, nextTrack) {
   if (!settings.radio) return null;
   // 2.58 : au choix de l'IA (le faux état de nextRadioPlanBase n'a pas de file : il passe par iaNextText).
   if (iaMode() && s && s.queue) return iaKind(s, idx, reason, peek, nextTrack);
   if (programmeOn() && nextTrack && s.queue && s.played) {
     if (idx === 0) { if (!peek) commitProgramme(s, nextTrack); return 'intro'; }
-    if (reason === 'skip' || reason === 'failed' || reason === 'takeover' || reason === 'guest') return null;
+    if (SKIP_REASONS.includes(reason)) return null;
     if (!peek) s.pendingKind = null;
     const role = roleFor(s, nextTrack);
     const kind = kindForRole(role, idx, s);
@@ -520,7 +522,7 @@ function announceKindBase(s, idx, reason, peek, nextTrack) {
   }
   if (idx === 0) return 'intro';
   const due = dueKind(s, idx, peek);
-  if (reason === 'skip' || reason === 'failed' || reason === 'takeover' || reason === 'guest') {
+  if (SKIP_REASONS.includes(reason)) {
     if (due && !peek) s.pendingKind = betterKind(s.pendingKind, due);
     return null;
   }
@@ -590,7 +592,7 @@ function iaKind(s, idx, reason, peek, nextTrack) {
   const st = iaState(s);
   const dec = iaDecide(s, idx, nextTrack, st.silent);
   // Titre passé, illisible ou remplacé : l'intervention prévue attend le prochain enchaînement.
-  if (reason === 'skip' || reason === 'failed' || reason === 'takeover' || reason === 'guest') {
+  if (SKIP_REASONS.includes(reason)) {
     if (dec.kind && !peek) s.pendingKind = betterKind(s.pendingKind, dec.kind);
     return null;
   }
@@ -653,7 +655,7 @@ async function conducteurFetch(s, st, mode, before, todo) {
   const planned = before.map((t) => { const d = iaStep(s, t); silent = d && d.talk ? 0 : silent + 1; return { title: t.title, artist: t.artist, kind: d && d.talk ? (mode === 'libre' && d.form === 'interlude' ? 'interlude' : 'annonce') : '', cat: d && d.talk ? d.cat || '' : '', planned: true }; });
   const tp = timeParts(new Date());
   const r = await withTimeout(claude('conducteur', {
-    mode, duo: duoOnAir(), ambiance: plainLabel(s.sel), moment: C.momentById(s.sel.moment).label, time: tp.time, done: onceDone(s),
+    mode, duo: duoOnAir(), ambiance: plainLabel(s.sel), moment: momentKnown(s) ? C.momentById(s.sel.moment).label : '', time: tp.time, done: onceDone(s),
     silent, maxSilent: IA_MAX_SILENT, games: !!(settings.claudeAnnounce && hasKey && !s.hook),
     past: st.past.slice(-8).map((x) => ({ title: x.title, artist: x.artist, kind: x.kind ? (x.kind === 'interlude' ? 'interlude' : 'annonce') : '', cat: x.cat })).concat(planned),
     tracks: todo.map((t) => ({ title: t.title, artist: t.artist, year: t.year || 0, energy: t.energy || 3, must: iaMust(s, t) }))
@@ -767,6 +769,32 @@ function timeParts(d) {
   const timeEn = (hh % 12 || 12) + (mm ? ':' + String(mm).padStart(2, '0') : '') + (hh < 12 ? ' AM' : ' PM');
   const greetEn = hh >= 5 && hh < 12 ? 'Good morning' : hh >= 12 && hh < 18 ? 'Good afternoon' : 'Good evening';
   return { time, part, greet, timeEn, greetEn };
+}
+
+// 2.77.5 (journal du 24 décembre : personne ne disait qu'on était le 24 décembre) : la date du jour et les grandes fêtes.
+// Les jours fériés et les fêtes propres à la France seulement si la station y est (settings.hostCities).
+const DATE_DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const DATE_MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const FEASTS = { '1-1': 'le jour de l’An', '14-2': 'la Saint-Valentin', '1-4': 'le 1er avril', '31-10': 'Halloween', '24-12': 'le réveillon de Noël', '25-12': 'le jour de Noël', '31-12': 'le réveillon du Nouvel An' };
+const FEASTS_FR = { '6-1': 'l’Épiphanie', '2-2': 'la Chandeleur', '1-5': 'le 1er mai, férié', '8-5': 'le 8 mai, férié', '21-6': 'la fête de la Musique', '14-7': 'le 14 juillet, fête nationale', '15-8': 'le 15 août, férié', '1-11': 'la Toussaint, fériée', '11-11': 'le 11 novembre, férié' };
+// Dimanche de Pâques (calendrier grégorien), en { month, day }.
+function easterOf(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const g = Math.floor((8 * b + 13) / 25), h2 = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h2 - k) % 7, m = Math.floor((a + 11 * h2 + 22 * l) / 451), n = h2 + l - 7 * m + 114;
+  return { month: Math.floor(n / 31), day: (n % 31) + 1 };
+}
+function dateParts(d) {
+  const day = d.getDate();
+  const month = d.getMonth() + 1;
+  const fr = !settings.hostCities || !settings.hostCities.country ? radioLang() === 'fr' : settings.hostCities.country === 'France';
+  const key = day + '-' + month;
+  const ea = easterOf(d.getFullYear());
+  const since = Math.round((Date.UTC(d.getFullYear(), month - 1, day) - Date.UTC(d.getFullYear(), ea.month - 1, ea.day)) / 86400000);
+  const feast = FEASTS[key] || (fr && FEASTS_FR[key]) || (since === 0 ? 'le dimanche de Pâques' : fr && since === 1 ? 'le lundi de Pâques, férié' : fr && since === 39 ? 'le jeudi de l’Ascension, férié' : fr && since === 50 ? 'le lundi de Pentecôte' : '');
+  // Ce qui approche ou vient de passer, en décembre et au tout début de l'année.
+  const near = feast ? '' : month === 12 && day < 24 ? 'Noël est dans ' + (25 - day) + ' jours' : month === 12 ? 'entre Noël et le Nouvel An' : month === 1 && day <= 7 ? 'les premiers jours de l’année' : '';
+  return { date: DATE_DAYS[d.getDay()] + ' ' + (day === 1 ? '1er' : day) + ' ' + DATE_MONTHS[month - 1], feast, near };
 }
 
 function trendOf(prev, next) {
@@ -2612,7 +2640,7 @@ async function prepareRecap(s, last) {
   let text = '';
   try {
     text = await withTimeout(claude('announce', {
-      kind: 'outro', host, style: settings.hostStyle, listener: (settings.listenerName || '').trim(), time: tp.time, partOfDay: tp.part, lang: radioLang(),
+      kind: 'outro', host, style: settings.hostStyle, listener: (settings.listenerName || '').trim(), time: tp.time, partOfDay: tp.part, today: dateParts(new Date()), lang: radioLang(),
       sayTime: false, duo, turns: duo ? 4 : 0, cohost, cohostStyle: settings.cohostStyle, hostGender: g.host, cohostGender: g.cohost,
       tags: useGemini(), emotion: emotionFor(s, 'outro', null, null, {}), sfx: false, sing: false, recent: (s.lastLines || []).slice(-4),
       show: s.show ? { name: s.show.name } : null, power: aiPower(), persona: personaPayload(duo, false, null), lore: lorePayload(s, 'outro'),

@@ -155,7 +155,7 @@ test('IA : une réplique à distance seulement quand la demande le dit (2.55.2),
   for (let i = 0; i < 20; i++) assert.doesNotMatch(plan({ cue: i % 2 ? 'entree' : 'sortie', who: 'A' }, { duo: i % 3 > 0 }), /« J'arrive, j'arrive… voilà »|« Je file en régie/);
   assert.match(plan({ cue: 'sortie', who: 'A' }), /Jeff \(A\) s'éloigne du micro en finissant : la DERNIÈRE réplique de l'intervention est la sienne, elle commence par \{walking away from the mic\}/);
   assert.match(plan({ cue: 'entree', who: 'B', guest: true }, { cohost: 'Camille' }), /Camille \(B\), l'invité, entre dans le studio et arrive au micro en parlant/);
-  assert.match(plan({ cue: 'sortie', who: 'B', guest: true }, { cohost: 'Camille' }), /Camille \(B\), l'invité, repart en parlant : la DERNIÈRE réplique/);
+  assert.match(plan({ cue: 'sortie', who: 'B', guest: true }, { cohost: 'Camille' }), /Camille \(B\), l'invité, repart en parlant : sa dernière réplique commence par \{walking away from the mic\}[^]*Ensuite, il n'est plus au micro : A finit seul/);
   assert.match(plan({ cue: 'entree', who: 'A' }, { duo: false }), /^DISTANCE AU MICRO, CETTE FOIS : tu arrives au micro en parlant[^]*Commence ton texte par \{coming up to the mic\}/);
   assert.equal(plan(null), '');
   assert.equal(plan({ cue: 'entree', who: 'A' }, { mic: false }), '');

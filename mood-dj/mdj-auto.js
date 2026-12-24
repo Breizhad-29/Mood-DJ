@@ -252,7 +252,7 @@ async function fetchAutoBlock(s, count) {
     // bloc, autant que le cran de liberté en demande. Tant qu'il en reste à passer, pas de choix d'animateur.
     const stay = whim ? (rule ? rule.stay : 3) : 0;
     const marked = !!whim && tracks.some((t) => t.virage === true);
-    for (const t of tracks) {
+    for (const t of songsOnce(s, tracks)) {
       const key = C.keyOf(t.artist, t.title);
       if (s.poolKeys.has(key) || s.usedKeys.has(key) || C.isBanned(bannedSet(), t.artist)) continue;
       s.poolKeys.add(key);

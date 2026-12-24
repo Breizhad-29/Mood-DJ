@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.77.4';
+const VERSION = '2.77.5';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -82,14 +82,16 @@ const DEFAULT_SEL = {
   // 2.49 : subformat, le sous-format du format (null : celui d'office).
   format: 'generaliste', subformat: null, liberty: 50,
   // 2.56 : consigne de la radio automatique (« ce soir, que des groupes bretons »). Elle a le dernier mot sur le format.
-  consigne: ''
+  consigne: '',
+  // 2.77.5 : « Diriger avec mes réglages » : les réglages du panneau s'ajoutent à la description (éteint : elle seule).
+  promptPlus: false
 };
 
 let settings = clone(DEFAULT_SETTINGS);
 let sel = clone(DEFAULT_SEL);
 // Mes ambiances : des réglages d'Ambiance enregistrés sous un nom, à recharger d'un clic.
 let savedAmb = [];
-const AMB_FIELDS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'prompt', 'mode', 'duration', 'until', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'format', 'subformat', 'liberty', 'consigne'];
+const AMB_FIELDS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'prompt', 'mode', 'duration', 'until', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'format', 'subformat', 'liberty', 'consigne', 'promptPlus'];
 const ambSnap = (x) => { const o = {}; for (const k of AMB_FIELDS) o[k] = x[k] === undefined ? DEFAULT_SEL[k] : x[k]; return o; };
 const sameAmb = (a, b) => AMB_FIELDS.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
 let learn = { skips: {}, skipNames: {}, recent: [] };
