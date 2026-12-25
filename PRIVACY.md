@@ -1,6 +1,6 @@
 # Mood DJ · Legal notice and privacy
 
-Mood DJ, a DJ and a hosted radio for YouTube Music · last updated: December 4, 2026. [Version française](CONFIDENTIALITE.md) (the French version prevails).
+Mood DJ, a DJ and a hosted radio for YouTube Music · last updated: December 17, 2026. [Version française](CONFIDENTIALITE.md) (the French version prevails).
 
 ## 1. Publisher
 
@@ -29,9 +29,9 @@ YouTube and YouTube Music are trademarks of Google LLC. Claude is a trademark of
 
 Mood DJ adds a panel to the YouTube Music page and changes a few behaviors, so that a show runs without being cut. Everything is visible on screen, and everything goes back to normal when the show ends or when Mood DJ pauses itself.
 
-- **During a show**: the Next button goes through Mood DJ; Previous, Repeat and Shuffle are greyed out (repeat is switched off, then restored at the end); an "End the show" button is added to the player bar; "Start radio", "Play next", "Add to queue" and "Shuffle play" are hidden in the "…" menus; the bar's Dislike skips the track and keeps it out of Mood DJ's selections.
+- **During a show**: the Next button goes through Mood DJ; Previous, Repeat and Shuffle are greyed out (repeat is switched off, then restored at the end); an "End the show" button is added to the player bar; "Start radio", "Play next", "Add to queue" and "Shuffle play" are hidden in the "…" menus; the bar's Dislike skips the track and keeps it out of Mood DJ's selections; after the hosts speak, a small bubble above the bar offers to give your opinion for thirty seconds (can be turned off in Settings › General).
 - **Panel**: on the side, it covers the "Up next" column of the player page; in full page, it takes up the page (the player bar stays visible).
-- **When the page loads**: YouTube Music's autoplay is paused (can be changed in Settings › Playback and library).
+- **When the page loads**: YouTube Music's autoplay is paused (can be changed in Settings › Playback and library). Mood DJ also checks, with a few requests to YouTube Music itself, that what it needs still works (the player, the bar, search, your likes if you use them, an artist page, lyrics if they are on); nothing is sent anywhere else.
 - **On your YouTube Music account**, and only when you ask: Likes, Dislikes and the playlists you save.
 
 ## 5. Privacy (GDPR)
@@ -40,7 +40,7 @@ Mood DJ adds a panel to the YouTube Music page and changes a few behaviors, so t
 
 ### What is kept in your browser
 
-Settings (including your first name and city if you enter them), vibes, show formats, hosts' personalities, relationship and memories, station universe, show history, a summary of what the hosts said on air (kept 30 days), liked or discarded tracks, blocklist, show schedule, styles and sub-styles you created, search and anecdote caches, debug log (the last 4,000 events) and API keys. Everything is stored in the extension's storage and sent to no one. Song lyrics read for the hosts are not saved: they are forgotten when the page closes. The log and the backup only leave the browser if you click to download them, and they contain no API keys. The log does contain your settings (including your first name, your city and the hosts' profiles): read it before sending it to anyone.
+Settings (including your first name and city if you enter them), vibes, show formats, hosts' personalities, relationship and memories, station universe, show history (with the tracks suggested by guests), a summary of what the hosts said on air (kept 30 days), the texts of their segments and your feedback on them for the on-air report (kept 7 days), liked or discarded tracks, blocklist, show schedule, styles and sub-styles you created, search and anecdote caches, debug log (the last 4,000 events), API keys and the status of each AI key (refused, out of credit or checked, with the date, and a fingerprint of the key to know whether it changed: never the key itself). Everything is stored in the extension's storage and sent to no one. Song lyrics read for the hosts are not saved: they are forgotten when the page closes. The log and the backup only leave the browser if you click to download them, and they contain no API keys. The log does contain your settings (including your first name, your city and the hosts' profiles): read it before sending it to anyone.
 
 ### What goes to other services
 
@@ -48,7 +48,7 @@ Settings (including your first name and city if you enter them), vibes, show for
 | --- | --- | --- |
 | YouTube Music (Google) | Always: it is the page the extension runs on | Track and music video searches, playback, artist pages, Likes and Dislikes, playlists you save on your account; and, if "Song lyrics" is on, the request for the lyrics of the current and next tracks. |
 | Claude (Anthropic), at api.anthropic.com | With your Claude key | Chosen vibe and the description you wrote, played and upcoming tracks (for the Automatic radio, also those of your shows over the last three weeks), artists and titles of your Likes (to sort them by style and energy), blocklisted artists, first names, personalities, relationship and memories of the hosts, station universe, a summary of what they already said on air, your first name if you entered it, city and weather, dedication text, anecdotes found, name and details of the styles and sub-styles you create; and, if "Song lyrics" is on, the start of the lyrics of the previous and next tracks. |
-| Gemini (Google), at generativelanguage.googleapis.com | With your Gemini key | The text of the announcements to read, to make the voice. If Gemini writes the texts (your choice, or as a fallback for Claude): the same data as for Claude. If "Upcoming concerts" is on: the artist's name, the track title and the chosen country, for a Google search run by Gemini. |
+| Gemini (Google), at generativelanguage.googleapis.com | With your Gemini key | The text of the announcements to read, to make the voice. If Gemini writes the texts (your choice, or as a fallback for Claude): the same data as for Claude. If "Upcoming concerts" is on: the artist's name, the track title and the chosen country, for a Google search run by Gemini. Once a day, at startup, each key (Claude and Gemini) asks its service for its list of models: nothing else is sent, and it is not billed. |
 | Open-Meteo | If the weather is on | The name of the chosen city, then its coordinates. |
 | Wikipedia, Wikidata, MusicBrainz, Deezer | For anecdotes | Artist names and track titles. |
 | Last.fm, Discogs, Setlist.fm | With the service's key | Artist names and track titles. |

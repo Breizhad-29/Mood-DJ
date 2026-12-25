@@ -75,20 +75,21 @@ test('recopie : les personnages d’avant la 2.50 restent dans l’équipe qui l
   assert.equal(p.run('migrateCast()'), false);
   assert.deepEqual(J(p.run('settings.cast.map((c) => c.name)')), ['Lou']);
   assert.equal(p.run('settings.teamCast'), '');
-  // L'équipe livrée, choisie par quelqu'un d'autre : sans personnages.
-  assert.deepEqual(J(p.run("teamFresh(teamPack('jefflaeti')).state.cast")), []);
+  // L'équipe livrée, choisie par quelqu'un d'autre : sans personnages jusqu'à la 2.70.4 ; ses quatre depuis la 2.70.5.
+  assert.deepEqual(J(p.run("teamFresh(teamPack('jefflaeti')).state.cast.map((c) => c.name)")), ['Arthur', 'Camille', 'Marielle', 'Annaëlle']);
 });
 
 test('univers livré : la phrase qui nommait les personnages (2.41 à 2.49) est retirée, et un univers non retouché est remplacé', () => {
   const p = loadPanel();
   p.run(STUB + "hostMemory = { A: [], B: [], L: [] };" +
-    "var __old = PRESET_JEFF_LAETI.stationLore + ' Deux autres passent parfois au micro : Camille, la serveuse du Ty Loup, le bar de Locronan, qui les a percés à jour dès le premier soir ; et Arthur, un habitué du Ty Loup, plus rare, qui ne reste jamais longtemps.';");
+    "var __old = V2704.stationLore + ' Deux autres passent parfois au micro : Camille, la serveuse du Ty Loup, le bar de Locronan, qui les a percés à jour dès le premier soir ; et Arthur, un habitué du Ty Loup, plus rare, qui ne reste jamais longtemps.';");
   assert.equal(p.run('textPrint(__old)'), '1xarbn2:1312', 'l’univers tel qu’il était livré de la 2.41 à la 2.49');
   assert.equal(p.run('PRESET_OLD_PRINTS[textPrint(__old)]'), 'stationLore');
-  assert.doesNotMatch(p.run("teamPack('jefflaeti').settings.stationLore"), /Camille|Arthur|Ty Loup|Locronan|personnage/);
+  // 2.70.5 : l'univers livré nomme de nouveau leurs proches, sans parler de personnages ni de micro.
+  assert.doesNotMatch(p.run("teamPack('jefflaeti').settings.stationLore"), /personnage|passent parfois au micro/);
   p.run("Object.assign(settings, PRESET_JEFF_LAETI, { stationLore: __old, presetRev: 3 }); migrateTeams();");
   assert.equal(p.run('settings.stationLore'), p.run("teamPack('jefflaeti').settings.stationLore"));
-  assert.equal(p.run('settings.presetRev'), 4);
+  assert.equal(p.run('settings.presetRev'), p.run('PRESET_REV'));
   assert.ok(J(p.run('__toasts')).some((t) => /^L’équipe « Jeff & Laeti » a été mise à jour\./.test(t)));
   // Retouché par l'auditeur : gardé tel quel.
   p.run("Object.assign(settings, { stationLore: __old + ' Et un chat.', presetRev: 3 }); migrateTeams();");

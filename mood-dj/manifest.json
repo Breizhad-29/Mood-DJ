@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Mood DJ",
   "short_name": "Mood DJ",
-  "version": "2.70.0",
+  "version": "2.77.7",
   "description": "Un DJ et une radio animée pour YouTube Music : ambiances, courbe d'énergie, fondus, et des animateurs écrits par l'IA.",
   "icons": {
     "16": "icons/icon16.png",
@@ -76,11 +76,16 @@
         "mdj-jeux.js",
         "mdj-themes.js",
         "mdj-annonces.js",
+        "mdj-invites.js",
+        "mdj-naturel.js",
+        "mdj-facons.js",
+        "mdj-memoire.js",
         "mdj-lecture.js",
         "mdj-ui.js",
         "mdj-ui-onglets.js",
         "mdj-ui-reglages.js",
         "mdj-guide.js",
+        "mdj-bilan.js",
         "content.js"
       ],
       "run_at": "document_idle"

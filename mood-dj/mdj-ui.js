@@ -166,6 +166,10 @@ function icon(name, size) {
     case 'flagOn': return sv('svg', stroke, sv('path', { d: 'M5 21V4' }), sv('path', { d: 'M5 4h12l-2.5 4.5L17 13H5z', fill: 'currentColor' }));
     case 'vinyl': return sv('svg', stroke, sv('circle', { cx: '12', cy: '12', r: '8.5' }), sv('circle', { cx: '12', cy: '12', r: '2.5' }), sv('path', { d: 'M12 5.5a6.5 6.5 0 0 1 6.5 6.5' }));
     case 'close': return sv('svg', stroke, sv('path', { d: 'M6 6l12 12M18 6L6 18' }));
+    // 2.71.0 : le cadenas des fonctions qui demandent une clé, la clé de l'invitation, le chevron des cartes repliées.
+    case 'lock': return sv('svg', stroke, sv('rect', { x: '5', y: '11', width: '14', height: '10', rx: '2' }), sv('path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' }));
+    case 'key': return sv('svg', stroke, sv('circle', { cx: '8', cy: '15', r: '4' }), sv('path', { d: 'M11 12l8-8M16 7l3 3M14 9l2 2' }));
+    case 'chevron': return sv('svg', stroke, sv('path', { d: 'M6 9l6 6 6-6' }));
     case 'help': return sv('svg', stroke, sv('circle', { cx: '12', cy: '12', r: '9' }), sv('path', { d: 'M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.7' }), sv('path', { d: 'M12 17.3h.01' }));
     case 'expand': return sv('svg', stroke, sv('path', { d: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5' }));
     case 'shrink': return sv('svg', stroke, sv('path', { d: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' }));
@@ -180,6 +184,11 @@ function icon(name, size) {
     case 'heartOn': return sv('svg', Object.assign({ fill: 'currentColor' }, base), sv('path', { d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' }));
     case 'ban': return sv('svg', stroke, sv('circle', { cx: '12', cy: '12', r: '8.5' }), sv('path', { d: 'M6 6l12 12' }));
     case 'mixseed': return sv('svg', stroke, sv('circle', { cx: '12', cy: '12', r: '2.5' }), sv('path', { d: 'M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14' }));
+    // 2.72.0 : l'avis sur une intervention (pouce levé), et les lignes du bilan (coche, alerte).
+    case 'thumbUp': return sv('svg', stroke, sv('path', { d: 'M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.3a2 2 0 0 0 2-1.7l1.4-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3' }));
+    case 'check': return sv('svg', stroke, sv('path', { d: 'M5 12l5 5L20 7' }));
+    case 'minus': return sv('svg', stroke, sv('circle', { cx: '12', cy: '12', r: '9' }), sv('path', { d: 'M8 12h8' }));
+    case 'warn': return sv('svg', stroke, sv('path', { d: 'M12 3l10 18H2z' }), sv('path', { d: 'M12 10v5M12 18v.5' }));
     case 'thumbDown': return sv('svg', stroke, sv('path', { d: 'M10 15v4a3 3 0 0 0 3 3l4-9V2H5.7a2 2 0 0 0-2 1.7l-1.4 9a2 2 0 0 0 2 2.3zM17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3' }));
     case 'thumbDownOn': return sv('svg', Object.assign({ fill: 'currentColor' }, base), sv('path', { d: 'M10 15v4a3 3 0 0 0 3 3l4-9V2H5.7a2 2 0 0 0-2 1.7l-1.4 9a2 2 0 0 0 2 2.3zM18 2h2a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-2z' }));
     case 'vol': return sv('svg', stroke, sv('path', { d: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11' }));
@@ -223,9 +232,13 @@ function mountUi() {
   panelEl.hidden = !settings.panelOpen;
   toastEl = h('div', { class: 'toast', role: 'status' });
   toastEl.hidden = true;
+  // 2.72.0 : la bulle d'avis, au-dessus de la barre de YouTube Music, après une intervention (panneau fermé).
+  avisEl = h('div', { class: 'avisbubble', role: 'group', 'aria-label': 'Ton avis sur leur intervention' });
+  avisEl.hidden = true;
   wrap.appendChild(launchEl);
   wrap.appendChild(panelEl);
   wrap.appendChild(toastEl);
+  wrap.appendChild(avisEl);
   // Les raccourcis clavier de YouTube Music ne doivent pas réagir quand on tape dans le panneau.
   for (const type of ['keydown', 'keyup', 'keypress']) host.addEventListener(type, (e) => e.stopPropagation());
   // YouTube Music écoute le clavier tout en haut de la page (espace = lecture/pause, Maj+N…) et voit
@@ -606,6 +619,8 @@ function render() {
   launchEl.hidden = !panelEl.hidden;
   launchEl.setAttribute('aria-label', tr(panelEl.hidden ? 'Ouvrir Mood DJ' : 'Fermer Mood DJ'));
   toastEl.classList.toggle('shift', !panelEl.hidden);
+  // 2.72.0 : panneau ouvert, la bulle d'avis s'efface (la carte « Dernière intervention » d'En direct prend le relais).
+  if (avisEl && !panelEl.hidden && !avisEl.hidden) hideAvisBubble();
   placePanel();
   if (panelEl.hidden) { R = {}; return; }
   if (editingField()) { pendingRender = true; return; }
@@ -618,13 +633,14 @@ function render() {
   // 2.59.0 : le guide prend la place des onglets ; l'accueil du premier lancement se pose par-dessus le panneau.
   if (!settings.welcomeSeen && welcomeStep < 0) welcomeStep = 0;
   if (guide) content = guideView();
-  else if (tab === 'encours') content = liveView === 'historique' ? tabHistorique() : tabEnCours();
+  else if (tab === 'encours') content = liveView === 'historique' ? tabHistorique() : liveView === 'bilan' ? tabBilan() : tabEnCours();
   else if (tab === 'animateurs') content = tabAnimateurs();
   else if (tab === 'emission') content = tabEmission();
   else if (tab === 'reglages') content = tabReglages();
   else content = tabAmbiance();
   hideTip();
-  panelEl.replaceChildren(...[header(), guide ? null : tabsBar(), ...content, miniShown() ? miniPlayer() : null, welcomeStep >= 0 ? welcomeView() : null].filter(Boolean));
+  // 2.72.0 : le bandeau « YouTube Music a changé », au-dessus des onglets.
+  panelEl.replaceChildren(...[header(), guide || !ytBannerOn() ? null : ytBanner(), guide || !keyBannerOn() ? null : keyBanner(), guide ? null : tabsBar(), ...content, miniShown() ? miniPlayer() : null, welcomeStep >= 0 ? welcomeView() : null].filter(Boolean));
   hintsToTips(panelEl);
   panelEl.dataset.tab = guide ? 'guide-' + (guide.toc ? 'toc' : guide.ch + '-' + guide.pg) : tab;
   const nb = panelEl.querySelector('.body');
@@ -680,11 +696,13 @@ function cols() {
 }
 const colTitle = (t) => h('div', { class: 'coltitle' }, t);
 const card = (...kids) => h('div', { class: 'card' }, kids);
-let regTab = 'son';
+// 2.71.0 : les clés d'abord (« IA et clés »).
+let regTab = 'cles';
 // Onglet « En cours » : l'émission en direct, ou les émissions passées.
 let liveView = 'direct';
 function liveNav() {
-  return seg([['direct', 'En direct'], ['historique', 'Historique']], liveView === 'historique' ? 'historique' : 'direct', (id) => { liveView = id; panelEl.dataset.tab = ''; render(); }, 'En direct ou historique');
+  // 2.72.0 : le bilan d'antenne, troisième vue.
+  return seg([['direct', 'En direct'], ['historique', 'Historique'], ['bilan', 'Bilan']], liveView === 'historique' || liveView === 'bilan' ? liveView : 'direct', (id) => { liveView = id; panelEl.dataset.tab = ''; render(); }, 'En direct ou historique');
 }
 
 function chips(options, current, onPick) {
@@ -692,6 +710,51 @@ function chips(options, current, onPick) {
     type: 'button', class: 'chip' + (o[0] === current ? ' on' : ''), 'aria-pressed': String(o[0] === current),
     onclick: () => onPick(o[0])
   }, o[1])));
+}
+
+// ------------------------------------------------ 2.71.0 : Essentiel ou Tout voir
+// Revue de l'ergonomie (Luc, 13 décembre) : un nouvel utilisateur voit l'essentiel de chaque onglet, et le reste se
+// replie dans des cartes (« Affiner », « Plus de réglages ») ; « Tout voir » montre tout, comme avant.
+const essentiel = () => settings.uiLevel === 'essentiel';
+// Les cartes repliées que l'auditeur a dépliées, le temps de la page.
+const uiOpen = new Set();
+// « + 11 autres » sous les styles et les moments.
+const ambMore = { styles: false, moments: false };
+// Onglet Animateurs en Essentiel : les fiches complètes des animateurs ouvertes par « Modifier ».
+let hostEdit = false;
+// « + Enregistrer la mienne » (ambiances prêtes à l'emploi, en Essentiel) : le nom à donner.
+let ambSaveOpen = false;
+function levelBar() {
+  return h('div', { class: 'row levelbar' },
+    h('span', { class: 'muted' }, 'Affichage'),
+    seg([['essentiel', 'Essentiel'], ['tout', 'Tout voir']], essentiel() ? 'essentiel' : 'tout', (id) => {
+      settings.uiLevel = id;
+      saveSettings();
+      dlog('ui', 'affichage', { choix: id });
+      render();
+    }, 'Affichage'));
+}
+// Une carte repliée : son titre, ce qu'elle contient, et son contenu quand elle est dépliée (kids : une fonction).
+function foldCard(id, title, summary, kids) {
+  const open = uiOpen.has(id);
+  return h('div', { class: 'card foldcard' + (open ? ' open' : '') },
+    h('button', {
+      type: 'button', class: 'foldhead', 'aria-expanded': open ? 'true' : 'false',
+      onclick: () => { if (open) uiOpen.delete(id); else uiOpen.add(id); render(); }
+    },
+    h('span', { class: 'foldtext' }, h('span', { class: 'foldtitle' }, title), h('span', { class: 'muted' }, summary)),
+    h('span', { class: 'foldchev' }, icon('chevron', 20))),
+    open ? h('div', { class: 'foldbody' }, typeof kids === 'function' ? kids() : kids) : null);
+}
+// Ce qui demande une clé ou les voix Gemini : une ligne neutre, avec un cadenas (avant la 2.71.0 : un texte orange,
+// qui faisait croire à une panne). go : un bouton qui mène où l'activer.
+function needKey(text, go) {
+  return h('div', { class: 'needkey' }, h('span', { class: 'needicon' }, icon('lock', 14)), h('span', { class: 'muted' }, text),
+    go ? h('button', { class: 'btn small', type: 'button', onclick: go.fn }, go.label) : null);
+}
+function goKeys() {
+  regTab = 'cles';
+  setTab('reglages');
 }
 
 // Époques : plusieurs décennies peuvent être allumées en même temps.
@@ -1014,6 +1077,43 @@ function deleteAmbiance(a) {
   }, 6000);
   render();
 }
+// 2.71.0 (maquette validée par Luc, 13 décembre) : des ambiances prêtes à l'emploi, en un clic (style, moment,
+// énergie, humeur). En Essentiel, les ambiances enregistrées s'y ajoutent, et « + Enregistrer la mienne » en crée une.
+const AMB_PRESETS = [
+  { id: 'concentration', name: 'Concentration', sel: { style: 'lofi', moment: 'concentration', energy: 2, mood: null } },
+  { id: 'matin', name: 'Matin tranquille', sel: { style: 'all', moment: 'matinee', energy: 2, mood: 'reconfortant' } },
+  { id: 'nuit', name: 'Route de nuit', sel: { style: 'rock', moment: 'route', energy: 3, mood: 'planant' } },
+  { id: 'soiree', name: 'Soirée entre amis', sel: { style: 'pop', moment: 'soiree', energy: 4, mood: 'joyeux' } },
+  { id: 'fete', name: 'Fête', sel: { style: 'electro', moment: 'fete', energy: 5, mood: 'dansant' } }
+];
+const presetOn = (p) => sel.source !== 'auto' && !(sel.prompt && sel.prompt.trim()) && (!sel.sub || sel.sub === 'all') && (!sel.era || sel.era === 'all') &&
+  Object.keys(p.sel).every((k) => JSON.stringify(sel[k] ?? null) === JSON.stringify(p.sel[k] ?? null));
+function loadPreset(p) {
+  sel = Object.assign(clone(sel), { sub: 'all', era: 'all', prompt: '', curve: null, seed: null, source: sel.source === 'auto' ? 'all' : sel.source }, clone(p.sel));
+  dlog('ui', 'ambiance prête à l’emploi', { ambiance: p.id });
+  selChanged();
+  toast(rawText(inLang('Ambiance « ' + p.name + ' » choisie.', 'Vibe “' + tr(p.name) + '” picked.')), { label: 'Lancer', fn: () => startFromUi(false) }, 6000);
+}
+function presetSection(compact) {
+  const chip = (label, on, fn) => h('button', { type: 'button', class: 'chip' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: fn }, label);
+  let nameIn = null;
+  if (compact && ambSaveOpen) {
+    nameIn = h('input', {
+      class: 'input', id: 'mdj-ambname', type: 'text', maxlength: '40', placeholder: rawText(inLang('Nom, ex. ', 'Name, e.g. ') + plainLabelUi(sel).slice(0, 30)),
+      onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); const v = nameIn.value; ambSaveOpen = false; saveAmbiance(v); } }
+    });
+  }
+  return h('div', { class: 'section' },
+    h('h2', { class: 'label' }, 'Prêtes à l’emploi'),
+    h('div', { class: 'chips' },
+      AMB_PRESETS.map((p) => chip(p.name, presetOn(p), () => loadPreset(p))),
+      compact ? savedAmb.map((a) => chip(rawText(a.name), sameAmb(a.sel, sel), () => loadAmbiance(a))) : null,
+      compact ? h('button', { type: 'button', class: 'chip more', 'aria-expanded': ambSaveOpen ? 'true' : 'false', onclick: () => { ambSaveOpen = !ambSaveOpen; render(); } }, '+ Enregistrer la mienne') : null),
+    nameIn ? h('div', { class: 'row' }, nameIn, h('button', { class: 'btn small', type: 'button', onclick: () => { ambSaveOpen = false; saveAmbiance(nameIn.value); } }, 'Enregistrer')) : null,
+    h('div', { class: 'muted tiphint' }, compact ? 'Un clic règle le style, le moment, l’énergie et l’humeur. Tes ambiances enregistrées s’ajoutent à la liste ; « Tout voir » permet de les supprimer.'
+      : 'Un clic règle le style, le moment, l’énergie et l’humeur.'));
+}
+
 function ambianceSection() {
   const nameIn = h('input', {
     class: 'input', id: 'mdj-ambname', type: 'text', maxlength: '40', placeholder: rawText(inLang('Nom, ex. ', 'Name, e.g. ') + plainLabelUi(sel).slice(0, 30)),

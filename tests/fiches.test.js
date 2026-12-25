@@ -13,7 +13,7 @@ function fakeWiki(pages, search, log) {
     const u = new URL(url);
     const lang = u.hostname.split('.')[0];
     const q = u.searchParams;
-    if (log) log.push(lang + ' ' + (q.get('list') === 'search' ? 'recherche « ' + q.get('srsearch') + ' »' : (q.get('exintro') ? 'débuts ' : 'article ') + q.get('titles')));
+    if (log) log.push(lang + ' ' + (q.get('list') === 'search' ? 'recherche « ' + q.get('srsearch') + ' »' : (q.get('prop') === 'langlinks' ? 'liens ' : q.get('exintro') ? 'débuts ' : 'article ') + q.get('titles')));
     if (q.get('list') === 'search') return json({ query: { search: ((search || {})[lang] || []).map((title) => ({ title })) } });
     const out = {};
     let id = 1;
@@ -227,13 +227,15 @@ test('anecdote : notée « déjà racontée » quand elle passe à l’antenne, 
   await p.run('sayIt')(ann);
   assert.equal(p.run("toldFor(['s:' + C.keyOf('Artiste b', 'Titre b')]).length"), 1, 'dite : retenue');
   // Aucune fiche, ni sur le titre, ni sur le style : pas d'anecdote, une conversation qui n'en a pas besoin.
-  p.run("__pay = null; __fiche = ''; __s = __mk();");
+  // Son retour à la musique est noté avant l'allègement (2.77.4), qui le retire quand l'intervention est déjà chargée : ce
+  // test échouait une fois sur treize.
+  p.run("__pay = null; __fiche = ''; __s = __mk(); var __pivot = ''; var __light = lightenPlan; lightenPlan = (pl, x) => { __pivot = pl.pivot; return __light(pl, x); };");
   const ann2 = await p.run("prepareAnnouncement(__s, 'interlude', __t('a'), __s.queue[0], Date.now() + 6e4, { voice: 'later' })");
   const pay = JSON.parse(JSON.stringify(p.run('__pay')));
   assert.equal(pay.facts, '');
   assert.equal(pay.role, null, 'plus une chronique');
   assert.equal(pay.chatMode, true);
-  assert.ok(pay.pivot);
+  assert.ok(p.run('__pivot'));
   assert.doesNotMatch(pay.angle, /histoire vraie|d'après les fiches|anecdote/i);
   assert.equal(ann2.told, null);
   assert.equal(ann2.rubrique, '');

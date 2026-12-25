@@ -62,7 +62,7 @@ test('réponse du programmateur : avec une consigne, l’outil demande la lectur
     "{ artiste: 'ZZ Top', titre: 'Tush', energie: 4, pourquoi: 'pour démarrer' }, { artiste: 'AC/DC', titre: 'Riff Raff', energie: 5, pourquoi: 'la réponse' }], lecture: __lecture } }] }; };");
   const r = J(await bg.run('programBlock')(Object.assign({}, BASE, { consigne: 'spécial ZZ Top et AC/DC' })));
   assert.deepEqual(r.tracks.map((t) => t.artist), ['ZZ Top', 'AC/DC']);
-  assert.deepEqual(r.focus, { artists: ['ZZ Top', 'AC/DC'], open: false, style: 'rock', era: '', sum: 'ZZ Top + AC/DC · rock · toutes époques' });
+  assert.deepEqual(r.focus, { artists: ['ZZ Top', 'AC/DC'], open: false, style: 'rock', era: '', sum: 'ZZ Top + AC/DC · rock · toutes époques', rare: false });
   assert.deepEqual(J(bg.__calls[0].body.tools[0].input_schema.required), ['titres', 'lecture']);
   // Sans consigne : pas de lecture demandée ni rendue.
   const r2 = J(await bg.run('programBlock')(BASE));
@@ -98,7 +98,7 @@ const STUB = "var __toasts = []; toast = (m) => { __toasts.push(isRaw(m) ? m.raw
   "claude = async (action, payload) => { if (action !== 'autoblock') return {}; __asked.push(JSON.parse(JSON.stringify(payload))); __round++;" +
   "  var tr = []; for (var i = 0; i < 4; i++) { tr.push({ artist: 'ZZ Top', title: 'ZZ ' + __round + '-' + i, energy: 3, why: 'boogie' }); tr.push({ artist: 'AC/DC', title: 'AC ' + __round + '-' + i, energy: 3, why: 'riff' }); }" +
   "  return { thread: 'fil', tracks: tr, focus: payload.consigne ? { artists: ['ZZ Top', 'AC/DC'], open: false, style: 'rock', era: '', sum: 'ZZ Top + AC/DC · rock' } : null }; };" +
-  "resolveTrack = async (t) => ({ videoId: 'v' + (++__n), duration: 200, type: '' });" +
+  "artistByName = async () => null; resolveTrack = async (t) => ({ videoId: 'v' + (++__n), duration: 200, type: '' });" +
   "var __auto = (x) => autoSnap(Object.assign(clone(DEFAULT_SEL), { source: 'auto', format: 'rock', moment: 'soiree' }, x || {}));" +
   "var s = null; var __go = async (snap) => { s = newSession(snap, {}); session = s; await prepareSource(s); s.status = 'playing';" +
   "  await ensureQueue(); s.current = s.queue.shift(); await ensureQueue(); return s.source; };";

@@ -51,15 +51,21 @@ function sameSongOtherCut(s, cur, now) {
   if (!ps.videoId || ps.ad) return false;
   const clicked = now - (s.avSwitchAt || 0) < 8000;
   const named = !cur.guest && sameSongName(cur, ps.title, ps.author);
-  if (!clicked && !named) return false;
+  const known = (cur.cuts || []).includes(ps.videoId);
+  if (!clicked && !named && !known) return false;
   const expected = cur.lastTickAt ? cur.lastTime + (ps.paused ? 0 : (now - cur.lastTickAt) / 1000) : (now - (cur.playAt || now)) / 1000;
   const goesOn = Math.abs((ps.time || 0) - expected) < 8;
+  // 2.77.5 (journal du 24 décembre, 18 h 32 : aller-retour Titre ↔ Vidéo en une seconde, pris pour un titre choisi à la
+  // main ; l'interlude prêt avait été jeté, d'où 23 s de blanc) : une version déjà jouée de ce titre est le même titre.
+  if (known) return clicked || goesOn || now - (cur.cutAt || 0) < 10000;
   return named ? goesOn || clicked : goesOn;
 }
 function switchCut(s, cur, now) {
   const from = cur.videoId;
   cur.videoId = ps.videoId;
   cur.cutSwitches = (cur.cutSwitches || 0) + 1;
+  cur.cutAt = now;
+  cur.cuts = [...new Set((cur.cuts || []).concat([from, ps.videoId]))];
   // Le clip n'a pas la durée du titre (intro, fin) : les repères de durée repartent de la nouvelle version.
   cur.lockDur = 0;
   cur.listedDur = 0;
@@ -91,6 +97,8 @@ function engineTick(s) {
   if (ps.videoId && ps.videoId !== cur.videoId) {
     // 2.62.0 : Titre ↔ Vidéo. Le même morceau dans son autre version (le clip, ou l'inverse) : YouTube Music change
     // d'identifiant mais garde la position. Mood DJ suit la nouvelle version au lieu d'y voir un autre titre.
+    // 2.77.5 : bouton cliqué à l'instant, l'autre version se charge encore (ni position ni titre) : on attend de savoir.
+    if (now - (s.avSwitchAt || 0) < 4000 && !(ps.time > 0) && !(ps.lastEnded && ps.lastEnded.id === cur.videoId && now - ps.lastEnded.at < 10000)) return;
     if (sameSongOtherCut(s, cur, now)) { switchCut(s, cur, now); return; }
     if (now - s.lastUserNextAt < 5000) return;
     // Fin naturelle ou curseur amené au bout : YouTube Music a enchaîné tout seul.
@@ -241,8 +249,15 @@ function engineTick(s) {
   // 2.58 : au choix de l'IA, son conducteur est demandé d'avance (rien ne se passe s'il a assez d'avance).
   conducteurEnsure(s);
   // Annonce préparée trop tôt après une longue pause : l'heure qu'elle donne serait fausse.
+  // 2.77.5 (journal du 22 décembre, 22 h 46 : refaite à 29 s de la fin, 23 s de blanc, puis rien) : plus assez de temps
+  // pour préparer un interlude : la musique enchaîne, et l'interlude attend le titre suivant (une annonce dite sur le
+  // début du titre, elle, ne laisse pas de blanc). Sauf si elle ne peut
+  // pas attendre (une dédicace, la réponse d'un jeu) : l'annonce prête passe, même si elle donne l'heure d'avant la pause.
+  const rushed = remaining < prepNeed(s);
+  const cannotWait = !!(nx && (dedicIdOf(nx) || hookIdFor(s, nx)));
+  if (nx && s.noTime === nx.key && !rushed) s.noTime = '';
   const late = s.prefetch && s.prefetch.planned && s.prefetch.ready && s.prefetch.ready.saysTime && !ps.paused &&
-    Math.abs(now + remaining * 1000 - s.prefetch.planned) > 180000;
+    Math.abs(now + remaining * 1000 - s.prefetch.planned) > 180000 && !(rushed && cannotWait);
   const stale = s.prefetch && nx && !s.fadeVoice && now - (s.prefetch.at || 0) > 8000 &&
     (late || s.prefetch.key !== nx.key || announceKind(s, s.transitions + 1, 'ended', true, nx) !== s.prefetch.kind ||
       (s.prefetch.role || null) !== roleFor(s, nx) || (s.prefetch.progKeys || '') !== progKeysFor(s, nx) || (s.prefetch.hookId || '') !== hookIdFor(s, nx) ||
@@ -263,10 +278,15 @@ function engineTick(s) {
   if (pf0 && pf0.ready && !stale && !pf0.voiceAsked && nx && pf0.key === nx.key && remaining < VOICE_LEAD) {
     pf0.voiceAsked = true;
     const tv = Date.now();
-    pf0.ready.voice().then((r) => dlog('annonce', 'voix prête en ' + (Date.now() - tv) + ' ms', { kind: r.kind, voix: r.audio ? r.audio.byteLength + ' octets' : 'ordinateur', info: r.info })).catch(() => {});
+    pf0.ready.voice().then((r) => { s.prepVoice = prepMean(s.prepVoice, Date.now() - tv); dlog('annonce', 'voix prête en ' + (Date.now() - tv) + ' ms', { kind: r.kind, voix: r.audio ? r.audio.byteLength + ' octets' : 'ordinateur', info: r.info }); }).catch(() => {});
   }
-  if (settings.radio && nx && dur && (!s.prefetch || stale) && (t >= TEXT_AFTER || remaining < VOICE_LEAD) && remaining > 0.3) {
-    const k = announceKind(s, s.transitions + 1, 'ended', true, nx);
+  const toPrepare = settings.radio && nx && dur && s.noTime !== nx.key && (!s.prefetch || stale) && (t >= TEXT_AFTER || remaining < VOICE_LEAD) && remaining > 0.3;
+  const k = toPrepare ? announceKind(s, s.transitions + 1, 'ended', true, nx) : null;
+  if (toPrepare && k === 'interlude' && rushed && !cannotWait) {
+    s.noTime = nx.key;
+    s.prefetch = null;
+    dlog('annonce', 'plus le temps de préparer : la musique enchaîne, l’intervention attend le titre suivant', { kind: k, pour: nx.title, reste: Math.round(remaining), il_faut: Math.round(prepNeed(s)), raison: late ? 'l’heure annoncée aurait été fausse' : stale ? 'file ou réglage changé' : 'titre presque fini' });
+  } else if (toPrepare) {
     const pf = { key: nx.key, kind: k, role: roleFor(s, nx), progKeys: progKeysFor(s, nx), hookId: hookIdFor(s, nx), guestPhase: guestPhaseFor(s, nx), dedicId: dedicIdOf(nx), at: now, planned: now + remaining * 1000, promise: null, ready: null, retried: false, voiceAsked: false };
     if (k) {
       dlog('annonce', 'préparation' + (late ? " (refaite : l'heure annoncée aurait été fausse)" : stale ? ' (file ou réglage changé)' : ''), { kind: k, role: pf.role || '', pour: nx.title, a_t: t, reste: remaining });
@@ -275,6 +295,7 @@ function engineTick(s) {
       if (k === 'interlude' && settings.radioBed) callSafe('bedWarm', kitOpts());
       pf.promise.then((r) => {
         pf.ready = r;
+        if (r) s.prepText = prepMean(s.prepText, Date.now() - now);
         dlog('annonce', 'texte prêt en ' + (Date.now() - now) + ' ms', r ? { kind: r.kind, info: r.info } : null);
       });
     }
@@ -330,6 +351,15 @@ const TIGHT_RISE = 0.9;
 // met 5 à 15 s, 40 s au pire), ou tout de suite si le titre est déjà près de sa fin.
 const TEXT_AFTER = 20;
 const VOICE_LEAD = 75;
+// 2.77.5 : le temps qu'il faut pour écrire et dire une intervention, en secondes, d'après les dernières de l'émission (au
+// départ : 45 s). Sans IA, les phrases toutes faites sont prêtes tout de suite.
+const PREP_FIRST = 45;
+const prepMean = (old, ms) => (old ? (old + ms / 1000) / 2 : ms / 1000);
+function prepNeed(s) {
+  if (!settings.claudeAnnounce || !hasKey) return 0;
+  const sec = s.prepText ? s.prepText + (s.prepVoice || (useGemini() ? 12 : 0)) : PREP_FIRST;
+  return Math.max(25, Math.min(VOICE_LEAD - 5, sec));
+}
 // Durée d'une annonce : celle de la voix Gemini, sinon estimée d'après le texte (2,6 mots par seconde).
 function voiceSeconds(ann) {
   const d = ann && ann.audio ? wavSeconds(ann.audio) : 0;
@@ -351,19 +381,23 @@ function tightSegueOk(s, nx) {
   if (s.fadeVoice || s.announcing || s.advancing) return false;
   if (s.timer && s.timer.kind === 'end') return false;
   if (s.mode === 'fixe' && s.endAt && s.endAt - Date.now() < 30000) return false;
-  return !announceKind(s, s.transitions + 1, 'ended', true, nx);
+  return !announceKind(s, s.transitions + 1, s.noTime === nx.key ? 'late' : 'ended', true, nx);
 }
 
 // « Changer maintenant » : la nouvelle ambiance commence dès le titre suivant, sans attendre les
 // 3 titres déjà prévus. Restent seulement le prochain titre si son annonce est déjà en route, et
 // les titres demandés ou dédicacés.
+// 2.70.1 : gardés quand l'ambiance change : les dédicaces et les demandes, et le titre qu'un animateur a promis à
+// l'antenne (journal du 12 décembre : un titre promis, puis l'ambiance changée une minute après, et il n'est jamais venu).
+// 2.73.0 : et la proposition d'un invité ou la contre-offre de l'animateur (dites ou promises à l'antenne).
+const keepOnChange = (t) => !!((t.dedic && !t.dedic.done) || (t.pick && t.pick.teased) || (t.gpick && t.gpick.kind !== 'sel'));
 function changeAmbianceNow() {
   const s = session;
   if (!s || s.status !== 'playing' || !s.ambianceChange || s.ambianceChange.done || s.switching) return;
   const keep = s.fadeVoice ? 1 : 0;
   const head = s.queue.slice(0, keep);
   const rest = s.queue.slice(keep);
-  const asked = rest.filter((t) => t.dedic && !t.dedic.done);
+  const asked = rest.filter(keepOnChange);
   for (const t of rest) if (!asked.includes(t)) s.usedKeys.delete(t.key);
   // Pour « Annuler » : les titres de l'ancienne ambiance retirés ici reviendraient.
   if (s.ambUndo) {
@@ -385,32 +419,41 @@ function changeAmbianceNow() {
 // Pendant une émission, les réglages de l'onglet Ambiance restent en attente : rien ne bouge tant
 // que tu n'as pas cliqué sur « Mettre à jour l'ambiance » (ou « Annuler les modifications »). Une fois
 // appliquée, la nouvelle ambiance peut encore être annulée tant qu'elle n'a pas commencé.
-const AMB_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'prompt', 'format', 'subformat', 'liberty', 'consigne', 'clips'];
+const AMB_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'prompt', 'format', 'subformat', 'liberty', 'consigne', 'clips', 'promptPlus'];
 // Le format d'une radio automatique (et son sous-format, 2.49) compte comme la musique ; la liberté des animateurs
 // s'applique tout de suite.
 const MUSIC_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'source', 'cycle', 'subformat', 'format'];
 const sameJ = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
 function pendingAmb(s) {
   if (!s || !(s.status === 'playing' || s.status === 'suspended')) return null;
-  const prompt = (sel.prompt || '').trim() !== (s.sel.prompt || '').trim();
+  // 2.77.5 : l'émission est comparée aux réglages du panneau tels qu'ils étaient. Tant que la description compte seule,
+  // un réglage en pause peut changer sans rien demander à l'émission.
+  const was = panelSel(s.sel);
+  const alone = promptAlone(sel) && promptAlone(was);
+  const prompt = (sel.prompt || '').trim() !== (was.prompt || '').trim();
+  const plus = promptUsed(sel) && promptUsed(was) && !!sel.promptPlus !== !!was.promptPlus;
   // 2.56 : la consigne d'une radio automatique qui reste automatique (sinon, le changement de source suffit).
   const consigne = isAuto(sel) && isAuto(s.sel) && consigneText(sel) !== consigneText(s.sel);
-  const others = MUSIC_KEYS.some((k) => !sameJ(sel[k], s.sel[k])) || !sameJ(sel.seed, s.sel.seed);
-  const curve = !sameJ(sel.curve, s.sel.curve);
+  const diff = (k) => !(alone && PANEL_KEYS.includes(k)) && !sameJ(sel[k], was[k]);
+  const others = MUSIC_KEYS.some(diff) || !sameJ(sel.seed, s.sel.seed);
+  const curve = diff('curve');
+  // « Diriger avec mes réglages » : un autre style, une autre humeur ou une autre époque demandent d'autres titres.
+  const steer = !prompt && promptUsed(sel) && !!sel.promptPlus && ['style', 'sub', 'mood', 'era'].some(diff);
   const mix = (sel.likesMix || 'off') !== (s.sel.likesMix || 'off');
-  if (!prompt && !consigne && !others && !curve && !mix) return null;
+  if (!prompt && !plus && !consigne && !others && !curve && !mix) return null;
   // 2.51 : seule une sélection fixe demande encore de relancer (sa liste est prête d'avance). Une autre source (radio
   // automatique ou ambiance composée, J'aime, similaires et leur point de départ, nouveautés, description, mélange)
   // s'applique à l'émission en cours, sans couper la musique (switchSource).
   // 2.56 : une nouvelle consigne aussi : la programmation repart de zéro, avec sa nouvelle lecture.
-  const relaunch = s.mode !== 'continu' && (others || curve || prompt || consigne || mix) ? 'fixe' : '';
-  const source = !relaunch && (prompt || consigne || mix || sel.source !== s.sel.source || (sel.era === 'actuel') !== (s.sel.era === 'actuel') ||
+  const relaunch = s.mode !== 'continu' && (others || curve || prompt || plus || consigne || mix) ? 'fixe' : '';
+  const source = !relaunch && (prompt || plus || steer || consigne || mix || sel.source !== s.sel.source || (diff('era') && (sel.era === 'actuel') !== (was.era === 'actuel')) ||
     (sel.source === 'similar' && !sameJ(sel.seed, s.sel.seed)));
-  return { prompt, consigne, others, curve, mix, relaunch, source, curveOnly: curve && !others && !prompt && !consigne && !mix };
+  return { prompt, plus, consigne, others, curve, mix, relaunch, source, curveOnly: curve && !others && !prompt && !plus && !consigne && !mix };
 }
 // Les réglages de l'onglet Ambiance reprennent ceux de l'émission en cours.
 function revertSelToSession(s) {
-  for (const k of AMB_KEYS) sel[k] = s.sel[k] === undefined ? DEFAULT_SEL[k] : clone(s.sel[k]);
+  const was = panelSel(s.sel);
+  for (const k of AMB_KEYS) sel[k] = was[k] === undefined ? DEFAULT_SEL[k] : clone(was[k]);
   saveSel();
 }
 function cancelPendingAmb() {
@@ -453,7 +496,7 @@ function applyAmbiance(now) {
   const keepN = lockedCount(s);
   const cut = s.queue.splice(keepN);
   for (const t of cut) {
-    if (t.dedic && !t.dedic.done) { s.queue.push(t); continue; }
+    if (keepOnChange(t)) { s.queue.push(t); continue; }
     s.usedKeys.delete(t.key);
     undo.removed.push(t);
   }
@@ -463,7 +506,7 @@ function applyAmbiance(now) {
     dlog('session', "courbe d'énergie modifiée en cours de route", { points: (s.sel.curve || []).length || 'courbe du moment' });
   } else {
     const fromLabel = s.ambianceChange && !s.ambianceChange.done ? s.ambianceChange.from : plainLabel(s.sel);
-    s.sel = Object.assign(clone(sel), { mode: s.sel.mode });
+    s.sel = aloneSel(Object.assign(clone(sel), { mode: s.sel.mode }), s.focus);
     // L'animateur annoncera la nouvelle ambiance sur le premier titre après les titres verrouillés.
     const locked = s.queue.slice(0, keepN);
     s.ambianceChange = { from: fromLabel, to: plainLabel(s.sel), toEn: ambianceEn(s.sel), locked: locked.map((t) => t.key), at: Date.now(), done: false };
@@ -495,6 +538,7 @@ async function switchSource(now) {
   // L'ambiance demandée, telle qu'elle est au moment du clic.
   let snap = Object.assign(clone(sel), { mode: s.sel.mode });
   if (snap.source === 'auto') snap = autoSnap(snap);
+  snap = aloneSel(snap);
   toast('Préparation de la nouvelle ambiance… La musique continue.', null, 6000);
   // Un remplissage de la file en cours s'arrête d'abord (il suit encore l'ancienne source).
   if (s.filling && s.fillPromise) await s.fillPromise.catch(() => null);
@@ -509,7 +553,7 @@ async function switchSource(now) {
   const lockedKeys = s.queue.slice(0, keepN).map((t) => t.key);
   const removed = [];
   for (const t of s.queue.splice(keepN)) {
-    if (t.dedic && !t.dedic.done) { s.queue.push(t); continue; }
+    if (keepOnChange(t)) { s.queue.push(t); continue; }
     s.usedKeys.delete(t.key);
     removed.push(t);
   }
@@ -603,7 +647,9 @@ function pendingAmbBar() {
   if (!p) return null;
   const from = plainLabelUi(s.sel);
   const to = plainLabelUi(sel);
-  const what = p.curveOnly ? "Courbe d'énergie modifiée." : p.prompt ? 'Nouvelle description.' : p.consigne && !p.others ? 'Nouvelle consigne pour la radio.'
+  const what = p.curveOnly ? "Courbe d'énergie modifiée." : p.prompt ? 'Nouvelle description.'
+    : p.plus ? (sel.promptPlus ? 'Tes réglages dirigent aussi ta description.' : 'Ta description seule, sans tes réglages.')
+    : p.others && promptUsed(sel) ? 'Les réglages qui dirigent ta description ont changé.' : p.consigne && !p.others ? 'Nouvelle consigne pour la radio.'
     : rawText(inLang('Ambiance modifiée : « ' + from + ' » → « ' + to + ' ».', 'Vibe changed: “' + from + '” → “' + to + '”.'));
   const btns = p.relaunch
     ? [h('button', { class: 'btn primary small', type: 'button', onclick: () => startFromUi(false) }, 'Relancer la sélection')]
@@ -630,8 +676,10 @@ function recordShow(s) {
   if (!played.length) return;
   const e = {
     id: s.id, at: s.startedAt, end: Date.now(), label: selLabel(s.sel), styles: styleText(s.sel),
-    moment: C.momentById(s.sel.moment).label, mode: s.mode, sel: clone(ambSnap(s.sel)),
-    tracks: played.slice(-300).map((t) => ({ a: t.artist, t: t.title, v: t.videoId || '', sk: !!t.skipped, g: !!t.guest })),
+    moment: momentKnown(s) ? C.momentById(s.sel.moment).label : '', mode: s.mode, sel: clone(ambSnap(panelSel(s.sel))),
+    // 2.77.0 : l'heure de chaque titre et qui l'a choisi (historique d'antenne).
+    tracks: played.slice(-300).map((t) => ({ a: t.artist, t: t.title, v: t.videoId || '', sk: !!t.skipped, g: !!t.guest, at: t.playAt || 0,
+      p: (t.pick && (t.pick.name || t.pick.host)) || (t.gpick && t.gpick.name) || '' })),
     guests: (s.guestList || []).slice(0, 10), dedics: (s.dedicList || []).slice(0, 20), score: s.score || null, sec: Math.round(s.playedSec || 0),
     host: (settings.hostName || 'Alex').trim() || 'Alex', cohost: (settings.cohostName || 'Sam').trim() || 'Sam',
     // 2.47 : la formule d'émission à l'antenne, gardée avec l'émission.

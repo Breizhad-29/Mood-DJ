@@ -87,7 +87,7 @@ const GEMINI_STYLES = {
   generaliste: 'versatile French public radio host, clear, curious and warm, natural mid pace',
   sport: 'excited French sports commentator calling a live match, fast, rising intensity, bursts of enthusiasm',
   tele: 'big-smile French TV game show presenter, emphatic, theatrical suspense, addressing a studio audience',
-  rock: 'raw passionate rock radio host, gritty, confident, a bit rebellious',
+  rock: 'raw passionate French rock radio host, gritty, confident, a bit rebellious',
   erudit: 'cultured French music connoisseur, precise, thoughtful, measured pace',
   morning: 'hyper-energetic French morning show host, very fast, bouncy, big enthusiasm',
   conteur: 'nostalgic French storyteller, tender, dreamy, slow and evocative',
@@ -96,12 +96,13 @@ const GEMINI_STYLES = {
 };
 // La direction de voix d'un spécialiste invité (2.68). Avant, il reprenait celle d'un animateur du même style
 // (GEMINI_STYLES, « French radio host… ») : le guitariste de studio, pince-sans-rire, avait mot pour mot la direction
-// d'un animateur pince-sans-rire, et une invitée chaleureuse celle d'une animatrice chaleureuse. Ici, des gens qui passent au studio, pas des présentateurs ; la
-// langue n'y est pas nommée (le texte dit déjà laquelle).
+// d'un animateur pince-sans-rire, et une invitée chaleureuse celle d'une animatrice chaleureuse. Ici, des gens qui passent au studio, pas des présentateurs ;
+// l'accent est ajouté devant (guestDirection, 2.77.6).
 const GUEST_VOICE_STYLES = {
   chaleureux: 'warm, open guest who loves talking about their passion, smiling, chatty everyday speech',
   decale: 'quirky, cheeky guest with playful timing, jokes like a friend at the table',
-  nuit: 'soft-spoken, unhurried guest, low-key and intimate, thinks aloud between phrases',
+  // 2.70.8 : plus « soft-spoken… intimate » (un invité qui commençait en chuchotant) ; calme, à voix normale.
+  nuit: 'unhurried, low-key guest, relaxed and thoughtful, thinks aloud between phrases, at a normal speaking volume',
   pro: 'confident music-industry professional, crisp and practical, gets straight to the point',
   generaliste: 'curious, articulate guest, clear and natural, conversational pace',
   sport: 'excitable fan who gets carried away, fast bursts of enthusiasm, then catches their breath',
@@ -140,7 +141,7 @@ function guestDirection(guest, cast, onB) {
   const gv = geminiVoices();
   const hostStyles = [validStyle(settings.hostStyle, 'chaleureux'), validStyle(settings.cohostStyle, 'decale')];
   const base = cast ? cast.voiceStyle : GUEST_VOICE_STYLES[guestVoiceStyleId(guest.style, hostStyles)];
-  return base + '; ' + guestContrast(guest.voice, onB ? gv.b : gv.a);
+  return withAccent(cast ? accentOf(cast) : radioAccent(), base, cast ? cast.voiceNote : '') + '; ' + guestContrast(guest.voice, onB ? gv.b : gv.a);
 }
 const genderOfGemini = (name) => (GEMINI_VOICES.find((v) => v[0] === name) || [])[1] || '';
 const validStyle = (x, d) => (GEMINI_DEFAULTS[x] ? x : d);
@@ -148,8 +149,63 @@ const validStyle = (x, d) => (GEMINI_DEFAULTS[x] ? x : d);
 const RADIO_LANG_LIST = [['fr', 'Français', 'fr-FR'], ['en', 'English', 'en-US'], ['de', 'Deutsch', 'de-DE'], ['es', 'Español', 'es-ES'], ['it', 'Italiano', 'it-IT'],
   ['pt', 'Português', 'pt-BR'], ['nl', 'Nederlands', 'nl-NL'], ['pl', 'Polski', 'pl-PL'], ['sv', 'Svenska', 'sv-SE'], ['da', 'Dansk', 'da-DK'], ['no', 'Norsk', 'nb-NO'],
   ['fi', 'Suomi', 'fi-FI'], ['cs', 'Čeština', 'cs-CZ'], ['tr', 'Türkçe', 'tr-TR'], ['ja', '日本語', 'ja-JP'], ['ko', '한국어', 'ko-KR'], ['ar', 'العربية', 'ar-SA'], ['hi', 'हिन्दी', 'hi-IN']];
-const RADIO_LANG_ADJ = { fr: 'French', en: 'English-speaking', de: 'German', es: 'Spanish', it: 'Italian', pt: 'Portuguese', nl: 'Dutch', pl: 'Polish', sv: 'Swedish', da: 'Danish', no: 'Norwegian', fi: 'Finnish', cs: 'Czech', tr: 'Turkish', ja: 'Japanese', ko: 'Korean', ar: 'Arabic', hi: 'Hindi' };
 const radioLang = () => (RADIO_LANG_LIST.some((x) => x[0] === settings.radioLang) ? settings.radioLang : 'fr');
+// 2.77.6 (Luc, 25 décembre : un animateur a changé de voix et pris l'accent québécois ; « il faut aussi que cela corrige pour
+// toutes les langues… il y a la prononciation anglaise et l'américaine ») : les voix Gemini n'ont aucun réglage d'accent,
+// elles le devinent. Chaque direction de voix commence donc par l'accent, en clair, pour les animateurs, les invités et les
+// personnages. Par langue et région : [l'adjectif des directions (GEMINI_STYLES), l'accent, son nom dans le menu].
+// 2.77.7 (Luc : « ajouter un type d'accent dans la sélection de la voix ») : plusieurs accents pour les langues parlées
+// dans plusieurs pays ; celui de la langue (RADIO_LANG_LIST) est au départ. L'identifiant commence par le code de la langue.
+const ACCENTS = {
+  'fr-FR': ['French', 'native speaker from France, standard metropolitan French accent', 'France'],
+  'fr-FR-sud': ['French', 'native speaker from the south of France, sunny Provençal French accent', 'Sud de la France'],
+  'fr-CA': ['Québécois', 'native speaker from Quebec, Québécois French accent', 'Québec'],
+  'fr-BE': ['Belgian', 'native speaker from Belgium, Belgian French accent', 'Belgique'],
+  'fr-CH': ['Swiss', 'native speaker from French-speaking Switzerland, Swiss French accent', 'Suisse'],
+  'en-US': ['American', 'native speaker from the United States, General American accent', 'États-Unis'],
+  'en-US-sud': ['American', 'native speaker from the American South, Southern American accent', 'Sud des États-Unis'],
+  'en-GB': ['British', 'native speaker from England, standard British accent', 'Royaume-Uni'],
+  'en-GB-ecosse': ['Scottish', 'native speaker from Scotland, Scottish English accent', 'Écosse'],
+  'en-IE': ['Irish', 'native speaker from Ireland, Irish English accent', 'Irlande'],
+  'en-AU': ['Australian', 'native speaker from Australia, Australian English accent', 'Australie'],
+  'de-DE': ['German', 'native speaker from Germany, standard German accent', 'Allemagne'],
+  'de-AT': ['Austrian', 'native speaker from Austria, Austrian German accent', 'Autriche'],
+  'de-CH': ['Swiss', 'native speaker from German-speaking Switzerland, Swiss German accent', 'Suisse'],
+  'es-ES': ['Spanish', 'native speaker from Spain, Castilian Spanish accent', 'Espagne'],
+  'es-MX': ['Mexican', 'native speaker from Mexico, Mexican Spanish accent', 'Mexique'],
+  'es-AR': ['Argentinian', 'native speaker from Argentina, Rioplatense Spanish accent', 'Argentine'],
+  'it-IT': ['Italian', 'native speaker from Italy, standard Italian accent'],
+  'pt-BR': ['Brazilian', 'native speaker from Brazil, Brazilian Portuguese accent', 'Brésil'],
+  'pt-PT': ['Portuguese', 'native speaker from Portugal, European Portuguese accent', 'Portugal'],
+  'nl-NL': ['Dutch', 'native speaker from the Netherlands, standard Dutch accent', 'Pays-Bas'],
+  'nl-BE': ['Flemish', 'native speaker from Flanders in Belgium, Flemish Dutch accent', 'Belgique'],
+  'pl-PL': ['Polish', 'native speaker from Poland, standard Polish accent'],
+  'sv-SE': ['Swedish', 'native speaker from Sweden, standard Swedish accent'],
+  'da-DK': ['Danish', 'native speaker from Denmark, standard Danish accent'],
+  'nb-NO': ['Norwegian', 'native speaker from Norway, Oslo Norwegian accent'],
+  'fi-FI': ['Finnish', 'native speaker from Finland, standard Finnish accent'],
+  'cs-CZ': ['Czech', 'native speaker from the Czech Republic, standard Czech accent'],
+  'tr-TR': ['Turkish', 'native speaker from Turkey, Istanbul Turkish accent'],
+  'ja-JP': ['Japanese', 'native speaker from Japan, standard Tokyo Japanese accent'],
+  'ko-KR': ['Korean', 'native speaker from South Korea, standard Seoul Korean accent'],
+  'ar-SA': ['Arabic', 'native Arabic speaker, Modern Standard Arabic pronunciation', 'Arabe standard'],
+  'ar-EG': ['Egyptian', 'native speaker from Egypt, Egyptian Arabic accent', 'Égypte'],
+  'hi-IN': ['Hindi', 'native speaker from India, standard Hindi accent']
+};
+// L'accent de départ de la langue de la radio (« fr-FR », « en-US »…), puis tous ceux de cette langue, lui en premier.
+const langAccent = () => (RADIO_LANG_LIST.find((x) => x[0] === radioLang()) || RADIO_LANG_LIST[0])[2];
+const accentList = () => [langAccent()].concat(Object.keys(ACCENTS).filter((id) => id !== langAccent() && id.startsWith(radioLang() + '-')));
+// L'accent choisi pour une voix (vide : celui de départ). Choisi pour une autre langue, il attend qu'on y revienne ; avec la
+// voix de l'ordinateur, il n'y a pas de choix d'accent.
+const accentPicked = (id) => (id && settings.voiceEngine === 'gemini' && id !== langAccent() && accentList().includes(id) ? id : '');
+// L'accent d'une voix : 'A', 'B', ou un personnage.
+const accentOf = (who) => accentPicked(who === 'A' ? settings.hostAccent : who === 'B' ? settings.cohostAccent : who && who.accent) || langAccent();
+// Celui des spécialistes invités : l'accent des animateurs quand ils ont le même (une radio du Québec reçoit des
+// Québécois), sinon celui de départ.
+const radioAccent = () => (!settings.duo || accentOf('A') === accentOf('B') ? accentOf('A') : langAccent());
+// Une direction de voix avec son accent devant. Sans choix dans le menu, une direction écrite par l'auditeur qui parle déjà
+// d'un accent (« accent marseillais ») a le dernier mot : rien n'est ajouté.
+const withAccent = (id, style, note) => (id === langAccent() && /\baccents?\b/i.test(String(note || '')) ? '' : ACCENTS[id][1] + '; ') + style;
 // Phrases toutes faites (sans IA) et phrases de test : en français pour une radio en français,
 // en anglais pour toutes les autres langues.
 const fbEnglish = () => radioLang() !== 'fr';
@@ -167,11 +223,11 @@ function geminiVoices() {
   const wantB = cohostGenderOf(gA);
   let b = settings.geminiVoiceB || GEMINI_DEFAULTS[cs][wantB];
   if (b === a && !settings.geminiVoiceB) b = (GEMINI_VOICES.find((v) => v[1] === wantB && v[0] !== a) || [b])[0];
-  const lg = (st) => st.replace(/French/g, RADIO_LANG_ADJ[radioLang()] || 'French');
+  const lg = (st, who, x) => withAccent(accentOf(who), st.replace(/French/g, ACCENTS[accentOf(who)][0]), x);
   // Direction de la voix propre à chaque animateur (réglage, ou équipe livrée).
   const note = (x) => (String(x || '').trim() ? '; ' + String(x).trim().slice(0, 200) : '');
-  const sA = lg(GEMINI_STYLES[hs]) + note(settings.hostVoiceNote);
-  return { a, b, gA, gB: genderOfGemini(b) || wantB, style: sA, styleA: sA, styleB: lg(GEMINI_STYLES[cs]) + note(settings.cohostVoiceNote) };
+  const sA = lg(GEMINI_STYLES[hs], 'A', settings.hostVoiceNote) + note(settings.hostVoiceNote);
+  return { a, b, gA, gB: genderOfGemini(b) || wantB, style: sA, styleA: sA, styleB: lg(GEMINI_STYLES[cs], 'B', settings.cohostVoiceNote) + note(settings.cohostVoiceNote) };
 }
 // Genres utilisés pour les accords dans les annonces écrites par Claude.
 function hostGenders() {
@@ -198,6 +254,15 @@ function voiceWarn(s, msg) {
 // Ils sont retirés du texte dit ; le ton va à la voix Gemini, les bruitages sont joués au bon moment, et
 // la coupure est notée sur la réplique (t.cut) pour le jeu de la voix.
 const SFX_OK = new Set(['applaudissements', 'acclamations', 'badumtss', 'roulement', 'buzzer', 'victoire']);
+// 2.70.1 (journal du 12 décembre : « arms wide », « chewing-gum clicking », « bouncing in his chair ») : seul ce que la
+// voix peut jouer reste dans le ton d'une réplique. Les morceaux qui décrivent un geste, une posture ou un objet sont
+// retirés ; la distance au micro (« coming up to the mic ») reste.
+const NOT_VOICE = /\b(arms?|hands?|fingers?|chair|seat|table|desk|console|chewing|gum|click\w*|lean\w*|nod\w*|shrug\w*|sip\w*|squint\w*|wink\w*|point\w*|bounc\w*|stand\w*|sitting|sits|eyes?|eyebrows?|clap\w*|wav(e|es|ing)|tapping|drumming|head|stretch\w*|jump\w*|danc\w*|pacing|mug|cup|coffee|tea|glass|paper|cable|headphones?)\b/i;
+function vocalTone(raw) {
+  const parts = String(raw || '').split(/\s*,\s*|\s+and\s+(?=[a-z]+ing\b)/i).map((x) => x.trim()).filter(Boolean);
+  const keep = parts.filter((x) => /\bmic\b/i.test(x) || !NOT_VOICE.test(x));
+  return keep.join(', ');
+}
 function takeMarks(turns) {
   const sfx = [];
   let pos = 0;
@@ -208,7 +273,7 @@ function takeMarks(turns) {
     const cut = /^>\s*>+/.test(txt.replace(/<[^<>]{1,25}>|\{(?!\{)[^{}]{0,80}\}/g, ' ').trimStart());
     txt = txt.replace(/>\s*>+/g, ' ').replace(/^\s+/, '');
     const em = txt.match(/^\s*\{(?!\{)([^{}]{2,80})\}\s*/);
-    if (em) { t.emotion = em[1].trim(); txt = txt.slice(em[0].length); }
+    if (em) { t.emotion = vocalTone(em[1]); txt = txt.slice(em[0].length); }
     // On ne se coupe pas la parole à soi-même, et la première réplique ne coupe personne.
     if (cut && before && before !== t.speaker) t.cut = true;
     before = t.speaker;
@@ -254,12 +319,13 @@ function voiceCutText(turns, i) {
   return text;
 }
 
-// Découpe un dialogue « A: … / B: … » en répliques.
-function parseTurns(text, duo) {
+// Découpe un dialogue « A: … / B: … » en répliques. withC (2.70.7) : pendant un passage éclair, « C: » aussi.
+function parseTurns(text, duo, withC) {
   if (!duo) return [{ speaker: 'A', text }];
   const turns = [];
+  const re = withC ? /^\s*([ABC])\s*[:：]\s*(.+)$/ : /^\s*([AB])\s*[:：]\s*(.+)$/;
   for (const line of String(text).split('\n')) {
-    const m = line.match(/^\s*([AB])\s*[:：]\s*(.+)$/);
+    const m = line.match(re);
     if (m) turns.push({ speaker: m[1], text: m[2].trim() });
     else if (line.trim() && turns.length) turns[turns.length - 1].text += ' ' + line.trim();
   }
@@ -297,12 +363,13 @@ async function jingle(s, variant) {
 function quietReason(idx, reason, pending) {
   if (!settings.radio) return 'Mode radio coupé : pas d\'annonce.';
   if (reason === 'takeover' && !pending) return "Titre remplacé par YouTube Music : pas d'annonce.";
-  if ((reason === 'skip' || reason === 'failed' || reason === 'takeover' || reason === 'guest') && pending) {
-    const who = { skip: 'Titre passé', failed: 'Titre illisible', takeover: 'Titre remplacé par YouTube Music', guest: 'Titre choisi dans YouTube Music' }[reason];
+  if (SKIP_REASONS.includes(reason) && pending) {
+    const who = { late: 'Plus le temps de préparer', skip: 'Titre passé', failed: 'Titre illisible', takeover: 'Titre remplacé par YouTube Music', guest: 'Titre choisi dans YouTube Music' }[reason];
     return who + ' : ' +
       (pending === 'interlude' ? "l'interlude prévu est reporté" : "l'annonce prévue est reportée") + ' au prochain enchaînement.';
   }
   if (reason === 'skip') return "Titre passé : pas d'annonce, pour ne pas couper ton geste.";
+  if (reason === 'late') return "Plus le temps de préparer l'annonce : la musique enchaîne.";
   if (reason === 'failed') return "Titre précédent illisible : pas d'annonce.";
   if (settings.radioFreq === 'change') return "Pas d'annonce : réglage « seulement quand l'ambiance change ».";
   if (iaMode()) return "Pas d'annonce : l'IA laisse la musique enchaîner.";
@@ -428,17 +495,33 @@ function kindForRole(role, idx, s) {
 }
 // ------------------------------------------- vrai ou faux et question en suspens
 // Mood DJ tire au sort vrai ou faux, et si le coanimateur a raison : le jeu ne penche jamais du même côté.
-const GAGES = ['avouer un plaisir coupable musical', 'annoncer le titre suivant en rimes', "faire un compliment sincère à A sur sa façon d'animer",
+const GAGES = ['avouer un plaisir coupable musical', 'annoncer le titre suivant en rimes', "faire un compliment sincère à l'autre sur sa façon d'animer",
   "dire du bien d'un style de musique qu'il ou elle n'aime pas", 'lancer le titre suivant comme un présentateur de télé-achat'];
 const flip = () => (Math.random() < 0.5 ? 'vrai' : 'faux');
 function drawBet(truth) {
   const won = Math.random() < 0.5;
   return { won, bet: won ? truth : truth === 'vrai' ? 'faux' : 'vrai' };
 }
-function scoreAfter(s, won) {
+// 2.74.2 (journal de Luc du 15 décembre : le même animateur répondait à tous les jeux depuis la 2.74.0) : celui qui pose
+// change à chaque jeu (nextAsker) ; le point va à celui qui répond s'il trouve, sinon à celui qui pose.
+function scoreAfter(s, won, asker) {
   const sc = Object.assign({ A: 0, B: 0 }, s.score || {});
-  if (won) sc.B++; else sc.A++;
+  const ask = asker === 'B' ? 'B' : 'A';
+  sc[won ? (ask === 'A' ? 'B' : 'A') : ask]++;
   return sc;
+}
+const nextAsker = (s) => (s && s.variety && s.variety.gameAsker === 'A' ? 'B' : 'A');
+function noteAsker(s, asker) {
+  if (s && s.variety) s.variety.gameAsker = asker === 'B' ? 'B' : 'A';
+}
+// 2.74.2 : les formats d'une fois par émission déjà faits, dits au conducteur ; une idée du conducteur qui en redemande
+// un est oubliée (journal de Luc du 15 décembre : trois « tu préfères » demandés par le conducteur).
+const ONCE_LABELS = { dilemme: 'un « tu préfères »', minijeu: 'un mini-jeu entre eux', rubrique: 'une fausse rubrique', pourcontre: 'un « pour ou contre »', top3: 'un top 3' };
+const ONCE_RE = { dilemme: /\btu préf[èe]res?\b|\bdilemme/i, minijeu: /\bmini[- ]?jeu/i, rubrique: /\bfausse rubrique/i, pourcontre: /\bpour ou contre\b/i, top3: /\btop (?:3|trois)\b/i };
+const onceDone = (s) => ((s && s.variety && s.variety.chatOnce) || []).filter((k) => ONCE_LABELS[k]).map((k) => ONCE_LABELS[k]);
+function ideaAllowed(s, idea) {
+  const done = (s && s.variety && s.variety.chatOnce) || [];
+  return !done.some((k) => ONCE_RE[k] && ONCE_RE[k].test(String(idea || '')));
 }
 // La réponse est due sur le titre visé, ou à la prochaine intervention si ce titre a été passé.
 const hookDue = (s, t) => !!(s && s.hook && s.queue && t && (t.key === s.hook.forKey || !s.queue.some((x) => x.key === s.hook.forKey)));
@@ -464,7 +547,8 @@ function commitProgramme(s, t) {
 // Un titre avec une dédicace, ou choisi par un animateur, a toujours son annonce, même si aucune n'était prévue.
 function announceKind(s, idx, reason, peek, nextTrack) {
   let k = announceKindBase(s, idx, reason, peek, nextTrack);
-  if (!k && settings.radio && idx > 0 && nextTrack && (nextTrack.dedic || (nextTrack.pick && settings.claudeAnnounce && hasKey))) k = 'talkover';
+  // 2.73.0 : un titre proposé par un invité (sa proposition, la contre-offre, le premier de sa sélection) aussi.
+  if (!k && settings.radio && idx > 0 && nextTrack && (nextTrack.dedic || ((nextTrack.pick || gpickMust(s, nextTrack)) && settings.claudeAnnounce && hasKey))) k = 'talkover';
   // 2.70.0 (choix de Luc) : un spécialiste invité au micro parle à chaque titre, en interlude (sans interludes dans
   // les Réglages : sur le début du titre) ; son annonce est toujours dite, pour que sa visite s'enchaîne.
   if (settings.radio && idx > 0 && nextTrack && k !== 'intro' && !SKIP_REASONS.includes(reason)) {
@@ -475,14 +559,15 @@ function announceKind(s, idx, reason, peek, nextTrack) {
   if (!peek && iaMode() && s && s.queue) iaNote(s, idx, nextTrack, k);
   return k;
 }
-const SKIP_REASONS = ['skip', 'failed', 'takeover', 'guest'];
+// « late » (2.77.5) : plus le temps de préparer l'intervention.
+const SKIP_REASONS = ['skip', 'failed', 'takeover', 'guest', 'late'];
 function announceKindBase(s, idx, reason, peek, nextTrack) {
   if (!settings.radio) return null;
   // 2.58 : au choix de l'IA (le faux état de nextRadioPlanBase n'a pas de file : il passe par iaNextText).
   if (iaMode() && s && s.queue) return iaKind(s, idx, reason, peek, nextTrack);
   if (programmeOn() && nextTrack && s.queue && s.played) {
     if (idx === 0) { if (!peek) commitProgramme(s, nextTrack); return 'intro'; }
-    if (reason === 'skip' || reason === 'failed' || reason === 'takeover' || reason === 'guest') return null;
+    if (SKIP_REASONS.includes(reason)) return null;
     if (!peek) s.pendingKind = null;
     const role = roleFor(s, nextTrack);
     const kind = kindForRole(role, idx, s);
@@ -492,7 +577,7 @@ function announceKindBase(s, idx, reason, peek, nextTrack) {
   }
   if (idx === 0) return 'intro';
   const due = dueKind(s, idx, peek);
-  if (reason === 'skip' || reason === 'failed' || reason === 'takeover' || reason === 'guest') {
+  if (SKIP_REASONS.includes(reason)) {
     if (due && !peek) s.pendingKind = betterKind(s.pendingKind, due);
     return null;
   }
@@ -534,6 +619,7 @@ function iaMust(s, t) {
   if (!t) return '';
   if (t.dedic && !t.dedic.done) return 'dédicace';
   if (t.pick && settings.claudeAnnounce && hasKey) return 'choix d’un animateur';
+  if (gpickMust(s, t) && settings.claudeAnnounce && hasKey) return 'proposition d’un invité';
   if (changeFor(s, t)) return 'changement d’ambiance';
   if (hookDue(s, t)) return 'réponse du jeu';
   if (s.guest && (s.guest.phase === 'arrivee' || s.guest.phase === 'depart')) return s.guest.phase === 'arrivee' ? 'arrivée de l’invité' : 'départ de l’invité';
@@ -561,7 +647,7 @@ function iaKind(s, idx, reason, peek, nextTrack) {
   const st = iaState(s);
   const dec = iaDecide(s, idx, nextTrack, st.silent);
   // Titre passé, illisible ou remplacé : l'intervention prévue attend le prochain enchaînement.
-  if (reason === 'skip' || reason === 'failed' || reason === 'takeover' || reason === 'guest') {
+  if (SKIP_REASONS.includes(reason)) {
     if (dec.kind && !peek) s.pendingKind = betterKind(s.pendingKind, dec.kind);
     return null;
   }
@@ -624,7 +710,7 @@ async function conducteurFetch(s, st, mode, before, todo) {
   const planned = before.map((t) => { const d = iaStep(s, t); silent = d && d.talk ? 0 : silent + 1; return { title: t.title, artist: t.artist, kind: d && d.talk ? (mode === 'libre' && d.form === 'interlude' ? 'interlude' : 'annonce') : '', cat: d && d.talk ? d.cat || '' : '', planned: true }; });
   const tp = timeParts(new Date());
   const r = await withTimeout(claude('conducteur', {
-    mode, duo: duoOnAir(), ambiance: plainLabel(s.sel), moment: C.momentById(s.sel.moment).label, time: tp.time,
+    mode, duo: duoOnAir(), ambiance: plainLabel(s.sel), moment: momentKnown(s) ? C.momentById(s.sel.moment).label : '', time: tp.time, done: onceDone(s),
     silent, maxSilent: IA_MAX_SILENT, games: !!(settings.claudeAnnounce && hasKey && !s.hook),
     past: st.past.slice(-8).map((x) => ({ title: x.title, artist: x.artist, kind: x.kind ? (x.kind === 'interlude' ? 'interlude' : 'annonce') : '', cat: x.cat })).concat(planned),
     tracks: todo.map((t) => ({ title: t.title, artist: t.artist, year: t.year || 0, energy: t.energy || 3, must: iaMust(s, t) }))
@@ -637,7 +723,7 @@ async function conducteurFetch(s, st, mode, before, todo) {
   todo.forEach((t, i) => {
     const x = steps.find((y) => y.i === i + 1);
     if (!x) return;
-    st.steps[t.key] = { talk: !!x.talk, form: x.form === 'interlude' ? 'interlude' : 'annonce', cat: IA_CATS.includes(x.cat) ? x.cat : '', idea: String(x.idea || '').slice(0, 160) };
+    st.steps[t.key] = { talk: !!x.talk, form: x.form === 'interlude' ? 'interlude' : 'annonce', cat: IA_CATS.includes(x.cat) ? x.cat : '', idea: noCoeur(x.idea).slice(0, 160) };
     shown.push(t.title + ' : ' + (x.talk ? (mode === 'libre' ? (x.form === 'interlude' ? 'interlude' : 'annonce') + (x.cat ? ', ' + x.cat : '') : 'parole') + (x.idea ? ' (' + x.idea + ')' : '') : 'musique seule'));
   });
   // Les décisions des titres qui ne sont plus dans la file sont oubliées.
@@ -740,6 +826,32 @@ function timeParts(d) {
   return { time, part, greet, timeEn, greetEn };
 }
 
+// 2.77.5 (journal du 24 décembre : personne ne disait qu'on était le 24 décembre) : la date du jour et les grandes fêtes.
+// Les jours fériés et les fêtes propres à la France seulement si la station y est (settings.hostCities).
+const DATE_DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const DATE_MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const FEASTS = { '1-1': 'le jour de l’An', '14-2': 'la Saint-Valentin', '1-4': 'le 1er avril', '31-10': 'Halloween', '24-12': 'le réveillon de Noël', '25-12': 'le jour de Noël', '31-12': 'le réveillon du Nouvel An' };
+const FEASTS_FR = { '6-1': 'l’Épiphanie', '2-2': 'la Chandeleur', '1-5': 'le 1er mai, férié', '8-5': 'le 8 mai, férié', '21-6': 'la fête de la Musique', '14-7': 'le 14 juillet, fête nationale', '15-8': 'le 15 août, férié', '1-11': 'la Toussaint, fériée', '11-11': 'le 11 novembre, férié' };
+// Dimanche de Pâques (calendrier grégorien), en { month, day }.
+function easterOf(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const g = Math.floor((8 * b + 13) / 25), h2 = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h2 - k) % 7, m = Math.floor((a + 11 * h2 + 22 * l) / 451), n = h2 + l - 7 * m + 114;
+  return { month: Math.floor(n / 31), day: (n % 31) + 1 };
+}
+function dateParts(d) {
+  const day = d.getDate();
+  const month = d.getMonth() + 1;
+  const fr = !settings.hostCities || !settings.hostCities.country ? radioLang() === 'fr' : settings.hostCities.country === 'France';
+  const key = day + '-' + month;
+  const ea = easterOf(d.getFullYear());
+  const since = Math.round((Date.UTC(d.getFullYear(), month - 1, day) - Date.UTC(d.getFullYear(), ea.month - 1, ea.day)) / 86400000);
+  const feast = FEASTS[key] || (fr && FEASTS_FR[key]) || (since === 0 ? 'le dimanche de Pâques' : fr && since === 1 ? 'le lundi de Pâques, férié' : fr && since === 39 ? 'le jeudi de l’Ascension, férié' : fr && since === 50 ? 'le lundi de Pentecôte' : '');
+  // Ce qui approche ou vient de passer, en décembre et au tout début de l'année.
+  const near = feast ? '' : month === 12 && day < 24 ? 'Noël est dans ' + (25 - day) + ' jours' : month === 12 ? 'entre Noël et le Nouvel An' : month === 1 && day <= 7 ? 'les premiers jours de l’année' : '';
+  return { date: DATE_DAYS[d.getDay()] + ' ' + (day === 1 ? '1er' : day) + ' ' + DATE_MONTHS[month - 1], feast, near };
+}
+
 function trendOf(prev, next) {
   if (!prev) return '';
   const d = (next.energy || 3) - (prev.energy || 3);
@@ -747,23 +859,104 @@ function trendOf(prev, next) {
 }
 
 let weatherCache = { city: '', at: 0, data: null };
-function fmtWeather(w) {
-  return w ? w.temp + ' degrés à ' + w.city + (w.desc ? ', ' + w.desc : '') : '';
+// 2.71.2 : une prévision (w.later : la suite de la journée ; w.days : demain, après-demain), dite en une phrase.
+const wxRange = (x, en) => (x.min === x.max ? x.min + (en ? ' degrees' : ' degrés') : (en ? 'from ' + x.min + ' to ' + x.max + ' degrees' : 'de ' + x.min + ' à ' + x.max + ' degrés'));
+// Le risque de pluie, seulement quand le temps annoncé est sec et que le risque est réel.
+const wxRain = (x, en) => (x.rain >= 40 && !(x.code >= 51) ? (en ? ', ' + x.rain + '% chance of rain' : ', risque de pluie ' + x.rain + ' %') : '');
+const wxPart = (x, en) => (en ? x.descEn : x.desc) + ', ' + wxRange(x, en) + wxRain(x, en);
+function fmtWeather(w, when) {
+  if (!w) return '';
+  const now = w.temp + ' degrés à ' + w.city + (w.desc ? ', ' + w.desc : '');
+  const d = w.days || [];
+  // Le même temps tout à l'heure : « pareil », plutôt que de répéter la description.
+  if (when === 'today' && w.later) return now + ' ; ' + w.later.label + ', ' + (w.later.desc === w.desc ? 'pareil, ' + wxRange(w.later) + wxRain(w.later) : wxPart(w.later));
+  if ((when === 'tomorrow' || when === 'days') && d[0]) {
+    const first = 'demain ' + d[0].day + ' à ' + w.city + ', ' + wxPart(d[0]);
+    return when === 'days' && d[1] ? first + ' ; ' + d[1].day + ', ' + wxPart(d[1]) : first;
+  }
+  return now;
 }
-function fmtWeatherEn(w) {
-  return w ? w.temp + ' degrees in ' + w.city + (w.descEn ? ', ' + w.descEn : '') : '';
+function fmtWeatherEn(w, when) {
+  if (!w) return '';
+  const now = w.temp + ' degrees in ' + w.city + (w.descEn ? ', ' + w.descEn : '');
+  const d = w.days || [];
+  if (when === 'today' && w.later) return now + '; ' + w.later.labelEn + ', ' + (w.later.descEn === w.descEn ? 'more of the same, ' + wxRange(w.later, true) + wxRain(w.later, true) : wxPart(w.later, true));
+  if ((when === 'tomorrow' || when === 'days') && d[0]) {
+    const first = 'tomorrow, ' + d[0].dayEn + ', in ' + w.city + ': ' + wxPart(d[0], true);
+    return when === 'days' && d[1] ? first + '; ' + d[1].dayEn + ': ' + wxPart(d[1], true) : first;
+  }
+  return now;
 }
-async function weatherLine() {
+async function weatherData() {
   const city = (settings.weatherCity || '').trim();
-  if (!city) return '';
-  if (weatherCache.city === city && Date.now() - weatherCache.at < 30 * 60e3) return fmtWeather(weatherCache.data);
+  if (!city) return null;
+  if (weatherCache.city === city && Date.now() - weatherCache.at < 30 * 60e3) return weatherCache.data;
   try {
     const w = await withTimeout(claude('weather', { city }), 6000);
     weatherCache = { city, at: Date.now(), data: w };
   } catch (e) {
     weatherCache = { city, at: Date.now(), data: null };
   }
-  return fmtWeather(weatherCache.data);
+  return weatherCache.data;
+}
+async function weatherLine() {
+  return fmtWeather(await weatherData());
+}
+// 2.71.2 (Luc, 14 décembre : « la météo est donnée à l'instant ; ajouter le prévisionnel pour la journée en cours, le
+// lendemain et le surlendemain, mais du coup espacer les points météo ») : ce que dit chaque point météo, tiré selon
+// l'heure, jamais deux fois de suite le même. now : à l'instant ; today : à l'instant puis la suite de la journée ;
+// tomorrow : demain ; days : demain et après-demain. Après minuit, pas de « demain » (on ne sait plus lequel).
+const WEATHER_WHEN = [
+  { id: 'now', w: [2, 3, 2, 1] },
+  { id: 'today', w: [1, 4, 3, 2] },
+  { id: 'tomorrow', w: [0, 1, 2, 4] },
+  { id: 'days', w: [0, 0, 1, 2] }
+];
+function weatherWhen(w, hour, last, isNew) {
+  if (!w) return 'now';
+  const slot = hour < 5 ? 0 : hour < 12 ? 1 : hour < 18 ? 2 : 3;
+  const can = { now: true, today: !!w.later, tomorrow: !!(w.days && w.days[0]), days: !!(w.days && w.days[1]) };
+  // 2.77.0 : isNew(id) : cette information n'a pas déjà été dite (weatherFresh). Rien de neuf : '' (pas de météo).
+  const pool = WEATHER_WHEN.filter((x) => can[x.id] && x.w[slot] > 0 && (!isNew || isNew(x.id)));
+  if (isNew && !pool.length) return '';
+  const fresh = pool.filter((x) => x.id !== last);
+  const list = fresh.length ? fresh : pool;
+  let r = Math.random() * list.reduce((n, x) => n + x.w[slot], 0);
+  for (const x of list) { r -= x.w[slot]; if (r < 0) return x.id; }
+  return list.length ? list[list.length - 1].id : 'now';
+}
+async function weatherReport(s, atMs) {
+  const w = await weatherData();
+  if (!w) return null;
+  const v = s.variety || (s.variety = {});
+  const when = weatherWhen(w, new Date(atMs || Date.now()).getHours(), v.weatherWhen, s.demo ? null : (id) => weatherFresh(w, id, atMs));
+  if (!when) return { none: true };
+  v.weatherWhen = when;
+  return { fr: fmtWeather(w, when), en: fmtWeatherEn(w, when), when, keys: weatherKeys(w, when, atMs) };
+}
+// 2.71.2 : façons de dire l'heure et le nom de la station, tirées par Mood DJ, jamais les mêmes que les deux
+// dernières (Luc : « X heures Y sur Mood DJ » revenait dans près d'une intervention sur quatre).
+const TIME_WAYS = [
+  'exacte, à la façon radio',
+  'arrondie, comme on la dit entre amis (« un peu après… », « bientôt… », « … et quart »)',
+  'glissée dans une phrase, en passant, pas en ouverture',
+  'juste avant le titre suivant, en fin d’intervention',
+  'reliée à ce que vivent les auditeurs à cette heure-ci, sans en faire une phrase à part'
+];
+const STATION_WAYS = [
+  '« ici Mood DJ », simplement',
+  '« vous êtes bien sur Mood DJ »',
+  'glissé dans une phrase, en passant, pas en ouverture',
+  'juste avant le titre suivant, en fin d’intervention',
+  'avec le prénom de celui ou celle qui le dit, comme une signature',
+  'à ta façon, sans « vous écoutez Mood DJ »'
+];
+function drawWay(list, v, key) {
+  const used = (v[key] || []).slice(-2);
+  const i = pickWhere(list.map((x, k) => k), (k) => !used.includes(k));
+  const k = i === undefined ? Math.floor(Math.random() * list.length) : i;
+  v[key] = used.concat([k]).slice(-2);
+  return list[k];
 }
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -791,9 +984,11 @@ function templateDuo(kind, c) {
     return 'A: ' + c.greet + ' à toutes et à tous ! ' + c.host + ' et ' + c.cohost + ' avec vous sur Mood DJ.\n' +
       'B: Au programme ' + ({ matin: 'ce matin', midi: 'ce midi', 'après-midi': 'cet après-midi', soirée: 'ce soir', nuit: 'cette nuit' }[c.part] || 'aujourd\'hui') + ' : ' + c.ambiance + '. On commence avec ' + nx + '.';
   }
-  const w = c.weather ? ' Dehors, ' + c.weather + '.' : '';
-  return 'A: ' + (c.sayTime === false ? 'Vous écoutez Mood DJ.' : 'Vous écoutez Mood DJ, il est ' + c.time + '.') + w + '\n' +
-    'B: ' + (c.prev ? "C'était " + spokenTitle(c.prev.title) + ', de ' + c.prev.artist + '. ' : '') + pick(['On enchaîne avec ', 'La suite, ', 'Et maintenant, ']) + nx + ' !';
+  const w = c.weather ? ' ' + tplWeather(c, false) : '';
+  const a = (tplTimeStation(c, false) + w).trim();
+  const back = c.prev ? "C'était " + spokenTitle(c.prev.title) + ', de ' + c.prev.artist + '. ' : '';
+  return 'A: ' + (a || back || 'On reste en musique.') + '\n' +
+    'B: ' + (a ? back : '') + pick(['On enchaîne avec ', 'La suite, ', 'Et maintenant, ']) + nx + ' !';
 }
 
 // Les prochains titres ne changent plus quand tu modifies l'ambiance : ils sont au programme
@@ -841,11 +1036,12 @@ function templateLine(kind, c) {
     ]);
   }
   if (kind === 'interlude') {
-    const w = c.weather ? ' Dehors, ' + c.weather + '.' : '';
+    const w = c.weather ? ' ' + tplWeather(c, false) : '';
     const back = c.prev ? pick(["C'était " + spokenTitle(c.prev.title) + ', de ' + c.prev.artist + '.', "Vous venez d'écouter " + c.prev.artist + '.']) : '';
+    const ts = tplTimeStation(c, false);
     return pick([
-      'Vous écoutez Mood DJ avec ' + c.host + ', il est ' + c.time + '.' + w + ' ' + back + ' ' + cap(call + 'on enchaîne avec ' + nx + '.'),
-      back + ' Il est ' + c.time + ' sur Mood DJ.' + w + ' ' + cap(call + "la suite, c'est " + nx + '.')
+      ts + w + ' ' + back + ' ' + cap(call + 'on enchaîne avec ' + nx + '.'),
+      back + ' ' + ts + w + ' ' + cap(call + "la suite, c'est " + nx + '.')
     ]).replace(/\s+/g, ' ').trim();
   }
   const lead = c.trend === 'monte' ? pick(["on monte d'un cran avec ", 'ça accélère avec ', "on remet de l'énergie avec "])
@@ -858,6 +1054,23 @@ function templateLine(kind, c) {
 
 // Phrases toutes faites en anglais (radio dans une autre langue que le français).
 const progNamesEn = (list) => list.map((t) => spokenTitle(t.title) + ' by ' + t.artist);
+// 2.71.2 (pour les deux langues) : dans les textes de secours aussi, l'heure et le nom de la station sont deux phrases, dites de plusieurs
+// façons, et seulement quand le plan les demande (sayStation absent : textes d'avant, la station reste dite).
+function tplTimeStation(c, en) {
+  const out = [];
+  if (c.sayStation !== false) {
+    out.push(en ? pick(["You're listening to Mood DJ" + (c.host ? ' with ' + c.host : '') + '.', 'This is Mood DJ.', "You're tuned to Mood DJ."])
+      : pick(['Vous écoutez Mood DJ' + (c.host ? ' avec ' + c.host : '') + '.', 'Ici Mood DJ.', 'Vous êtes bien sur Mood DJ.']));
+  }
+  if (c.sayTime !== false && (en ? c.timeEn : c.time)) {
+    out.push(en ? pick(["It's " + c.timeEn + '.', 'The time: ' + c.timeEn + '.']) : pick(['Il est ' + c.time + '.', "À l'horloge : " + c.time + '.']));
+  }
+  return out.join(' ');
+}
+// La météo des textes de secours : à l'instant (« Dehors, … »), ou une prévision (« Côté météo, … »).
+const tplWeather = (c, en) => (c.weatherWhen && c.weatherWhen !== 'now'
+  ? (en ? 'Weather-wise, ' + c.weatherEn + '.' : 'Côté météo, ' + c.weather + '.')
+  : (en ? 'Outside, ' + c.weatherEn + '.' : 'Dehors, ' + c.weather + '.'));
 const progTextEn = (names) => (names.length === 2 ? names[0] + ', then ' + names[1]
   : names.slice(0, -1).join(', then ') + ', and to finish, ' + names[names.length - 1]);
 const PART_EN = { matin: 'this morning', midi: 'this lunchtime', 'après-midi': 'this afternoon', soirée: 'tonight', nuit: 'tonight' };
@@ -871,9 +1084,11 @@ function templateDuoEn(kind, c) {
   if (kind === 'intro') {
     return 'A: ' + hi + '\nB: On the menu ' + (PART_EN[c.part] || 'today') + ': ' + c.ambianceEn + '. We start with ' + nx + '.';
   }
-  const w = c.weatherEn ? ' Outside, ' + c.weatherEn + '.' : '';
-  return 'A: ' + (c.sayTime === false ? "You're listening to Mood DJ." : "You're listening to Mood DJ, it's " + c.timeEn + '.') + w + '\n' +
-    'B: ' + (c.prev ? 'That was ' + spokenTitle(c.prev.title) + ', by ' + c.prev.artist + '. ' : '') + pick(['Up next, ', 'Coming up, ', 'And now, ']) + nx + '!';
+  const w = c.weatherEn ? ' ' + tplWeather(c, true) : '';
+  const a = (tplTimeStation(c, true) + w).trim();
+  const back = c.prev ? 'That was ' + spokenTitle(c.prev.title) + ', by ' + c.prev.artist + '. ' : '';
+  return 'A: ' + (a || back || 'More music coming up.') + '\n' +
+    'B: ' + (a ? back : '') + pick(['Up next, ', 'Coming up, ', 'And now, ']) + nx + '!';
 }
 function templateLineEn(kind, c) {
   const nx = spokenTitle(c.next.title) + ', by ' + c.next.artist;
@@ -891,11 +1106,12 @@ function templateLineEn(kind, c) {
     ]);
   }
   if (kind === 'interlude') {
-    const w = c.weatherEn ? ' Outside, ' + c.weatherEn + '.' : '';
+    const w = c.weatherEn ? ' ' + tplWeather(c, true) : '';
     const back = c.prev ? pick(['That was ' + spokenTitle(c.prev.title) + ', by ' + c.prev.artist + '.', 'You just heard ' + c.prev.artist + '.']) : '';
+    const ts = tplTimeStation(c, true);
     return pick([
-      "You're listening to Mood DJ with " + c.host + ", it's " + c.timeEn + '.' + w + ' ' + back + ' ' + cap(call + 'up next, ' + nx + '.'),
-      back + " It's " + c.timeEn + ' on Mood DJ.' + w + ' ' + cap(call + "here's what's next: " + nx + '.')
+      ts + w + ' ' + back + ' ' + cap(call + 'up next, ' + nx + '.'),
+      back + ' ' + ts + w + ' ' + cap(call + "here's what's next: " + nx + '.')
     ]).replace(/\s+/g, ' ').trim();
   }
   const lead = c.trend === 'monte' ? pick(["let's turn it up a notch with ", 'picking up the pace with ', 'more energy now with '])
@@ -946,7 +1162,13 @@ const ANGLES_DUO = [
   { id: 'question', w: 2, txt: "L'un pose à l'autre une question personnelle sur son rapport à la musique ; l'autre répond franchement en une ou deux phrases (sans faux souvenir avec un vrai artiste), puis retourne la question ou lance le titre suivant." },
   { id: 'jeu', game: true, facts: 'next', txt: "Un vrai ou faux express sur le titre suivant ou son artiste, tiré des fiches : l'un affirme, l'autre parie, et la réponse tombe tout de suite (détails plus bas) ; puis ils lancent le titre." },
   { id: 'bavardage', w: 2, txt: "Un moment de bavardage, hors musique : ils parlent d'autre chose, comme deux collègues entre deux disques, en quelques répliques légères et sans chercher la vanne à tout prix ; puis l'un des deux revient à la musique et lance le titre suivant." },
-  { id: 'rappel', w: 1, history: true, txt: "Ils rebondissent sur une remarque d'une annonce précédente (voir la liste) comme un running gag, puis passent au titre suivant." }
+  { id: 'rappel', w: 1, history: true, txt: "Ils rebondissent sur une remarque d'une annonce précédente (voir la liste) comme un running gag, puis passent au titre suivant." },
+  // 2.77.0 : des rubriques (Luc, 16 décembre : « du style « le savais-tu » »), chacune avec son nom à l'antenne
+  // (rubriqueFor) et un réglage (RUBRIQUES, mdj-jeux.js).
+  { id: 'anecdote_saviez', share: 0.8, facts: 'next', rub: 'saviez', txt: "Rubrique « Le saviez-vous ? » : l'un l'annonce, puis donne UN fait surprenant et vrai sur le titre suivant ou son artiste, tiré des fiches et pas encore raconté (pas l'anecdote la plus connue) ; l'autre réagit (n'y croit pas, demande un détail, en tire une conclusion idiote), puis ils lancent le titre." },
+  { id: 'anecdote_metier', share: 0.6, facts: 'genre', rub: 'metier', txt: "Rubrique « Le mot du métier » : l'un explique en deux phrases un mot de la musique (un instrument, une technique, un terme de studio ou de scène) lié au style ou au titre suivant, d'après les fiches ; l'autre le reformule avec ses mots, juste ou de travers, puis ils lancent le titre." },
+  { id: 'anecdote_chiffre', share: 0.5, facts: 'next', rub: 'chiffre', txt: "Rubrique « Le chiffre » : l'un donne UN chiffre tiré des fiches sur le titre suivant ou son artiste (une année, une durée, une place dans un classement, un nombre de ventes, de semaines, de musiciens) et ce qu'il raconte ; l'autre réagit, puis ils lancent le titre. Si les fiches n'ont aucun chiffre sûr, un fait vrai à la place, sans annoncer de chiffre." },
+  { id: 'pitch', w: 1.2, rub: 'pitch', txt: "Rubrique « Le pitch » : l'un raconte le titre suivant comme la bande-annonce d'un film, en deux phrases (le héros, l'enjeu), d'après son titre et ce que les fiches disent de son sujet, sans citer les paroles ni inventer de fait sur l'artiste ; l'autre donne le genre du film ou son casting idéal, puis ils lancent le titre." }
 ];
 const ANGLES_SOLO = [
   { id: 'sobre', w: 3, txt: "Annonce simple et efficace : le titre et l'artiste, avec une touche personnelle." },
@@ -969,7 +1191,12 @@ const ANGLES_SOLO = [
   { id: 'aveu', w: 1, txt: "Un petit aveu musical, glissé aux auditeurs comme une confidence (sans prétendre avoir rencontré un artiste ni assisté à un concert précis), puis annonce le titre suivant." },
   { id: 'coulisses', w: 1, prev: true, txt: "Raconte en une phrase ce qui s'est passé dans le studio pendant le titre qu'on vient d'écouter, puis annonce le suivant." },
   { id: 'jeu', game: true, facts: 'next', txt: "Un vrai ou faux express sur le titre suivant ou son artiste, tiré des fiches, posé aux auditeurs : la réponse tombe après une courte pause (détails plus bas) ; puis annonce le titre." },
-  { id: 'bavardage', w: 2, solo: true, txt: "Un mot de bavardage, hors musique, comme une confidence glissée à l'antenne ; puis reviens à la musique et annonce le titre suivant." }
+  { id: 'bavardage', w: 2, solo: true, txt: "Un mot de bavardage, hors musique, comme une confidence glissée à l'antenne ; puis reviens à la musique et annonce le titre suivant." },
+  // 2.77.0 : les rubriques, seul au micro.
+  { id: 'anecdote_saviez', share: 0.8, facts: 'next', rub: 'saviez', txt: "Rubrique « Le saviez-vous ? » : annonce-la, puis donne UN fait surprenant et vrai sur le titre suivant ou son artiste, tiré des fiches et pas encore raconté ; une réaction à toi, puis annonce le titre." },
+  { id: 'anecdote_metier', share: 0.6, facts: 'genre', rub: 'metier', txt: "Rubrique « Le mot du métier » : explique en deux phrases un mot de la musique (instrument, technique, terme de studio ou de scène) lié au style ou au titre suivant, d'après les fiches, puis annonce le titre." },
+  { id: 'anecdote_chiffre', share: 0.5, facts: 'next', rub: 'chiffre', txt: "Rubrique « Le chiffre » : UN chiffre tiré des fiches sur le titre suivant ou son artiste, et ce qu'il raconte, puis annonce le titre. Sans chiffre sûr dans les fiches, un fait vrai à la place." },
+  { id: 'pitch', w: 1, rub: 'pitch', txt: "Rubrique « Le pitch » : raconte le titre suivant comme la bande-annonce d'un film, en deux phrases, sans citer les paroles ni inventer de fait sur l'artiste, puis annonce-le." }
 ];
 // Sujets précis pour les angles qui finissent sinon toujours pareil (la même vanne trois fois
 // dans la soirée) : un sujet est tiré au sort à chaque fois, sans reprise dans la session.
@@ -999,6 +1226,9 @@ const CHAT_SOLO = [].concat(CHAT_TOPICS.quotidien, CHAT_TOPICS.studio, CHAT_TOPI
   CHAT_TOPICS.famille, CHAT_TOPICS.courses, CHAT_TOPICS.histoires, CHAT_TOPICS.voyages, CHAT_TOPICS.sorties, CHAT_TOPICS.evenements, CHAT_TOPICS.loisirs);
 const CHAT_DUO = CHAT_SOLO.concat(CHAT_TOPICS.entreEux);
 const CHAT_POOL = {
+  // 2.77.0 : « Pour ou contre » et « Le top 3 express » (30 sujets chacun, hors musique).
+  pourcontre: ["l'ananas sur la pizza", "les chaussettes dans les sandales", "le réveil sans bouton « encore cinq minutes »", "les vacances à la montagne plutôt qu'à la mer", "manger le dessert avant le plat", "les messages vocaux", "les pantoufles au bureau", "le pain d'hier grillé", "dormir la fenêtre ouverte en hiver", "les jeux de société le dimanche", "les listes de courses sur papier", "faire la vaisselle tout de suite", "les chats qui dorment sur le clavier", "les surprises d'anniversaire", "le thé plutôt que le café", "les selfies en vacances", "se lever tôt le samedi", "les parapluies pliants", "plier son linge au carré", "les apéros qui durent", "les plats réchauffés le lendemain", "les ronds-points", "les gens qui applaudissent à l'atterrissage", "le tutoiement d'office", "les répondeurs avec une musique d'attente", "marcher sous la pluie sans capuche", "les crêpes salées au petit-déjeuner", "les noms de wifi rigolos", "les chansons qu'on fredonne au travail", "garder ses vieux tickets de concert"],
+  top3: ["les trois pires moments pour éternuer", "les trois objets qu'on oublie toujours en partant", "les trois meilleures excuses pour arriver en retard", "les trois bruits les plus agaçants d'une maison", "les trois choses qu'on ne prête jamais", "les trois meilleures odeurs du matin", "les trois pires endroits pour s'endormir", "les trois questions qu'on n'ose jamais poser au garagiste", "les trois plats qu'on rate toujours", "les trois inventions les plus inutiles de la cuisine", "les trois meilleures façons de perdre une heure", "les trois pires cadeaux reçus", "les trois choses qu'on fait seul en voiture", "les trois mots qu'on prononce mal exprès", "les trois signes qu'un dimanche est réussi", "les trois pires réveils possibles", "les trois choses qu'on garde « au cas où »", "les trois meilleurs endroits pour un pique-nique", "les trois manies qu'on a tous en vacances", "les trois pires façons de commencer une semaine", "les trois choses qu'on emporte sur une île déserte, sans musique", "les trois choses qu'on ne range jamais", "les trois meilleurs bruits de l'hiver", "les trois pires boutons d'une télécommande", "les trois choses qu'on dit en ouvrant le frigo", "les trois pires moments pour avoir le hoquet", "les trois métiers qu'on aurait aimé essayer une journée", "les trois meilleures pâtisseries du dimanche", "les trois choses qui sentent les vacances", "les trois promesses qu'on ne tient jamais en janvier"],
   dilemme: ["ne plus jamais manger de fromage, ou ne plus jamais manger de chocolat", "avoir toujours trop chaud, ou toujours trop froid", "parler toutes les langues, ou parler aux animaux", "vivre sans téléphone, ou sans chaussures", "être toujours en avance d'une heure, ou en retard de dix minutes", "voler à un mètre du sol, ou être invisible seulement quand personne ne regarde", "éternuer des paillettes, ou rire comme une porte qui grince", "ne manger que des pâtes, ou ne plus jamais en manger", "être annoncé par un crieur à chaque entrée dans une pièce, ou applaudi à chaque sortie", "tout savoir sur un seul sujet, ou un peu sur tout", "la montagne sans jamais redescendre, ou la mer sans jamais se baigner", "des mains à la place des pieds, ou des pieds à la place des mains", "dire tout ce qu'on pense, ou ne plus jamais donner son avis", "revivre toujours le même lundi, ou sauter tous les week-ends", "un dragon de la taille d'un chat, ou un chat de la taille d'un dragon", "ne plus jamais faire la queue, ou ne plus jamais chercher ses clés", "une mémoire parfaite, ou pouvoir tout oublier à volonté", "vivre dans un phare, ou sur une péniche", "se téléporter mais arriver toujours en retard, ou voler mais très lentement", "être célèbre pour une chose ridicule, ou inconnu pour une chose géniale", "ne parler qu'en rimes, ou ne parler qu'en questions", "un café toujours trop chaud, ou toujours tiède", "connaître la fin de tous les films, ou ne jamais voir la fin d'aucun", "un caillou dans la chaussure pour toujours, ou une manche toujours mouillée", "un jardin sans maison, ou une maison sans fenêtres", "être le meilleur du monde à un jeu que personne ne connaît, ou moyen à tout", "vivre cent ans dans le passé, ou cent ans dans le futur", "un robot qui fait le ménage mais commente tout, ou pas de robot", "ne plus jamais avoir sommeil, ou ne plus jamais avoir faim", "le petit-déjeuner à tous les repas, ou plus jamais de petit-déjeuner", "savoir réparer tout ce qui casse, ou ne jamais rien casser", "toujours dire la vérité, ou toujours mentir très mal", "un sac sans fond impossible à ranger, ou des poches minuscules toujours pleines", "lire deux fois plus vite, ou tout retenir du premier coup", "un double qui fait toutes les corvées mais raconte tout, ou tout faire soi-même", "ne plus pouvoir s'asseoir, ou ne plus pouvoir rester debout", "une chambre dans une bibliothèque, ou dans une boulangerie", "mettre le monde sur pause cinq minutes par jour, ou l'accélérer pendant une heure", "être suivi partout par un canard affectueux, ou par une chèvre jalouse", "avoir un avis sur tout, ou ne jamais avoir d'avis sur rien"],
   minijeu: ["ni oui ni non, pendant trois répliques", "le mot interdit : l'un impose un mot que l'autre ne doit plus dire", "trois mots pour décrire la journée, pas un de plus", "la phrase à finir : l'un commence, l'autre termine", "le portrait chinois express : si l'autre était {portrait}", "deviner à quoi pense l'autre en trois questions", "l'alphabet : chaque réplique commence par la lettre suivante", "vrai ou faux sur la vie du studio, ouvertement pour rire", "dire le plus de choses possible en une seule phrase", "pierre, feuille, ciseaux, raconté à la radio", "le jeu des contraires : répondre l'inverse de ce qu'on pense", "inventer la définition d'un mot qui n'existe pas", "le téléphone arabe à deux", "celui qui rit a perdu", "ne répondre que par des questions"],
   rubrique: ["l'horoscope du studio, ouvertement farfelu", "le conseil pratique du jour, parfaitement inutile", "le mot du jour, inventé de toutes pièces", "la minute philosophie de comptoir", "le bulletin de santé de {patient}", "le bulletin du studio (température, humeur, taux de café), sans rapport avec le vrai temps qu'il fait", "les petites annonces du studio (objet perdu, chaise à donner)", "le classement de la semaine dans le studio", "le record du monde le plus inutile, inventé pour l'occasion", "la recette express impossible à réussir", "le point circulation dans le couloir du studio", "la bonne résolution de la semaine, à ne surtout pas tenir", "le flash info du studio, où rien d'important ne s'est passé", "la leçon de savoir-vivre à l'antenne", "le dicton du jour, inventé", "la question existentielle de la semaine", "le bilan sportif de l'équipe (monter l'escalier compte)", "le guide de survie en studio", "l'objet du mois, élu à l'unanimité moins une voix", "la minute bricolage, sans outil et sans résultat"],
@@ -1011,37 +1241,48 @@ const CHAT_FORMATS = [
   { id: 'papotage', w: 5,
     duo: "Un moment de bavardage, hors musique : ils parlent d'autre chose, comme deux collègues entre deux disques, en quelques répliques légères et sans chercher la vanne à tout prix ; puis l'un des deux revient à la musique et lance le titre suivant. Sujet imposé cette fois :",
     solo: "Un mot de bavardage, hors musique, comme une confidence glissée à l'antenne ; puis reviens à la musique et annonce le titre suivant. Sujet imposé cette fois :" },
-  { id: 'dilemme', w: 2,
+  // 2.74.0 : once, une fois par émission au plus (trois « tu préfères » dans la soirée du 14 décembre).
+  { id: 'dilemme', w: 2, once: true,
     duo: "Un « tu préfères », hors musique : l'un soumet à l'autre un dilemme absurde, l'autre choisit et se justifie avec le plus grand sérieux, puis renvoie la question en une ligne ; ensuite l'un des deux revient à la musique et lance le titre suivant. Le dilemme :",
     solo: "Un dilemme absurde, hors musique, soumis aux auditeurs : réponds-y toi-même avec le plus grand sérieux, en une ou deux phrases, puis annonce le titre suivant. Le dilemme :" },
-  { id: 'minijeu', w: 1.5, duoOnly: true, long: true,
+  { id: 'minijeu', w: 1.5, duoOnly: true, long: true, once: true,
     duo: "Un mini-jeu express entre eux, hors musique, en trois ou quatre répliques : l'un des deux le perd, ou le fait dérailler ; puis ils lancent le titre suivant. Le jeu :" },
-  { id: 'rubrique', w: 1.5,
+  { id: 'rubrique', w: 1.5, once: true,
     duo: "Une fausse rubrique, hors musique, annoncée avec le plus grand sérieux et ouvertement farfelue (personne ne doit pouvoir la croire vraie, et aucun fait réel n'y est affirmé) : l'un la présente, l'autre joue le jeu ou la démonte ; puis ils lancent le titre suivant. La rubrique :",
     solo: "Une fausse rubrique, hors musique, annoncée avec le plus grand sérieux et ouvertement farfelue (personne ne doit pouvoir la croire vraie, et aucun fait réel n'y est affirmé), en deux phrases ; puis annonce le titre suivant. La rubrique :" },
   { id: 'nouvelles', w: 2, lore: true,
     duo: "Des nouvelles de la vie de la station, hors antenne et hors musique, racontées comme un petit potin entre collègues, en s'appuyant sur l'univers de la station ; puis ils lancent le titre suivant. Le sujet :",
     solo: "Des nouvelles de la vie de la station, hors antenne et hors musique, glissées comme un petit potin, en t'appuyant sur l'univers de la station ; puis annonce le titre suivant. Le sujet :" },
+  // 2.77.0 : deux formats de plus, une fois par émission (rubriques : réglage dans l'onglet Émission).
+  { id: 'pourcontre', w: 1.5, once: true, rub: 'pourcontre',
+    duo: "« Pour ou contre », hors musique : l'un défend une cause avec mauvaise foi, l'autre prend le parti contraire, chacun un argument, et l'un finit par céder ou par changer de camp ; puis ils lancent le titre suivant. Le sujet :",
+    solo: "« Pour ou contre », hors musique : défends une cause avec un argument de mauvaise foi, puis l'argument contraire, et tranche ; puis annonce le titre suivant. Le sujet :" },
+  { id: 'top3', w: 1.5, once: true, rub: 'top3',
+    duo: "« Le top 3 express », hors musique : l'un donne son top 3 en trois répliques rapides, l'autre en conteste un et propose le sien ; puis ils lancent le titre suivant. Le top :",
+    solo: "« Le top 3 express », hors musique : ton top 3, en trois phrases rapides, avec un mot pour chaque ; puis annonce le titre suivant. Le top :" },
   { id: 'auditeurs', w: 1.5,
     duo: "Un mot directement pour les auditeurs, pour tous ceux qui écoutent, hors musique ; l'autre renchérit ou tempère ; puis ils lancent le titre suivant. Le sujet :",
     solo: "Un mot directement pour les auditeurs, pour tous ceux qui écoutent, hors musique ; puis annonce le titre suivant. Le sujet :" }
 ];
 // Discussions autour de la musique : sujets imposés, tirés sans reprise dans l'émission (51 avant la 2.35, 249 depuis).
+// 2.77.3 (Luc, 17 décembre : les animateurs parlaient beaucoup de pieds) : plus de pied dans ces sujets (« sa façon de
+// taper du pied à contretemps », « qui a tapé du pied », « ne pas taper du pied », « l'effet annoncé sur les épaules et
+// sur les pieds ») : l'IA, qui n'entend pas la musique, s'y rabattait déjà d'elle-même.
 // Les sujets tiennent au ressenti et à l'usage d'un titre plus qu'à sa technique : l'IA n'entend pas le morceau.
 const ANGLE_TOPICS = {
-  chambre: ["un plaisir coupable musical inavouable", "ce qu'il ou elle boit pendant l'émission", "sa façon de taper du pied à contretemps", "sa manie de chanter faux les refrains", "son attachement à un vieux matériel (platine, casque, vieil ampli)", "son retard au début de l'émission", "ses jeux de mots ratés", "sa playlist pour {activite}", "ses théories farfelues sur les groupes", "un karaoké raté", "sa manie de noter les solos de guitare", "son air de connaisseur quand il ou elle ne connaît pas", "le grignotage en douce pendant les chansons", "sa tenue imaginée aujourd'hui", "son premier concert", "sa façon de danser", "sa façon d'annoncer les titres", "sa façon de monter le son sans prévenir", "ses transitions un peu trop longues", "sa mémoire des dates, qu'il ou elle étale volontiers", "ses imitations de {imite}", "sa batterie imaginaire sur le bord de la table", "sa mauvaise foi sur un style qu'il ou elle prétend détester", "ses pronostics musicaux jamais vérifiés", "son sifflement approximatif", "sa façon de fermer les yeux sur les ballades", "son classement des meilleurs albums, refait chaque semaine", "ses histoires qui commencent toujours pareil", "son casque réglé beaucoup trop fort", "sa manie de finir les phrases des chansons", "son grand sérieux quand il ou elle parle du vrai son", "sa nostalgie du c'était mieux avant", "ses fredonnements pendant que l'autre parle", "sa façon de présenter chaque titre comme le meilleur de tous les temps", "son incapacité à retenir les paroles", "ses solos de guitare imaginaire", "ses surnoms pour tous les groupes", "sa collection de billets de concert", "son vocabulaire de spécialiste", "ses silences dramatiques avant d'annoncer un titre"],
+  chambre: ["un plaisir coupable musical inavouable", "ce qu'il ou elle boit pendant l'émission", "sa manie de prédire le titre suivant, toujours à côté", "sa manie de chanter faux les refrains", "son attachement à un vieux matériel (platine, casque, vieil ampli)", "son retard au début de l'émission", "ses jeux de mots ratés", "sa playlist pour {activite}", "ses théories farfelues sur les groupes", "un karaoké raté", "sa manie de noter les solos de guitare", "son air de connaisseur quand il ou elle ne connaît pas", "le grignotage en douce pendant les chansons", "sa tenue imaginée aujourd'hui", "son premier concert", "sa façon de danser", "sa façon d'annoncer les titres", "sa façon de monter le son sans prévenir", "ses transitions un peu trop longues", "sa mémoire des dates, qu'il ou elle étale volontiers", "ses imitations de {imite}", "sa batterie imaginaire sur le bord de la table", "sa mauvaise foi sur un style qu'il ou elle prétend détester", "ses pronostics musicaux jamais vérifiés", "son sifflement approximatif", "sa façon de fermer les yeux sur les ballades", "son classement des meilleurs albums, refait chaque semaine", "ses histoires qui commencent toujours pareil", "son casque réglé beaucoup trop fort", "sa manie de finir les phrases des chansons", "son grand sérieux quand il ou elle parle du vrai son", "sa nostalgie du c'était mieux avant", "ses fredonnements pendant que l'autre parle", "sa façon de présenter chaque titre comme le meilleur de tous les temps", "son incapacité à retenir les paroles", "ses solos de guitare imaginaire", "ses surnoms pour tous les groupes", "sa collection de billets de concert", "son vocabulaire de spécialiste", "ses silences dramatiques avant d'annoncer un titre"],
   debat: ["à écouter {ecoute} ou {ecoute}", "plutôt pour {usage} ou pour {usage}", "à fond ou en sourdine", "pour danser ou pour rester assis", "à chanter à tue-tête ou à écouter sans un mot", "chanson de début ou de fin de soirée", "une fois suffit, ou deux fois de suite", "seul ou à plusieurs", "le matin ou tard le soir", "tube ou chef-d'œuvre", "trop entendu ou jamais assez", "meilleur sur scène ou sur disque (question de goût, sans rien affirmer)", "le refrain ou les couplets", "le titre du morceau, bien ou mal choisi", "a-t-il bien vieilli", "à passer à un mariage, ou surtout pas", "à mettre en réveil, ou surtout pas", "au karaoké : facile ou piège", "les yeux fermés ou en faisant autre chose", "plaisir coupable ou fierté assumée", "en entier ou juste le refrain", "à siffler ou impossible à siffler", "slow ou pas slow", "pour un trajet court ou pour un long voyage", "ce qu'on fait pendant le refrain", "la voix", "la longueur du morceau", "le début du morceau", "le solo, s'il y en a un", "la batterie", "la basse", "le son de la production"],
-  reaction: ["l'effet que ça fait", "l'envie que ça donne", "le frisson, ou pas", "la voix", "le refrain qui reste en tête", "l'énergie", "le volume auquel on l'a écouté", "le moment où on a monté le son", "qui a chanté par-dessus", "qui a tapé du pied", "l'humeur dans le studio après le morceau", "ce qu'on aurait envie de faire maintenant", "le silence juste après", "{resume} pour le résumer", "le sourire que ça met", "la nostalgie que ça réveille", "l'envie de le remettre tout de suite", "ce qui reste en tête après", "la tête que faisait l'autre", "le riff, s'il y en a un", "la batterie", "le son", "le début du morceau", "la fin du morceau"],
+  reaction: ["l'effet que ça fait", "l'envie que ça donne", "le frisson, ou pas", "la voix", "le refrain qui reste en tête", "l'énergie", "le volume auquel on l'a écouté", "le moment où on a monté le son", "qui a chanté par-dessus", "qui l'a reconnu en premier", "l'humeur dans le studio après le morceau", "ce qu'on aurait envie de faire maintenant", "le silence juste après", "{resume} pour le résumer", "le sourire que ça met", "la nostalgie que ça réveille", "l'envie de le remettre tout de suite", "ce qui reste en tête après", "la tête que faisait l'autre", "le riff, s'il y en a un", "la batterie", "le son", "le début du morceau", "la fin du morceau"],
   vanne: ["les clichés du style", "le titre du morceau", "le nom du groupe", "{mode} de l'époque", "les tenues de scène", "la longueur des solos", "les fans du genre", "l'heure qu'il est", "les pochettes de disques", "les clips de l'époque", "les danses de l'époque", "les noms d'albums à rallonge", "le premier rang des concerts", "le karaoké", "les reprises de fin de mariage", "les sonneries de téléphone", "les compilations de station-service", "le slow", "les chorégraphies", "les rappels en concert", "la boule à facettes", "les briquets et les téléphones levés", "les solos de batterie", "les chœurs qui font oh oh oh", "les intros interminables", "les fins en fondu", "les faux adieux à la scène", "les titres avec une parenthèse", "les groupes qui se reforment", "le synthé porté en bandoulière", "la guitare à deux manches", "les medleys", "les versions longues"],
   devinette: ["un indice sur l'ambiance du morceau", "trois mots, pas un de plus", "le jeu du chaud ou froid", "par élimination", "un indice sur l'époque", "un indice sur le titre lui-même, façon charade", "un mime sonore décrit à la radio", "un indice volontairement trop facile"],
   lien: ["l'énergie qui monte ou qui retombe", "les titres des deux morceaux", "ce qu'on fait en les écoutant", "le contraste entre les deux", "l'époque de chacun", "le même état d'esprit", "un mot qui irait aux deux", "l'ordre dans lequel il faut les écouter", "ce que le premier prépare pour le second", "le fil de l'émission"],
   auditeur: ["une question sur leur façon d'écouter (casque, enceintes, voiture)", "un petit défi pendant le prochain titre", "la consigne du moment (monter le son, chanter, ne rien faire)", "un pari sur ceux qui chantent déjà", "un merci, simplement", "une invitation à rester pour la suite", "une promesse pour la suite de l'émission", "un secret de programmation glissé à mi-voix", "un rendez-vous donné pour plus tard dans l'émission", "un conseil d'écoute", "une dédicace collective, à tous ceux qui écoutent", "la permission officielle de chanter faux"],
   mode_emploi: ["le volume", "le lieu", "la position (assis, debout, allongé)", "avec qui", "ce qu'il faut avoir sous la main", "ce qu'il est interdit de faire pendant", "la préparation", "la dose recommandée", "les effets secondaires", "les contre-indications"],
-  defi: ["ne pas chanter le refrain", "ne pas taper du pied", "deviner la durée du morceau à dix secondes près", "tenir sans monter le son", "ne pas faire de batterie sur la table", "annoncer le prochain titre sans reprendre son souffle", "siffler l'air sans se tromper", "rester assis jusqu'au bout", "ne faire aucun commentaire avant la fin", "reconnaître le morceau en moins de {nombre} secondes", "ne pas dire le mot {mot} jusqu'à la prochaine intervention", "garder le silence complet pendant tout le titre", "compter les refrains", "mimer le morceau sans bouger les bras", "trouver {nombre} adjectifs avant la fin"],
+  defi: ["ne pas chanter le refrain", "deviner l'année de sortie à deux ans près", "deviner la durée du morceau à dix secondes près", "tenir sans monter le son", "ne pas faire de batterie sur la table", "annoncer le prochain titre sans reprendre son souffle", "siffler l'air sans se tromper", "rester assis jusqu'au bout", "ne faire aucun commentaire avant la fin", "reconnaître le morceau en moins de {nombre} secondes", "ne pas dire le mot {mot} jusqu'à la prochaine intervention", "garder le silence complet pendant tout le titre", "compter les refrains", "mimer le morceau sans bouger les bras", "trouver {nombre} adjectifs avant la fin"],
   aveu: ["un style qu'il ou elle prétend ne pas aimer", "ce qu'il ou elle chante sous la douche", "un instrument abandonné au bout de trois leçons : {instrument}", "son vrai niveau au karaoké", "des paroles chantées de travers depuis toujours (sans en citer)", "ne pas savoir siffler", "ne pas savoir taper dans les mains en rythme", "pleurer sur les ballades", "écouter le même morceau {fois} fois de suite", "couper les morceaux avant la fin", "lire les notes de pochette en entier", "la musique un peu honteuse du ménage", "danser seul dans sa cuisine", "ne jamais retenir les titres", "confondre deux groupes depuis des années", "avoir fait semblant de connaître un groupe", "chanter plus fort que la radio en voiture", "le premier disque acheté, et pourquoi", "une danse jamais maîtrisée : {danse}", "applaudir toujours au mauvais moment", "ne pas reconnaître les instruments à l'oreille", "monter le son dès que personne ne regarde"],
   coulisses: ["qui chantait", "qui dansait", "qui a renversé {renverse}", "qui regardait ailleurs", "qui a monté le son en douce", "ce qui a failli tomber", "qui a fait la batterie sur la table", "qui a quitté le studio en courant", "ce qu'on a mangé en cachette", "le fou rire étouffé"],
   question: ["son premier souvenir de musique", "la musique de ses quinze ans", "l'instrument qu'il ou elle aurait voulu jouer", "ce qu'il ou elle écoute pour se donner du courage", "ce qu'il ou elle écoute quand ça ne va pas", "chanter ou siffler", "casque ou enceintes", "vinyle, cassette ou rien du tout", "la première fois qu'il ou elle a dansé en public", "ce qu'il ou elle fredonne sans s'en rendre compte", "un style appris à aimer sur le tard", "un style auquel il ou elle ne comprend rien", "la musique qu'il ou elle met pour {moment}", "le silence, pour ou contre", "ce qu'il ou elle écoute en travaillant", "la musique du réveil idéal (un style, pas un titre)", "la musique qu'il ou elle n'ose pas mettre devant les autres", "le son qui le ou la calme tout de suite"],
-  teaser: ["une sensation", "un indice d'ambiance", "une promesse", "un seul mot", "l'effet annoncé sur les épaules et sur les pieds", "ce que ça va faire dans le studio", "un avertissement solennel", "un compte à rebours"]
+  teaser: ["une sensation", "un indice d'ambiance", "une promesse", "un seul mot", "l'effet annoncé sur la soirée", "ce que ça va faire dans le studio", "un avertissement solennel", "un compte à rebours"]
 };
 // Cases à remplir (2.35) : un sujet peut contenir {case} ; la valeur est tirée à chaque fois. Quand le sujet
 // revient, des dizaines d'émissions plus tard, ce n'est plus tout à fait le même.
@@ -1091,7 +1332,8 @@ const TOPIC_TWISTS = {
   rubrique: [{t: "c'est le tout premier numéro"}, {t: "c'est le dernier numéro, faute de succès"}, {t: "présentée par celui des deux qui n'y croit pas", duo: true}, {t: "interrompue avant la fin", duo: true}, {t: "avec un sponsor imaginaire"}, {t: "en version raccourcie, pour cause de retard"}]
 };
 // Famille de variantes de chaque type de discussion, de chaque famille de papotage et de chaque format de bavardage.
-const TWIST_OF = {"chambre": "recit", "debat": "avis", "reaction": "avis", "devinette": "jeu", "auditeur": "adresse", "defi": "jeu", "aveu": "aveu", "coulisses": "recit", "question": "aveu", "quotidien": "recit", "studio": "recit", "soi": "aveu", "jeux": "jeu", "culture": "avis", "entreEux": "recit", "dilemme": "jeu", "minijeu": "jeu", "rubrique": "rubrique", "nouvelles": "recit", "auditeurs": "adresse", "famille": "recit", "courses": "recit", "histoires": "recit", "voyages": "recit", "sorties": "avis", "evenements": "recit", "loisirs": "aveu"};
+// 2.77.0 : « Pour ou contre » prend les variantes d'un avis, « Le top 3 express » celles d'un jeu.
+const TWIST_OF = {"pourcontre": "avis", "top3": "jeu", "pitch": "recit", "chambre": "recit", "debat": "avis", "reaction": "avis", "devinette": "jeu", "auditeur": "adresse", "defi": "jeu", "aveu": "aveu", "coulisses": "recit", "question": "aveu", "quotidien": "recit", "studio": "recit", "soi": "aveu", "jeux": "jeu", "culture": "avis", "entreEux": "recit", "dilemme": "jeu", "minijeu": "jeu", "rubrique": "rubrique", "nouvelles": "recit", "auditeurs": "adresse", "famille": "recit", "courses": "recit", "histoires": "recit", "voyages": "recit", "sorties": "avis", "evenements": "recit", "loisirs": "aveu"};
 const TOPIC_LABEL = {"devinette": "Forme imposée cette fois", "lien": "Lien imposé cette fois", "mode_emploi": "Point de la notice imposé cette fois", "defi": "Défi imposé cette fois", "aveu": "Aveu imposé cette fois", "coulisses": "Détail imposé cette fois", "question": "Question imposée cette fois", "teaser": "Forme imposée cette fois"};
 // Conversations (2.38) : une conversation se joue toujours à deux quand l'émission a un duo, prend trois à cinq
 //   répliques, et revient à la musique d'une façon tirée à chaque fois ; à l'ouverture d'un programme, elle sert
@@ -1348,19 +1590,32 @@ function drawCat(mix, can) {
 // Retour à la musique, à la fin d'une conversation. Chacune finit par lancer un titre : sans consigne, l'IA
 // revenait presque toujours par le même mot (« Bref, … » cinq fois sur dix au premier essai réel). La façon de
 // revenir est donc tirée à chaque fois, jamais une des quatre dernières. duo : il faut être deux.
+// 2.77.4 (Luc, 17 décembre : des conversations qui changent brutalement de sujet) : quatre façons qui coupaient la
+// conversation avant sa chute sont retirées (« l'un coupe court d'un mot », « sans aucune transition, en coupant la
+// conversation dans son élan », « pendant que l'autre n'a pas tout à fait fini », « l'heure qui tourne… sans finir son
+// idée ») : vingt restent.
 const CHAT_PIVOTS = [
-  { t: "l'un coupe court d'un mot et lance le titre", duo: true },
-  { t: "le titre arrive sans aucune transition, au milieu de la conversation, comme si de rien n'était" },
   { t: "celui qui est en train de perdre la discussion lance le titre pour changer de sujet", duo: true },
   { t: "l'un rappelle qu'il y a quand même une émission à faire, et lance le titre", duo: true },
   { t: "le titre suivant sert de chute ou de réponse à ce qui vient d'être dit" },
-  { t: "l'un lance le titre pendant que l'autre n'a pas tout à fait fini", duo: true },
   { t: "ils remettent la suite de la conversation à après le titre, et le lancent", duo: true },
   { t: "la question est laissée aux auditeurs, puis le titre est lancé" },
   { t: "un petit temps, puis le titre est lancé très simplement, sans mot de liaison" },
   { t: "c'est celui qui a le moins parlé qui lance le titre, en une phrase", duo: true },
   { t: "le titre est lancé comme une évidence, sur le ton de la conversation, sans changer de voix" },
-  { t: "tu t'interromps toi-même, amusé d'être parti si loin, et tu lances le titre", solo: true }
+  { t: "tu t'interromps toi-même, amusé d'être parti si loin, et tu lances le titre", solo: true },
+  // 2.77.0 : douze façons de plus (Luc, 16 décembre : « une énormité d'options »).
+  { t: "l'un tranche la discussion d'une phrase, et le titre sert de verdict", duo: true },
+  { t: "ils tombent d'accord sur un seul point, et lancent le titre là-dessus", duo: true },
+  { t: "l'un promet de reprendre la discussion plus tard, et tient la porte au titre", duo: true },
+  { t: "la dernière réplique est une question, et le titre y répond à sa place" },
+  { t: "le titre est lancé sur un mot de la conversation qui fait écho à son nom" },
+  { t: "l'un donne le titre, l'autre seulement l'artiste, en deux répliques très courtes", duo: true },
+  { t: "le titre est lancé comme une récompense pour celui qui a eu raison", duo: true },
+  { t: "on revient à la musique en s'excusant à peine d'avoir bavardé" },
+  { t: "le titre arrive sur un petit rire partagé, sans phrase de liaison", duo: true },
+  { t: "tu reviens à la musique en t'adressant à quelqu'un qui écoute seul en ce moment", solo: true },
+  { t: "la conversation s'arrête net sur une chute, et le titre suit, nommé en trois mots" }
 ];
 // 2.57 : une fois sur douze, l'IA invente elle-même sa façon de revenir à la musique (PIVOT_CARTE, voir mdj-themes.js) ;
 // ses retours acceptés rejoignent la liste.
@@ -1370,10 +1625,19 @@ function drawPivot(s, solo) {
   if (madeCarte(s, 'p')) return PIVOT_CARTE;
   const last = v.pivots || [];
   const ok = CHAT_PIVOTS.concat(aiPivots()).filter((x) => (solo ? !x.duo : !x.solo));
-  const fresh = ok.filter((x) => !last.includes(x.t));
-  const x = pick(fresh.length ? fresh : ok);
+  // 2.77.0 : un retour à la musique se repose aussi trois jours, d'une émission à l'autre (façons de dire, learn.ways).
+  const now = Date.now();
+  const days = s.demo ? [] : faconUsed('p', now).map((u) => u.t);
+  const fresh = ok.filter((x) => !last.includes(x.t) && !days.includes(x.t));
+  const fresh2 = fresh.length ? fresh : ok.filter((x) => !last.includes(x.t));
+  const x = pick(fresh2.length ? fresh2 : ok);
   if (x.ai) madeNoteUse('p', x.t);
   v.pivots = last.concat([x.t]).slice(-4);
+  if (!s.demo) {
+    learn.ways = Object.assign({}, learn.ways || {});
+    learn.ways.p = ((learn.ways.p || []).filter((u) => u && now - (u.at || 0) < FACON_REST)).concat([{ t: x.t, at: now }]).slice(-FACON_KEEP);
+    saveLearn();
+  }
   return x.t;
 }
 // Le jeu (vrai ou faux) est un type de conversation parmi les autres (2.38). Jusqu'à la 2.36, il avait sa propre
@@ -1396,6 +1660,11 @@ const DYNAMICS = [
   { id: 'sincere', calm: true, txt: 'pas de vanne cette fois : un enthousiasme simple et sincère, partagé' },
   { id: 'curieux', calm: true, txt: "l'un pose de vraies questions et l'autre répond : on sent la curiosité, pas un numéro de duettistes" },
   { id: 'pose', calm: true, quiet: true, txt: 'ton posé, peu de mots, on prend son temps' },
+  // 2.77.0 : des formes de dialogue (Luc, 16 décembre : « de la diversité de langage et de dialogue »).
+  { id: 'deuxvoix', txt: "une histoire racontée à deux voix : chacun en dit un morceau, et ils se corrigent sur un détail" },
+  { id: 'fauxdepart', txt: "un faux départ : l'un commence, se reprend (mauvais mot, mauvais sujet), et repart ; l'autre en profite d'une ligne" },
+  { id: 'resume', txt: "l'un résume de travers ce que l'autre vient de dire, et l'autre rectifie avec patience" },
+  { id: 'suspens', txt: "l'un pose une question à laquelle personne ne répond vraiment, et elle reste en l'air, avec le sourire" },
   { id: 'surenchere', hot: true, txt: "ils renchérissent l'un sur l'autre jusqu'à l'absurde, puis l'un des deux arrête tout d'un mot" },
   { id: 'desaccord', end: 'nul', txt: 'un vrai petit désaccord, courtois, que personne ne gagne' }
 ];
@@ -1414,7 +1683,8 @@ function pickDynamic(s, angle, emo) {
   const ends = v.ends || [];
   // 2.57 : avec les dynamiques inventées par l'IA et acceptées (jamais tenues pour calmes).
   const all = DYNAMICS.concat(aiDynamics());
-  const pool = all.filter((d) => ok(d) && !recent.includes(d.id) && !(d.end && ends.includes(d.end)));
+  // 2.72.0 : une dynamique jugée « pas drôle » se repose une semaine.
+  const pool = all.filter((d) => ok(d) && !recent.includes(d.id) && !(d.end && ends.includes(d.end)) && !avisResting('dyn', d.id));
   const use = pool.length ? pool : all.filter((d) => ok(d) && !(d.end && ends.includes(d.end)));
   const d = use.length ? use[Math.floor(Math.random() * use.length)] : DYNAMICS[0];
   if (d.ai) madeNoteUse('d', d.txt);
@@ -1504,7 +1774,8 @@ function drawTwist(s, family, solo) {
   if (tw.end) v.ends = ends.concat([tw.end]);
   return tw.t;
 }
-const twistText = (tw) => (tw ? ' Variante de cette fois : ' + tw + '.' : '');
+// 2.74.0 : permise, pas imposée (les interventions qui cumulaient sujet, variante, dynamique et tic sonnaient fabriquées).
+const twistText = (tw) => (tw ? ' Variante possible cette fois, seulement si elle colle à ce qui se dit : ' + tw + '.' : '');
 // Une précision pour certaines familles de papotage (2.52). Les grands événements sportifs : l'IA ne connaît ni les
 // scores ni les résultats du jour, et inventerait.
 const CHAT_NOTES = {
@@ -1536,13 +1807,16 @@ function chatAngle(s, angle, kind) {
   // 2.52 : un format dont tous les sujets sont au repos (les nouvelles de la station, quand les personnages ont déjà
   // fait leur passage de l'émission) laisse la place aux autres.
   const awake = (f) => listAwake(chatList(f.id, solo), f.id, rest);
-  const ok = (f) => !(f.duoOnly && solo) && !(f.long && kind === 'talkover') && !(f.lore && (!lorePct() || aiPower() === 'eco' || s.demo));
+  const once = v.chatOnce || [];
+  const ok = (f) => !(f.duoOnly && solo) && !(f.long && kind === 'talkover') && !(f.lore && (!lorePct() || aiPower() === 'eco' || s.demo)) && !(f.once && once.includes(f.id)) &&
+    !(f.rub && !rubriqueOn(f.rub));
   const pool0 = CHAT_FORMATS.filter((f) => ok(f) && !last.includes(f.id));
   const pool = pool0.filter(awake).length ? pool0.filter(awake) : pool0;
   const use = pool.length ? pool : CHAT_FORMATS.filter(ok);
   let r = Math.random() * use.reduce((n, f) => n + f.w, 0);
   const fmt = use.find((f) => (r -= f.w) <= 0) || use[0];
   v.chatFormats = [fmt.id];
+  if (fmt.once) v.chatOnce = once.concat([fmt.id]);
   const head = solo ? fmt.solo : fmt.duo;
   // 2.52 : carte blanche, de temps en temps : l'IA invente le sujet (sans le libellé « Sujet imposé cette fois : »).
   if (themeCarteBlanche(s)) {
@@ -1595,7 +1869,8 @@ const STOP4 = new Set(('avec pour dans mais elle vous nous tout tous bien très 
 const angleWeight = (a) => (/^anecdote/.test(a.id) ? a.share || 1 : a.w || 1);
 function pickAngle(list, recent, ok, weight) {
   const wf = weight || angleWeight;
-  const pool = list.filter((a) => ok(a) && !recent.includes(a.id));
+  // 2.72.0 : un angle au repos après tes avis (« à côté du sujet », « pas drôle ») ne revient qu'en dernier recours.
+  const pool = list.filter((a) => ok(a) && !recent.includes(a.id) && !avisResting('angle', a.id));
   const use = pool.length ? pool : list.filter(ok);
   let r = Math.random() * use.reduce((n, a) => n + wf(a), 0);
   for (const a of use) { r -= wf(a); if (r <= 0) return a; }
@@ -1621,7 +1896,8 @@ function catAngle(cat, o) {
     return o.duo ? TITRE_ANGLE : list.find((a) => a.id === 'sobre');
   }
   if (cat === 'bavardage') return list.find((a) => a.id === 'bavardage');
-  const pool = list.filter((a) => angleCat(a) === cat && (!o.okA || o.okA(a)));
+  // 2.77.0 : une rubrique éteinte dans l'onglet Émission ne sort pas.
+  const pool = list.filter((a) => angleCat(a) === cat && (!a.rub || rubriqueOn(a.rub)) && (!o.okA || o.okA(a)));
   if (!pool.length) return null;
   // Culture courte : plutôt la culture du style, un film ou une série, que l'histoire détaillée d'un titre.
   return pickAngle(pool, o.recent || [], () => true, cat === 'anecdotes' && o.role === 'culture' ? (a) => CULTURE_W[a.id] || 0.6 : null);
@@ -1645,6 +1921,89 @@ function overused(lines, skip) {
   }
   // Un mot court ne devient suspect qu'à partir de trois interventions.
   return [...count.entries()].filter((e) => e[1] >= (e[0].length >= 5 ? 2 : 3)).sort((a, b) => b[1] - a[1]).slice(0, 16).map((e) => e[0]);
+}
+// 2.70.1 (journal du 12 décembre : « les retours de tournage », « le camion », « le GPS » d'une émission à l'autre, sans
+// être des motifs notés) : les mots revenus plusieurs fois dans l'émission d'avant (son journal d'antenne) se reposent
+// aussi dans celle-ci.
+// 2.70.3 (Luc : « regarde si ces modifications ne suppriment pas leur private joke ») : les mots de leurs blagues à eux
+// (les running gags et les munitions de la fiche du duo, les expressions fétiches) ne sont jamais mis au repos ici.
+function prevShowWords(s, atMs, skip) {
+  const sid = s && s.id && !s.demo ? prevShowId(s, atMs || Date.now()) : '';
+  if (!sid) return [];
+  const not = new Set([...(skip || []), ...privateJokeWords()]);
+  return overused(airJournal.filter((e) => e.sid === sid).map((e) => e.idea), not);
+}
+// 2.70.4 : mêmes rubriques que pour les running gags (GAG_HEAD, TEASE_HEAD), pour toutes les équipes.
+function privateJokeWords() {
+  const rel = settings.duoRelation || '';
+  const paras = [];
+  for (const b of headedBlocks(rel, GAG_HEAD).concat(headedBlocks(rel, TEASE_HEAD))) paras.push(b.inline, ...b.items);
+  const said = typeof sayingsOf === 'function' ? sayingsOf().map((x) => x.text) : [];
+  return new Set(paras.concat(said).join(' ').toLowerCase().split(/[^a-zàâçéèêëîïôûùüÿœ-]+/).map((w) => w.replace(/^-+|-+$/g, '')).filter((w) => w.length >= 4));
+}
+// 2.70.1 : des formules toutes faites qui revenaient d'une émission à l'autre (journal du 12 décembre : « J'arrive,
+// j'arrive… voilà » quatre fois en une journée, « je vous ai gardé quelque chose » six fois en trois jours). Le contrôle
+// des huit dernières interventions ne voit pas d'une émission à l'autre : une fois dite, chacune se repose deux jours.
+const STOCK_FORMULAS = [
+  { id: 'jarrive', re: /\bj'?arrive\W{1,4}j'?arrive\b/i },
+  { id: 'garde', re: /\b(je vous ai|j'vous ai|je t'ai|on vous a) gard[ée]e?s? (quelque chose|un (petit )?(titre|truc|morceau))/i },
+  { id: 'secret', re: /\b(titre|morceau) secret\b/i },
+  { id: 'entend', re: /\bon t'entend à peine\b/i },
+  { id: 'regie', re: /\bje file en r[ée]gie\b/i },
+  { id: 'revenir', re: /\bbon,? pour revenir à\b/i },
+  { id: 'aujuste', re: /\bc'est quoi,? au juste\b/i },
+  { id: 'comparaison', re: /\bavec (la discrétion|l'élégance|la grâce|la souplesse) d'une? /i },
+  // 2.71.1 (Luc, 14 décembre : « j'entends trop souvent coup de cœur par ci, coup de cœur par là »).
+  { id: 'coeur', re: /\bcoups? de c(?:œ|oe)ur\b/i },
+  // 2.71.2 (Luc, 14 décembre) : « vingt et une heures quatre sur Mood DJ », l'heure et la station dans la même phrase.
+  { id: 'heurestation', re: /\bheures?\b[^.!?\n]{0,40}\bsur mood dj\b/i },
+  // 2.74.0 (journal de Luc du 14 décembre) : les béquilles. Au repos deux jours, et dites à l'IA (say) tant qu'elles
+  // se reposent : « ça tombe bien » collait deux choses sans rapport, « c'est parti » finissait une intervention sur trois.
+  { id: 'tombebien', re: /(^|[^a-zà-ÿ])ça tombe bien\b/i, say: 'ça tombe bien' },
+  // 2.74.2 (journaux des 14 et 15 décembre : « Comme promis », « Promesse tenue », « ce que j'avais promis » pour ouvrir
+  // trois changements d'ambiance de suite).
+  { id: 'promis', re: /\bpromesse tenue\b|\bcomme (?:je l'avais |on l'avait |on l'a |je l'ai )?promis\b|\bce que j'avais promis\b/i, say: 'comme promis, promesse tenue' },
+  { id: 'parti', re: /\bc'est parti\b/i, say: "c'est parti" },
+  { id: 'justela', re: /\bjuste là\s*[!.]/i, say: 'juste là' },
+  { id: 'restez', re: /\brestez? avec nous\b/i, say: 'restez avec nous' },
+  { id: 'ecoutent', re: /\bceux qui nous écoutent\b/i, say: 'pour ceux qui nous écoutent' },
+  { id: 'trembler', re: /\bsans (trembler|détour)\b|\bje l'assume\b/i, say: 'je le dis sans trembler, je l’assume' },
+  { id: 'rienvu', re: /\brien vu,? (j'ai )?rien entendu\b/i, say: "j'ai rien vu, rien entendu" },
+  { id: 'plusfort', re: /\b(dis|peux) le dire plus fort\b|\bdis-le plus fort\b/i, say: 'dis-le plus fort' },
+  { id: 'deuxnotes', re: /\ben deux notes\b|\bentre mille\b/i, say: 'reconnaître une voix en deux notes, entre mille' },
+  { id: 'toutlemonde', re: /\bquestion que tout le monde se pose\b/i, say: 'une question que tout le monde se pose' }
+];
+// 2.74.0 : les béquilles au repos en ce moment, dites à l'IA avec les expressions trop entendues (payload restPhrases).
+function stockResting(atMs) {
+  const now = atMs || Date.now();
+  const f = learn.formulas || {};
+  return STOCK_FORMULAS.filter((x) => x.say && f[x.id] && now - f[x.id] < STOCK_REST_MS).map((x) => x.say);
+}
+// 2.71.1 : là où un texte de l'IA est gardé puis relu par l'IA (la raison d'un choix d'animateur, le journal
+// d'antenne, le conducteur), « coup de cœur » devient « choix » : l'expression ne revient plus par ce chemin.
+const noCoeur = (t) => String(t || '').replace(/\bcoups? de c(?:œ|oe)ur\b/gi, 'choix');
+const STOCK_REST_MS = 48 * 3600 * 1000;
+const stockText = (t) => String(t || '').replace(/[’‘]/g, "'");
+function stockFormula(text, atMs, skip) {
+  const t = stockText(text);
+  const now = atMs || Date.now();
+  for (const f of STOCK_FORMULAS) {
+    if (skip && skip.includes(f.id)) continue;
+    const m = t.match(f.re);
+    if (m && now - ((learn.formulas || {})[f.id] || 0) < STOCK_REST_MS) return { why: 'formule', quote: m[0] };
+  }
+  // 2.72.0 : une expression au repos (entendue quatre fois en deux jours, ou « déjà entendu » dans tes avis).
+  const rest = restPhraseHit(text);
+  return rest ? { why: 'formule', quote: rest } : null;
+}
+// Une intervention passe à l'antenne : ses formules toutes faites partent au repos.
+function noteFormulas(text) {
+  const t = stockText(text);
+  const hits = STOCK_FORMULAS.filter((f) => f.re.test(t));
+  if (!hits.length) return;
+  learn.formulas = Object.assign({}, learn.formulas || {});
+  for (const f of hits) learn.formulas[f.id] = Date.now();
+  saveLearn();
 }
 function openings(lines) {
   return lines.map((l) => String(l).split(/\s+/).slice(0, 4).join(' ')).filter((x) => x.length > 6);
@@ -1775,11 +2134,23 @@ function planAnnouncement(s, kind, prev, next, atMs, role, progLen, noFree) {
   let angle = cat ? catAngle(cat, { duo, role, progLen, okA, recent }) || catAngle('titres', { duo, role, progLen }) : null;
   angle = withTopic(s, angle, kind, !duo);
   const min = 60000;
+  // 2.71.2 (Luc, 14 décembre) : l'heure toutes les 25 à 30 minutes, le nom de la station toutes les 20 à 25, et
+  // jamais les deux dans la même intervention, sauf à l'intro (celui qui attend depuis le plus longtemps passe
+  // d'abord) ; la météo, plus riche avec ses prévisions, toutes les 60 à 75 minutes, et sans le nom de la station.
+  const timeGap = (kind === 'talkover' ? 45 : 25 + 5 * Math.random()) * min;
+  const stationGap = (kind === 'talkover' ? 35 : 20 + 5 * Math.random()) * min;
+  // 2.77.0 (journal de Luc du 16 décembre : deux fois « demain, bruine » en 1 h 17) : toutes les 2 heures (réglage :
+  // jamais, rare, normale), et jamais deux fois la même information (weatherReport).
+  const sayWeather = kind === 'interlude' && weatherFreq() !== 'jamais' && now - v.weatherAt > (weatherGapMin() + 15 * Math.random()) * min;
+  let sayTime = kind === 'intro' || ((kind === 'interlude' || (kind === 'talkover' && Math.random() < 0.3)) && now - v.timeAt > timeGap);
+  let sayStation = kind === 'intro' || (!sayWeather && (kind === 'interlude' || (kind === 'talkover' && Math.random() < 0.3)) && now - v.stationAt > stationGap);
+  if (kind !== 'intro' && sayTime && sayStation) {
+    if ((now - v.timeAt) / timeGap >= (now - v.stationAt) / stationGap) sayStation = false;
+    else sayTime = false;
+  }
   const plan = {
     duo, angle,
-    sayTime: kind === 'intro' || (kind === 'interlude' && now - v.timeAt > 15 * min) || (kind === 'talkover' && now - v.timeAt > 40 * min && Math.random() < 0.3),
-    sayWeather: kind === 'interlude' && now - v.weatherAt > 35 * min,
-    sayStation: kind === 'intro' || (kind === 'interlude' && now - v.stationAt > 12 * min) || (kind === 'talkover' && now - v.stationAt > 25 * min && Math.random() < 0.3),
+    sayTime, sayWeather, sayStation,
     momentOk: kind === 'intro' || (now - v.momentAt > 15 * min && Math.random() < 0.35),
     yearOk: Math.random() < 0.25,
     turns: duo ? (kind === 'talkover' ? (free ? pick([3, 3, 4]) : 2) : pick(kind === 'intro' ? [2, 3] : free ? [3, 4, 4, 5, 5] : [2, 3, 3, 4, 4, 5])) : 0,
@@ -1787,7 +2158,9 @@ function planAnnouncement(s, kind, prev, next, atMs, role, progLen, noFree) {
     opener: duo && kind !== 'intro' && Math.random() < 0.4 ? 'B' : 'A',
     free, cat, mixed,
     // Une coupure de parole, de temps en temps seulement : la réplique qui coupe sera marquée « >> ».
-    cuts: duo && Math.random() < (kind === 'talkover' ? 0.25 : 0.4) ? 1 : 0
+    // 2.74.0 (journal de Luc du 14 décembre : 7 coupures en 25 interventions, souvent sur une demi-phrase sans raison) :
+    // environ une fois sur six (avant : une sur quatre sur le début d'un titre, deux sur cinq en interlude).
+    cuts: duo && Math.random() < (kind === 'talkover' ? 0.12 : 0.2) ? 1 : 0
   };
   // Une anecdote a le droit de prendre plus de place.
   if (angle && /^anecdote/.test(angle.id)) {
@@ -1810,7 +2183,9 @@ function planAnnouncement(s, kind, prev, next, atMs, role, progLen, noFree) {
   // 2.69 : les motifs au repos (de l'émission ou de celle d'avant) d'abord : les mots ordinaires (« vraiment »,
   // « franchement ») ne les chassent plus de la liste, qui s'arrête à 16 mots.
   const rested = s.demo ? [] : motifsUsed(s, atMs).map((m) => m.head).filter((w) => !skip.has(w));
-  plan.avoid = rested.concat(overused((s.lastLines || []).slice(-24), skip).filter((w) => !rested.includes(w))).slice(0, 16);
+  const now16 = rested.concat(overused((s.lastLines || []).slice(-24), skip).filter((w) => !rested.includes(w))).slice(0, 16);
+  // 2.70.1 : et jusqu'à six mots revenus plusieurs fois dans l'émission d'avant (prevShowWords).
+  plan.avoid = now16.concat(prevShowWords(s, atMs, skip).filter((w) => !now16.includes(w)).slice(0, 6));
   plan.openers = openings(lines.slice(-4));
   // Noté tout de suite : deux préparations simultanées ne tirent pas le même angle.
   plan.prevWeatherAt = v.weatherAt;
@@ -1888,7 +2263,7 @@ function extCached(k, action, payload, ms, onErr) {
 }
 // 2.55 : Last.fm refuse maintenant certaines clés sans abonnement Pro (« Pro Required » : 24 refus en deux soirées
 // dans le journal du 2 décembre). Au premier refus, Mood DJ ne le sollicite plus pendant 24 heures, et le dit dans
-// Réglages › Clés API. Une nouvelle clé remet le compteur à zéro.
+// Réglages › IA et clés. Une nouvelle clé remet le compteur à zéro.
 // 2.60.0 : le refus ne passe pas tout seul (le journal du 4 décembre le montrait chaque jour, trois fois de suite au
 // lancement) : Last.fm reste coupé jusqu'à ce que la clé change (ou que « Tester » la trouve bonne). Les appels déjà
 // partis au moment du refus ne sont notés qu'une fois.
@@ -2046,12 +2421,28 @@ function lyricGrams(x) {
   }
   return out;
 }
-function quotesLyrics(text, list) {
-  const w = plainWords(text).split(' ').filter(Boolean);
+// 2.77.0 (journal de Luc du 16 décembre : trois réécritures pour rien) : les titres eux-mêmes (« A Girl's Gotta Do (What
+// A Girl's Gotta Do) », « Save a Horse (Ride a Cowboy) ») sont souvent dans leurs paroles ; dits à l'antenne, ce n'est pas
+// une citation. titles : les titres et artistes dont les mots ne comptent pas.
+const lyricPlain = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function quotesLyrics(text, list, titles) {
+  let t = ' ' + lyricPlain(text) + ' ';
+  const names = [];
+  for (const x of titles || []) {
+    const full = lyricPlain(x);
+    if (!full) continue;
+    names.push(full);
+    // Le titre sans ses parenthèses, et chaque parenthèse à part.
+    const main = lyricPlain(String(x).replace(/[([][^)\]]*[)\]]/g, ' '));
+    if (main) names.push(main);
+    for (const m of String(x).match(/[([]([^)\]]+)[)\]]/g) || []) names.push(lyricPlain(m));
+  }
+  for (const n of names.filter((n) => n.split(' ').length >= 2).sort((a, b) => b.length - a.length)) t = t.split(' ' + n + ' ').join(' | ');
+  const pieces = t.split('|').map((p) => p.trim().split(' ').filter(Boolean));
   for (const x of list || []) {
     if (!x) continue;
     const grams = lyricGrams(x);
-    for (let i = 0; i + LYRIC_RUN <= w.length; i++) if (grams.has(w.slice(i, i + LYRIC_RUN).join(' '))) return w.slice(i, i + LYRIC_RUN).join(' ');
+    for (const w of pieces) for (let i = 0; i + LYRIC_RUN <= w.length; i++) if (grams.has(w.slice(i, i + LYRIC_RUN).join(' '))) return w.slice(i, i + LYRIC_RUN).join(' ');
   }
   return '';
 }
@@ -2175,6 +2566,9 @@ function rubriqueFor(role, angle, o) {
   if (o.episode) return { name: 'Le feuilleton de la soirée', sting: 'feuilleton' };
   const id = angle && angle.id;
   if (id === 'anecdote_epoque' && o.next && o.next.year) return { name: 'Retour en ' + o.next.year, sting: 'culture' };
+  // 2.77.0 : les rubriques ont leur nom à l'antenne.
+  const RUB_OF = { anecdote_saviez: 'saviez', anecdote_metier: 'metier', anecdote_chiffre: 'chiffre', pitch: 'pitch', flashback: 'flashback' };
+  if (RUB_OF[id]) return { name: rubriqueName(RUB_OF[id]), sting: id === 'pitch' || id === 'flashback' ? 'histoire' : 'culture' };
   if (role === 'chronique') return { name: "L'histoire derrière le tube", sting: 'histoire' };
   return { name: 'La minute culture', sting: 'culture' };
 }
@@ -2301,7 +2695,7 @@ async function prepareRecap(s, last) {
   let text = '';
   try {
     text = await withTimeout(claude('announce', {
-      kind: 'outro', host, style: settings.hostStyle, listener: (settings.listenerName || '').trim(), time: tp.time, partOfDay: tp.part, lang: radioLang(),
+      kind: 'outro', host, style: settings.hostStyle, listener: (settings.listenerName || '').trim(), time: tp.time, partOfDay: tp.part, today: dateParts(new Date()), lang: radioLang(), accent: accentOf('A'), accentB: duo ? accentOf('B') : '',
       sayTime: false, duo, turns: duo ? 4 : 0, cohost, cohostStyle: settings.cohostStyle, hostGender: g.host, cohostGender: g.cohost,
       tags: useGemini(), emotion: emotionFor(s, 'outro', null, null, {}), sfx: false, sing: false, recent: (s.lastLines || []).slice(-4),
       show: s.show ? { name: s.show.name } : null, power: aiPower(), persona: personaPayload(duo, false, null), lore: lorePayload(s, 'outro'),
@@ -2318,21 +2712,20 @@ async function prepareRecap(s, last) {
   if (useGemini() && !geminiPaused()) {
     try {
       const gv = geminiVoices();
+      // 2.77.6 : préparé pendant le dernier titre, il reste le temps de réessayer Flash TTS (ttsAsk).
+      const until = last ? t0 + (RECAP_LEAD - 15) * 1000 : 0;
       const styled = turns.map((x) => Object.assign({}, x, { style: (x.speaker === 'B' ? gv.styleB : gv.styleA) + (x.emotion ? '. Delivery for this line: ' + x.emotion : '') }));
       if (isDialog(styled)) {
         // 2.69.3 : un bilan à deux voix comme les annonces (Flash TTS, sinon Flash-Lite réplique par réplique).
         // Toutes les répliques à la même place au micro : l'audio assemblé suffit (pas de morceaux à placer).
-        audio = (await speakDialog(styled, gv.a, gv.b, gv.styleA, 40000)).buf;
+        audio = (await speakDialog(styled, gv.a, gv.b, gv.styleA, 40000, until)).buf;
       } else {
-        const model = voiceModel();
-        const r = await withTimeout(claude('gemini-tts', { turns: styled, voiceA: gv.a, voiceB: gv.b, style: gv.styleA, model }), model === FLASH_TTS ? FLASH_WAIT : 40000);
-        audio = b64ToBuffer(r.b64);
+        // 2.77.6 : Flash TTS en échec : Flash-Lite TTS dit ce bilan (avant, c'était la voix de l'ordinateur).
+        audio = (await askVoice(styled, gv.a, gv.b, until)).buf;
       }
     } catch (e) {
       dlog('annonce', 'bilan, voix : ' + e.message);
-      // 2.69.2 : Flash TTS sans réponse : bascule sur Flash-Lite pour la suite ; Flash-Lite sans réponse : pause.
-      if (voiceModel() === FLASH_TTS && flashStalled(e)) switchToLite(e.message);
-      else if (geminiTimedOut(e)) pauseGemini(e.message);
+      if (geminiTimedOut(e)) pauseGemini(e.message);
     }
   }
   dlog('annonce', 'bilan prêt en ' + (Date.now() - t0) + ' ms', { titres: played.length, voix: audio ? 'Gemini' : 'ordinateur', pendant_le_dernier_titre: !!last });

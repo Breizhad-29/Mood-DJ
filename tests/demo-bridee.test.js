@@ -23,22 +23,20 @@ function panel(lang) {
   return p;
 }
 
-test('l’accueil finit sur « Une démonstration, volontairement bridée », en français et en anglais', () => {
+// 2.72.0 : l'assistant de premier lancement remplace l'accueil en texte ; sa dernière question le dit toujours.
+test('l’assistant de premier lancement dit « Une démonstration, volontairement bridée », en français et en anglais', () => {
   const p = panel();
-  assert.equal(p.run('WELCOME.length'), 4);
-  p.run('welcomeStep = 3;');
+  p.run('wiz = null; wizState().step = 2;');
   const fr = p.run('__text(welcomeView())');
   assert.match(fr, /Une démonstration, volontairement bridée/);
-  assert.match(fr, /n’est qu’une démonstration/);
-  assert.match(fr, /puissance Économe/);
-  assert.match(fr, /voix de l’ordinateur, sans duo/);
-  assert.match(fr, /Avec une clé payante, Claude ou Gemini, débride tout/);
-  assert.equal(p.run("__cls(welcomeView(), 'wlist')[0].kids.length"), 3, 'trois choses bridées, en liste');
+  assert.match(fr, /textes courts, voix de l’ordinateur, sans duo/);
+  assert.match(fr, /Une clé payante \(Claude, ou Gemini avec facturation\) débride tout/);
+  assert.match(fr, /Une clé Gemini gratuite/);
   const q = panel('en');
-  q.run('welcomeStep = 3;');
+  q.run('wiz = null; wizState().step = 2;');
   const en = q.run('__text(welcomeView())');
   assert.match(en, /A demo, held back on purpose/);
-  assert.match(en, /With a paid key, Claude or Gemini, unlock everything/);
+  assert.match(en, /A paid key \(Claude, or Gemini with billing\) unlocks everything/);
 });
 
 test('clé payante en puissance Économe : la puissance Normale est proposée, une seule fois', () => {

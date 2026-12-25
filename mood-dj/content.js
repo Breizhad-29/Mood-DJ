@@ -14,6 +14,8 @@ async function init() {
   try { migrateCast(); } catch (e) { dlog('session', 'personnages : ' + e.message); }
   // 2.68 : les directions de voix revues des personnages d'une équipe livrée, là où elles n'ont pas été retouchées.
   try { migrateCastVoices(); } catch (e) { dlog('session', 'voix des personnages : ' + e.message); }
+  // 2.70.1 : ce que l'IA a inventé et qui nomme quelqu'un ou un moment précis ne resservira plus.
+  try { cleanMadeNamed(); } catch (e) { dlog('session', 'créations de l’IA : ' + e.message); }
   // 2.47 : les réglages de l'émission sont rattachés à une formule (celle qui leur correspond, sinon « Ma formule »).
   // Qui avait déjà ses réglages apprend une fois où ils sont passés.
   try {
@@ -30,11 +32,15 @@ async function init() {
   // 2.43 : Ticketmaster est retiré. Qui avait sa clé l'apprend une fois, avec le nouveau réglage.
   if (hadTicketmaster) {
     dlog('session', 'Ticketmaster retiré de Mood DJ : clé effacée');
-    setTimeout(() => { try { toast('Ticketmaster est retiré de Mood DJ et sa clé a été effacée. Les prochains concerts passent par la recherche Google de Gemini : à allumer dans Réglages › Clés API › Concerts.', null, 16000); } catch (e) { /* ignore */ } }, 6000);
+    setTimeout(() => { try { toast('Ticketmaster est retiré de Mood DJ et sa clé a été effacée. Les prochains concerts passent par la recherche Google de Gemini : à allumer dans Émission › De quoi ils parlent › Prochains concerts.', null, 16000); } catch (e) { /* ignore */ } }, 6000);
   }
   // 2.36 : clé Gemini présente mais voix de l'ordinateur : la bascule est proposée une fois. 2.66.0 : de même, une clé
   // payante en puissance Économe se voit proposer la puissance Normale (voir offerAfterKey).
   setTimeout(() => { try { offerOnLoad(); } catch (e) { /* ignore */ } }, 4000);
+  // 2.72.0 : ce dont Mood DJ a besoin dans YouTube Music est vérifié à chaque ouverture.
+  setTimeout(() => { checkYouTubeMusic().catch((e) => dlog('youtube', 'vérification impossible : ' + e.message)); }, 12000);
+  // 2.77.2 : les clés d'IA, une fois par jour (gratuit).
+  try { checkKeysDaily(); } catch (e) { /* ignore */ }
   setTimeout(() => checkGridPending(), 1500);
   if (elevenRemoved) dlog('session', 'ElevenLabs retiré de Mood DJ', elevenRemoved);
   if (dataMigration) {

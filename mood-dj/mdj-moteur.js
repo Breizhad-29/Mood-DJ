@@ -11,6 +11,39 @@ const styleText = (s) => C.styleText(s);
 function promptUsed(s) {
   return !!(s && !isAuto(s) && s.prompt && String(s.prompt).trim() && hasKey);
 }
+// 2.77.5 (Luc, 24 décembre : « chansons de Noël » pour une soirée cosy, et du rock et de la country de Noël au milieu ; les
+// styles joués avant étaient restés choisis au panneau et partaient avec la description) : la description compte seule,
+// sauf si l'auditeur allume « Diriger avec mes réglages ». Les réglages du panneau sont alors en pause : l'émission ne
+// les voit plus nulle part (titres, courbe, ton, fond sonore), et sel.panel les garde pour l'onglet Ambiance,
+// l'historique et « Annuler ». Le moment et l'énergie sont ceux que l'IA lit dans la description (s.focus).
+const PANEL_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'curve'];
+const promptAlone = (s) => promptUsed(s) && !s.promptPlus;
+function aloneSel(snap, focus) {
+  if (!promptAlone(snap)) return snap;
+  const raw = panelSel(snap);
+  const panel = {};
+  for (const k of PANEL_KEYS) panel[k] = raw[k] === undefined ? DEFAULT_SEL[k] : raw[k];
+  const f = focus || {};
+  const mo = C.MOMENTS.find((m) => m.id === f.moment);
+  return Object.assign({}, snap, { style: 'all', sub: 'all', mood: null, era: 'all', curve: null, panel,
+    moment: mo ? mo.id : DEFAULT_SEL.moment, energy: f.energy || (mo ? mo.energy : DEFAULT_SEL.energy) });
+}
+// Les réglages tels que l'auditeur les a choisis au panneau.
+function panelSel(s) {
+  if (!s || !s.panel) return s;
+  const o = Object.assign({}, s, s.panel);
+  delete o.panel;
+  return o;
+}
+// L'IA ne répond pas : la description ne sert plus à choisir les titres, les réglages du panneau reprennent.
+function panelBack(s) {
+  if (!s.sel.panel) return;
+  s.sel = panelSel(s.sel);
+  s.loop = C.momentById(s.sel.moment).loop;
+  setSpan(s, C.cycleMinutes(s.sel));
+}
+// Le moment est-il connu ? Pas quand la description compte seule et n'en évoque aucun.
+const momentKnown = (s) => !s.sel.panel || !!(s.focus && s.focus.moment);
 // 2.69 : les styles à part (musique asiatique, musiques du monde) que la description, ou la consigne de la radio
 // automatique, demande en toutes lettres : ils passent même s'ils ne sont pas choisis au panneau.
 function apartOk(snap) {
@@ -56,6 +89,7 @@ function sourceOf(snap) {
   return 'catalog';
 }
 function newSession(snap, opts) {
+  snap = aloneSel(snap);
   const mo = C.momentById(snap.moment);
   const source = sourceOf(snap);
   const s = {
@@ -130,9 +164,10 @@ function remember(t) {
   saveLearn();
 }
 
-// Artistes déjà passés 2 fois dans la dernière heure (titres prévus compris) : un artiste
-// découvert par les similaires n'est pas reprogrammé avant qu'un autre ait eu sa chance.
-const SIM_CAP = 2;
+// Artistes déjà passés dans la dernière heure (titres prévus compris) : un artiste découvert par les similaires n'est
+// pas reprogrammé avant qu'un autre ait eu sa chance. 2.77.0 (journal de Luc du 16 décembre : Big Earl et Holy Moly
+// trois fois chacun en deux heures, cinq autres artistes deux fois, sur 27 titres) : une fois par heure, au lieu de deux.
+const SIM_CAP = 1;
 function cappedArtists(s) {
   const now = Date.now();
   const count = new Map();
@@ -152,24 +187,28 @@ function simArtistsLeft(s, levels) {
   return left.size;
 }
 // Relance l'exploration quand la réserve n'offre plus assez d'artistes différents (au plus toutes les 3 min).
+// 2.77.0 : dès qu'il en reste moins de 8 (avant : 6).
+const SIM_MIN_LEFT = 8;
 function needSimDiversity(s, levels) {
   if (!s.sim || !s.sim.queue.length || Date.now() - (s.sim.divAt || 0) < 180000) return false;
-  if (simArtistsLeft(s, levels) >= 6) return false;
+  if (simArtistsLeft(s, levels) >= SIM_MIN_LEFT) return false;
   s.sim.divAt = Date.now();
   dlog('similaires', "peu d'artistes différents en réserve : nouvelle exploration", { disponibles: simArtistsLeft(s, levels), en_attente: s.sim.queue.length });
   return true;
 }
 
+const ARTIST_WINDOW = 15;
 function pickCtx(s, target) {
   const seq = s.played.concat(s.current ? [s.current] : [], s.queue);
   // Distance (en titres) depuis le dernier passage de chaque artiste : on évite de le reprogrammer trop tôt.
+  // 2.77.0 : sur les 15 derniers titres (environ une heure), au lieu de 10.
   const artistDist = {};
-  for (let i = seq.length - 1, d = 1; i >= 0 && d <= 10; i--, d++) {
+  for (let i = seq.length - 1, d = 1; i >= 0 && d <= ARTIST_WINDOW; i--, d++) {
     const ak = C.artistKey(seq[i].artist);
     if (!(ak in artistDist)) artistDist[ak] = d;
   }
   return {
-    target, used: s.usedKeys, failed: s.failedKeys, artistDist, banned: bannedSet(),
+    target, used: s.usedKeys, failed: s.failedKeys, artistDist, banned: bannedSet(), heard: heardFilter(s), sameSong: sameSongFilter(s),
     lastArtists: seq.slice(-3).map((t) => C.artistKey(t.artist)),
     skips: learn.skips, recent: recentSet(), sel: s.sel, apartOk: apartOk(s.sel),
     excluded: s.discover ? discoverExcluded() : null,
@@ -251,8 +290,139 @@ function discoverExcluded() {
   return ex;
 }
 
+// 2.77.4 (Luc, 17 décembre : Working on the Highway à 16 h 30 puis à 19 h 20, Malt Liquor à 16 h 41 puis à 18 h 31,
+// dans deux émissions) : un titre entendu dans les dernières 24 heures, quelle que soit l'émission ou la source, ne
+// revient pas. D'après les écoutes datées (learn.plays) ; aussi sous un autre nom (« (2001 Remaster) », « & The
+// Strangers »). Pas pour une émission consacrée à quelques artistes (focusClosed) ; les dédicaces et les demandes de
+// l'auditeur ne passent pas par là. S'il ne reste rien d'autre, C.pickTrack reprend sans ce filtre.
+const TRACK_HEARD_MS = 24 * 3600e3;
+const HEARD_TAIL = /\s(?:\d{4}\s)?(?:digital(?:ly)?\s)?remaster(?:ed)?(?:\s\d{4})?(?:\sversion)?$|\s(?:single|album|radio)\s(?:version|edit)$|\s(?:mono|stereo)$/;
+function heardKey(key) {
+  const i = String(key || '').indexOf('|');
+  if (i < 0) return '';
+  const a = key.slice(0, i).split(/\s(?:and|feat|ft|with|x|et)\s/)[0].trim();
+  return '~' + a + '|' + key.slice(i + 1).replace(HEARD_TAIL, '').trim();
+}
+let heardCache = { at: 0, set: null };
+function heardRecently(now) {
+  const t = now || Date.now();
+  if (heardCache.set && t >= heardCache.at && t - heardCache.at < 30000) return heardCache.set;
+  const out = new Set();
+  const plays = learn.plays || {};
+  for (const k of Object.keys(plays)) {
+    if (k.startsWith('a:') || !Array.isArray(plays[k])) continue;
+    if (!plays[k].some((x) => t - x < TRACK_HEARD_MS && t - x > -60000)) continue;
+    out.add(k);
+    out.add(heardKey(k));
+  }
+  heardCache = { at: t, set: out };
+  return out;
+}
+function heardIn(set, t) {
+  if (!set || !t || !t.artist) return false;
+  const k = C.keyOf(t.artist, t.title);
+  return set.has(t.key || k) || set.has(k) || set.has(heardKey(k));
+}
+// Le filtre de cette émission : une fonction pour C.pickTrack, ou null (émission consacrée à quelques artistes).
+function heardFilter(s) {
+  if (focusClosed(s)) return null;
+  const set = heardRecently();
+  return set.size ? (t) => heardIn(set, t) : null;
+}
+// 2.77.5 (journal du 24 décembre : Run Rudolph Run par Miranda Lambert, puis par Keith Urban) : une chanson déjà passée ou
+// prévue dans l'émission ne revient pas, même par un autre artiste. Pas en musique classique ni de film (« Nocturne »,
+// « Main Theme » : un même nom, d'autres œuvres), ni quand la description demande plusieurs versions d'une chanson
+// (s.covers) ; les dédicaces et les demandes de l'auditeur ne passent pas par là.
+const songOf = (t) => (!t || t.style === 'classique' || t.style === 'bo' ? '' : C.songKey(t.title));
+function sameSongFilter(s) {
+  if (!s || s.covers) return null;
+  const r = (s.guest && s.guest.reco) || {};
+  const set = new Set((s.played || []).concat(s.current ? [s.current] : [], s.queue || [], r.prop || [], r.contre || [], r.sel || []).map(songOf).filter(Boolean));
+  return set.size ? (t) => set.has(songOf(t)) : null;
+}
+// Les titres proposés par l'IA, sans une chanson déjà passée ni deux fois la même. Trois versions d'une chanson dans la
+// liste : c'est ce que la description demande, le filtre se coupe pour l'émission.
+function songsOnce(s, list) {
+  const n = {};
+  for (const t of list) { const k = songOf(t); if (k) n[k] = (n[k] || 0) + 1; }
+  if (!s.covers && Object.values(n).some((x) => x >= 3)) { s.covers = true; dlog('piste', 'plusieurs versions d’une même chanson demandées : elles passent toutes'); }
+  if (s.covers) return list;
+  const onAir = sameSongFilter(s);
+  const seen = new Set((s.pool || []).map(songOf));
+  const out = [];
+  const cut = [];
+  for (const t of list) {
+    const k = songOf(t);
+    if (k && (seen.has(k) || (onAir && onAir(t)))) { cut.push(t.artist + ' – ' + t.title); continue; }
+    if (k) seen.add(k);
+    out.push(t);
+  }
+  if (cut.length) dlog('piste', 'même chanson déjà passée ou prévue, écartée', { titres: cut.slice(0, 8).join(' ; ') });
+  return out;
+}
+// Les titres entendus dans les 24 h, en toutes lettres (historique des émissions), pour les demandes à l'IA.
+function heardNames(s, max) {
+  const now = Date.now();
+  const out = [];
+  for (const e of showHistory || []) {
+    if (!e || (s && e.id === s.id) || now - (e.end || e.at || 0) > TRACK_HEARD_MS) continue;
+    for (const t of (e.tracks || []).slice().reverse()) {
+      if (!t || !t.a || !t.t || now - (t.at || e.at || 0) > TRACK_HEARD_MS) continue;
+      const line = t.a + ' – ' + t.t;
+      if (!out.includes(line)) out.push(line);
+    }
+  }
+  return out.slice(0, max || 40);
+}
+
 function availablePool(s) {
   return s.pool.filter((t) => !s.usedKeys.has(t.key) && !s.failedKeys.has(t.key)).length;
+}
+
+// 2.72.0 (Luc, 14 décembre ; journal du 12 décembre : 54 titres de Pierre Bachelet proposés par l'IA, introuvables sur
+// YouTube Music, beaucoup inventés) : une émission consacrée à quelques artistes prend leurs vrais titres sur leur page
+// YouTube Music, du plus écouté au moins écouté. L'IA choisit parmi eux ; un titre qui n'y est pas est écarté. Des
+// titres « méconnus » demandés : les plus écoutés de chaque artiste sont retirés de la liste.
+const DISCO_MAX_ARTISTS = 4;
+const DISCO_SONGS = 50;
+const DISCO_TOP_SKIP = 10;
+const discoTitleKey = (title) => C.looseKey('', title);
+async function focusDiscography(s) {
+  if (!focusClosed(s) || s.focus.artists.length > DISCO_MAX_ARTISTS) return null;
+  const sig = s.focus.artists.join('|') + (s.focus.rare ? '|rare' : '');
+  if (s.disco && s.disco.sig === sig) return s.disco.list.length ? s.disco : null;
+  const list = [];
+  const byKey = new Map();
+  const byTitle = new Map();
+  for (const name of s.focus.artists) {
+    let page = null;
+    try {
+      const a = await withTimeout(artistByName(name), 6000);
+      page = a && a.id ? await withTimeout(artistPageCached(a.id, DISCO_SONGS), 12000) : null;
+    } catch (e) { page = null; }
+    const songs = page && Array.isArray(page.songs) ? page.songs : [];
+    if (!songs.length) { dlog('piste', 'discographie introuvable sur YouTube Music', { artiste: name }); continue; }
+    const skip = s.focus.rare && songs.length > DISCO_TOP_SKIP + 5 ? DISCO_TOP_SKIP : 0;
+    let n = 0;
+    songs.slice(skip).forEach((x, i) => {
+      const artist = String((x.artists && x.artists[0]) || page.name || name).trim();
+      const title = String(x.title || '').trim();
+      const k = C.looseKey(artist, title);
+      if (!title || !x.videoId || byKey.has(k)) return;
+      const one = { artist, title, videoId: x.videoId, duration: x.duration || 0, type: x.type || '', rank: skip + i };
+      byKey.set(k, one);
+      if (!byTitle.has(discoTitleKey(title))) byTitle.set(discoTitleKey(title), one);
+      list.push(one);
+      n++;
+    });
+    dlog('piste', 'discographie réelle', { artiste: page.name || name, titres: n, sans_les_plus_connus: skip ? 'oui (' + skip + ' retirés)' : 'non' });
+  }
+  s.disco = { sig, list, byKey, byTitle };
+  return list.length ? s.disco : null;
+}
+// Un titre de l'IA retrouvé dans la discographie (même artiste et même titre, ou le même titre seulement).
+function discoFind(disco, t) {
+  return disco.byKey.get(C.looseKey(t.artist, t.title)) || disco.byTitle.get(discoTitleKey(t.title)) || null;
 }
 
 async function fetchClaudePool(s, count) {
@@ -260,8 +430,10 @@ async function fetchClaudePool(s, count) {
   s.fetchingPool = true;
   try {
     const seq = s.played.concat(s.current ? [s.current] : [], s.queue, s.pool);
-    const exclude = seq.map((t) => t.artist + ' – ' + t.title).slice(-120);
+    // 2.77.4 : et les titres entendus dans les 24 h, dans les émissions d'avant.
+    const exclude = seq.map((t) => t.artist + ' – ' + t.title).slice(-120).concat(focusClosed(s) ? [] : heardNames(s, 40));
     const fs = focusSet(s);
+    let disco = await focusDiscography(s);
     const avoidArtists = Object.keys(learn.skips || {})
       .filter((k) => learn.skips[k] >= 2 && !(fs && fs.has(k)))
       .map((k) => (learn.skipNames && learn.skipNames[k]) || k)
@@ -271,31 +443,71 @@ async function fetchClaudePool(s, count) {
       styleHint: C.styleList(s.sel.style).length ? styleText(s.sel) : '',
       // 2.67.0 : plusieurs styles : l'IA dit lequel chaque titre représente, pour le glissement de l'un à l'autre.
       styleChoices: C.styleList(s.sel.style).length >= 2 ? C.styleList(s.sel.style).map((id) => ({ id, label: (C.styleById(id) || {}).label || id })) : [],
-      moment: C.momentById(s.sel.moment).label,
-      energy: s.sel.energy,
+      // 2.77.5 : description seule : aucun réglage du panneau ne part avec elle.
+      alone: !!s.sel.panel,
+      moment: s.sel.panel ? '' : C.momentById(s.sel.moment).label,
+      energy: s.sel.panel ? 0 : s.sel.energy,
       mood: moodLabel(s.sel.mood),
       era: s.sel.era && s.sel.era !== 'all' ? eraLabel(s.sel.era) : '',
       instrumental: s.sel.moment === 'concentration' || s.sel.moment === 'meditation',
       count, exclude, avoidArtists, bannedArtists: Object.values(learn.banned || {}).slice(0, 60), apartOff: apartOff(s.sel),
       discover: !!s.discover,
       knownArtists: s.discover ? knownArtists().filter((a) => !(fs && C.artistIn(fs, a))) : [],
-      focus: s.focus ? { artists: s.focus.artists, open: s.focus.open, style: s.focus.style, era: s.focus.era, sum: s.focus.sum } : null
+      focus: s.focus ? { artists: s.focus.artists, open: s.focus.open, style: s.focus.style, era: s.focus.era, sum: s.focus.sum, rare: !!s.focus.rare, energy: s.focus.energy || 0, moment: s.focus.moment || '' } : null,
+      // 2.72.0 : les vrais titres des artistes de l'émission, à choisir parmi eux.
+      available: disco ? disco.list.filter((x) => !s.usedKeys.has(C.keyOf(x.artist, x.title)) && !s.poolKeys.has(C.keyOf(x.artist, x.title))).slice(0, 160).map((x) => x.artist + ' – ' + x.title) : [],
+      rare: !!(s.focus && s.focus.rare)
     });
     // 2.53 : la réponse porte les titres et la lecture de la description (avant : la liste seule).
     const list = Array.isArray(res) ? res : (res && res.tracks) || [];
     if (session === s && !s.focus && res && res.focus) {
       s.focus = res.focus;
-      dlog('session', 'description comprise', { compris: res.focus.sum, artistes_imposes: res.focus.artists, autres_artistes: res.focus.artists.length ? (res.focus.open ? 'proches acceptés' : 'aucun') : '', style: res.focus.style, epoque: res.focus.era });
+      dlog('session', 'description comprise', { compris: res.focus.sum, artistes_imposes: res.focus.artists, autres_artistes: res.focus.artists.length ? (res.focus.open ? 'proches acceptés' : 'aucun') : '', style: res.focus.style, epoque: res.focus.era, energie: res.focus.energy || '', moment: res.focus.moment || '', reglages: s.sel.panel ? 'en pause' : 'ajoutés' });
+      // 2.77.5 : description seule : la courbe, le ton et le fond sonore suivent le moment et l'énergie qu'elle évoque.
+      if (s.sel.panel) {
+        s.sel = aloneSel(s.sel, s.focus);
+        s.loop = C.momentById(s.sel.moment).loop;
+        setSpan(s, C.cycleMinutes(s.sel));
+      }
       render();
+      // 2.72.0 : la description lue à l'instant consacre l'émission à quelques artistes : ce premier lot passe aussi
+      // par leur discographie.
+      if (!disco) disco = await focusDiscography(s);
     }
-    for (const t of list) {
+    const dropped = [];
+    const hf = heardFilter(s);
+    const heardOut = [];
+    let kept = 0;
+    for (const t0 of songsOnce(s, list)) {
+      const found = disco ? discoFind(disco, t0) : null;
+      if (disco && !found) { dropped.push(t0.artist + ' – ' + t0.title); continue; }
+      const t = found ? Object.assign({}, t0, { artist: found.artist, title: found.title }) : t0;
       const key = C.keyOf(t.artist, t.title);
       if (s.poolKeys.has(key) || s.usedKeys.has(key) || C.isBanned(bannedSet(), t.artist)) continue;
+      if (hf && hf(t)) { heardOut.push(t.artist + ' – ' + t.title); continue; }
       // 2.69 : un titre asiatique que ni le panneau ni la description ne demandent est écarté.
-      const one = markApart({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: '', style: t.style || '', sub: '', key });
+      // 2.70.2 : l'humeur donnée par l'IA est gardée (avant, effacée), pour le ton des animateurs.
+      const one = markApart({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: t.flags || '', style: t.style || '', sub: '', key });
+      if (found) Object.assign(one, { videoId: found.videoId, duration: found.duration, type: found.type });
       s.poolKeys.add(key);
       if (C.apartOut(one, s.sel, apartOk(s.sel))) { dlog('piste', 'titre de l’IA écarté : style à part non demandé', { titre: t.artist + ' – ' + t.title, style: one.style }); continue; }
       s.pool.push(one);
+      kept++;
+    }
+    if (heardOut.length) dlog('piste', 'titres de l’IA déjà entendus dans les 24 h, écartés', { nombre: heardOut.length, titres: heardOut.slice(0, 8).join(' ; ') });
+    if (dropped.length) dlog('piste', 'titres de l’IA absents de la discographie, écartés', { nombre: dropped.length, titres: dropped.slice(0, 12).join(' ; ') });
+    // Trop peu de titres retenus : la discographie complète la réserve elle-même, dans son ordre (énergie moyenne).
+    if (disco && kept < Math.min(5, count)) {
+      let added = 0;
+      for (const x of disco.list) {
+        if (added >= count - kept) break;
+        const key = C.keyOf(x.artist, x.title);
+        if (s.poolKeys.has(key) || s.usedKeys.has(key) || C.isBanned(bannedSet(), x.artist)) continue;
+        s.poolKeys.add(key);
+        s.pool.push(markApart({ artist: x.artist, title: x.title, energy: 3, year: 0, flags: '', style: '', sub: '', key, videoId: x.videoId, duration: x.duration, type: x.type }));
+        added++;
+      }
+      if (added) dlog('piste', 'réserve complétée avec la discographie', { titres: added });
     }
   } finally {
     s.fetchingPool = false;
@@ -307,7 +519,7 @@ function pickMix(s, target) {
   const m = s.mix;
   const wantSim = m.n % (m.ratio + 1) !== 0;
   const fromSim = () => (m.levels && m.levels.length
-    ? C.pickTrack(m.levels, Object.assign(pickCtx(s, target), { capped: cappedArtists(s) })) || C.pickTrack(m.levels, pickCtx(s, target)) : null);
+    ? C.pickTrack(m.levels, Object.assign(pickCtx(s, target), { capped: cappedArtists(s), songStrict: true })) || C.pickTrack(m.levels, pickCtx(s, target)) : null);
   const fromLikes = () => C.pickTrack(s.levels, pickCtx(s, target));
   const t = wantSim ? (fromSim() || fromLikes()) : (fromLikes() || fromSim());
   if (t) m.n++;
@@ -317,11 +529,30 @@ function availableMix(s) {
   return s.mix ? s.mix.pool.filter((t) => !s.usedKeys.has(t.key) && !s.failedKeys.has(t.key)).length : 0;
 }
 
+// 2.77.4 : un titre entendu dans les 24 h, repris faute d'autre, est noté au journal (une fois par émission).
 function pickFor(s, target) {
+  const t = pickForSource(s, target);
+  if (t && !s.heardNoted) {
+    const hf = heardFilter(s);
+    if (hf && hf(t)) {
+      s.heardNoted = true;
+      dlog('piste', 'titre déjà entendu dans les 24 h, repris faute d’autre', { titre: t.artist + ' – ' + t.title });
+    }
+  }
+  return t;
+}
+function pickForSource(s, target) {
   // Radio automatique : l'ordre est celui voulu par l'IA, pas un tirage selon la courbe d'énergie.
   // 2.70.0 : sans les « Je n'aime pas » ; pendant la visite d'un invité, un titre de son style passe devant.
   if (s.source === 'auto') {
-    const w = autoWaiting(s).filter((t) => !C.isBanned(bannedSet(), t.artist) && !isDislikedTrack(t));
+    const w0 = autoWaiting(s).filter((t) => !C.isBanned(bannedSet(), t.artist) && !isDislikedTrack(t));
+    // 2.77.4 : pas un titre entendu dans les 24 h, s'il en reste d'autres.
+    const hf = heardFilter(s);
+    // 2.77.5 : ni une chanson déjà passée dans l'émission.
+    const ss = sameSongFilter(s);
+    const once = ss ? w0.filter((t) => !ss(t)) : w0;
+    const fresh = hf ? once.filter((t) => !hf(t)) : once;
+    const w = fresh.length ? fresh : once.length ? once : w0;
     const gs = guestStyles(s);
     return (gs && w.find((t) => gs.has(t.style))) || w[0] || null;
   }
@@ -330,7 +561,7 @@ function pickFor(s, target) {
     const m = pickMix(s, target);
     if (m) return m;
   }
-  let t = s.source === 'similar' ? C.pickTrack(s.levels, Object.assign(pickCtx(s, target), { capped: cappedArtists(s) })) : null;
+  let t = s.source === 'similar' ? C.pickTrack(s.levels, Object.assign(pickCtx(s, target), { capped: cappedArtists(s), songStrict: true })) : null;
   if (!t) t = C.pickTrack(s.levels, pickCtx(s, target));
   if (!t && s.source !== 'catalog' && s.discover) return null;
   if (!t) {
@@ -387,12 +618,12 @@ function ensureQueue() {
           if (!got && ++s.auto.fails >= 2) s.poolExhausted = true;
         }
         if (s.source === 'similar' && s.sim && (availablePool(s) < 4 || needSimDiversity(s, s.levels)) && !s.poolExhausted) {
-          const got = await expandSimilar(s, 5).catch(() => 0);
+          const got = await expandSimilar(s, 7).catch(() => 0);
           if (session !== s) return;
           if (!got && !s.sim.queue.length) s.poolExhausted = true;
         }
         if (s.mix && s.sim && (availableMix(s) < 4 || needSimDiversity(s, s.mix.levels)) && !s.mix.exhausted) {
-          const got = await expandSimilar(s, 4).catch(() => 0);
+          const got = await expandSimilar(s, 6).catch(() => 0);
           if (session !== s) return;
           if (!got && !s.sim.queue.length) s.mix.exhausted = true;
         }
@@ -405,6 +636,7 @@ function ensureQueue() {
         }
         if (!cand && s.source === 'claude') {
           s.source = 'catalog';
+          panelBack(s);
           s.levels = C.catalogLevels(CATALOG, s.sel, apartOk(s.sel));
           toast('Claude ne propose plus de titres : je continue avec le catalogue intégré.');
           cand = pickFor(s, target);
@@ -537,6 +769,8 @@ async function prepareSource(s) {
       if (!s.pool.length) throw new Error('aucun titre reçu');
     } catch (e) {
       s.source = 'catalog';
+      panelBack(s);
+      s.levels = C.catalogLevels(CATALOG, s.sel, apartOk(s.sel));
       toast('Claude : ' + e.message + '. Je prends le catalogue intégré.');
     }
     if (session !== s) return 'replaced';
@@ -566,7 +800,7 @@ async function startSession(snap, opts) {
   checkDuplicate(true);
   dlog('session', 'lancement', {
     source: snap.source, format: snap.source === 'auto' ? snap.format : undefined, sous_format: snap.source === 'auto' ? autoSub(snap).id : undefined, liberte: snap.source === 'auto' ? libertyOf(snap) + ' %' : undefined, consigne: snap.source === 'auto' ? consigneText(snap) || undefined : undefined, mode: snap.mode, style: snap.style, sous: snap.sub, moment: snap.moment, energie: snap.energy, humeur: snap.mood,
-    epoque: snap.era, cycle: snap.cycle, duree: snap.duration, libre: snap.prompt ? 'oui' : 'non', melange: snap.source === 'likes' ? snap.likesMix || 'off' : undefined,
+    epoque: snap.era, cycle: snap.cycle, duree: snap.duration, libre: snap.prompt ? 'oui' : 'non', reglages: promptUsed(snap) ? (snap.promptPlus ? 'ajoutés à la description' : 'en pause') : undefined, melange: snap.source === 'likes' ? snap.likesMix || 'off' : undefined,
     fondu: effectiveFade(), radio: settings.radio, formule: formulaName(formulaId()), annonces: settings.radioFreq, programme: programmeOn(), interludes: ilPct() + ' %', contenu: mixLine(), invites: guestEvery() ? 'toutes les ' + guestEvery() + ' min' : 'non', choix_animateurs: pickPct() + ' %', univers: lorePct() + ' %', moment_annonce: settings.announceAt,
     voix: settings.voiceEngine, duo: settings.duo, prioritaire: settings.priority, jingles: settings.jingles, fond: settings.radioBed, claude: settings.claudeAnnounce
   });
