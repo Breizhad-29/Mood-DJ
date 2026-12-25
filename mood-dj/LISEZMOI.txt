@@ -1,6 +1,34 @@
-MOOD DJ — version 2.77.6
+MOOD DJ — version 2.77.7
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.77.7 : UN ACCENT PAR VOIX
+Luc, 25 décembre : « peut-être ajouter une possibilité d'ajouter un type
+d'accent dans la sélection de la voix ? ». Maquette validée, avec un
+accent par voix.
+- Un menu « Accent » sous la voix Gemini de chaque animateur et de chaque
+  personnage de l'équipe (onglet Animateurs). La liste suit la langue de
+  la radio :
+  français : France, Sud de la France, Québec, Belgique, Suisse ;
+  anglais : États-Unis, Sud des États-Unis, Royaume-Uni, Écosse, Irlande,
+  Australie ; allemand : Allemagne, Autriche, Suisse ; espagnol :
+  Espagne, Mexique, Argentine ; portugais : Brésil, Portugal ;
+  néerlandais : Pays-Bas, Belgique ; arabe : standard, Égypte.
+  Les autres langues n'ont qu'un accent, donc pas de menu.
+- Le premier de la liste est celui de départ : rien ne change si tu ne
+  touches à rien.
+- L'IA écrit avec les mots du pays de chacun, sans imiter l'accent par
+  l'orthographe et sans en faire un sujet de conversation.
+- Les spécialistes invités prennent l'accent des animateurs quand ils ont
+  le même, sinon celui de départ.
+- L'accent est gardé avec l'équipe, et suit l'animateur quand tu inverses
+  le duo. Un accent choisi pour une langue attend qu'on y revienne.
+- « Tester » dit sa phrase en allemand, en espagnol, en portugais, en
+  néerlandais ou en arabe quand la radio est dans cette langue (avant : en
+  anglais).
+- Google n'a pas de vrai réglage d'accent : c'est une consigne, à vérifier
+  à l'oreille, surtout pour les accents les plus rares.
+- Aucun appel à l'IA en plus.
 
 2.77.6 : CHACUN GARDE SA VOIX ET SON ACCENT
 Luc, 25 décembre, avec son journal de 21 h 25 : « j'ai eu le droit à un

@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.77.6';
+const VERSION = '2.77.7';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -53,7 +53,7 @@ const DEFAULT_SETTINGS = {
   hostName: 'Alex', hostStyle: 'chaleureux', listenerName: '', weatherCity: '', interludes: 25, jingles: true, radioBed: true,
   voiceEngine: 'systeme',
   geminiVoice: '', geminiVoiceB: '', geminiModel: 'gemini-3.8-flash-tts', duo: true, priority: true, debugLog: true, similarDepth: 'proche', useLearned: true, cohostName: 'Sam', cohostStyle: 'decale', cohostGender: 'auto',
-  programme: true, aiPower: 'normal', aiCap: 'auto', hostPersona: '', cohostPersona: '', stationLore: '', stationPlace: '', loreLevel: 15, duoRelation: '', hostVoiceNote: '', cohostVoiceNote: '', hostCities: null, hostLore: '', cohostLore: '', hostPicks: 15, castGuests: true, presetRev: 0,
+  programme: true, aiPower: 'normal', aiCap: 'auto', hostPersona: '', cohostPersona: '', stationLore: '', stationPlace: '', loreLevel: 15, duoRelation: '', hostVoiceNote: '', cohostVoiceNote: '', hostAccent: '', cohostAccent: '', hostCities: null, hostLore: '', cohostLore: '', hostPicks: 15, castGuests: true, presetRev: 0,
   // 2.45 : « de quoi ils parlent », cinq parts en pourcentages qui font 100 (voir MIX_KEYS). null : pas encore réglé.
   // Les dosages (interludes, hostPicks, loreLevel en % ; guestFreq en minutes) sont des nombres ; les anciens crans
   // (« parfois », « rare »…) restent compris, dans une sauvegarde ou une équipe enregistrée.

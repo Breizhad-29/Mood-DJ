@@ -1115,16 +1115,31 @@ const ORAL_RULE = "ÉCRIS POUR L'OREILLE, comme on parle et non comme on écrit 
 // 2.77.6 : la même langue change d'un pays à l'autre. Celle de la voix (ACCENTS, dans mdj-radio.js), pour les mots aussi.
 const RADIO_VARIETIES = {
   'fr-FR': 'le français de France', 'en-US': "l'anglais américain", 'de-DE': "l'allemand d'Allemagne", 'es-ES': "l'espagnol d'Espagne",
-  'pt-BR': 'le portugais du Brésil', 'nl-NL': 'le néerlandais des Pays-Bas', 'ar-SA': "l'arabe standard moderne"
+  'pt-BR': 'le portugais du Brésil', 'nl-NL': 'le néerlandais des Pays-Bas', 'ar-SA': "l'arabe standard moderne",
+  // 2.77.7 : les autres accents du menu.
+  'fr-FR-sud': 'le français du sud de la France', 'fr-CA': 'le français du Québec', 'fr-BE': 'le français de Belgique', 'fr-CH': 'le français de Suisse',
+  'en-US-sud': "l'anglais du sud des États-Unis", 'en-GB': "l'anglais britannique", 'en-GB-ecosse': "l'anglais d'Écosse", 'en-IE': "l'anglais d'Irlande", 'en-AU': "l'anglais d'Australie",
+  'de-AT': "l'allemand d'Autriche", 'de-CH': "l'allemand de Suisse", 'es-MX': "l'espagnol du Mexique", 'es-AR': "l'espagnol d'Argentine",
+  'pt-PT': 'le portugais du Portugal', 'nl-BE': 'le néerlandais de Belgique (flamand)', 'ar-EG': "l'arabe d'Égypte"
 };
-const varietyRule = (accent) => (RADIO_VARIETIES[accent] ? ' VARIÉTÉ DE LA LANGUE : ' + RADIO_VARIETIES[accent] + ', mots, tournures et orthographe compris ; rien de propre à un autre pays où on la parle.' : '');
-function radioLangRule(lang, accent) {
+// Un accent s'entend dans la voix : dans le texte, ce sont les mots de tous les jours, pas une imitation.
+const NO_CARICATURE = " L'accent, c'est la voix qui le fait : aucune orthographe déformée pour l'imiter, aucun cliché, et ce n'est jamais un sujet de conversation.";
+function varietyRule(accent, accentB) {
+  const a = RADIO_VARIETIES[accent];
+  const b = RADIO_VARIETIES[accentB];
+  if (!a) return '';
+  if (b && accentB !== accent) return ' VARIÉTÉ DE LA LANGUE : A parle ' + a + ', B parle ' + b + ' ; à chacun les mots et les tournures de son pays, sans les mélanger.' + NO_CARICATURE;
+  return ' VARIÉTÉ DE LA LANGUE : ' + a + ', mots, tournures et orthographe compris ; rien de propre à un autre pays où on la parle.' + (['fr-FR', 'en-US', 'de-DE', 'es-ES', 'pt-BR', 'nl-NL', 'ar-SA'].includes(accent) ? '' : NO_CARICATURE);
+}
+// Un invité ou un personnage qui n'a pas l'accent des animateurs au micro.
+const visitorVariety = (name, x, p) => (x && RADIO_VARIETIES[x.accent] && [p.accent, p.accentB || p.accent].some((a) => a !== x.accent) ? ' ' + name + ' parle ' + RADIO_VARIETIES[x.accent] + ', avec les mots et les tournures de là-bas.' + NO_CARICATURE : '');
+function radioLangRule(lang, accent, accentB) {
   const base = "Ton texte sera lu à voix haute par une synthèse vocale : phrases naturelles et vivantes, ponctuation qui donne le rythme, aucune liste, aucun emoji, aucun guillemet, aucune indication entre crochets ou parenthèses.";
   if (!lang || lang === 'fr' || !RADIO_LANGS[lang]) {
-    return "Tu parles en français, à l'oral. Tu t'adresses à tous les auditeurs à la fois : toujours « vous » (ou « ceux qui nous écoutent »), jamais « tu », jamais à une seule personne, jamais par un prénom." + varietyRule(accent || 'fr-FR') + ' ' + base + "\n" + ORAL_RULE + "\n" +
+    return "Tu parles en français, à l'oral. Tu t'adresses à tous les auditeurs à la fois : toujours « vous » (ou « ceux qui nous écoutent »), jamais « tu », jamais à une seule personne, jamais par un prénom." + varietyRule(accent || 'fr-FR', accentB) + ' ' + base + "\n" + ORAL_RULE + "\n" +
       "Écris les nombres comme on les dit (« six degrés »), et l'heure sur 24 heures comme à la radio (« dix-neuf heures cinquante-quatre », « quatorze heures et quart ») : jamais « sept heures » pour 19 h.";
   }
-  return 'LANGUE DE L\'ÉMISSION : tu parles UNIQUEMENT en ' + RADIO_LANGS[lang] + ", à l'oral, sur le ton familier et chaleureux d'une radio de ce pays, en t'adressant à l'ensemble des auditeurs (au pluriel), jamais à une seule personne ni par un prénom." + varietyRule(accent) + ' ' +
+  return 'LANGUE DE L\'ÉMISSION : tu parles UNIQUEMENT en ' + RADIO_LANGS[lang] + ", à l'oral, sur le ton familier et chaleureux d'une radio de ce pays, en t'adressant à l'ensemble des auditeurs (au pluriel), jamais à une seule personne ni par un prénom." + varietyRule(accent, accentB) + ' ' +
     "Ces consignes, la fiche et les messages des auditeurs sont en français : traduis et adapte tout naturellement, sans jamais dire que tu traduis. Les titres de chansons et les noms restent tels quels. " + base + "\n" +
     "Écris les nombres et l'heure en toutes lettres, comme on les dit à la radio dans cette langue (heure sur 24 heures si c'est l'usage du pays, sinon comme on la dit couramment). " +
     "Les balises sonores entre chevrons et les indications de jeu entre accolades gardent leur forme en anglais.\n" +
@@ -1361,7 +1376,7 @@ async function writeAnnouncement(p) {
         '. B = ' + cohostName + (who(p.cohostGender) ? ', ' + who(p.cohostGender) : '') + ', style ' + cstyleAll +
         ". Chaque demande dit qui parle : A seul, B seul, ou les deux en dialogue. Quand un seul parle, tu es cet animateur : dans la demande, « tu », c'est lui."
       : 'Tu es ' + host + (p.hostGender === 'femme' ? ", l'animatrice de Mood DJ," : ", l'animateur de Mood DJ,") + " une radio musicale écoutée sur YouTube Music. Ton style : " + style + '.',
-    radioLangRule(p.lang, p.accent),
+    radioLangRule(p.lang, p.accent, p.accentB),
     ...personaLines(p.duo || duoB ? 'A' : '', host, pz.a, pz.cityA, pz.storyA),
     ...(duoB ? personaLines('B', cohostName, pz.b, pz.cityB, pz.storyB) : []),
     ...(duoB && String(pz.relation || '').trim() ? ['LEUR RELATION (la bible du duo, à respecter, mais à faire vivre par petites touches, jamais à réciter) :\n' + String(pz.relation).slice(0, 4000).trim()] : []),
@@ -1504,7 +1519,7 @@ async function writeAnnouncement(p) {
         // d'arrivée ») : son prénom n'avait pas été dit une seule fois. À la radio, on ne voit personne entrer.
         'L\'auditeur ne voit personne entrer : la réplique d\'A ou B juste avant la première de ' + fn + ' ' + (ffem ? 'la' : 'le') + ' salue par son prénom (ou le surnom que lui donne sa fiche), à sa façon, comme quand quelqu\'un entre dans la pièce ; ' +
         'et quand ' + (ffem ? 'elle' : 'il') + ' repart, l\'un des deux ' + (ffem ? 'la' : 'le') + ' nomme encore, en ' + (ffem ? 'la' : 'le') + ' saluant ou en ' + (ffem ? 'la' : 'le') + ' remerciant. ' +
-        'Pas de présentation en règle pour autant : A et B ' + (ffem ? 'la' : 'le') + ' connaissent bien, et l\'un des deux peut ' + (ffem ? 'la' : 'le') + ' chambrer, ou se faire chambrer. Fiche de ' + fn + ' : ' + ffiche + ' ' +
+        'Pas de présentation en règle pour autant : A et B ' + (ffem ? 'la' : 'le') + ' connaissent bien, et l\'un des deux peut ' + (ffem ? 'la' : 'le') + ' chambrer, ou se faire chambrer. Fiche de ' + fn + ' : ' + ffiche + visitorVariety(fn, f, p) + ' ' +
         "N'invente rien sur sa vie au-delà de sa fiche, et ne " + (ffem ? 'la' : 'le') + " fais jamais révéler ce qu'" + (ffem ? 'elle' : 'il') + ' garde pour ' + (ffem ? 'elle' : 'lui') + '.');
     }
     const some = (list, k) => list.slice().sort(() => Math.random() - 0.5).slice(0, k);
@@ -1785,6 +1800,8 @@ async function writeAnnouncement(p) {
     // 2.73.0 (Luc : « avoir un invité qui fait une annonce de morceau c'est bizarre ») : l'invité ou le personnage ne
     // lance jamais un titre, même quand une autre consigne dit « ils lancent le titre » ou « l'un lance le titre ».
     if (g.phase === 'arrivee' || g.phase === 'passage' || g.phase === 'depart') {
+      const variety = visitorVariety(gn, g, p).trim();
+      if (variety) lines.push(variety);
       lines.push('QUI LANCE LE TITRE : toujours A, qui anime l\'émission, jamais ' + gn + ' (' + (fem ? 'elle' : 'il') + ' peut le recommander, pas le lancer) : là où une consigne dit « ils lancent le titre » ou « l\'un lance le titre », c\'est A.');
     }
   }

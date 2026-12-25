@@ -468,7 +468,7 @@ function flashPick(s, kind, busy) {
   let r = Math.random() * list.reduce((n, c) => n + (c.weight || 1), 0);
   const c = list.find((x) => (r -= x.weight || 1) <= 0) || list[list.length - 1];
   const voice = castVoiceOf(c);
-  return { key: c.key, name: c.name, gender: c.gender, role: c.role, fiche: c.fiche, voice, direction: guestDirection({ voice, style: 'chaleureux' }, c, sameGenderHostIsB(c.gender)) };
+  return { key: c.key, name: c.name, gender: c.gender, role: c.role, fiche: c.fiche, accent: accentOf(c), voice, direction: guestDirection({ voice, style: 'chaleureux' }, c, sameGenderHostIsB(c.gender)) };
 }
 // Les morceaux de la voix d'un passage éclair : les répliques d'A et B qui se suivent (un dialogue en une demande à
 // Flash TTS ; avec lite, Flash-Lite réplique par réplique), et celles de C, avec sa voix seule.
@@ -1042,7 +1042,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     }
     offeredPromises = promises;
     const payload = {
-        kind, host: me.name, style: me.style, solo: duo ? '' : soloB ? 'B' : 'A', sparse: settings.radioFreq === 'change', time: tp.time, partOfDay: tp.part, today: dateParts(new Date(now)), lang: radioLang(), accent: radioAccent(),
+        kind, host: me.name, style: me.style, solo: duo ? '' : soloB ? 'B' : 'A', sparse: settings.radioFreq === 'change', time: tp.time, partOfDay: tp.part, today: dateParts(new Date(now)), lang: radioLang(), accent: accentOf(stayB ? 'B' : 'A'), accentB: (duo && !gTalks) || team ? accentOf('B') : '',
         ambiance: oldAmb || (plan.momentOk || promptUsed(s.sel) ? c.ambiance : isAuto(s.sel) ? autoLabel(s.sel) : styleText(s.sel)),
         // 2.53 : ce que l'IA a compris de la description (pas pendant un changement d'ambiance encore en route).
         cadre: !oldAmb && s.focus && s.focus.sum ? s.focus.sum : '',
@@ -1072,9 +1072,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         hostGender: me.gender, cohostGender: gTalks ? guest.gender : hostGenders().cohost,
         show: s.show ? { name: s.show.name, wake: !!s.show.wake } : null,
         dedic: dedic ? { to: dedic.to, msg: dedic.msg, from: dedic.from || c.listener, request: dedic.request, toHost: dedicHost && (duo || dedicHost === (soloB ? 'B' : 'A')) ? dedicHost : '' } : null,
-        guest: guest ? { phase: gPhase, name: guest.name, gender: guest.gender, role: guest.role, quirk: guest.quirk, visits: guest.visits, away: stayB ? c.host : c.cohost, cast: !!cast, fiche: cast ? cast.fiche : '', place: gPhase === 'arrivee' ? placeFresh(stationPlaceText(), now) : '',
+        guest: guest ? { phase: gPhase, name: guest.name, gender: guest.gender, role: guest.role, quirk: guest.quirk, visits: guest.visits, away: stayB ? c.host : c.cohost, cast: !!cast, accent: cast ? accentOf(cast) : radioAccent(), fiche: cast ? cast.fiche : '', place: gPhase === 'arrivee' ? placeFresh(stationPlaceText(), now) : '',
           lesson: lesson ? { hint: lesson.hint, done: lesson.done, exercise: !!lesson.exercise } : null } : null,
-        flash: flash ? { name: flash.name, gender: flash.gender, role: flash.role, fiche: flash.fiche, place: placeFresh(stationPlaceText(), now) } : null,
+        flash: flash ? { name: flash.name, gender: flash.gender, role: flash.role, accent: flash.accent, fiche: flash.fiche, place: placeFresh(stationPlaceText(), now) } : null,
         guestReco: recoView,
         tags: settings.voiceEngine === 'gemini' && hasGemini, emotion: emo, tone: toneView(prev, next), sfx: settings.sfx !== false, sing: !!settings.sing || s.demo === 'chant', singNow: s.demo === 'chant',
         mic: settings.voiceEngine === 'gemini' && hasGemini && settings.micDistance !== 'off',
@@ -2147,6 +2147,15 @@ async function askVoice(turns, voiceA, voiceB, until) {
 }
 // Un essai demandé dans les Réglages : Flash TTS surchargé est réessayé une fois.
 const testUntil = () => Date.now() + 26000;
+// 2.77.7 : la phrase d'essai dans les langues qui ont plusieurs accents (un accent mexicain ne s'entend pas en anglais).
+const TEST_LINES = {
+  de: (n) => 'Hallo, hier ist ' + n + ' von Mood DJ. <short pause> So klingt meine Stimme.',
+  es: (n) => 'Hola, soy ' + n + ', de Mood DJ. <short pause> Así suena mi voz.',
+  pt: (n) => 'Olá, aqui é ' + n + ', da Mood DJ. <short pause> Esta é a minha voz.',
+  nl: (n) => 'Hallo, dit is ' + n + ' van Mood DJ. <short pause> Zo klinkt mijn stem.',
+  ar: (n) => 'مرحبا، معكم ' + n + ' من Mood DJ. <short pause> هذا هو صوتي.'
+};
+const testLine = (n) => (TEST_LINES[radioLang()] ? TEST_LINES[radioLang()](n) : '');
 // 2.77.1 (Luc : « juste tester la voix… cela évite de générer une intervention complète… de l'attente et de manger
 // inutilement des crédits ») : une phrase toute faite, dite avec la voix du personnage et sa direction, comme à
 // l'antenne. Une seule demande de voix, aucun texte demandé à l'IA.
@@ -2159,8 +2168,8 @@ async function testCastVoice(key) {
   const c = castView(raw);
   const voice = castVoiceOf(c);
   const style = guestDirection({ voice, style: 'chaleureux' }, c, sameGenderHostIsB(c.gender)) + GUEST_VOLUME;
-  const text = fbEnglish() ? 'Hi, it\'s ' + c.name + '. <short pause> I\'m just passing through the studio: this is my voice.'
-    : 'Salut, c\'est ' + c.name + '. <short pause> Je ne fais que passer au studio : voilà ma voix.';
+  const text = testLine(c.name) || (fbEnglish() ? 'Hi, it\'s ' + c.name + '. <short pause> I\'m just passing through the studio: this is my voice.'
+    : 'Salut, c\'est ' + c.name + '. <short pause> Je ne fais que passer au studio : voilà ma voix.');
   const label = c.name + inLang(' : ', ': ') + voice;
   toast(rawText(tr('Test en cours… (') + label + ')'), null, 8000);
   await callSafe('initAudio');
@@ -2184,7 +2193,11 @@ async function testGeminiVoice(which) {
   const role = gv.gB === 'femme' ? 'ta coanimatrice' : 'ton coanimateur';
   const en = fbEnglish();
   let turns;
-  if (en && which === 'B') {
+  if (testLine(host)) {
+    const a = { speaker: 'A', text: testLine(host), style: gv.styleA };
+    turns = which === 'duo' ? [a, { speaker: 'B', text: testLine(cohost), style: gv.styleB }]
+      : which === 'B' ? [{ speaker: 'A', text: testLine(cohost), style: gv.styleB }] : [a];
+  } else if (en && which === 'B') {
     turns = [{ speaker: 'A', text: 'And I\'m ' + cohost + ', your co-host on Mood DJ! <chuckle> See you during the interludes.', style: gv.styleB }];
   } else if (en && which === 'duo') {
     turns = [
@@ -2304,7 +2317,8 @@ function voiceGender(v) {
 // Voix de l'ordinateur dans la langue de la radio (le nom est resté « frenchVoices »).
 function frenchVoices() {
   const lang = radioLang();
-  const main = (RADIO_LANG_LIST.find((x) => x[0] === lang) || RADIO_LANG_LIST[0])[2];
+  // 2.77.7 : quand elle remplace une voix Gemini, celle du pays de l'animateur d'abord (« en-GB »).
+  const main = accentOf('A').slice(0, 5);
   const vs = voices().filter((x) => String(x.lang).toLowerCase().startsWith(lang));
   const m = new RegExp(main.replace('-', '[-_]'), 'i');
   return vs.filter((x) => m.test(x.lang)).concat(vs.filter((x) => !m.test(x.lang)));

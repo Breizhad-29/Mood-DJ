@@ -336,6 +336,13 @@ function settingsParts() {
           rawText(v[0] + ' · ' + geminiTrait(v[2]) + ', ' + pitchLabel(v[3]) + (who ? inLang(' · proche de ', ' · close to ') + who : '')));
       }));
   };
+  // 2.77.7 (maquette validée par Luc) : l'accent d'une voix, sous son menu. La liste suit la langue de la radio ; une langue
+  // qui n'a qu'un accent n'a pas de menu.
+  const accentSelect = (id, label, current, onPick) => (engine === 'gemini' && accentList().length > 1 ? [
+    h('label', { class: 'label', for: id }, label),
+    h('select', { class: 'select', id, onchange: (e) => onPick(e.target.value) },
+      accentList().map((x, i) => h('option', { value: i ? x : '', selected: (accentPicked(current) || langAccent()) === x }, rawText(tr(ACCENTS[x][2]) + (i ? '' : tr(' (au départ)')))))),
+    h('div', { class: 'muted tiphint' }, 'L’accent est demandé à la voix Gemini, et l’IA écrit avec les mots de ce pays. Google n’a pas de vrai réglage d’accent : écoute le résultat avec le bouton d’essai de la voix. Les spécialistes invités prennent l’accent des animateurs quand ils ont le même, sinon celui de départ.')] : null);
   let hostVoice;
   if (engine === 'gemini') {
     hostVoice = h('div', { class: 'voicepick' },
@@ -483,6 +490,7 @@ function settingsParts() {
     personaBlock('A'),
     h('label', { class: 'label', for: engine === 'gemini' ? 'mdj-gvoice' : 'mdj-voice' }, rawText(tr('Voix de ') + hostName)),
     hostVoice,
+    accentSelect('mdj-accent', rawText(tr('Accent de ') + hostName), settings.hostAccent, (v) => { settings.hostAccent = v; saveSettings(); render(); }),
     switchRow("Duo d'animateurs", duoPossible ? 'Deux animateurs qui se répondent et se chambrent' : 'Nécessite les voix Gemini (carte « Leur voix et leur ton »)', settings.duo, (v) => { settings.duo = v; saveSettings(); render(); }));
   let coCard = null;
   if (settings.duo) {
@@ -513,6 +521,7 @@ function settingsParts() {
       duoPossible ? h('div', { class: 'voicepick' },
         geminiSelect('mdj-gvoiceb', settings.geminiVoiceB, gv.b, cg, (v) => { settings.geminiVoiceB = v; saveSettings(); render(); }),
         hasGemini ? h('button', { class: 'btn small', type: 'button', id: 'mdj-test-b', onclick: () => testGeminiVoice('B') }, 'Tester') : null) : null,
+      accentSelect('mdj-accent-b', rawText(tr('Accent de ') + coName), settings.cohostAccent, (v) => { settings.cohostAccent = v; saveSettings(); render(); }),
       duoPossible && hasGemini ? h('div', { class: 'btns' }, h('button', { class: 'btn small', type: 'button', id: 'mdj-test-duo', onclick: () => testGeminiVoice('duo') }, 'Tester le duo')) : null];
     // Pleine page : l'animateur et son coanimateur côte à côte.
     if (isFull()) coCard = card(coItems);
@@ -964,6 +973,7 @@ function settingsParts() {
       engine === 'gemini' ? h('label', { class: 'label', for: id + '-voice' }, 'Sa voix') : null,
       engine === 'gemini' ? h('div', { class: 'voicepick' },
         geminiSelect(id + '-voice', c.voice, castVoiceOf(Object.assign({}, c, { voice: '' })), c.gender, (v) => set({ voice: v }, true), voiceCloseTo)) : null,
+      accentSelect(id + '-accent', 'Son accent', c.accent, (v) => set({ accent: v }, true)),
       // 2.77.1 (Luc) : sa voix seule, sur une phrase toute faite, sans écrire d'intervention ; les boutons passent sous le menu.
       engine === 'gemini' && hasGemini ? h('div', { class: 'btns' },
         h('button', { class: 'btn small', type: 'button', disabled: !c.name, title: 'Une phrase toute faite, dite avec sa voix et sa direction : une seule demande de voix, sans intervention écrite par l’IA', 'aria-label': 'Écouter sa voix', onclick: () => testCastVoice(c.key) }, 'Écouter sa voix'),

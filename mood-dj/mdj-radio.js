@@ -141,7 +141,7 @@ function guestDirection(guest, cast, onB) {
   const gv = geminiVoices();
   const hostStyles = [validStyle(settings.hostStyle, 'chaleureux'), validStyle(settings.cohostStyle, 'decale')];
   const base = cast ? cast.voiceStyle : GUEST_VOICE_STYLES[guestVoiceStyleId(guest.style, hostStyles)];
-  return withAccent(radioAccent(), base, cast ? cast.voiceNote : '') + '; ' + guestContrast(guest.voice, onB ? gv.b : gv.a);
+  return withAccent(cast ? accentOf(cast) : radioAccent(), base, cast ? cast.voiceNote : '') + '; ' + guestContrast(guest.voice, onB ? gv.b : gv.a);
 }
 const genderOfGemini = (name) => (GEMINI_VOICES.find((v) => v[0] === name) || [])[1] || '';
 const validStyle = (x, d) => (GEMINI_DEFAULTS[x] ? x : d);
@@ -153,15 +153,32 @@ const radioLang = () => (RADIO_LANG_LIST.some((x) => x[0] === settings.radioLang
 // 2.77.6 (Luc, 25 décembre : un animateur a changé de voix et pris l'accent québécois ; « il faut aussi que cela corrige pour
 // toutes les langues… il y a la prononciation anglaise et l'américaine ») : les voix Gemini n'ont aucun réglage d'accent,
 // elles le devinent. Chaque direction de voix commence donc par l'accent, en clair, pour les animateurs, les invités et les
-// personnages. Par langue et région : [l'adjectif des directions (GEMINI_STYLES), l'accent].
+// personnages. Par langue et région : [l'adjectif des directions (GEMINI_STYLES), l'accent, son nom dans le menu].
+// 2.77.7 (Luc : « ajouter un type d'accent dans la sélection de la voix ») : plusieurs accents pour les langues parlées
+// dans plusieurs pays ; celui de la langue (RADIO_LANG_LIST) est au départ. L'identifiant commence par le code de la langue.
 const ACCENTS = {
-  'fr-FR': ['French', 'native speaker from France, standard metropolitan French accent'],
-  'en-US': ['American', 'native speaker from the United States, General American accent'],
-  'de-DE': ['German', 'native speaker from Germany, standard German accent'],
-  'es-ES': ['Spanish', 'native speaker from Spain, Castilian Spanish accent'],
+  'fr-FR': ['French', 'native speaker from France, standard metropolitan French accent', 'France'],
+  'fr-FR-sud': ['French', 'native speaker from the south of France, sunny Provençal French accent', 'Sud de la France'],
+  'fr-CA': ['Québécois', 'native speaker from Quebec, Québécois French accent', 'Québec'],
+  'fr-BE': ['Belgian', 'native speaker from Belgium, Belgian French accent', 'Belgique'],
+  'fr-CH': ['Swiss', 'native speaker from French-speaking Switzerland, Swiss French accent', 'Suisse'],
+  'en-US': ['American', 'native speaker from the United States, General American accent', 'États-Unis'],
+  'en-US-sud': ['American', 'native speaker from the American South, Southern American accent', 'Sud des États-Unis'],
+  'en-GB': ['British', 'native speaker from England, standard British accent', 'Royaume-Uni'],
+  'en-GB-ecosse': ['Scottish', 'native speaker from Scotland, Scottish English accent', 'Écosse'],
+  'en-IE': ['Irish', 'native speaker from Ireland, Irish English accent', 'Irlande'],
+  'en-AU': ['Australian', 'native speaker from Australia, Australian English accent', 'Australie'],
+  'de-DE': ['German', 'native speaker from Germany, standard German accent', 'Allemagne'],
+  'de-AT': ['Austrian', 'native speaker from Austria, Austrian German accent', 'Autriche'],
+  'de-CH': ['Swiss', 'native speaker from German-speaking Switzerland, Swiss German accent', 'Suisse'],
+  'es-ES': ['Spanish', 'native speaker from Spain, Castilian Spanish accent', 'Espagne'],
+  'es-MX': ['Mexican', 'native speaker from Mexico, Mexican Spanish accent', 'Mexique'],
+  'es-AR': ['Argentinian', 'native speaker from Argentina, Rioplatense Spanish accent', 'Argentine'],
   'it-IT': ['Italian', 'native speaker from Italy, standard Italian accent'],
-  'pt-BR': ['Brazilian', 'native speaker from Brazil, Brazilian Portuguese accent'],
-  'nl-NL': ['Dutch', 'native speaker from the Netherlands, standard Dutch accent'],
+  'pt-BR': ['Brazilian', 'native speaker from Brazil, Brazilian Portuguese accent', 'Brésil'],
+  'pt-PT': ['Portuguese', 'native speaker from Portugal, European Portuguese accent', 'Portugal'],
+  'nl-NL': ['Dutch', 'native speaker from the Netherlands, standard Dutch accent', 'Pays-Bas'],
+  'nl-BE': ['Flemish', 'native speaker from Flanders in Belgium, Flemish Dutch accent', 'Belgique'],
   'pl-PL': ['Polish', 'native speaker from Poland, standard Polish accent'],
   'sv-SE': ['Swedish', 'native speaker from Sweden, standard Swedish accent'],
   'da-DK': ['Danish', 'native speaker from Denmark, standard Danish accent'],
@@ -171,14 +188,24 @@ const ACCENTS = {
   'tr-TR': ['Turkish', 'native speaker from Turkey, Istanbul Turkish accent'],
   'ja-JP': ['Japanese', 'native speaker from Japan, standard Tokyo Japanese accent'],
   'ko-KR': ['Korean', 'native speaker from South Korea, standard Seoul Korean accent'],
-  'ar-SA': ['Arabic', 'native Arabic speaker, Modern Standard Arabic pronunciation'],
+  'ar-SA': ['Arabic', 'native Arabic speaker, Modern Standard Arabic pronunciation', 'Arabe standard'],
+  'ar-EG': ['Egyptian', 'native speaker from Egypt, Egyptian Arabic accent', 'Égypte'],
   'hi-IN': ['Hindi', 'native speaker from India, standard Hindi accent']
 };
-// La région de la langue de la radio (« fr-FR », « en-US »…).
-const radioAccent = () => (RADIO_LANG_LIST.find((x) => x[0] === radioLang()) || RADIO_LANG_LIST[0])[2];
-// Une direction de voix avec son accent devant. Une direction écrite par l'auditeur qui parle déjà d'un accent
-// (« accent marseillais ») a le dernier mot : rien n'est ajouté.
-const withAccent = (id, style, note) => (/\baccents?\b/i.test(String(note || '')) ? '' : ACCENTS[id][1] + '; ') + style;
+// L'accent de départ de la langue de la radio (« fr-FR », « en-US »…), puis tous ceux de cette langue, lui en premier.
+const langAccent = () => (RADIO_LANG_LIST.find((x) => x[0] === radioLang()) || RADIO_LANG_LIST[0])[2];
+const accentList = () => [langAccent()].concat(Object.keys(ACCENTS).filter((id) => id !== langAccent() && id.startsWith(radioLang() + '-')));
+// L'accent choisi pour une voix (vide : celui de départ). Choisi pour une autre langue, il attend qu'on y revienne ; avec la
+// voix de l'ordinateur, il n'y a pas de choix d'accent.
+const accentPicked = (id) => (id && settings.voiceEngine === 'gemini' && id !== langAccent() && accentList().includes(id) ? id : '');
+// L'accent d'une voix : 'A', 'B', ou un personnage.
+const accentOf = (who) => accentPicked(who === 'A' ? settings.hostAccent : who === 'B' ? settings.cohostAccent : who && who.accent) || langAccent();
+// Celui des spécialistes invités : l'accent des animateurs quand ils ont le même (une radio du Québec reçoit des
+// Québécois), sinon celui de départ.
+const radioAccent = () => (!settings.duo || accentOf('A') === accentOf('B') ? accentOf('A') : langAccent());
+// Une direction de voix avec son accent devant. Sans choix dans le menu, une direction écrite par l'auditeur qui parle déjà
+// d'un accent (« accent marseillais ») a le dernier mot : rien n'est ajouté.
+const withAccent = (id, style, note) => (id === langAccent() && /\baccents?\b/i.test(String(note || '')) ? '' : ACCENTS[id][1] + '; ') + style;
 // Phrases toutes faites (sans IA) et phrases de test : en français pour une radio en français,
 // en anglais pour toutes les autres langues.
 const fbEnglish = () => radioLang() !== 'fr';
@@ -196,11 +223,11 @@ function geminiVoices() {
   const wantB = cohostGenderOf(gA);
   let b = settings.geminiVoiceB || GEMINI_DEFAULTS[cs][wantB];
   if (b === a && !settings.geminiVoiceB) b = (GEMINI_VOICES.find((v) => v[1] === wantB && v[0] !== a) || [b])[0];
-  const lg = (st, x) => withAccent(radioAccent(), st.replace(/French/g, ACCENTS[radioAccent()][0]), x);
+  const lg = (st, who, x) => withAccent(accentOf(who), st.replace(/French/g, ACCENTS[accentOf(who)][0]), x);
   // Direction de la voix propre à chaque animateur (réglage, ou équipe livrée).
   const note = (x) => (String(x || '').trim() ? '; ' + String(x).trim().slice(0, 200) : '');
-  const sA = lg(GEMINI_STYLES[hs], settings.hostVoiceNote) + note(settings.hostVoiceNote);
-  return { a, b, gA, gB: genderOfGemini(b) || wantB, style: sA, styleA: sA, styleB: lg(GEMINI_STYLES[cs], settings.cohostVoiceNote) + note(settings.cohostVoiceNote) };
+  const sA = lg(GEMINI_STYLES[hs], 'A', settings.hostVoiceNote) + note(settings.hostVoiceNote);
+  return { a, b, gA, gB: genderOfGemini(b) || wantB, style: sA, styleA: sA, styleB: lg(GEMINI_STYLES[cs], 'B', settings.cohostVoiceNote) + note(settings.cohostVoiceNote) };
 }
 // Genres utilisés pour les accords dans les annonces écrites par Claude.
 function hostGenders() {
@@ -2668,7 +2695,7 @@ async function prepareRecap(s, last) {
   let text = '';
   try {
     text = await withTimeout(claude('announce', {
-      kind: 'outro', host, style: settings.hostStyle, listener: (settings.listenerName || '').trim(), time: tp.time, partOfDay: tp.part, today: dateParts(new Date()), lang: radioLang(), accent: radioAccent(),
+      kind: 'outro', host, style: settings.hostStyle, listener: (settings.listenerName || '').trim(), time: tp.time, partOfDay: tp.part, today: dateParts(new Date()), lang: radioLang(), accent: accentOf('A'), accentB: duo ? accentOf('B') : '',
       sayTime: false, duo, turns: duo ? 4 : 0, cohost, cohostStyle: settings.cohostStyle, hostGender: g.host, cohostGender: g.cohost,
       tags: useGemini(), emotion: emotionFor(s, 'outro', null, null, {}), sfx: false, sing: false, recent: (s.lastLines || []).slice(-4),
       show: s.show ? { name: s.show.name } : null, power: aiPower(), persona: personaPayload(duo, false, null), lore: lorePayload(s, 'outro'),

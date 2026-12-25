@@ -67,8 +67,8 @@ function ensurePersonas() {
 // mdj-equipes.js, seul fichier qui les nomme ; celles de l'auditeur n'existent que dans « teamStore ». L'équipe à
 // l'antenne vit dans les réglages : quand on en change, son état (réglages et souvenirs) est rangé, et retrouvé tel
 // quel au retour.
-const TEAM_KEYS = ['hostName', 'voiceGender', 'hostStyle', 'hostPersona', 'hostLore', 'hostVoiceNote', 'geminiVoice', 'voiceURI',
-  'cohostName', 'cohostGender', 'cohostStyle', 'cohostPersona', 'cohostLore', 'cohostVoiceNote', 'geminiVoiceB',
+const TEAM_KEYS = ['hostName', 'voiceGender', 'hostStyle', 'hostPersona', 'hostLore', 'hostVoiceNote', 'geminiVoice', 'hostAccent', 'voiceURI',
+  'cohostName', 'cohostGender', 'cohostStyle', 'cohostPersona', 'cohostLore', 'cohostVoiceNote', 'geminiVoiceB', 'cohostAccent',
   'duo', 'duoRelation', 'stationLore', 'stationPlace', 'loreLevel', 'castGuests', 'cast', 'presetRev', 'hostCities'];
 let teamStore = {};
 const cleanTeams = (x) => {
@@ -161,7 +161,7 @@ function resetTeam() {
 // pendant quelques interventions (Gemini ne fait que deux voix par dialogue). 2.50 : chaque équipe a les siens,
 // créés dans l'onglet Animateurs (settings.cast, gardés avec l'équipe). Avant, ils venaient d'une équipe livrée.
 // Un personnage : key (stable : ses visites sont retenues dessous), name, gender, role (qui c'est, en quelques mots),
-// fiche, voice (voix Gemini, vide : automatique), voiceNote (direction de la voix), freq, stay, first (le prénom de
+// fiche, voice (voix Gemini, vide : automatique), voiceNote (direction de la voix), accent (ACCENTS, absent : celui de départ), freq, stay, first (le prénom de
 // l'animateur qu'il rencontre en premier, facultatif).
 const CAST_MAX = 6;
 // Fréquence : son poids au tirage, et le temps de repos entre deux visites (une seule visite par émission).
@@ -174,14 +174,14 @@ const castLine = (x, n) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 
 // Un personnage propre, quoi qu'on lui donne (réglages, sauvegarde, équipe rangée).
 function castClean(c) {
   if (!c || typeof c !== 'object') return null;
-  return {
+  return Object.assign({
     // Clé absente (une vieille sauvegarde) : tirée de son prénom et de son rôle, pour rester la même d'un appel à l'autre.
     key: typeof c.key === 'string' && /^perso:[\w-]{1,40}$/.test(c.key) ? c.key : 'perso:' + textPrint(String(c.name || '') + '|' + String(c.role || '')).replace(/[^\w-]/g, '-'),
     name: castLine(c.name, 30), gender: c.gender === 'homme' ? 'homme' : 'femme', role: castLine(c.role, 120),
     fiche: String(c.fiche || '').trim().slice(0, 1600), voice: GEMINI_VOICES.some((v) => v[0] === c.voice) ? c.voice : '',
     voiceNote: castLine(c.voiceNote, 200), freq: CAST_FREQ[c.freq] ? c.freq : 'parfois', stay: CAST_STAY[c.stay] ? c.stay : 'moment',
     first: castLine(c.first, 30)
-  };
+  }, ACCENTS[c.accent] ? { accent: c.accent } : {});
 }
 const castList = () => (Array.isArray(settings.cast) ? settings.cast : []);
 // Un personnage à l'antenne : sa fiche, avec de quoi le faire jouer (poids au tirage, repos, passages, voix).
@@ -525,8 +525,8 @@ function migrateTeams() {
 // ------------------------------------------- inverser les animateurs, anciennes listes « Mes animateurs » et « Mes univers »
 // Chaque animateur occupe une place (A = principal, B = coanimateur) ; ces réglages vont ensemble.
 const SLOT = {
-  A: { name: 'hostName', gender: 'voiceGender', style: 'hostStyle', persona: 'hostPersona', story: 'hostLore', voiceNote: 'hostVoiceNote', gvoice: 'geminiVoice', def: 'Alex' },
-  B: { name: 'cohostName', gender: 'cohostGender', style: 'cohostStyle', persona: 'cohostPersona', story: 'cohostLore', voiceNote: 'cohostVoiceNote', gvoice: 'geminiVoiceB', def: 'Sam' }
+  A: { name: 'hostName', gender: 'voiceGender', style: 'hostStyle', persona: 'hostPersona', story: 'hostLore', voiceNote: 'hostVoiceNote', gvoice: 'geminiVoice', accent: 'hostAccent', def: 'Alex' },
+  B: { name: 'cohostName', gender: 'cohostGender', style: 'cohostStyle', persona: 'cohostPersona', story: 'cohostLore', voiceNote: 'cohostVoiceNote', gvoice: 'geminiVoiceB', accent: 'cohostAccent', def: 'Sam' }
 };
 let hostProfiles = [];
 let loreProfiles = [];
@@ -554,7 +554,7 @@ function swapHosts() {
   withUndo('Animateurs inversés.', () => {
     const gA = hostGenderUi();
     const gB = settings.duo ? cohostGenderUi() : cohostGenderOf(gA);
-    for (const k of ['name', 'style', 'persona', 'story', 'voiceNote', 'gvoice']) {
+    for (const k of ['name', 'style', 'persona', 'story', 'voiceNote', 'gvoice', 'accent']) {
       const a = settings[SLOT.A[k]];
       settings[SLOT.A[k]] = settings[SLOT.B[k]];
       settings[SLOT.B[k]] = a;
@@ -575,7 +575,7 @@ function saveHostProfile(who) {
   const name = (settings[S.name] || S.def).trim();
   const entry = {
     name, gender: who === 'A' ? hostGenderUi() : (settings.duo ? cohostGenderUi() : cohostGenderOf(hostGenderUi())), style: settings[S.style] || '',
-    persona: settings[S.persona] || '', story: settings[S.story] || '', voiceNote: settings[S.voiceNote] || '', gvoice: settings[S.gvoice] || '',
+    persona: settings[S.persona] || '', story: settings[S.story] || '', voiceNote: settings[S.voiceNote] || '', gvoice: settings[S.gvoice] || '', accent: settings[S.accent] || '',
     memories: clone((hostMemory[who] || []).slice(-MEM_MAX)), at: Date.now()
   };
   const i = hostProfiles.findIndex((x) => x.name.toLowerCase() === name.toLowerCase());
@@ -598,6 +598,7 @@ function loadHostProfile(who, prof) {
     settings[S.story] = prof.story || '';
     settings[S.voiceNote] = prof.voiceNote || '';
     settings[S.gvoice] = prof.gvoice || '';
+    settings[S.accent] = prof.accent || '';
     if (who === 'A') settings.voiceURI = '';
     hostMemory[who] = clone(prof.memories || []);
   });

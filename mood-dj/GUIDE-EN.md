@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.77.6.
+Up to date with version 2.77.7.
 
 ---
 
@@ -514,6 +514,7 @@ Hosts › **Radio language** and Settings › General › **Interface language**
 
 - **Interface language**: Automatic (Chrome language), Français or English. On Automatic, the interface is in English as soon as Chrome isn't set to French. The panel, messages, remote and keys page all switch.
 - **Radio language**: French, English, German, Spanish, Italian, Portuguese, Dutch, Polish, Swedish, Danish, Norwegian, Finnish, Czech, Turkish, Japanese, Korean, Arabic, Hindi. The AI (Claude or Gemini) writes directly in that language and the multilingual Gemini voices speak it. You can have an English interface and a German radio. Since 2.77.6, every voice direction starts with the accent (France, United States, Germany, Spain, Brazil…), for hosts, guests and characters, and the AI writes in the same variety of the language. Google has no accent setting, so this lowers the risk of a stray accent without ruling it out; if a **Voice direction** you wrote mentions an accent, yours is used instead.
+- **Accent (2.77.7)**: with the Gemini voices, each voice has its own accent menu right below it: each host, and each character of the team. The list follows the radio language: French (France, South of France, Quebec, Belgium, Switzerland), English (United States, Southern United States, United Kingdom, Scotland, Ireland, Australia), German (Germany, Austria, Switzerland), Spanish (Spain, Mexico, Argentina), Portuguese (Brazil, Portugal), Dutch (Netherlands, Belgium), Arabic (Standard, Egypt). A language with a single accent has no menu. The AI writes with that country's words, without spelling the accent out or making it a topic. Guest specialists take the hosts' accent when both share the same one, otherwise the default. The accent is kept with the team. The test button speaks a line in the radio language for every language that has this menu.
 - **Without an AI key**, the hosts use ready-made phrases: in French for a French radio, in English for every other language.
 - With the computer voice, a voice for that language must be installed on your computer.
 - Rare case: a one-word song title identical to an interface label ("Pause"…) may be translated on screen.
