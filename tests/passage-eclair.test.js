@@ -135,7 +135,8 @@ test('Flash TTS en échec : tout en Flash-Lite, une voix par demande ; l’IA sa
   assert.ok(![gv.a, gv.b].includes(lite[2].voiceA), 'le personnage garde sa voix');
   assert.ok(ann.audio);
   assert.match(ann.info, /Gemini en passage éclair, 5 morceaux \(Flash-Lite\)/);
-  assert.equal(p.run('flashUp()'), false, 'la bascule habituelle');
+  // 2.77.6 : surchargé, Flash TTS n'est remplacé que pour cette fois.
+  assert.equal(p.run('flashUp()'), true);
   // L'IA n'a pas écrit de « C: » : rien n'est consommé, la voix est celle d'un dialogue ordinaire.
   const q = loadPanel();
   q.run(STUDIO);

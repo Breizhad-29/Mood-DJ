@@ -1,6 +1,36 @@
-MOOD DJ — version 2.77.5
+MOOD DJ — version 2.77.6
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.77.6 : CHACUN GARDE SA VOIX ET SON ACCENT
+Luc, 25 décembre, avec son journal de 21 h 25 : « j'ai eu le droit à un
+passage où un animateur a changé de voix, et s'est aussi mis à parler avec
+l'accent québécois » ; puis : « il faut aussi que cela corrige pour toutes
+les langues, et pas que le français ». Le journal ne garde pas le son :
+la cause la plus probable est la voix de secours (Flash-Lite TTS), qui
+avait pris la place de Flash TTS, surchargé, et un style (Rock) dont la
+consigne ne nommait pas la langue.
+- L'accent est demandé en tête de chaque consigne de voix, dans les 18
+  langues de la radio (France, États-Unis, Allemagne, Espagne, Brésil…),
+  pour les animateurs, les invités et les personnages. Google n'a pas de
+  réglage d'accent : la consigne réduit le risque, sans le supprimer. Si ta
+  « Direction de la voix » parle déjà d'un accent, c'est elle qui compte.
+- Les textes aussi : l'IA écrit dans le français de France, l'anglais
+  américain, le portugais du Brésil…, sans tournure d'un autre pays.
+- Flash TTS surchargé (code 503) : réessayé après 4, 8 puis 15 secondes,
+  tant qu'il reste le temps. S'il ne revient pas, Flash-Lite TTS dit cette
+  intervention seulement (avant : toutes celles des trente minutes
+  suivantes). Trente minutes seulement si Flash TTS ne répond plus du
+  tout, ou si sa limite du jour est atteinte.
+- La voix de secours reçoit une consigne courte (l'accent, le caractère, le
+  ton de l'émission), la même à chaque réplique d'un animateur : les
+  longues consignes font dériver la voix, d'après Google. Elle joue un peu
+  moins les émotions. C'est vrai aussi si tu as choisi Flash-Lite TTS.
+- Le bilan de fin dit par un seul animateur passe par Flash-Lite TTS quand
+  Flash TTS est surchargé (avant : la voix de l'ordinateur).
+- Journal : « Flash TTS surchargé, nouvel essai dans … », « Flash TTS en
+  échec, Flash-Lite TTS pour cette fois ».
+- Aucun appel à l'IA en plus quand tout va bien.
 
 2.77.5 : TA DESCRIPTION COMPTE SEULE, ET PLUS DE BLANCS
 Luc, 24 décembre, avec son journal de 18 h 33 : « j'avais demandé des

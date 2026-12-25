@@ -87,7 +87,7 @@ const GEMINI_STYLES = {
   generaliste: 'versatile French public radio host, clear, curious and warm, natural mid pace',
   sport: 'excited French sports commentator calling a live match, fast, rising intensity, bursts of enthusiasm',
   tele: 'big-smile French TV game show presenter, emphatic, theatrical suspense, addressing a studio audience',
-  rock: 'raw passionate rock radio host, gritty, confident, a bit rebellious',
+  rock: 'raw passionate French rock radio host, gritty, confident, a bit rebellious',
   erudit: 'cultured French music connoisseur, precise, thoughtful, measured pace',
   morning: 'hyper-energetic French morning show host, very fast, bouncy, big enthusiasm',
   conteur: 'nostalgic French storyteller, tender, dreamy, slow and evocative',
@@ -96,8 +96,8 @@ const GEMINI_STYLES = {
 };
 // La direction de voix d'un spécialiste invité (2.68). Avant, il reprenait celle d'un animateur du même style
 // (GEMINI_STYLES, « French radio host… ») : le guitariste de studio, pince-sans-rire, avait mot pour mot la direction
-// d'un animateur pince-sans-rire, et une invitée chaleureuse celle d'une animatrice chaleureuse. Ici, des gens qui passent au studio, pas des présentateurs ; la
-// langue n'y est pas nommée (le texte dit déjà laquelle).
+// d'un animateur pince-sans-rire, et une invitée chaleureuse celle d'une animatrice chaleureuse. Ici, des gens qui passent au studio, pas des présentateurs ;
+// l'accent est ajouté devant (guestDirection, 2.77.6).
 const GUEST_VOICE_STYLES = {
   chaleureux: 'warm, open guest who loves talking about their passion, smiling, chatty everyday speech',
   decale: 'quirky, cheeky guest with playful timing, jokes like a friend at the table',
@@ -141,7 +141,7 @@ function guestDirection(guest, cast, onB) {
   const gv = geminiVoices();
   const hostStyles = [validStyle(settings.hostStyle, 'chaleureux'), validStyle(settings.cohostStyle, 'decale')];
   const base = cast ? cast.voiceStyle : GUEST_VOICE_STYLES[guestVoiceStyleId(guest.style, hostStyles)];
-  return base + '; ' + guestContrast(guest.voice, onB ? gv.b : gv.a);
+  return withAccent(radioAccent(), base, cast ? cast.voiceNote : '') + '; ' + guestContrast(guest.voice, onB ? gv.b : gv.a);
 }
 const genderOfGemini = (name) => (GEMINI_VOICES.find((v) => v[0] === name) || [])[1] || '';
 const validStyle = (x, d) => (GEMINI_DEFAULTS[x] ? x : d);
@@ -149,8 +149,36 @@ const validStyle = (x, d) => (GEMINI_DEFAULTS[x] ? x : d);
 const RADIO_LANG_LIST = [['fr', 'Français', 'fr-FR'], ['en', 'English', 'en-US'], ['de', 'Deutsch', 'de-DE'], ['es', 'Español', 'es-ES'], ['it', 'Italiano', 'it-IT'],
   ['pt', 'Português', 'pt-BR'], ['nl', 'Nederlands', 'nl-NL'], ['pl', 'Polski', 'pl-PL'], ['sv', 'Svenska', 'sv-SE'], ['da', 'Dansk', 'da-DK'], ['no', 'Norsk', 'nb-NO'],
   ['fi', 'Suomi', 'fi-FI'], ['cs', 'Čeština', 'cs-CZ'], ['tr', 'Türkçe', 'tr-TR'], ['ja', '日本語', 'ja-JP'], ['ko', '한국어', 'ko-KR'], ['ar', 'العربية', 'ar-SA'], ['hi', 'हिन्दी', 'hi-IN']];
-const RADIO_LANG_ADJ = { fr: 'French', en: 'English-speaking', de: 'German', es: 'Spanish', it: 'Italian', pt: 'Portuguese', nl: 'Dutch', pl: 'Polish', sv: 'Swedish', da: 'Danish', no: 'Norwegian', fi: 'Finnish', cs: 'Czech', tr: 'Turkish', ja: 'Japanese', ko: 'Korean', ar: 'Arabic', hi: 'Hindi' };
 const radioLang = () => (RADIO_LANG_LIST.some((x) => x[0] === settings.radioLang) ? settings.radioLang : 'fr');
+// 2.77.6 (Luc, 25 décembre : un animateur a changé de voix et pris l'accent québécois ; « il faut aussi que cela corrige pour
+// toutes les langues… il y a la prononciation anglaise et l'américaine ») : les voix Gemini n'ont aucun réglage d'accent,
+// elles le devinent. Chaque direction de voix commence donc par l'accent, en clair, pour les animateurs, les invités et les
+// personnages. Par langue et région : [l'adjectif des directions (GEMINI_STYLES), l'accent].
+const ACCENTS = {
+  'fr-FR': ['French', 'native speaker from France, standard metropolitan French accent'],
+  'en-US': ['American', 'native speaker from the United States, General American accent'],
+  'de-DE': ['German', 'native speaker from Germany, standard German accent'],
+  'es-ES': ['Spanish', 'native speaker from Spain, Castilian Spanish accent'],
+  'it-IT': ['Italian', 'native speaker from Italy, standard Italian accent'],
+  'pt-BR': ['Brazilian', 'native speaker from Brazil, Brazilian Portuguese accent'],
+  'nl-NL': ['Dutch', 'native speaker from the Netherlands, standard Dutch accent'],
+  'pl-PL': ['Polish', 'native speaker from Poland, standard Polish accent'],
+  'sv-SE': ['Swedish', 'native speaker from Sweden, standard Swedish accent'],
+  'da-DK': ['Danish', 'native speaker from Denmark, standard Danish accent'],
+  'nb-NO': ['Norwegian', 'native speaker from Norway, Oslo Norwegian accent'],
+  'fi-FI': ['Finnish', 'native speaker from Finland, standard Finnish accent'],
+  'cs-CZ': ['Czech', 'native speaker from the Czech Republic, standard Czech accent'],
+  'tr-TR': ['Turkish', 'native speaker from Turkey, Istanbul Turkish accent'],
+  'ja-JP': ['Japanese', 'native speaker from Japan, standard Tokyo Japanese accent'],
+  'ko-KR': ['Korean', 'native speaker from South Korea, standard Seoul Korean accent'],
+  'ar-SA': ['Arabic', 'native Arabic speaker, Modern Standard Arabic pronunciation'],
+  'hi-IN': ['Hindi', 'native speaker from India, standard Hindi accent']
+};
+// La région de la langue de la radio (« fr-FR », « en-US »…).
+const radioAccent = () => (RADIO_LANG_LIST.find((x) => x[0] === radioLang()) || RADIO_LANG_LIST[0])[2];
+// Une direction de voix avec son accent devant. Une direction écrite par l'auditeur qui parle déjà d'un accent
+// (« accent marseillais ») a le dernier mot : rien n'est ajouté.
+const withAccent = (id, style, note) => (/\baccents?\b/i.test(String(note || '')) ? '' : ACCENTS[id][1] + '; ') + style;
 // Phrases toutes faites (sans IA) et phrases de test : en français pour une radio en français,
 // en anglais pour toutes les autres langues.
 const fbEnglish = () => radioLang() !== 'fr';
@@ -168,11 +196,11 @@ function geminiVoices() {
   const wantB = cohostGenderOf(gA);
   let b = settings.geminiVoiceB || GEMINI_DEFAULTS[cs][wantB];
   if (b === a && !settings.geminiVoiceB) b = (GEMINI_VOICES.find((v) => v[1] === wantB && v[0] !== a) || [b])[0];
-  const lg = (st) => st.replace(/French/g, RADIO_LANG_ADJ[radioLang()] || 'French');
+  const lg = (st, x) => withAccent(radioAccent(), st.replace(/French/g, ACCENTS[radioAccent()][0]), x);
   // Direction de la voix propre à chaque animateur (réglage, ou équipe livrée).
   const note = (x) => (String(x || '').trim() ? '; ' + String(x).trim().slice(0, 200) : '');
-  const sA = lg(GEMINI_STYLES[hs]) + note(settings.hostVoiceNote);
-  return { a, b, gA, gB: genderOfGemini(b) || wantB, style: sA, styleA: sA, styleB: lg(GEMINI_STYLES[cs]) + note(settings.cohostVoiceNote) };
+  const sA = lg(GEMINI_STYLES[hs], settings.hostVoiceNote) + note(settings.hostVoiceNote);
+  return { a, b, gA, gB: genderOfGemini(b) || wantB, style: sA, styleA: sA, styleB: lg(GEMINI_STYLES[cs], settings.cohostVoiceNote) + note(settings.cohostVoiceNote) };
 }
 // Genres utilisés pour les accords dans les annonces écrites par Claude.
 function hostGenders() {
@@ -2640,7 +2668,7 @@ async function prepareRecap(s, last) {
   let text = '';
   try {
     text = await withTimeout(claude('announce', {
-      kind: 'outro', host, style: settings.hostStyle, listener: (settings.listenerName || '').trim(), time: tp.time, partOfDay: tp.part, today: dateParts(new Date()), lang: radioLang(),
+      kind: 'outro', host, style: settings.hostStyle, listener: (settings.listenerName || '').trim(), time: tp.time, partOfDay: tp.part, today: dateParts(new Date()), lang: radioLang(), accent: radioAccent(),
       sayTime: false, duo, turns: duo ? 4 : 0, cohost, cohostStyle: settings.cohostStyle, hostGender: g.host, cohostGender: g.cohost,
       tags: useGemini(), emotion: emotionFor(s, 'outro', null, null, {}), sfx: false, sing: false, recent: (s.lastLines || []).slice(-4),
       show: s.show ? { name: s.show.name } : null, power: aiPower(), persona: personaPayload(duo, false, null), lore: lorePayload(s, 'outro'),
@@ -2657,21 +2685,20 @@ async function prepareRecap(s, last) {
   if (useGemini() && !geminiPaused()) {
     try {
       const gv = geminiVoices();
+      // 2.77.6 : préparé pendant le dernier titre, il reste le temps de réessayer Flash TTS (ttsAsk).
+      const until = last ? t0 + (RECAP_LEAD - 15) * 1000 : 0;
       const styled = turns.map((x) => Object.assign({}, x, { style: (x.speaker === 'B' ? gv.styleB : gv.styleA) + (x.emotion ? '. Delivery for this line: ' + x.emotion : '') }));
       if (isDialog(styled)) {
         // 2.69.3 : un bilan à deux voix comme les annonces (Flash TTS, sinon Flash-Lite réplique par réplique).
         // Toutes les répliques à la même place au micro : l'audio assemblé suffit (pas de morceaux à placer).
-        audio = (await speakDialog(styled, gv.a, gv.b, gv.styleA, 40000)).buf;
+        audio = (await speakDialog(styled, gv.a, gv.b, gv.styleA, 40000, until)).buf;
       } else {
-        const model = voiceModel();
-        const r = await withTimeout(claude('gemini-tts', { turns: styled, voiceA: gv.a, voiceB: gv.b, style: gv.styleA, model }), model === FLASH_TTS ? FLASH_WAIT : 40000);
-        audio = b64ToBuffer(r.b64);
+        // 2.77.6 : Flash TTS en échec : Flash-Lite TTS dit ce bilan (avant, c'était la voix de l'ordinateur).
+        audio = (await askVoice(styled, gv.a, gv.b, until)).buf;
       }
     } catch (e) {
       dlog('annonce', 'bilan, voix : ' + e.message);
-      // 2.69.2 : Flash TTS sans réponse : bascule sur Flash-Lite pour la suite ; Flash-Lite sans réponse : pause.
-      if (voiceModel() === FLASH_TTS && flashStalled(e)) switchToLite(e.message);
-      else if (geminiTimedOut(e)) pauseGemini(e.message);
+      if (geminiTimedOut(e)) pauseGemini(e.message);
     }
   }
   dlog('annonce', 'bilan prêt en ' + (Date.now() - t0) + ' ms', { titres: played.length, voix: audio ? 'Gemini' : 'ordinateur', pendant_le_dernier_titre: !!last });

@@ -1112,13 +1112,19 @@ const ORAL_RULE = "ÉCRIS POUR L'OREILLE, comme on parle et non comme on écrit 
   "Pas de style télégraphique : une suite de phrases de deux ou trois mots (« Carrément. », « Pas mal. », « Stop. ») sonne faux et hache la voix. La plupart des phrases font entre huit et vingt mots ; une phrase très courte reste l'exception, pour un effet. " +
   "Aucune tournure écrite : pas de « dont », « lequel », « celui-ci », pas d'inversion du sujet, pas de longue phrase à tiroirs. " +
   "La ponctuation règle le débit de la voix : des virgules pour que ça coule, un point pour une vraie respiration, des points de suspension seulement quand le silence a un sens (une phrase coupée, un suspense), jamais pour décorer.";
-function radioLangRule(lang) {
+// 2.77.6 : la même langue change d'un pays à l'autre. Celle de la voix (ACCENTS, dans mdj-radio.js), pour les mots aussi.
+const RADIO_VARIETIES = {
+  'fr-FR': 'le français de France', 'en-US': "l'anglais américain", 'de-DE': "l'allemand d'Allemagne", 'es-ES': "l'espagnol d'Espagne",
+  'pt-BR': 'le portugais du Brésil', 'nl-NL': 'le néerlandais des Pays-Bas', 'ar-SA': "l'arabe standard moderne"
+};
+const varietyRule = (accent) => (RADIO_VARIETIES[accent] ? ' VARIÉTÉ DE LA LANGUE : ' + RADIO_VARIETIES[accent] + ', mots, tournures et orthographe compris ; rien de propre à un autre pays où on la parle.' : '');
+function radioLangRule(lang, accent) {
   const base = "Ton texte sera lu à voix haute par une synthèse vocale : phrases naturelles et vivantes, ponctuation qui donne le rythme, aucune liste, aucun emoji, aucun guillemet, aucune indication entre crochets ou parenthèses.";
   if (!lang || lang === 'fr' || !RADIO_LANGS[lang]) {
-    return "Tu parles en français, à l'oral. Tu t'adresses à tous les auditeurs à la fois : toujours « vous » (ou « ceux qui nous écoutent »), jamais « tu », jamais à une seule personne, jamais par un prénom. " + base + "\n" + ORAL_RULE + "\n" +
+    return "Tu parles en français, à l'oral. Tu t'adresses à tous les auditeurs à la fois : toujours « vous » (ou « ceux qui nous écoutent »), jamais « tu », jamais à une seule personne, jamais par un prénom." + varietyRule(accent || 'fr-FR') + ' ' + base + "\n" + ORAL_RULE + "\n" +
       "Écris les nombres comme on les dit (« six degrés »), et l'heure sur 24 heures comme à la radio (« dix-neuf heures cinquante-quatre », « quatorze heures et quart ») : jamais « sept heures » pour 19 h.";
   }
-  return 'LANGUE DE L\'ÉMISSION : tu parles UNIQUEMENT en ' + RADIO_LANGS[lang] + ", à l'oral, sur le ton familier et chaleureux d'une radio de ce pays, en t'adressant à l'ensemble des auditeurs (au pluriel), jamais à une seule personne ni par un prénom. " +
+  return 'LANGUE DE L\'ÉMISSION : tu parles UNIQUEMENT en ' + RADIO_LANGS[lang] + ", à l'oral, sur le ton familier et chaleureux d'une radio de ce pays, en t'adressant à l'ensemble des auditeurs (au pluriel), jamais à une seule personne ni par un prénom." + varietyRule(accent) + ' ' +
     "Ces consignes, la fiche et les messages des auditeurs sont en français : traduis et adapte tout naturellement, sans jamais dire que tu traduis. Les titres de chansons et les noms restent tels quels. " + base + "\n" +
     "Écris les nombres et l'heure en toutes lettres, comme on les dit à la radio dans cette langue (heure sur 24 heures si c'est l'usage du pays, sinon comme on la dit couramment). " +
     "Les balises sonores entre chevrons et les indications de jeu entre accolades gardent leur forme en anglais.\n" +
@@ -1355,7 +1361,7 @@ async function writeAnnouncement(p) {
         '. B = ' + cohostName + (who(p.cohostGender) ? ', ' + who(p.cohostGender) : '') + ', style ' + cstyleAll +
         ". Chaque demande dit qui parle : A seul, B seul, ou les deux en dialogue. Quand un seul parle, tu es cet animateur : dans la demande, « tu », c'est lui."
       : 'Tu es ' + host + (p.hostGender === 'femme' ? ", l'animatrice de Mood DJ," : ", l'animateur de Mood DJ,") + " une radio musicale écoutée sur YouTube Music. Ton style : " + style + '.',
-    radioLangRule(p.lang),
+    radioLangRule(p.lang, p.accent),
     ...personaLines(p.duo || duoB ? 'A' : '', host, pz.a, pz.cityA, pz.storyA),
     ...(duoB ? personaLines('B', cohostName, pz.b, pz.cityB, pz.storyB) : []),
     ...(duoB && String(pz.relation || '').trim() ? ['LEUR RELATION (la bible du duo, à respecter, mais à faire vivre par petites touches, jamais à réciter) :\n' + String(pz.relation).slice(0, 4000).trim()] : []),

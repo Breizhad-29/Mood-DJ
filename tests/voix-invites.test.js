@@ -136,19 +136,21 @@ test('la direction de voix d’un spécialiste : la sienne, jamais celle d’un 
   const hostB = p.run('geminiVoices().styleB');
   // Le guitariste pince-sans-rire, reçu par Jeff (pince-sans-rire lui aussi) : plus « deadpan … radio host ».
   const guitar = dir({ style: 'pince', voice: 'Rasalgethi' });
-  assert.doesNotMatch(guitar, /deadpan|radio host|French/);
-  assert.match(guitar, /^knowledgeable specialist/);
+  assert.doesNotMatch(guitar, /deadpan|radio host/);
+  // 2.77.6 : l'accent d'abord, le même pour tout le monde.
+  const accent = p.run("ACCENTS['fr-FR'][1]") + '; ';
+  assert.ok(guitar.startsWith(accent + 'knowledgeable specialist'), guitar);
   assert.match(guitar, /not a radio presenter/);
   assert.match(guitar, /higher, lighter register than the host/);
-  assert.ok(!guitar.includes(hostA.split(';')[0]));
+  assert.ok(hostA.startsWith(accent) && !guitar.includes(hostA.split('; ')[1]));
   // Une invitée chaleureuse reçue par Laeti (chaleureuse elle aussi) : un style voisin, et un registre plus haut.
   const warm = dir({ style: 'chaleureux', voice: 'Achernar' }, true);
-  assert.match(warm, /^curious, articulate guest/);
+  assert.ok(warm.startsWith(accent + 'curious, articulate guest'), warm);
   assert.match(warm, /higher, lighter register than the host/);
-  assert.ok(!warm.includes(hostB.split(';')[0]));
+  assert.ok(hostB.startsWith(accent) && !warm.includes(hostB.split('; ')[1]));
   // Un spécialiste rock reçu par Jeff : son style à lui ; une voix plus grave ; une invitée reçue par Jeff : pas de
   // registre comparé.
-  assert.match(dir({ style: 'rock', voice: 'Enceladus' }), /^rough-edged musician.*deeper, lower register than the host/);
+  assert.match(dir({ style: 'rock', voice: 'Enceladus' }), /; rough-edged musician.*deeper, lower register than the host/);
   assert.doesNotMatch(dir({ style: 'erudit', voice: 'Gacrux' }), /register than the host/);
   // Chaque style d'animateur a son style d'invité, et aucun ne parle d'animateur.
   for (const k of Object.keys(p.run('GEMINI_STYLES'))) {
