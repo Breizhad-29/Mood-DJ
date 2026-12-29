@@ -1150,10 +1150,10 @@ function micPlanLines(p) {
   // phrase à recopier ; l'endroit d'où il revient change à chaque fois.
   if (m.cue === 'entree') {
     if (!duo) {
-      return [head + "tu arrives au micro en parlant (tu revenais de " + micWhere() + "). Commence ton texte par {coming up to the mic}, et écris le début comme quelqu'un qui parle en marchant puis s'installe, en phrases courtes, avec tes mots à toi : " + MIC_NO_STOCK + " Ensuite, tu es au micro."];
+      return [head + "tu arrives au micro en parlant (tu revenais de " + micWhere() + "). Commence ton texte par {coming up to the mic}, et écris le début comme quelqu'un qui parle en marchant (sans raconter qu'il prend place), en phrases courtes, avec tes mots à toi : " + MIC_NO_STOCK + " Ensuite, tu es au micro."];
     }
     return [head + name + label + (m.guest ? (m.who === 'C' ? ',' : fem ? ", l'invitée," : ", l'invité,") + " entre dans le studio et arrive au micro en parlant : sa première réplique commence par {coming up to the mic} ; " + il + " salue en approchant, en phrases courtes" + (m.who === 'C' ? '.' : ", et s'installe. Avant cette réplique, " + il + " n'est ni assis" + (fem ? 'e' : '') + " ni au micro.")
-      : " arrive au micro en parlant (il revenait de " + micWhere() + ") : sa première réplique commence par {coming up to the mic} ; écris-la comme quelqu'un qui parle en marchant puis s'installe, en phrases courtes, avec ses mots à lui : " + MIC_NO_STOCK + " L'autre peut le remarquer d'un mot. Ensuite, il est au micro.")];
+      : " arrive au micro en parlant (il revenait de " + micWhere() + ") : sa première réplique commence par {coming up to the mic} ; écris-la comme quelqu'un qui parle en marchant (sans raconter qu'il prend place), en phrases courtes, avec ses mots à lui : " + MIC_NO_STOCK + " L'autre peut le remarquer d'un mot. Ensuite, il est au micro.")];
   }
   if (m.cue === 'sortie') {
     if (!duo) {
@@ -1609,6 +1609,12 @@ async function writeAnnouncement(p) {
   const fo = p.focus;
   if (fo) {
     const fq = (x, n) => String(x || '').replace(/[«»"\n]/g, ' ').replace(/\s+/g, ' ').slice(0, n).trim();
+    // 2.78.1 (journaux des 26 et 29 décembre : le compteur de cafés dit deux fois avec la phrase même de la fiche) : l'exemple
+    // qui suit un deux-points est retiré, l'idée reste. Un gag qui n'est qu'une phrase entre guillemets est gardé tel quel.
+    const gagIdea = (g) => {
+      const t = String(g || '').replace(/\s*:\s*(?:«[^»]*»|“[^”]*”)/g, '');
+      return t.replace(/[^\p{L}]/gu, '').length >= 12 ? t : String(g || '');
+    };
     const nameB = String(p.cohost || 'Sam').slice(0, 40);
     const of = (w) => (!p.duo ? '' : w === 'B' ? ' (B, ' + nameB + ')' : w === 'A' ? ' (A, ' + host + ')' : '');
     const bits = ["DOSAGE DES FICHES POUR CETTE INTERVENTION (il prime sur les fiches : c'est Mood DJ qui tient le compte de ce qui a déjà été entendu) : la personnalité s'entend dans le ton et la façon de parler, pas dans les sujets."];
@@ -1627,7 +1633,7 @@ async function writeAnnouncement(p) {
       : 'Aucune expression fétiche cette fois : pas de tic de langage.');
     const rest = (Array.isArray(fo.rest) ? fo.rest : []).map((x) => fq(x, 70)).filter(Boolean).slice(0, 8);
     if (rest.length) bits.push('Au repos, déjà entendues récemment, à ne pas dire : ' + rest.map((x) => '« ' + x + ' »').join(', ') + '.');
-    if (fo.hasGags) bits.push(fo.gag && fq(fo.gag, 300) ? "Running gag de l'émission, à placer maintenant, une seule fois et en peu de mots : " + fq(fo.gag, 300) + '.' : 'Aucun running gag cette fois.');
+    if (fo.hasGags) bits.push(fo.gag && fq(fo.gag, 300) ? "Running gag de l'émission, à placer maintenant, une seule fois, en peu de mots et avec des mots nouveaux (une phrase donnée en exemple dans la fiche montre le ton : elle ne se redit pas, et un chiffre change) : " + fq(gagIdea(fo.gag), 300) + '.' : 'Aucun running gag cette fois.');
     if (bits.length > 1) lines.push(bits.join(' '));
     // Seul à l'antenne, une seule humeur : celle de celui qui parle (A ou B).
     const mA = fo.mood ? fq(fo.mood.A, 80) : '';

@@ -145,13 +145,19 @@ function setSpan(s, minutes) {
 function recentSet() {
   return new Set(learn.recent || []);
 }
+// 2.78.1 (journal de Luc du 29 décembre, 21 h 18 : Blood Upon the Snow à 19 h 54, puis à 21 h 17) : un titre est noté dès
+// qu'on l'entend (onTrackStarted). Avant, il ne l'était qu'à sa fin : la page rechargée ou fermée pendant un titre, il
+// était oublié et pouvait revenir le jour même. Noté une seule fois par passage : la fin du titre ne le recompte pas.
 function remember(t) {
   if (!t || !t.key) return;
+  if (t.notedAt && t.notedAt >= (t.playAt || 0)) return;
   learn.recent = (learn.recent || []).filter((k) => k !== t.key);
   learn.recent.push(t.key);
   if (learn.recent.length > 250) learn.recent = learn.recent.slice(-250);
   // Écoutes datées (60 jours) pour les clins d'œil de l'animateur.
   const now = Date.now();
+  t.notedAt = now;
+  heardCache.set = null;
   const plays = learn.plays || (learn.plays = {});
   const add = (k, max) => { plays[k] = (plays[k] || []).filter((x) => now - x < 60 * 86400000).concat([now]).slice(-max); };
   add(t.key, 20);

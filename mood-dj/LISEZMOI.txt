@@ -1,6 +1,21 @@
-MOOD DJ — version 2.78.0
+MOOD DJ — version 2.78.1
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.78.1 : UN TITRE NE REVIENT PLUS APRÈS UN RECHARGEMENT DE LA PAGE
+Luc, 29 décembre, avec son journal de 21 h 18 : « répétition ? ». Blood Upon
+the Snow était passé à 19 h 54, puis de nouveau à 21 h 17.
+- Un titre entendu ne revient pas pendant 24 heures, mais Mood DJ ne le
+  notait qu'à sa fin. Si la page était rechargée ou fermée pendant le titre
+  (pour installer une version, par exemple), il était oublié. Il est
+  maintenant noté dès qu'il commence, et compté une seule fois.
+- L'ouverture où un animateur arrive en retard au micro se repose une
+  semaine : elle avait ouvert trois émissions en quatre jours.
+- Les phrases d'arrivée et de passage éclair (« je m'assois », « t'arrives
+  pile », « je file ») se reposent plusieurs jours une fois dites.
+- Une blague du duo est demandée avec des mots nouveaux : la phrase donnée
+  en exemple dans la fiche était redite telle quelle.
+- Aucune demande à l'IA en plus, sauf une réécriture de temps en temps.
 
 2.78.0 : LES HABITUÉS SQUATTENT, ET MOINS DE RÉPÉTITIONS
 Luc, 29 décembre, avec son journal de 19 h 48 : « peux tu regarder pour les

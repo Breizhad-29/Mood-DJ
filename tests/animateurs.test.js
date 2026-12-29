@@ -306,7 +306,7 @@ test('sujets imposés : pas de reprise d’une émission à l’autre, même pou
   p.run("drawTopic({ demo: 'x', variety: { angles: [] } }, 'mode_emploi', ANGLE_TOPICS.mode_emploi, false)");
   assert.equal(JSON.stringify(p.run('airLog.topics.mode_emploi')), before);
   // Sauvegarde abîmée : la mémoire repart propre, sans casser le démarrage.
-  assert.deepEqual(JSON.parse(JSON.stringify(p.run("cleanAirLog({ gag: 3, chat: 'x', topics: { vanne: ['a', 4, 'b'], bad: 'non' } })"))), { gag: '', chat: [], gags: [], facets: [], topics: { vanne: ['a', 'b'], bad: [] } });
+  assert.deepEqual(JSON.parse(JSON.stringify(p.run("cleanAirLog({ gag: 3, chat: 'x', topics: { vanne: ['a', 4, 'b'], bad: 'non' } })"))), { gag: '', chat: [], gags: [], facets: [], entree: 0, topics: { vanne: ['a', 'b'], bad: [] } });
 });
 
 test('cases à remplir et variantes : chaque case a sa liste, deux cases identiques diffèrent, une variante une fois sur deux', () => {

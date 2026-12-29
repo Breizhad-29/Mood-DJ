@@ -1249,7 +1249,8 @@ const DAY_MOODS = ['en pleine forme, envie de parler', 'd’humeur taquine', 'd�
 // topics : par type de discussion musicale, les derniers sujets imposés.
 // 2.78.0 (journal de Luc du 29 décembre : la même blague sur le saut dans le vide dans trois émissions sur quatre) : gags et
 // facets, quand chaque gag et chaque détail de fiche a été placé ; ils se reposent plusieurs jours, d'une émission à l'autre.
-let airLog = { gag: '', chat: [], topics: {}, gags: [], facets: [] };
+// 2.78.1 : entree, la dernière ouverture où un animateur arrivait au micro en parlant.
+let airLog = { gag: '', chat: [], topics: {}, gags: [], facets: [], entree: 0 };
 const GAG_REST = 4 * 86400000;
 const FACET_REST = 4 * 86400000;
 const airRested = (list, text, rest, now) => !(list || []).some((x) => x.t === text && now - x.at < rest);
@@ -1259,7 +1260,8 @@ function cleanAirLog(x) {
   const topics = {};
   if (x && x.topics && typeof x.topics === 'object') for (const k of Object.keys(x.topics).slice(0, 40)) topics[k] = strings(x.topics[k], 60);
   const dated = (l, n) => (Array.isArray(l) ? l : []).filter((y) => y && typeof y.t === 'string' && typeof y.at === 'number').map((y) => ({ t: y.t.slice(0, 420), at: y.at })).slice(-n);
-  return { gag: x && typeof x.gag === 'string' ? x.gag : '', chat: strings(x && x.chat, 100), topics, gags: dated(x && x.gags, 20), facets: dated(x && x.facets, 80) };
+  return { gag: x && typeof x.gag === 'string' ? x.gag : '', chat: strings(x && x.chat, 100), topics, gags: dated(x && x.gags, 20), facets: dated(x && x.facets, 80),
+    entree: x && typeof x.entree === 'number' ? x.entree : 0 };
 }
 const SAY_REST = 25 * 60e3;
 const SAY_REST_RARE = 60 * 60e3;

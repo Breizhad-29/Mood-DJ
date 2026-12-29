@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.78.0';
+const VERSION = '2.78.1';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -341,7 +341,11 @@ async function loadAll() {
     hostMemory = { A: cleanMemories(hm.A), B: cleanMemories(hm.B), L: cleanMemories(hm.L) };
   });
   loadPart('choix des animateurs', () => { pickLog = Array.isArray(d.pickLog) ? d.pickLog.filter((x) => x && typeof x.title === 'string').slice(-40) : []; });
-  loadPart('interventions', () => { airLog = cleanAirLog(d.airLog); });
+  loadPart('interventions', () => {
+    airLog = cleanAirLog(d.airLog);
+    // 2.78.1 : les arrivées au micro d'avant n'étaient pas datées : une première semaine de repos.
+    if (d.airLog && !airLog.entree) { airLog.entree = Date.now(); store({ airLog }); }
+  });
   // 2.52 : ce que l'IA a créé (familles de thèmes, sujets, valeurs de cases), voir mdj-themes.js.
   loadPart('thèmes', () => { themeStore = cleanThemeStore(d.themeStore); });
   aiUsage = d.aiUsage && typeof d.aiUsage === 'object' ? d.aiUsage : null;

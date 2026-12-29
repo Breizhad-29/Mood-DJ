@@ -2004,6 +2004,11 @@ const STOCK_FORMULAS = [
   // en cuisine, à vous qui bossez »). Trois semaines de repos.
   { id: 'auditoire', rest: 21 * 86400000, say: 'saluer ceux qui sont sur la route, en cuisine ou au travail',
     re: /\b(?:vous|ceux|celles)\b[^.!?\n]{0,60}(?:\broute\b|\bvolant\b|\bvoiture\b|cuisin|fourneaux|\bbureau\b|\bboulot\b|\bboss|\btravaill?)[^.!?\n]{0,80}(?:\broute\b|\bvolant\b|\bvoiture\b|cuisin|fourneaux|\bbureau\b|\bboulot\b|\bboss|\btravaill?)/i },
+  // 2.78.1 (journaux du 26 au 29 décembre) : l'arrivée au micro (« Bon, je m'assois », « Bon, je m'installe ») et le passage
+  // éclair (« t'arrives pile pour… », « je file ») toujours joués avec les mêmes mots.
+  { id: 'installe', rest: 7 * 86400000, re: /\bje m'(?:assois|assieds|installe)\b/i, say: "je m'assois, je m'installe" },
+  { id: 'pile', rest: 7 * 86400000, re: /\b(?:t'|tu )(?:arrives|tombes) (?:pile|à pic)(?![a-zà-ÿ])|\bvous (?:arrivez|tombez) (?:pile|à pic)(?![a-zà-ÿ])/i, say: 'tu arrives pile pour' },
+  { id: 'file', rest: 4 * 86400000, re: /\bje file\b/i, say: 'je file' },
   { id: 'toutlemonde', re: /\bquestion que tout le monde se pose\b/i, say: 'une question que tout le monde se pose' }
 ];
 // 2.74.0 : les béquilles au repos en ce moment, dites à l'IA avec les expressions trop entendues (payload restPhrases).
@@ -2602,7 +2607,8 @@ function statsFor(s, t, now) {
   const v = s.variety;
   if (!t || now - (v.statsAt || 0) < 30 * 60e3 || Math.random() > 0.3) return '';
   const plays = learn.plays || {};
-  const within = (arr) => (arr || []).filter((x) => now - x < 30 * 86400000).length;
+  // 2.78.1 : sans le passage en cours, noté dès le début du titre.
+  const within = (arr) => (arr || []).filter((x) => now - x < 30 * 86400000 && x !== t.notedAt).length;
   const n = within(plays[t.key]);
   const na = within(plays['a:' + C.artistKey(t.artist)]);
   let txt = '';

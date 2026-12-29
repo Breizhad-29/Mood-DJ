@@ -1748,7 +1748,10 @@ async function sayIt(ann, opts) {
     if (o.onVoiceStart) o.onVoiceStart(dur);
     scheduleSfx(ann.sfx, dur);
     // 2.55.2 : une réplique à distance passée à l'antenne : la pause de 20 minutes commence.
-    if (ann.micStaged && ann.s && !ann.s.demo) ann.s.micLast = Date.now();
+    if (ann.micStaged && ann.s && !ann.s.demo) {
+      ann.s.micLast = Date.now();
+      if (ann.kind === 'intro') { airLog.entree = Date.now(); store({ airLog }); }
+    }
     const r = await call('playVoice', ann.audio, Object.assign(voiceOpts(ann.mic), ann.segs ? { segs: ann.segs } : {})).catch(() => null);
     if (r && r.ok) { avisAfterAir(stEntry); return; }
     clearSfx();
@@ -2145,6 +2148,7 @@ const MIC_NAMES = { pres: 'près', loin: 'de loin', entree: 'en arrivant', sorti
 const MIC_CUE_TEXT = { entree: 'coming up to the mic', loin: 'away from the mic', sortie: 'walking away from the mic' };
 const MIC_STAGES = ['entree', 'loin', 'sortie'];
 const MIC_GAP = 20 * 60000;
+const ENTREE_REST = 7 * 86400000;
 const micResting = (s) => !!(s && s.micLast && Date.now() - s.micLast < MIC_GAP);
 // La distance de cette intervention, décidée avant l'écriture : { cue, who, guest }, ou rien. Jamais en ton Sobre ;
 // un invité arrive et repart toujours en parlant (2.77.5, Luc, 24 décembre : des invités « en train de monter dans le
@@ -2160,6 +2164,9 @@ function micPlanFor(s, kind, emo, o, rnd) {
     return null;
   }
   if (micResting(s)) return null;
+  // 2.78.1 (journaux des 26, 27 et 29 décembre : la même arrivée en retard au micro pour ouvrir trois émissions) : à une
+  // ouverture, elle se repose une semaine (airLog.entree).
+  if (kind === 'intro' && Date.now() - (airLog.entree || 0) < ENTREE_REST) return null;
   if (kind === 'intro') return r() < 0.25 ? { cue: 'entree', who: x.duo && x.opener === 'B' ? 'B' : 'A' } : null;
   if (kind !== 'interlude' && kind !== 'talkover') return null;
   if (r() >= (x.duo ? 0.25 : 0.12)) return null;
@@ -2541,6 +2548,7 @@ async function onTrackStarted(s, track) {
   track.xfadeIn = 0;
   track.fadeInAt = Date.now();
   const kind = track.announceKind;
+  if (!track.guest && !s.demo) remember(track);
   dlog('piste', 'démarrée', { intervention: kind || 'aucune', fondu: fade, montee: fadeIn, etat: snapshot() });
   // Un choix d'animateur qui passe : on pourra en reparler à la prochaine intervention.
   if (track.pick && !track.pick.discussed) s.pickPending = track.pick;
