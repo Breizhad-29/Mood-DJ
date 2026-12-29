@@ -102,7 +102,8 @@ var MDJ_CORE = (function () {
   const DURATIONS = [['30', '30 min'], ['60', '1 h'], ['90', '1 h 30'], ['120', '2 h'], ['180', '3 h'], ['until', "Jusqu'à une heure"]];
   const CYCLES = [['auto', 'Auto'], ['15', '15 min'], ['30', '30 min'], ['60', '1 h'], ['120', '2 h'], ['180', '3 h']];
   const TIMERS = [['off', 'Désactivée'], ['15', '15 min'], ['30', '30 min'], ['60', '1 h'], ['end', 'Fin du titre']];
-  const MODELS = [['claude-sonnet-5-5', 'Claude Sonnet 5.5 · recommandé'], ['claude-opus-5-5', 'Claude Opus 5.5 · le plus vivant, plus cher'], ['claude-haiku-5-5', 'Claude Haiku 5.5 · le plus économique']];
+  const MODELS = [['claude-sonnet-5-5', 'Claude Sonnet 5.5 · recommandé'], ['claude-sonnet-5-6', 'Claude Sonnet 5.6 · le plus récent, même prix'],
+    ['claude-opus-5-5', 'Claude Opus 5.5 · le plus vivant, plus cher'], ['claude-opus-5-6', 'Claude Opus 5.6 · le plus récent des Opus, même prix'], ['claude-haiku-5-5', 'Claude Haiku 5.5 · le plus économique']];
   // 2.58 : « Au choix de l'IA » : elle écrit le conducteur (quand parler, et en carte blanche quoi et comment).
   const FREQS = [['third', 'Un titre sur trois'], ['every', 'À chaque titre'], ['change', "Seulement quand l'ambiance change"], ['ia', 'Au choix de l’IA']];
 
@@ -277,8 +278,11 @@ var MDJ_CORE = (function () {
       .trim();
   }
 
+  // 2.74.2 (journal du 15 décembre : « D.A.N.C.E. » de Justice introuvable) : un sigle à points devient un mot
+  // (« D.A.N.C.E. » → « DANCE », « R.E.M. » → « REM ») ; sinon ses lettres seules étaient toutes écartées.
   function tokens(s) {
-    return norm(s).split(' ').filter((w) => w && (w.length > 1 || /\d/.test(w)) && !STOP.has(w));
+    const raw = String(s || '').replace(/\b(?:[\p{L}\d]\.){2,}[\p{L}\d]?\.?/gu, (m) => m.replace(/\./g, ''));
+    return norm(raw).split(' ').filter((w) => w && (w.length > 1 || /\d/.test(w)) && !STOP.has(w));
   }
 
   function keyOf(artist, title) {
@@ -431,7 +435,8 @@ var MDJ_CORE = (function () {
 
   // ------------------------------------------------------- choix des titres
   // ctx : { target, used:Set, failed:Set, artistDist:{artiste: titres d'écart}, lastArtists:[], skips:{}, recent:Set, sel, rnd,
-  //         focus:Set (2.53, artistes imposés par la description), flow (2.67.0, glissement entre styles : styleFlow) }
+  //         focus:Set (2.53, artistes imposés par la description), flow (2.67.0, glissement entre styles : styleFlow),
+  //         fame:{ want, pull, known } (2.77.8, notoriété : le côté voulu, sa force, et de quel côté est un titre) }
   function scoreTrack(t, ctx) {
     const sel = ctx.sel || {};
     let s = Math.abs(t.energy - ctx.target) * 2;
@@ -466,13 +471,16 @@ var MDJ_CORE = (function () {
     // Même artiste passé il y a peu : pénalité forte dans les 3 derniers titres, puis dégressive jusqu'à 10.
     if (ctx.artistDist) {
       const d = ctx.artistDist[ak];
-      if (d) s += imposed ? (d === 1 ? 6 : d === 2 ? 0.6 : d === 3 ? 0.3 : 0) : d <= 3 ? 6 : d <= 6 ? 3 : 1.2;
+      // 2.77.0 : la fenêtre va jusqu'à 15 titres (environ une heure), et la pénalité reste nette jusqu'au bout.
+      if (d) s += imposed ? (d === 1 ? 6 : d === 2 ? 0.6 : d === 3 ? 0.3 : 0) : d <= 3 ? 6 : d <= 8 ? 4 : 2.2;
     } else if (ctx.lastArtists && ctx.lastArtists.includes(ak)) s += imposed ? (ctx.lastArtists[ctx.lastArtists.length - 1] === ak ? 2.5 : 0) : 2.5;
     const sk = imposed ? 0 : (ctx.skips && ctx.skips[ak]) || 0;
     s += Math.min(3, sk * 0.8);
     if (ctx.recent && ctx.recent.has(t.key)) s += 2.5;
     if (typeof t.fit === 'number') s += (3 - t.fit) * 0.8;
     if (ctx.flow && t.style) s += flowCost(t.style, ctx.flow, ctx.target);
+    // 2.77.8 : du côté voulu par le curseur « Notoriété des titres » ; un titre dont on ne sait rien compte à moitié.
+    if (ctx.fame) { const k = ctx.fame.known(t); s += k === null ? ctx.fame.pull / 2 : k === ctx.fame.want ? 0 : ctx.fame.pull; }
     s += (ctx.rnd ? ctx.rnd() : Math.random()) * 0.9;
     return s;
   }
@@ -584,11 +592,28 @@ var MDJ_CORE = (function () {
     const a = norm(String(artist || '').split(/\s*(?:,|&|\bfeat\.?\s|\bft\.?\s|\sx\s|\swith\s|\set\s|\sand\s)\s*/i)[0]);
     return a + '|' + norm(String(title || '').replace(/\s+[-–—]\s+.*$/, ''));
   }
+  // 2.77.4 : ctx.heard (une fonction) écarte les titres entendus dans les dernières 24 heures, toutes émissions
+  // confondues ; s'il ne reste qu'eux, ils reviennent plutôt que le silence.
+  // 2.77.5 : ctx.sameSong écarte de même une chanson déjà passée dans l'émission, même par un autre artiste. Le filtre des
+  // 24 heures cède le premier. ctx.songStrict : rien plutôt que la même chanson (une autre réserve prend le relais).
   function pickTrack(levels, ctx) {
+    const free = (o) => pickFrom(levels, Object.assign({}, ctx, o));
+    let t = pickFrom(levels, ctx);
+    if (!t && ctx.heard) t = free({ heard: null });
+    if (!t && ctx.sameSong && !ctx.songStrict) t = (ctx.heard && free({ sameSong: null })) || free({ sameSong: null, heard: null });
+    return t;
+  }
+  // La chanson, quel que soit l'interprète : le titre sans ses mentions de version, avec les mêmes graphies (« Comin' » et
+  // « Coming », « Let It Snow! Let It Snow! Let It Snow! » et « Let It Snow »).
+  const SONG_TAIL = /\s(?:\d{4}\s)?(?:digital(?:ly)?\s)?remaster(?:ed)?(?:\s\d{4})?(?:\sversion)?$|\s(?:single|album|radio|acoustic)\s(?:version|edit)$|\s(?:mono|stereo)$/;
+  function songKey(title) {
+    return norm(String(title || '').replace(/['’]/g, '')).replace(SONG_TAIL, '').replace(/([a-z]{3})ing\b/g, '$1in').replace(/^(.{4,}?)(?: \1)+$/, '$1').trim();
+  }
+  function pickFrom(levels, ctx) {
     // 2.70.0 : un invité en studio (ctx.guestStyles) : son style ou un voisin d'abord, dans chaque réserve ; sinon,
     // comme d'habitude.
     if (ctx.guestStyles && ctx.guestStyles.size) {
-      const t = pickTrack(levels.map((pool) => pool.filter((x) => ctx.guestStyles.has(x.style))), Object.assign({}, ctx, { guestStyles: null }));
+      const t = pickFrom(levels.map((pool) => pool.filter((x) => ctx.guestStyles.has(x.style))), Object.assign({}, ctx, { guestStyles: null }));
       if (t) return t;
     }
     for (const pool of levels) {
@@ -596,6 +621,8 @@ var MDJ_CORE = (function () {
       let bestScore = Infinity;
       for (const t of pool) {
         if (ctx.used && ctx.used.has(t.key)) continue;
+        if (ctx.heard && ctx.heard(t)) continue;
+        if (ctx.sameSong && ctx.sameSong(t)) continue;
         if (ctx.banned && isBanned(ctx.banned, t.artist)) continue;
         if (ctx.failed && ctx.failed.has(t.key)) continue;
         if (ctx.disliked && ctx.disliked.size && ctx.disliked.has(looseKey(t.artist, t.title))) continue;
@@ -652,8 +679,16 @@ var MDJ_CORE = (function () {
     s -= Math.min(1.2, pen);
     s += typeBonus(item);
     if (item.duration && item.duration < 60) s -= 1;
+    // 2.77.5 (journal du 24 décembre : une vidéo de 43 minutes prise pour un titre de Weezer) : trop long pour une chanson.
+    if (tooLong(item, lenientArtist)) return -1;
     if (item.duration > 900 && !lenientArtist) s -= 0.5;
     return s;
+  }
+  // Plus de 15 minutes : une compilation, un concert ou une boucle, pas un titre. Un enregistrement publié comme titre
+  // (ATV) peut aller jusqu'à 30 minutes (les longues pièces du rock progressif). Musique classique et de film : libre.
+  function tooLong(item, lenient) {
+    if (!item || lenient) return false;
+    return (item.duration || 0) > (item.type === 'MUSIC_VIDEO_TYPE_ATV' ? 1800 : 900);
   }
 
   function bestMatch(want, items, lenientArtist) {
@@ -763,7 +798,7 @@ var MDJ_CORE = (function () {
     STYLES, MOMENTS, MOODS, ERAS, SOURCES, VOICE_GENDERS, ENERGY_LABELS, DURATIONS, CYCLES, TIMERS, MODELS, FREQS,
     clamp, styleById, momentById, moodFits, cycleMinutes, liveQuery, liveQueries, isBanned, artistIn,
     styleList, subPairs, styleFits, subFits, APART_STYLES, apartOut, apartAsked, asianScript, hasSubs, mainStyle, subsOf, onlyStyle, onlySub, toggleStyle, toggleSub, cleanSubs, styleText, norm, tokens, keyOf, artistKey,
-    parseCatalog, eraMatch, eraList, toggleEra, eraText, catalogLevels, poolLevels, styleFlow, flowCost, styleDist, looseKey,
+    parseCatalog, eraMatch, eraList, toggleEra, eraText, catalogLevels, poolLevels, styleFlow, flowCost, styleDist, looseKey, songKey, tooLong,
     curveDelta, targetEnergy, curvePath, curveY, CURVE_POINTS, CURVE_CHOICES, hasCustomCurve, curvePattern, resampleCurve,
     scoreTrack, pickTrack, matchScore, bestMatch,
     autoEq, autoFade, describeAuto,

@@ -93,12 +93,13 @@ test('une intervention qui recopie les paroles est réécrite une fois, sans les
 test('le réglage : la mise en garde dans l’infobulle, pas en orange, allumé ou non (2.64.1)', () => {
   const p = panel();
   for (const on of [false, true]) {
-    p.run(`settings.lyrics = ${on}; regTab = 'cles';`);
-    const rows = J(p.run("__walk(tabReglages(), (el) => el.className === 'swtitle', []).map(__own)"));
+    // 2.71.0 : le réglage est dans Émission › De quoi ils parlent (avant : Réglages › Clés API).
+    p.run(`settings.lyrics = ${on}; settings.uiLevel = 'tout';`);
+    const rows = J(p.run("__walk(tabEmission(), (el) => el.className === 'swtitle', []).map(__own)"));
     assert.ok(rows.includes('Paroles des chansons'));
-    const warns = J(p.run("__walk(tabReglages(), (el) => /\\bwarn\\b/.test(el.className || ''), []).map(__own)"));
+    const warns = J(p.run("__walk(tabEmission(), (el) => /\\bwarn\\b/.test(el.className || ''), []).map(__own)"));
     assert.ok(!warns.some((x) => /paroles/i.test(x)), 'pas de message orange : ' + warns.join(' | '));
-    const hints = J(p.run("__walk(tabReglages(), (el) => /tiphint/.test(el.className || ''), []).map(__own)"));
+    const hints = J(p.run("__walk(tabEmission(), (el) => /tiphint/.test(el.className || ''), []).map(__own)"));
     assert.ok(hints.some((x) => /Éteint d'office, car chaque annonce coûte plus cher/.test(x) && /Une fois allumé, il le reste/.test(x)));
   }
 });

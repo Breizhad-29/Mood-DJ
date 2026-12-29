@@ -120,7 +120,6 @@ const AUTO_FORMATS = [
       { id: 'electro', name: 'Électro indé', desc: 'Électro indépendante, chillwave, expériences douces.', brief: "surtout de l'électro indépendante et de la chillwave", cat: { style: 'electro' } }
     ] }
 ];
-const AUTO_DEFAULT = 'generaliste';
 const autoFormat = (id) => AUTO_FORMATS.find((f) => f.id === id) || AUTO_FORMATS[0];
 // 2.49 : le sous-format choisi ; absent ou inconnu (format changé, ambiance d'avant la 2.49) : celui d'office.
 const autoSub = (x) => { const F = autoFormat(x && x.format); return F.subs.find((u) => u.id === (x && x.subformat)) || F.subs[0]; };
@@ -241,7 +240,7 @@ async function fetchAutoBlock(s, count) {
       whim: whim ? { cap: whim.cap, by: whim.by, idea: whim.idea, stay: rule ? rule.stay : 3 } : null,
       count, exclude: autoExclude(s), avoidArtists, bannedArtists: Object.values(learn.banned || {}).slice(0, 60), apartOff: apartOff(s.sel)
     });
-    if (session !== s) return 0;
+    if (!alive(s)) return 0;
     if (consigne && !s.focus && r && r.focus) {
       s.focus = r.focus;
       dlog('auto', 'consigne comprise', { consigne, compris: r.focus.sum, artistes_imposes: r.focus.artists, autres_artistes: r.focus.artists.length ? (r.focus.open ? 'proches acceptés' : 'aucun') : '', style: r.focus.style, epoque: r.focus.era });
@@ -252,12 +251,12 @@ async function fetchAutoBlock(s, count) {
     // bloc, autant que le cran de liberté en demande. Tant qu'il en reste à passer, pas de choix d'animateur.
     const stay = whim ? (rule ? rule.stay : 3) : 0;
     const marked = !!whim && tracks.some((t) => t.virage === true);
-    for (const t of tracks) {
+    for (const t of songsOnce(s, tracks)) {
       const key = C.keyOf(t.artist, t.title);
       if (s.poolKeys.has(key) || s.usedKeys.has(key) || C.isBanned(bannedSet(), t.artist)) continue;
       s.poolKeys.add(key);
       // 2.69 : pas de musique asiatique ni de musiques du monde que ni le format ni la consigne ne demandent.
-      const one = markApart({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: '', style: t.style || '', sub: '', key, why: t.why || '', block: a.blocks + 1 });
+      const one = markApart({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: t.flags || '', style: t.style || '', sub: '', key, why: t.why || '', block: a.blocks + 1 });
       if (C.apartOut(one, s.sel, apartOk(s.sel))) { dlog('auto', 'titre écarté : style à part non demandé', { titre: t.artist + ' – ' + t.title, style: one.style }); continue; }
       const inTurn = !!whim && (marked ? t.virage === true : n < stay);
       s.pool.push(Object.assign(one, { turn: whim && !n ? whim.cap : '', inTurn: inTurn ? whim.cap : '' }));
@@ -316,7 +315,7 @@ function autoWhimAired(s, w, keepKey) {
   const cut = s.queue.splice(keepN);
   const gone = [];
   for (const t of cut) {
-    if ((t.dedic && !t.dedic.done) || t.pick || t.guest) { s.queue.push(t); continue; }
+    if ((t.dedic && !t.dedic.done) || t.pick || t.guest || t.gpick) { s.queue.push(t); continue; }
     s.usedKeys.delete(t.key);
     s.poolKeys.delete(t.key);
     gone.push(t);

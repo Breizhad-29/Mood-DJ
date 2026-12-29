@@ -16,7 +16,7 @@ function panel() {
   return p;
 }
 
-test('le plan : invités une fois sur deux, sinon une intervention sur quatre en duo, jamais en Sobre ni dans les 20 minutes', () => {
+test('le plan : un invité à chaque arrivée et à chaque départ, sinon une intervention sur quatre en duo, jamais en Sobre ni dans les 20 minutes', () => {
   const p = panel();
   const plan = (kind, emo, o, rnd, s) => J(p.run('micPlanFor(' + (s || '{}') + ', ' + JSON.stringify(kind) + ', ' + JSON.stringify(emo) + ', ' + JSON.stringify(o) + ', ' + rnd + ')'));
   const duo = { duo: true };
@@ -30,10 +30,10 @@ test('le plan : invités une fois sur deux, sinon une intervention sur quatre en
   assert.equal(plan('talkover', 'expressif', {}, seq(0.2)), null);
   // L'ouverture : une arrivée au micro, une fois sur quatre, pour celui qui ouvre.
   assert.deepEqual(plan('intro', 'expressif', { duo: true, opener: 'B' }, seq(0.1)), { cue: 'entree', who: 'B' });
-  // Invité : il arrive ou repart en parlant une fois sur deux, même pendant la pause.
+  // Invité (2.77.5, Luc : « déjà équipé et installé au micro ») : toujours, même pendant la pause et sans tirage.
   const resting = '{ micLast: Date.now() - 60000 }';
-  assert.deepEqual(plan('interlude', 'expressif', { duo: true, gTalks: true, gPhase: 'arrivee' }, seq(0.4), resting), { cue: 'entree', who: 'B', guest: true });
-  assert.deepEqual(plan('interlude', 'expressif', { duo: true, gTalks: true, gPhase: 'depart' }, seq(0.4)), { cue: 'sortie', who: 'B', guest: true });
+  assert.deepEqual(plan('interlude', 'expressif', { duo: true, gTalks: true, gPhase: 'arrivee' }, seq(0.99), resting), { cue: 'entree', who: 'B', guest: true });
+  assert.deepEqual(plan('interlude', 'expressif', { duo: true, gTalks: true, gPhase: 'depart' }, seq(0.99), resting), { cue: 'sortie', who: 'B', guest: true });
   assert.equal(plan('interlude', 'expressif', { duo: true, gTalks: true, gPhase: 'passage' }, seq(0.01)), null);
   // Pause de 20 minutes, ton Sobre, outro, distance coupée, sans voix Gemini : rien.
   assert.equal(plan('interlude', 'expressif', duo, seq(0.01), resting), null);
@@ -75,6 +75,17 @@ test('après l’écriture : une seule réplique à distance, celle du plan, pos
   // Seul au micro : la réplique unique.
   x = apply([T('A', 'very excited')], { cue: 'entree', who: 'A' });
   assert.equal(x.e[0], 'coming up to the mic, very excited');
+});
+
+test('2.77.5 : un invité qui part salue en s’éloignant, même si l’animateur finit seul ; un passage éclair entre de loin', () => {
+  const p = panel();
+  const T = (sp, e) => ({ speaker: sp, text: 'x', emotion: e || '', style: 'style ' + sp });
+  const x = J(p.run('(() => { const t = ' + JSON.stringify([T('A'), T('B', 'warm'), T('A')]) + "; const r = applyMicPlan(t, { cue: 'sortie', who: 'B', guest: true }, false); return { r, e: t.map((y) => y.emotion) }; })()"));
+  assert.deepEqual(x, { r: { staged: 1, cue: 'sortie' }, e: ['', 'walking away from the mic, warm', ''] });
+  // Passage éclair : la première réplique de C arrive, les suivantes sont à leur place.
+  const f = J(p.run('(() => { const t = ' + JSON.stringify([T('A'), T('C'), T('B'), T('C')]) + "; applyMicPlan(t, { cue: 'entree', who: 'C', guest: true }, false); return flashPieces(t, { A: 'Despina', B: 'Charon', C: 'Leda' }, false).map((x) => [x.turns.map((y) => y.speaker).join(''), x.mic || 'normal']); })()"));
+  assert.deepEqual(f, [['A', 'normal'], ['C', 'entree'], ['B', 'normal'], ['C', 'normal']]);
+  assert.deepEqual(J(p.run("micMerge([{ at: 0, dur: 1 }, { at: 1.2, dur: 1 }, { at: 2.4, dur: 1 }], [{}, { mic: 'normal' }, { mic: 'entree' }])")), [{ at: 0, dur: 2.2, mic: 'normal' }, { at: 2.4, dur: 1, mic: 'entree' }]);
 });
 
 test('les morceaux de voix : la réplique à distance seule, une voix seule demandée avec la bonne voix', () => {

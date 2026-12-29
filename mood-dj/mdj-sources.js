@@ -43,6 +43,9 @@ function rememberTold(subjects, text) {
 //   2.52 : fam : familles de thèmes (mdj-themes.js : celles du sujet imposé, et celles que l'IA dit avoir abordées) ·
 //   top : le sujet imposé · lo : l'élément de l'univers proposé à l'IA (sa clé)
 //   2.52.1 : mot : les motifs utilisés (objets, personnages, surnoms, gags concrets), nommés par l'IA
+//   2.77.0 : end : la phrase qui lance le titre (les derniers mots) · gm : le jeu et son issue · gu : l'invité au micro
+//   · up : 👍 de l'auditeur sur cette intervention
+//   2.77.5 : nm : les personnages de l'univers nommés dans une ouverture (loreResting, mdj-themes.js)
 // Un seul journal : ce que l'auditeur a entendu, quelle que soit l'équipe (elle est notée sur chaque ligne).
 let airJournal = [];
 let airSaveTimer = null;
@@ -53,9 +56,10 @@ function cleanJournal(x) {
   const str = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   return (Array.isArray(x) ? x : []).filter((e) => e && typeof e.t === 'number' && now - e.t < AIR_TTL && now - e.t > -86400000 && typeof e.idea === 'string' && e.idea.trim())
     .map((e) => ({ t: e.t, sid: str(e.sid, 40), team: str(e.team, 40), kind: str(e.kind, 12), cat: str(e.cat, 14), angle: str(e.angle, 24), rub: str(e.rub, 60), who: str(e.who, 120),
-      idea: str(e.idea, 160), open: str(e.open, 40), subj: (Array.isArray(e.subj) ? e.subj : []).filter((k) => typeof k === 'string' && k).slice(0, 10).map((k) => k.slice(0, 90)),
+      idea: noCoeur(str(e.idea, 160)), open: str(e.open, 40), subj: (Array.isArray(e.subj) ? e.subj : []).filter((k) => typeof k === 'string' && k).slice(0, 10).map((k) => k.slice(0, 90)),
       fam: (Array.isArray(e.fam) ? e.fam : []).filter((k) => typeof k === 'string' && /^[a-z_0-9]{2,20}$/.test(k)).slice(0, 6), top: str(e.top, 160), lo: str(e.lo, 60),
-      mot: (Array.isArray(e.mot) ? e.mot : []).map((k) => str(k, 40)).filter(Boolean).slice(0, 4) }))
+      mot: (Array.isArray(e.mot) ? e.mot : []).map((k) => str(k, 40)).filter(Boolean).slice(0, 4),
+      end: str(e.end, 90), gm: str(e.gm, 140), gu: str(e.gu, 40), up: e.up === true, tx: e.kind === 'intro' && e.tx ? str(e.tx, 400) : undefined, nm: Array.isArray(e.nm) ? e.nm.map((k) => str(k, 40)).filter(Boolean).slice(0, 8) : undefined }))
     .sort((a, b) => a.t - b.t).slice(-AIR_MAX);
 }
 function saveJournal() {
@@ -100,6 +104,35 @@ function airArtistSoon(s, artist, now) {
   const share = around.length ? around.filter((t) => t && C.artistKey(t.artist) === C.artistKey(artist)).length / around.length : 0;
   const win = (share > 1 / 3 ? 15 : 45) * 60e3;
   return airJournal.some((e) => e.cat === 'anecdotes' && now - e.t < win && now - e.t >= 0 && e.subj.includes(key));
+}
+// 2.77.0 (journal de Luc du 16 décembre : l'interview d'un personnage de l'univers dans trois des quatre dernières ouvertures) : les
+// ouvertures des émissions d'avant, pour que l'IA n'en reprenne ni le sujet ni la tournure.
+function introsBefore(s, now) {
+  const t = now || Date.now();
+  // 2.78.0 : leur début mot pour mot (tx), et plus seulement les quatre premiers mots.
+  return airJournal.filter((e) => e.kind === 'intro' && e.sid !== (s && s.id) && t - e.t < AIR_TTL).slice(-6)
+    .map((e) => airAgo(t - e.t) + ' : ' + e.idea + (e.tx ? ' (début : « ' + e.tx.slice(0, 120) + '… »)' : e.open ? ' (début : « ' + e.open + '… »)' : ''));
+}
+// 2.78.0 (Luc, 29 décembre) : une ouverture trop proche d'une des dernières ? Jusque-là, c'étaient les seuls textes de
+// l'antenne que Mood DJ ne relisait pas. Mêmes signes que pour les autres (tooClose), et les formules toutes faites.
+const INTROS_COMPARED = 8;
+function introTooClose(text, s, skip, now) {
+  const t = now || Date.now();
+  const past = airJournal.filter((e) => e.kind === 'intro' && e.sid !== (s && s.id) && t - e.t < AIR_TTL).slice(-INTROS_COMPARED).map((e) => e.tx || e.open || '').filter(Boolean);
+  const words = simWords(text);
+  // Les journaux d'avant n'ont que les quatre premiers mots : ils suffisent pour un même début.
+  const open = words.slice(0, 3).join(' ');
+  if (words.length >= 8 && past.some((x) => simWords(x).slice(0, 3).join(' ') === open)) return { why: 'debut', quote: String(text).trim().split(/\s+/).slice(0, 5).join(' ') };
+  return tooClose(text, past, skip) || stockFormula(text);
+}
+// 2.77.0 : débuts et lancements entendus ces trois derniers jours, hors émission en cours (celle-ci a déjà les siens) :
+// l'IA ne recommence ni ne lance un titre de la même façon d'un jour à l'autre.
+const HEARD_MS = 3 * 86400000;
+function heardLately(s, now) {
+  const t = now || Date.now();
+  const past = airJournal.filter((e) => e.sid !== (s && s.id) && t - e.t < HEARD_MS);
+  const uniq = (list) => list.filter((x, i, a) => x && a.indexOf(x) === i);
+  return { opens: uniq(past.map((e) => e.open)).slice(-12), ends: uniq(past.map((e) => e.end)).slice(-12) };
 }
 // Oublier une émission, ou tout le journal.
 function airForget(sid) {
@@ -179,31 +212,50 @@ function learnedToTrack(r) {
   // 2.69 : un titre asiatique rangé ailleurs par le classement passe dans « Pop asiatique » (markApart).
   return markApart({
     artist: r[0], title: r[1], style: r[2] || '', sub: r[3] || '', energy: r[4] || 3, year: r[5] || 0, flags: r[6] || '',
-    videoId: r[7] || '', type: r[8] || '', key: C.keyOf(r[0], r[1]), learned: true
+    videoId: r[7] || '', type: r[8] || '', key: C.keyOf(r[0], r[1]), learned: true, aud: Number(r[9]) || 0
   });
 }
 // Ajoute (ou retire) le catalogue personnel au catalogue utilisé par les sélections.
 function mergeLearnedIntoCatalog() {
-  for (let i = CATALOG.length - 1; i >= 0; i--) if (CATALOG[i].learned) CATALOG.splice(i, 1);
+  let n = 0;
+  for (const t of CATALOG) if (!t.learned) CATALOG[n++] = t;
+  CATALOG.length = n;
+  pushLearned(learned);
+}
+function pushLearned(rows) {
   if (settings.useLearned === false) return;
   const ok = new Set(C.STYLES.map((s) => s.id));
-  for (const r of learned) {
+  for (const r of rows) {
     const t = learnedToTrack(r);
     if (t.style && ok.has(t.style) && !CAT_BY_KEY.has(t.key)) CATALOG.push(t);
   }
 }
+// 2.77.9 : les clés des découvertes, gardées d'un ajout à l'autre (la liste peut compter 20 000 titres).
+let learnedIdx = { src: null, keys: null };
+function learnedKeys() {
+  if (learnedIdx.src !== learned) learnedIdx = { src: learned, keys: new Set(learned.map((r) => C.keyOf(r[0], r[1]))) };
+  return learnedIdx.keys;
+}
+// Au-delà du maximum, les plus anciennes partent par paquets : la liste n'est pas refaite à chaque ajout.
+const LEARNED_TRIM = 200;
+// 2.77.9 : les nouveaux titres s'ajoutent au catalogue sans le refaire en entier (avant, 0,15 à 0,25 s par ajout avec
+// 20 000 découvertes).
 function addLearned(tracks) {
-  const have = new Set(learned.map((r) => C.keyOf(r[0], r[1])));
-  let n = 0;
+  const have = learnedKeys();
+  const rows = [];
   for (const t of tracks) {
-    if (!t.videoId || !t.style || !t.key || have.has(t.key) || CAT_BY_KEY.has(t.key)) continue;
+    if (!t.artist || !t.title || !t.videoId || !t.style || !t.key || have.has(t.key) || CAT_BY_KEY.has(t.key)) continue;
     have.add(t.key);
-    learned.push([t.artist, t.title, t.style, t.sub || '', t.energy || 3, t.year || 0, t.flags || '', t.videoId, t.type || '']);
-    n++;
+    rows.push([t.artist, t.title, t.style, t.sub || '', t.energy || 3, t.year || 0, t.flags || '', t.videoId, t.type || '', t.aud || 0]);
   }
-  if (learned.length > LEARNED_MAX) learned = learned.slice(-LEARNED_MAX);
-  if (n) { store({ learnedCat: learned }); mergeLearnedIntoCatalog(); }
-  return n;
+  if (!rows.length) return 0;
+  learned.push(...rows);
+  if (learned.length > LEARNED_MAX) {
+    learned = learned.slice(LEARNED_TRIM - LEARNED_MAX);
+    mergeLearnedIntoCatalog();
+  } else pushLearned(rows);
+  store({ learnedCat: learned });
+  return rows.length;
 }
 
 async function artistByName(name) {
@@ -215,9 +267,9 @@ async function artistByName(name) {
 }
 async function artistPageCached(id, n) {
   const c = artistCache.pages[id];
-  if (c && Date.now() - c.at < ARTIST_TTL && (c.max >= n || c.songs.length < c.max) && c.about !== undefined) {
+  if (c && Date.now() - c.at < ARTIST_TTL && (c.max >= n || c.songs.length < c.max) && c.about !== undefined && c.aud !== undefined) {
     return {
-      id, name: c.name, about: c.about, similar: c.similar.map((x) => ({ id: x[0], name: x[1] })),
+      id, name: c.name, about: c.about, aud: c.aud, similar: c.similar.map((x) => ({ id: x[0], name: x[1], aud: x[2] || 0 })),
       songs: c.songs.slice(0, n).map((x) => ({ videoId: x[0], title: x[1], artists: [x[2]], type: x[3], duration: x[4] }))
     };
   }
@@ -225,7 +277,9 @@ async function artistPageCached(id, n) {
   if (p) {
     artistCache.pages[id] = {
       name: p.name, at: Date.now(), max: n, about: String(p.about || '').slice(0, 1000),
-      similar: (p.similar || []).map((x) => [x.id, x.name]),
+      // 2.77.8 : l'audience (auditeurs par mois), la sienne et celle de ses voisins.
+      aud: Number(p.aud) || 0,
+      similar: (p.similar || []).map((x) => [x.id, x.name, Number(x.aud) || 0]),
       songs: (p.songs || []).map((x) => [x.videoId, x.title, (x.artists && x.artists[0]) || p.name, x.type || '', x.duration || 0])
     };
     if (p.name) artistCache.names[normName(p.name)] = id;
@@ -253,7 +307,7 @@ function rankArtists(pool, sel) {
   const count = new Map();
   for (const t of pool) count.set(t.artist, (count.get(t.artist) || 0) + 1);
   for (const t of pool) {
-    const v = Math.random() + (Math.abs((t.energy || 3) - target) <= 1 ? 1 : 0) + Math.min(1, Math.log2(count.get(t.artist)) * 0.4);
+    const v = Math.random() + (Math.abs((t.energy || 3) - target) <= 1 ? 1 : 0) + Math.min(1, Math.log2(count.get(t.artist)) * 0.4) + fameSeedBias(sel, t.artist);
     if (!best.has(t.artist) || best.get(t.artist) < v) best.set(t.artist, v);
   }
   return Array.from(best.entries()).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
@@ -291,7 +345,7 @@ async function buildSimilarPool(s) {
     s.note = "Lecture de tes J'aime…";
     render();
     await withTimeout(loadLikes(false), 10000).catch(() => null);
-    if (session !== s) return;
+    if (!alive(s)) return;
   }
   const picked = similarSeeds(s.sel, 6);
   const seeds = picked.names;
@@ -305,7 +359,7 @@ async function buildSimilarPool(s) {
   classifyLikesLater();
   const level1 = [];
   for (const name of seeds) {
-    if (session !== s) return;
+    if (!alive(s)) return;
     const a = await artistByName(name).catch(() => null);
     if (!a || !a.id) continue;
     const pg = await artistPageCached(a.id, 5).catch(() => null);
@@ -324,7 +378,7 @@ async function buildSimilarPool(s) {
     render();
     const level2 = [];
     for (const a of shuffle(level1).slice(0, 6)) {
-      if (session !== s) return;
+      if (!alive(s)) return;
       const pg = await artistPageCached(a.id, 5).catch(() => null);
       if (!pg) continue;
       for (const x of pg.similar || []) {
@@ -346,7 +400,7 @@ async function buildSimilarPool(s) {
       const r = await withTimeout(claude('lastfmsimilar', { artist: s.sel.seed.artist, limit: 25 }), 6000).catch((e) => { noteLastfmError(e); return null; });
       const extra = [];
       for (const x of ((r && r.artists) || []).slice(0, 10)) {
-        if (session !== s || extra.length >= 6) break;
+        if (!alive(s) || extra.length >= 6) break;
         const k = normName(x.name);
         if (s.sim.seen.has(k)) continue;
         const b = await withTimeout(artistByName(x.name), 4000).catch(() => null);
@@ -354,7 +408,7 @@ async function buildSimilarPool(s) {
         s.sim.seen.add(k);
         extra.push({ depth: 1, from: s.sel.seed.artist, id: b.id, name: b.name || x.name, lastfm: true });
       }
-      if (session !== s) return;
+      if (!alive(s)) return;
       const rest = s.sim.queue.splice(0);
       while (extra.length || rest.length) {
         if (rest.length) s.sim.queue.push(rest.shift());
@@ -367,12 +421,14 @@ async function buildSimilarPool(s) {
   const tgt = s.mix || s;
   tgt.pool = [];
   tgt.poolKeys = new Set();
-  await expandSimilar(s, 8);
-  if (session !== s) return;
+  // 2.77.0 : dix artistes au départ, trois titres chacun (avant : huit, six titres) : plus d'artistes différents.
+  await expandSimilar(s, 10);
+  if (!alive(s)) return;
   if (!tgt.pool.length) throw new Error('aucun titre trouvé chez les artistes similaires');
 }
 
 const SKIP_VERSION = /\b(live|en concert|remix|karaok[ée]|sped up|slowed|nightcore)\b/i;
+const SIM_SONGS = 3;
 // Ajoute à la réserve les titres de quelques artistes similaires de plus.
 async function expandSimilar(s, nArtists) {
   if (!s.sim || s.sim.busy) return 0;
@@ -381,17 +437,30 @@ async function expandSimilar(s, nArtists) {
   try {
     const fresh = [];
     const names = [];
+    const auds = {};
+    const later = [];
     let used = 0;
     const wantLive = /\blive\b|concert/i.test(s.sel.prompt || '');
     while (used < nArtists && s.sim.queue.length) {
-      if (session !== s) return 0;
-      const a = s.sim.queue.shift();
+      if (!alive(s)) return 0;
+      // 2.77.8 : selon le curseur « Notoriété des titres » (avant : le premier de la file, tirée au hasard).
+      const a = nextSimArtist(s);
       if (C.isBanned(bannedSet(), a.name)) continue;
-      const pg = await artistPageCached(a.id, 8).catch(() => null);
+      // 2.77.9 : une page qui ne répond pas (réseau) : l'artiste sera réessayé plus tard, deux fois au plus. Avant, une
+      // coupure vidait toute la file des artistes à explorer.
+      let lost = false;
+      const pg = await artistPageCached(a.id, 8).catch(() => { lost = true; return null; });
+      if (lost) {
+        a.miss = (a.miss || 0) + 1;
+        if (a.miss < 3) later.push(a);
+        if (later.length >= 3) break;
+      }
       if (!pg) continue;
       used++;
       const artistName = pg.name || a.name;
       names.push(artistName);
+      const seen = simArtistSeen(s, a, pg);
+      auds[artistName] = audText(seen.aud);
       // Les similaires de cet artiste nourrissent les explorations suivantes.
       for (const x of pg.similar || []) {
         const k = normName(x.name);
@@ -401,31 +470,34 @@ async function expandSimilar(s, nArtists) {
       }
       let kept = 0;
       for (const it of pg.songs || []) {
-        if (kept >= 6) break;
+        if (kept >= SIM_SONGS) break;
         if (!wantLive && SKIP_VERSION.test(it.title || '')) continue;
         const t = trackFromItem(it, { style: C.onlyStyle(s.sel), sub: C.onlySub(s.sel), energy: s.sim.energy });
         if (!t.artist) { t.artist = artistName; t.key = C.keyOf(t.artist, t.title); }
         if (!t.key || !t.videoId || tgt.poolKeys.has(t.key) || s.usedKeys.has(t.key)) continue;
         if ((s.discover || s.mix) && likedIds.has(t.videoId)) continue;
         t.simFrom = a.from;
+        t.aud = seen.aud;
+        if (typeof seen.known === 'boolean') t.known = seen.known;
         tgt.poolKeys.add(t.key);
         fresh.push(t);
         kept++;
       }
     }
+    s.sim.queue.push(...later);
     if (!fresh.length) return 0;
     const missing = fresh.filter((t) => !t.tagged);
     if (hasKey && missing.length) {
-      s.note = 'Claude classe ' + missing.length + ' titres découverts (style, énergie, époque)…';
+      s.note = 'L’IA classe ' + missing.length + ' titres découverts (style, énergie, époque)…';
       renderSoon();
       try { await classify(missing, (s.sel.prompt || '').trim()); } catch (e) { dlog('similaires', 'classement raté : ' + e.message); }
     }
-    if (session !== s) return 0;
+    if (!alive(s)) return 0;
     tgt.pool.push(...fresh);
     tgt.levels = C.poolLevels(tgt.pool, s.sel, apartOk(s.sel));
     s.sim.done.push(...names);
     const added = addLearned(fresh.filter((t) => t.tagged));
-    dlog('similaires', 'exploration', { artistes: names, titres: fresh.length, classes: fresh.filter((t) => t.tagged).length, catalogue_perso: learned.length, nouveaux: added, en_attente: s.sim.queue.length });
+    dlog('similaires', 'exploration', { artistes: names, auditeurs_par_mois: auds, notoriete: fameOf(s.sel) === null ? undefined : FAME_NAMES[fameOf(s.sel)], titres_connus: fresh.filter((t) => t.known).length, titres: fresh.length, classes: fresh.filter((t) => t.tagged).length, catalogue_perso: learned.length, nouveaux: added, en_attente: s.sim.queue.length });
     if (s.status === 'preparing') s.note = 'Préparation des titres…';
     return fresh.length;
   } finally {

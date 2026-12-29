@@ -62,7 +62,7 @@ test('réponse du programmateur : avec une consigne, l’outil demande la lectur
     "{ artiste: 'ZZ Top', titre: 'Tush', energie: 4, pourquoi: 'pour démarrer' }, { artiste: 'AC/DC', titre: 'Riff Raff', energie: 5, pourquoi: 'la réponse' }], lecture: __lecture } }] }; };");
   const r = J(await bg.run('programBlock')(Object.assign({}, BASE, { consigne: 'spécial ZZ Top et AC/DC' })));
   assert.deepEqual(r.tracks.map((t) => t.artist), ['ZZ Top', 'AC/DC']);
-  assert.deepEqual(r.focus, { artists: ['ZZ Top', 'AC/DC'], open: false, style: 'rock', era: '', sum: 'ZZ Top + AC/DC · rock · toutes époques' });
+  assert.deepEqual(r.focus, { artists: ['ZZ Top', 'AC/DC'], open: false, style: 'rock', era: '', sum: 'ZZ Top + AC/DC · rock · toutes époques', rare: false });
   assert.deepEqual(J(bg.__calls[0].body.tools[0].input_schema.required), ['titres', 'lecture']);
   // Sans consigne : pas de lecture demandée ni rendue.
   const r2 = J(await bg.run('programBlock')(BASE));
@@ -98,7 +98,7 @@ const STUB = "var __toasts = []; toast = (m) => { __toasts.push(isRaw(m) ? m.raw
   "claude = async (action, payload) => { if (action !== 'autoblock') return {}; __asked.push(JSON.parse(JSON.stringify(payload))); __round++;" +
   "  var tr = []; for (var i = 0; i < 4; i++) { tr.push({ artist: 'ZZ Top', title: 'ZZ ' + __round + '-' + i, energy: 3, why: 'boogie' }); tr.push({ artist: 'AC/DC', title: 'AC ' + __round + '-' + i, energy: 3, why: 'riff' }); }" +
   "  return { thread: 'fil', tracks: tr, focus: payload.consigne ? { artists: ['ZZ Top', 'AC/DC'], open: false, style: 'rock', era: '', sum: 'ZZ Top + AC/DC · rock' } : null }; };" +
-  "resolveTrack = async (t) => ({ videoId: 'v' + (++__n), duration: 200, type: '' });" +
+  "artistByName = async () => null; resolveTrack = async (t) => ({ videoId: 'v' + (++__n), duration: 200, type: '' });" +
   "var __auto = (x) => autoSnap(Object.assign(clone(DEFAULT_SEL), { source: 'auto', format: 'rock', moment: 'soiree' }, x || {}));" +
   "var s = null; var __go = async (snap) => { s = newSession(snap, {}); session = s; await prepareSource(s); s.status = 'playing';" +
   "  await ensureQueue(); s.current = s.queue.shift(); await ensureQueue(); return s.source; };";
@@ -261,10 +261,10 @@ test('2.56.1 : Entrée dans « Décris ton ambiance » pendant l’émission app
   p.run("var __in2 = " + field('mdj-prompt') + '; __in2.blur = () => {}; __in2.on.keydown(' + keyEnter + ')');
   await flushAll();
   assert.equal(p.run('__started'), 0);
-  // Sans émission en cours, Entrée lance comme avant, et ✨ dit « Demander à Claude ».
+  // Sans émission en cours, Entrée lance comme avant, et ✨ dit « Demander à l’IA ».
   p.run("s.status = 'ended'; var __in3 = " + field('mdj-prompt') + '; __in3.blur = () => {}; __in3.on.keydown(' + keyEnter + ')');
   assert.equal(p.run('__started'), 1);
-  assert.equal(J(p.run("__tag(tabAmbiance(), 'button').filter((b) => b.attrs['aria-label'] === 'Demander à Claude').length")), 1);
+  assert.equal(J(p.run("__tag(tabAmbiance(), 'button').filter((b) => b.attrs['aria-label'] === 'Demander à l’IA').length")), 1);
 });
 
 test('2.56.1 : Entrée dans « Consigne pour la radio » pendant l’émission applique la consigne', async () => {

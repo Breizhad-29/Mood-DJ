@@ -210,7 +210,8 @@ test('historique : rangé dans « En cours », chaque émission garde sa formule
   const ui = fs.readFileSync(path.join(DIR, 'mdj-ui.js'), 'utf8');
   // Un ancien lien vers l'onglet Historique mène à sa vue, dans « En cours ».
   assert.match(ui, /if \(tab === 'historique'\) \{ tab = 'encours'; liveView = 'historique'; \}/);
-  assert.match(ui, /content = liveView === 'historique' \? tabHistorique\(\) : tabEnCours\(\);/);
+  // 2.72.0 : le bilan d'antenne, troisième vue d'« En cours ».
+  assert.match(ui, /content = liveView === 'historique' \? tabHistorique\(\) : liveView === 'bilan' \? tabBilan\(\) : tabEnCours\(\);/);
   assert.match(ui, /tab === 'emission'\) content = tabEmission\(\);/);
   const tabs = fs.readFileSync(path.join(DIR, 'mdj-ui-onglets.js'), 'utf8');
   for (const fn of ['function tabEnCours()', 'function tabHistorique()']) {

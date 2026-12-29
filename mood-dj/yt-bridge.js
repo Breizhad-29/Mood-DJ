@@ -1576,6 +1576,29 @@
     return { text, source: runs(shelf.footer).replace(/^\s*(Source|Fuente|Quelle)\s*:\s*/i, '').trim() };
   }
 
+  // 2.77.8 : un nombre écrit par YouTube Music, dans la langue du compte (« 29,1 M d'auditeurs », « 450K subscribers »,
+  // « 1,2 Mio. Abonnenten », « 12,3万 »). 0 : rien de lisible.
+  function countOf(text) {
+    const s = String(text || '').replace(/[\u00a0\u202f\u2009]/g, ' ');
+    const m = s.match(/(\d[\d.,\s]*)([^\d\s]*)/);
+    if (!m) return 0;
+    const u = m[2].toLowerCase().replace(/\.$/, '');
+    // « B » : un milliard en anglais (« 1.2B monthly audience »), mille en turc. « mil M » : mille millions, en espagnol.
+    const billion = /^(md|mrd|mld|bn|bi$|млрд)/.test(u) || (u === 'b' && /month|audience|listener/i.test(s)) ||
+      (u === 'mil' && /^\s+(m|mill)\b/i.test(s.slice(m.index + m[0].length)));
+    const mult = billion ? 1e9 : /^[億亿억]/.test(u) ? 1e8 : /^(m$|mio|mln|mn$|mi$|mill$|milli|millo|milh|jt$|млн|مليون)/.test(u) ? 1e6
+      : /^[万萬만]/.test(u) ? 1e4 : /^(k$|b$|mil$|mille$|mila$|tn$|rb$|tsd|tys|тыс|ألف|천|千)/.test(u) ? 1e3 : 0;
+    const raw = m[1].trim();
+    // Avec une unité, la virgule ou le point sépare les décimales ; sans unité, ce sont des milliers (« 12 345 »). Des
+    // décimales sans unité connue (« 1,2 लाख ») : illisible.
+    if (!mult && /[.,]\d{1,2}$/.test(raw)) return 0;
+    return Math.round(mult ? parseFloat(raw.replace(/\s/g, '').replace(',', '.')) * mult : parseInt(raw.replace(/\D/g, ''), 10)) || 0;
+  }
+  // L'audience d'un artiste, en auditeurs par mois. YouTube Music donne parfois ses abonnés à la place : cinq fois moins
+  // nombreux, en gros, que ses auditeurs.
+  const SUBS_TO_MONTH = 5;
+  const audienceOf = (o) => countOf(textOf(o)) * (/abon|subscri|suscri|inscri|iscri|подпис|登録|訂閱|订阅|구독/i.test(textOf(o)) ? SUBS_TO_MONTH : 1);
+
   async function artistPage(browseId, nSongs) {
     const context = cfg('INNERTUBE_CONTEXT');
     if (!context) throw new Error('Configuration YouTube Music introuvable (recharge la page).');
@@ -1608,7 +1631,8 @@
         if (artists.length && artists.length === items.length) {
           similar = artists.map((it) => ({
             id: it.navigationEndpoint.browseEndpoint.browseId,
-            name: (it.title && it.title.runs ? it.title.runs.map((r) => r.text || '').join('') : '')
+            name: (it.title && it.title.runs ? it.title.runs.map((r) => r.text || '').join('') : ''),
+            aud: audienceOf(it.subtitle)
           })).filter((x) => x.id && x.name);
         }
       }
@@ -1622,7 +1646,10 @@
       } catch (e) { /* on garde le top 5 */ }
     }
     for (const it of songs) if (!it.artists || !it.artists.length) it.artists = name ? [name] : [];
-    return { id: browseId, name, songs: songs.slice(0, want), similar, about: aboutText(json, head) };
+    // Ses auditeurs par mois ; à défaut, ses abonnés.
+    const aud = audienceOf(head && head.monthlyListenerCount) ||
+      countOf(textOf(dig(head, ['subscriptionButton', 'subscribeButtonRenderer', 'subscriberCountText']))) * SUBS_TO_MONTH;
+    return { id: browseId, name, songs: songs.slice(0, want), similar, about: aboutText(json, head), aud };
   }
 
   // -------------------------------------------------------------- lecture
@@ -2084,15 +2111,23 @@
     send({ kind: 'evt', type: 'youthere' });
   }
 
+  // 2.77.9 : la touche reste branchée ici après la fin d'une émission. Elle rend alors la main au bouton de YouTube
+  // Music ; avant, elle coupait le volume, et plus rien ne le remontait.
+  function barButton(cls) {
+    const b = document.querySelector('ytmusic-player-bar .' + cls);
+    if (b) b.click();
+  }
   function claimMediaKeys() {
     if (!interceptNext || !('mediaSession' in navigator)) return;
     try {
       navigator.mediaSession.setActionHandler('nexttrack', () => {
+        if (!interceptNext) { barButton('next-button'); return; }
         lastNextAt = Date.now();
         fadeTo(0, 0);
         send({ kind: 'evt', type: 'next' });
       });
       navigator.mediaSession.setActionHandler('previoustrack', () => {
+        if (!interceptNext) { barButton('previous-button'); return; }
         lastNextAt = Date.now();
         send({ kind: 'evt', type: 'prev' });
       });
@@ -2246,7 +2281,17 @@
     ytPrev: () => { const p = player(); if (p && p.previousVideo) p.previousVideo(); return true; },
     searchPlaylists: (q) => searchPlaylists(q),
     findArtist: (name) => findArtist(name),
-    artistPage: (id, n) => artistPage(id, n)
+    artistPage: (id, n) => artistPage(id, n),
+    // 2.72.0 : ce que la page doit avoir pour que Mood DJ marche (vérifié à chaque ouverture, voir checkYouTubeMusic).
+    selfCheck: () => {
+      const p = player();
+      return {
+        player: !!(p && typeof p.getPlayerState === 'function' && typeof p.loadVideoById === 'function'),
+        bar: !!document.querySelector('ytmusic-player-bar'),
+        config: !!(cfg('INNERTUBE_CONTEXT') && cfg('INNERTUBE_API_KEY')),
+        loggedIn: !!cfg('LOGGED_IN')
+      };
+    }
   };
 
   window.addEventListener('message', async (e) => {
