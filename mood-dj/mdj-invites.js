@@ -14,7 +14,7 @@
 // proposition (ou la contre-offre) juste après l'arrivée de l'invité, son titre à son départ en cas de contre-offre,
 // sa sélection juste après son départ.
 
-// Une fois sur deux à peu près, l'animateur fait une contre-offre (s'il reste un passage pour cela).
+// Une fois sur deux à peu près, l'animateur fait une contre-offre.
 const GUEST_CONTRE_CHANCE = 0.45;
 // La sélection d'un spécialiste : trois titres demandés, deux au moins trouvés, sinon rien.
 const GUEST_SEL_ASK = 3;
@@ -77,8 +77,9 @@ async function planGuestReco(s) {
     const mk = (x, kind, extra) => guestRecoTrack(s, x, Object.assign({ kind }, ident, extra || {}));
     const prop = await mk(r && r.prop, 'prop', { why: noCoeur(r && r.prop && r.prop.why) });
     if (!prop) return drop('aucun titre retenu');
-    // Une contre-offre n'a de sens que s'il reste un passage avant le départ.
-    const contre = g.passages > 0 && r.contre ? await mk(r.contre, 'contre', { why: noCoeur(r.contre.why), host: host.name }) : null;
+    // Il reprend toujours la parole au moins une fois entre son arrivée et son départ (guestNext, 2.78.0) : la contre-offre
+    // a donc toujours son débat.
+    const contre = r.contre ? await mk(r.contre, 'contre', { why: noCoeur(r.contre.why), host: host.name }) : null;
     let sel = [];
     for (const x of (r.sel || []).slice(0, cast ? 0 : GUEST_SEL_ASK)) {
       const t = await mk(x, 'sel', {});

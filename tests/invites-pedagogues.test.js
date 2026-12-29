@@ -71,7 +71,7 @@ test('le passage d’un spécialiste : pleine puissance, plus de répliques, une
   // À l'antenne (sayIt, avant le passage à l'étape suivante : au départ, l'invité n'est plus là ensuite) : la notion est
   // gardée pour l'invité, et la suivante est d'une autre piste.
   const say = String(p.run('sayIt'));
-  assert.ok(say.indexOf('guestLessonAired(s, ann.lesson)') > 0 && say.indexOf('guestLessonAired(s, ann.lesson)') < say.indexOf('guestAdvance(s, ann.guestPhase)'));
+  assert.ok(say.indexOf('guestLessonAired(s, ann.lesson)') > 0 && say.indexOf('guestLessonAired(s, ann.lesson)') < say.indexOf('guestAdvance(s, ann.guestPhase'));
   p.run('guestLessonAired(__s, ' + JSON.stringify(J(ann.lesson)) + ');');
   assert.deepEqual(J(p.run('learn.guests.rock.notions')), ['le riff']);
   const kind1 = ann.lesson.kind;

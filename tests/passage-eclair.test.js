@@ -84,13 +84,13 @@ test('la consigne : C au milieu, à sa façon, d’après sa fiche, et des mots 
   assert.doesNotMatch(plain, /PASSAGE ÉCLAIR|« C: »/);
   const f = await ask({ name: 'Nina', gender: 'femme', role: 'la voisine de palier', fiche: 'Nina, retraitée, garde les clés de tout le monde.', place: 'Un phare, la théière sur la console.' });
   assert.match(f, /chaque ligne commence par « A: » ou « B: » \(ou « C: » pour Nina, voir PASSAGE ÉCLAIR\)\./);
-  assert.match(f, /PASSAGE ÉCLAIR : pendant cette intervention, Nina, la voisine de palier, passe en coup de vent dans votre lieu \(Un phare, la théière sur la console\.\), alors que A et B sont tous les deux au micro\. C = Nina, une femme\./);
+  assert.match(f, /PASSAGE ÉCLAIR : pendant cette intervention, Nina \(la voisine de palier\) passe en coup de vent dans votre lieu \(Un phare, la théière sur la console\.\), alors que A et B sont tous les deux au micro\. C = Nina, une femme\./);
   assert.match(f, /au milieu de l'échange, jamais en premier ni en dernier ; elles s'ajoutent aux 4 répliques d'A et B/);
   assert.match(f, /Fiche de Nina : Nina, retraitée, garde les clés de tout le monde\./);
   assert.match(f, /ne la fais jamais révéler ce qu'elle garde pour elle/);
   assert.equal(words(f), words(plain) + 30);
   // Sans lieu : au studio.
-  assert.match(await ask({ name: 'Paul', gender: 'homme', role: 'le livreur', fiche: 'Paul.' }), /Paul, le livreur, passe en coup de vent au studio[^]*C = Paul, un homme\./);
+  assert.match(await ask({ name: 'Paul', gender: 'homme', role: 'le livreur', fiche: 'Paul.' }), /Paul \(le livreur\) passe en coup de vent au studio[^]*C = Paul, un homme\./);
 });
 
 test('à l’antenne : trois morceaux de voix, celle du personnage à part ; une seule fois par émission', async () => {

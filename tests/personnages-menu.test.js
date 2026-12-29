@@ -22,7 +22,7 @@ test('le menu : ajouter, nommer, modifier, retirer (avec « Annuler »), six au 
   const lou = J(p.run('teamCast()[0]'));
   assert.deepEqual([lou.key, lou.name, lou.gender, lou.role, lou.fiche, lou.voice, lou.voiceStyle], [p.run('__k'), 'Lou', 'femme', 'la voisine du studio', 'Elle passe en chaussons.', 'Kore', 'voix vive']);
   // La fréquence et le temps au micro règlent le tirage : rare (repos de vingt heures), peu de temps.
-  assert.deepEqual([lou.weight, lou.restHours, lou.passages], [1, 20, [0, 1]]);
+  assert.deepEqual([lou.weight, lou.restHours, lou.mins], [1, 20, [10, 20]]);
   assert.equal(p.run('castOn()'), true);
   // Une voix inconnue, une fréquence inconnue : les valeurs d'office.
   p.run("castSet(__k, { voice: 'Inconnue', freq: 'tout le temps', stay: 'toujours' });");
@@ -63,7 +63,7 @@ test('recopie : les personnages d’avant la 2.50 restent dans l’équipe qui l
   assert.match(cast[0].voiceNote, /bright, quick voice of a village barmaid/);
   assert.equal(p.run('settings.teamCast'), '');
   // Le tirage est le même qu'avant : souvent (poids 5, sans repos), rare (poids 1, vingt heures de repos).
-  assert.deepEqual(J(p.run('teamCast().map((c) => [c.weight, c.restHours, c.passages])')), [[5, 0, [1, 2]], [1, 20, [0, 1]]]);
+  assert.deepEqual(J(p.run('teamCast().map((c) => [c.weight, c.restHours, c.mins])')), [[5, 0, [25, 40]], [1, 20, [10, 20]]]);
   // L'équipe rangée qui les avait les garde aussi ; celle qui n'en avait pas n'en reçoit pas.
   assert.deepEqual(J(p.run('teamStore.u1.state.cast.map((c) => c.name)')), ['Camille', 'Arthur']);
   assert.equal(p.run('teamStore.u1.state.teamCast'), '');
@@ -102,7 +102,7 @@ test('à l’antenne : un personnage du menu passe comme ceux d’avant, avec sa
     "settings.cast = [{ key: 'perso:lou', name: 'Lou', gender: 'femme', role: '', fiche: 'Elle passe en chaussons.', voice: 'Aoede', freq: 'souvent', stay: 'moment' }];");
   const g = J(p.run("castGuest(teamCast()[0], 'arrivee')"));
   assert.deepEqual([g.cast, g.name, g.voice, g.role], ['perso:lou', 'Lou', 'Aoede', '']);
-  assert.ok(g.passages === 1 || g.passages === 2);
+  assert.ok(g.mins >= 25 && g.mins <= 40, 'un moment : ' + g.mins + ' minutes');
   assert.equal(p.run("castOf({ cast: 'perso:lou' }).fiche"), 'Elle passe en chaussons.');
   assert.equal(p.run("castOf({ cast: 'perso:inconnu' })"), null);
   // Sa voix n'est jamais celle d'un animateur à l'antenne.

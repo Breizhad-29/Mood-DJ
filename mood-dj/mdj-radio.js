@@ -384,7 +384,7 @@ function nextRadioPlan(s) {
   const g = s && s.guest;
   if (!g || !settings.radio) return base;
   const what = g.phase === 'annonce' ? (g.gender === 'femme' ? ' annoncée bientôt' : ' annoncé bientôt') : g.phase === 'arrivee' ? ' arrive à la prochaine intervention'
-    : g.phase === 'depart' ? ' repart à la prochaine intervention' : ' en studio';
+    : g.phase === 'depart' ? ' repart à la prochaine intervention' : g.phase === 'present' ? ' au studio, sans parler cette fois' : ' en studio';
   return base + ' Invité : ' + g.name + ' (' + g.role + ')' + what + '.';
 }
 function nextRadioPlanBase(s) {
@@ -498,8 +498,8 @@ function kindForRole(role, idx, s) {
 const GAGES = ['avouer un plaisir coupable musical', 'annoncer le titre suivant en rimes', "faire un compliment sincère à l'autre sur sa façon d'animer",
   "dire du bien d'un style de musique qu'il ou elle n'aime pas", 'lancer le titre suivant comme un présentateur de télé-achat'];
 const flip = () => (Math.random() < 0.5 ? 'vrai' : 'faux');
-function drawBet(truth) {
-  const won = Math.random() < 0.5;
+function drawBet(truth, asker) {
+  const won = drawWin(asker);
   return { won, bet: won ? truth : truth === 'vrai' ? 'faux' : 'vrai' };
 }
 // 2.74.2 (journal de Luc du 15 décembre : le même animateur répondait à tous les jeux depuis la 2.74.0) : celui qui pose
@@ -510,7 +510,34 @@ function scoreAfter(s, won, asker) {
   sc[won ? (ask === 'A' ? 'B' : 'A') : ask]++;
   return sc;
 }
-const nextAsker = (s) => (s && s.variety && s.variety.gameAsker === 'A' ? 'B' : 'A');
+// 2.78.0 (journal de Luc du 29 décembre : « un, zéro » pour la même animatrice dans trois émissions, l'autre qui « donne sa
+// langue au chat » à chaque fois) : chaque émission repartait de zéro, avec le même qui pose le premier jeu, et un tirage à
+// pile ou face qui l'avait favorisée. Les derniers jeux passés à l'antenne sont maintenant gardés, par prénom, d'une
+// émission à l'autre (learn.games) : le premier jeu revient à celui qui n'a pas posé le dernier, et celui qui a perdu le
+// plus souvent ces derniers temps a plus de chances de trouver.
+const GAMES_KEPT = 8;
+const gameLog = () => (Array.isArray(learn.games) ? learn.games.filter((x) => x && x.by && x.win) : []).slice(-GAMES_KEPT);
+const gameName = (who) => { const n = { A: settings.hostName || 'Alex', B: settings.cohostName || 'Sam' }; return String(n[who === 'B' ? 'B' : 'A']).trim(); };
+// Celui qui répond va-t-il trouver ? Une chance sur deux, corrigée par les derniers jeux (de 20 à 80 %).
+function drawWin(asker) {
+  if (!settings.duo) return Math.random() < 0.5;
+  const me = gameName(asker === 'B' ? 'A' : 'B');
+  const other = gameName(asker === 'B' ? 'B' : 'A');
+  const log = gameLog();
+  const lead = log.filter((x) => x.win === me).length - log.filter((x) => x.win === other).length;
+  return Math.random() < Math.max(0.2, Math.min(0.8, 0.5 - 0.12 * lead));
+}
+// Un jeu à deux vient de passer à l'antenne (sayIt).
+function noteGameAired(asker, won) {
+  const ask = asker === 'B' ? 'B' : 'A';
+  learn.games = gameLog().concat([{ by: gameName(ask), win: gameName(won ? (ask === 'A' ? 'B' : 'A') : ask), at: Date.now() }]).slice(-GAMES_KEPT);
+  saveLearn();
+}
+function nextAsker(s) {
+  if (s && s.variety && s.variety.gameAsker) return s.variety.gameAsker === 'A' ? 'B' : 'A';
+  const last = gameLog().pop();
+  return last && last.by === gameName('A') ? 'B' : 'A';
+}
 function noteAsker(s, asker) {
   if (s && s.variety) s.variety.gameAsker = asker === 'B' ? 'B' : 'A';
 }
@@ -623,6 +650,8 @@ function iaMust(s, t) {
   if (changeFor(s, t)) return 'changement d’ambiance';
   if (hookDue(s, t)) return 'réponse du jeu';
   if (s.guest && (s.guest.phase === 'arrivee' || s.guest.phase === 'depart')) return s.guest.phase === 'arrivee' ? 'arrivée de l’invité' : 'départ de l’invité';
+  // 2.78.0 : un invité au studio qui n'a pas parlé depuis un moment (g.due, guestTick).
+  if (s.guest && s.guest.phase === 'passage' && s.guest.due) return 'l’invité n’a pas parlé depuis un moment';
   return '';
 }
 // La décision pour l'enchaînement vers t, sans rien changer. silent : enchaînements muets juste avant.
@@ -1968,13 +1997,20 @@ const STOCK_FORMULAS = [
   { id: 'rienvu', re: /\brien vu,? (j'ai )?rien entendu\b/i, say: "j'ai rien vu, rien entendu" },
   { id: 'plusfort', re: /\b(dis|peux) le dire plus fort\b|\bdis-le plus fort\b/i, say: 'dis-le plus fort' },
   { id: 'deuxnotes', re: /\ben deux notes\b|\bentre mille\b/i, say: 'reconnaître une voix en deux notes, entre mille' },
+  // 2.78.0 (journal du 29 décembre) : « montez le son » et « on enchaîne avec » dans une intervention sur dix.
+  { id: 'monteson', re: /\bmont(?:e|ez|ons) (?:donc |un peu |bien )?le (?:son|volume)\b/i, say: 'monte le son' },
+  { id: 'enchaine', re: /\bon enchaîne (?:avec|sur)\b/i, say: 'on enchaîne avec' },
+  // 2.78.0 : la même liste d'auditeurs pour ouvrir deux émissions, le 25 et le 29 décembre (« à vous sur la route, à vous
+  // en cuisine, à vous qui bossez »). Trois semaines de repos.
+  { id: 'auditoire', rest: 21 * 86400000, say: 'saluer ceux qui sont sur la route, en cuisine ou au travail',
+    re: /\b(?:vous|ceux|celles)\b[^.!?\n]{0,60}(?:\broute\b|\bvolant\b|\bvoiture\b|cuisin|fourneaux|\bbureau\b|\bboulot\b|\bboss|\btravaill?)[^.!?\n]{0,80}(?:\broute\b|\bvolant\b|\bvoiture\b|cuisin|fourneaux|\bbureau\b|\bboulot\b|\bboss|\btravaill?)/i },
   { id: 'toutlemonde', re: /\bquestion que tout le monde se pose\b/i, say: 'une question que tout le monde se pose' }
 ];
 // 2.74.0 : les béquilles au repos en ce moment, dites à l'IA avec les expressions trop entendues (payload restPhrases).
 function stockResting(atMs) {
   const now = atMs || Date.now();
   const f = learn.formulas || {};
-  return STOCK_FORMULAS.filter((x) => x.say && f[x.id] && now - f[x.id] < STOCK_REST_MS).map((x) => x.say);
+  return STOCK_FORMULAS.filter((x) => x.say && f[x.id] && now - f[x.id] < (x.rest || STOCK_REST_MS)).map((x) => x.say);
 }
 // 2.71.1 : là où un texte de l'IA est gardé puis relu par l'IA (la raison d'un choix d'animateur, le journal
 // d'antenne, le conducteur), « coup de cœur » devient « choix » : l'expression ne revient plus par ce chemin.
@@ -1987,7 +2023,7 @@ function stockFormula(text, atMs, skip) {
   for (const f of STOCK_FORMULAS) {
     if (skip && skip.includes(f.id)) continue;
     const m = t.match(f.re);
-    if (m && now - ((learn.formulas || {})[f.id] || 0) < STOCK_REST_MS) return { why: 'formule', quote: m[0] };
+    if (m && now - ((learn.formulas || {})[f.id] || 0) < (f.rest || STOCK_REST_MS)) return { why: 'formule', quote: m[0] };
   }
   // 2.72.0 : une expression au repos (entendue quatre fois en deux jours, ou « déjà entendu » dans tes avis).
   const rest = restPhraseHit(text);
@@ -2001,6 +2037,37 @@ function noteFormulas(text) {
   learn.formulas = Object.assign({}, learn.formulas || {});
   for (const f of hits) learn.formulas[f.id] = Date.now();
   saveLearn();
+}
+// 2.78.0 (journal de Luc du 29 décembre : « Bon, » dans 19 interventions sur 45, « Attends, » dans 12) : les petits mots qui
+// ouvrent une réplique. Un par intervention, et jamais celui qu'on vient d'entendre : les autres sont coupés, sans appel
+// d'IA (« Bon, on y va » devient « On y va »). Dans les langues où Mood DJ parle le plus ; jamais un « oui » ni un « non ».
+const STARTERS = ['bon', 'attends', 'attendez', 'alors', 'allez', 'écoute', 'écoutez', 'franchement', 'eh bien', 'du coup', 'bref',
+  'well', 'wait', 'okay', 'ok', 'listen', 'look', 'alright', 'all right', 'honestly', 'bueno', 'espera', 'oye', 'mira', 'vale', 'allora', 'aspetta', 'senti', 'beh', 'warte', 'na ja', 'tja', 'bom', 'olha', 'então'];
+const STARTER_SRC = '(' + STARTERS.slice().sort((a, b) => b.length - a.length).join('|') + ')';
+function startersIn(text) {
+  const out = [];
+  const re = new RegExp('(?:^|\\n|[.!?…]\\s+)(?:[A-C]\\s*:\\s*)?(?:>>\\s*)?(?:\\{[^}]*\\}\\s*)?' + STARTER_SRC + '\\s*[,…]', 'giu');
+  for (const m of String(text || '').matchAll(re)) out.push(m[1].toLowerCase());
+  return out;
+}
+// Ceux des quatre dernières interventions.
+const startersResting = (lines) => [...new Set((lines || []).slice(-4).flatMap(startersIn))];
+function cutStarters(text, resting) {
+  const used = new Set(resting || []);
+  const cut = [];
+  let out = String(text || '');
+  // Deux passes : « Bon, alors, on y va ».
+  for (let i = 0; i < 2; i++) {
+    const seen = new Set();
+    out = out.replace(new RegExp('(^|\\n|[.!?…]\\s+)((?:[A-C]\\s*:\\s*)?(?:>>\\s*)?(?:\\{[^}]*\\}\\s*)?)' + STARTER_SRC + '\\s*[,…]\\s+(\\p{L})', 'giu'), (all, pre, head, w, l) => {
+      const k = w.toLowerCase();
+      if (!used.has(k) && !seen.size) { seen.add(k); return all; }
+      if (!used.has(k) && i) return all;
+      cut.push(w);
+      return pre + head + l.toUpperCase();
+    });
+  }
+  return { text: out, cut };
 }
 function openings(lines) {
   return lines.map((l) => String(l).split(/\s+/).slice(0, 4).join(' ')).filter((x) => x.length > 6);

@@ -76,7 +76,7 @@ test('personnages : Camille vient souvent, Arthur rarement, une seule visite par
   assert.ok(p.run('__a') > 20);
 });
 
-test('personnages : le passage complet, de l’annonce au départ, et Arthur qui reste peu', () => {
+test('personnages : la visite complète, de l’annonce au départ', () => {
   const p = loadPanel();
   p.run(DUO + "radioLog = () => {};" +
     "var __pick = castPick; castPick = () => CAST_JEFF_LAETI[0];" +
@@ -86,7 +86,7 @@ test('personnages : le passage complet, de l’annonce au départ, et Arthur qui
   assert.equal(g.name, 'Camille');
   assert.equal(g.cast, 'perso:camille');
   assert.equal(g.voice, 'Laomedeia');
-  assert.ok(g.passages === 1 || g.passages === 2);
+  p.run('__s.guest.mins = 0;');
   assert.deepEqual([...p.run('__s.castSeen')], ['perso:camille']);
   const phases = ['annonce'];
   for (let i = 0; i < 6 && p.run('!!__s.guest'); i++) { p.run('guestAdvance(__s, __s.guest.phase)'); phases.push(p.run('__s.guest ? __s.guest.phase : "partie"')); }
@@ -95,10 +95,6 @@ test('personnages : le passage complet, de l’annonce au départ, et Arthur qui
   assert.equal(phases[phases.length - 1], 'partie');
   assert.equal(p.run("learn.guests['perso:camille'].visits"), 1);
   assert.ok(p.run("learn.guests['perso:camille'].last") > 0);
-  // Arthur : l'arrivée, parfois un passage, puis le départ. Jamais deux passages.
-  const pass = new Set();
-  for (let i = 0; i < 40; i++) pass.add(p.run('castGuest(CAST_JEFF_LAETI[1], "annonce").passages'));
-  assert.deepEqual([...pass].sort(), [0, 1]);
   // 2.68 : Algenib, grave et rocailleuse (Schedar se confondait avec la voix de Jeff, Umbriel).
   assert.equal(p.run('castGuest(CAST_JEFF_LAETI[1], "annonce").voice'), 'Algenib');
   // 2.50 : la voix choisie dans son menu passe avant ; une voix retenue pour son prénom ne sert que si la sienne est
@@ -177,16 +173,16 @@ test('consignes : un personnage parle avec son caractère, n’affirme rien sur 
   assert.match(soon, /PERSONNAGE À VENIR : glisse que dans quelques minutes, Camille, la serveuse du Ty Loup, le bar de Locronan, passe au micro/);
   assert.match(soon, /sans la faire parler : elle n'est pas encore là/);
   const here = await ask('arrivee');
-  assert.match(here, /PERSONNAGE AU MICRO : pour ce passage, B n'est pas Laeti : B = Camille, une femme/);
+  assert.match(here, /PERSONNAGE AU MICRO : pour ce passage, B = Camille \(une femme ; pour toi : la serveuse du Ty Loup, le bar de Locronan\)\. Camille arrive au studio, et A l'accueille par son prénom/);
   assert.match(here, /Fiche de Camille : Serveuse au Ty Loup depuis huit ans\./);
   assert.match(here, /Camille n'est pas spécialiste de musique : elle parle avec son caractère et son métier, sans rien affirmer sur un artiste ou un morceau/);
   assert.match(here, /N'invente rien sur sa vie au-delà de sa fiche, et ne la fais jamais révéler ce qu'elle garde pour elle/);
   assert.doesNotMatch(here, /regard d'expert|INVITÉ|spécialiste, mais/);
-  assert.match(await ask('passage'), /PERSONNAGE AU MICRO : B = Camille, la serveuse du Ty Loup, le bar de Locronan, toujours au micro à la place de Laeti/);
+  assert.match(await ask('passage'), /PERSONNAGE AU MICRO : B = Camille \(une femme ; pour toi : la serveuse du Ty Loup, le bar de Locronan\), toujours au studio, et cette fois c'est avec A que la conversation se fait\./);
   const bye = await ask('depart');
-  assert.match(bye, /DÉPART DU PERSONNAGE : dernière intervention de Camille \(B\)/);
+  assert.match(bye, /DÉPART DU PERSONNAGE : dernière intervention de B = Camille/);
   // 2.73.0 (Luc) : c'est toujours l'animateur qui lance le titre, jamais le personnage.
-  assert.match(bye, /A la salue, puis lance le titre suivant, et Camille file\. Laeti reviendra à la prochaine intervention/);
+  assert.match(bye, /A la salue, puis lance le titre suivant, et Camille file\. Laeti est là aussi, mais laisse la parole cette fois/);
   assert.match(bye, /QUI LANCE LE TITRE : toujours A, qui anime l'émission, jamais Camille \(elle peut le recommander, pas le lancer\)/);
   assert.doesNotMatch(bye, /c'est Camille qui lance/);
   // Un spécialiste invité garde ses consignes d'avant.

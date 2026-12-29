@@ -167,13 +167,13 @@ function noteGame(s, id) {
 async function buildGame(s, cur, nx, facts, duo, asker) {
   const id = pickGame(s, gamesPossible(cur, nx, facts));
   if (!id) return null;
-  const won = Math.random() < 0.5;
   // 2.74.2 : celui qui pose (A ou B, à tour de rôle).
   const ask = duo && asker === 'B' ? 'B' : 'A';
+  const won = duo ? drawWin(ask) : Math.random() < 0.5;
   const base = { game: id, name: gameById(id).name, won, asker: ask, score: duo ? scoreAfter(s, won, ask) : null, gage: duo && !won && Math.random() < 0.35 ? pick(GAGES) : '' };
   if (id === 'vraifaux') {
     const truth = flip();
-    const b = drawBet(truth);
+    const b = drawBet(truth, ask);
     return Object.assign(base, { truth, bet: b.bet, won: b.won, score: duo ? scoreAfter(s, b.won, ask) : null, gage: duo && !b.won && Math.random() < 0.35 ? pick(GAGES) : '' });
   }
   if (id === 'annee') {
@@ -227,7 +227,7 @@ async function buildGame(s, cur, nx, facts, duo, asker) {
   }
   if (id === 'mythe') {
     const truth = flip();
-    const b = drawBet(truth);
+    const b = drawBet(truth, ask);
     return Object.assign(base, { truth, bet: b.bet, won: b.won, score: duo ? scoreAfter(s, b.won, ask) : null, gage: duo && !b.won && Math.random() < 0.35 ? pick(GAGES) : '' });
   }
   if (id === 'duel') {

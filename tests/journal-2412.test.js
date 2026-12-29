@@ -183,7 +183,7 @@ test('univers : après une ouverture qui les nomme, les personnages se reposent 
 test('invité : sa visite compte dès son arrivée, une seule fois, et un autre spécialiste prend la suite', () => {
   const p = loadPanel();
   p.run("store = () => {}; radioLog = () => {}; dlog = () => {}; learn.guests = { country: { name: 'Lucas', gender: 'homme', role: 'spécialiste', visits: 0 } };" +
-    "var s = { id: 's1', sel: clone(DEFAULT_SEL), queue: [], played: [], guest: { phase: 'arrivee', key: 'country', name: 'Lucas', gender: 'homme', role: 'spécialiste', visits: 0, passages: 1, done: 0, stay: 'A' } };");
+    "var s = { id: 's1', sel: clone(DEFAULT_SEL), queue: [], played: [], guest: { phase: 'arrivee', key: 'country', name: 'Lucas', gender: 'homme', role: 'spécialiste', visits: 0, mins: 0, done: 0, stay: 'A' } };");
   p.run("guestAdvance(s, 'arrivee')");
   assert.equal(p.run('learn.guests.country.visits'), 1, 'comptée même si l’émission s’arrête là');
   assert.ok(p.run('learn.guests.country.last') > 0);

@@ -866,6 +866,8 @@ function motifClean(list, s) {
 // d'avant aussi, marqués prev. Un gag passe une fois dans une émission, se repose toute l'émission suivante, et peut
 // revenir dans celle d'après. Avant, chaque émission repartait de zéro.
 const MOTIF_PLAN_HOLD = 10 * 60e3;
+const MOTIF_WEEK = 7 * 86400000;
+const MOTIF_REST = 3 * 86400000;
 // L'émission d'avant : la dernière du journal d'antenne avant celle-ci (quelle que soit l'équipe : c'est ce que
 // l'auditeur a entendu).
 function prevShowId(s, now) {
@@ -884,6 +886,23 @@ function motifsUsed(s, atMs) {
   for (const p of (s && s.variety && s.variety.motifPlan) || []) if (now - p.at < MOTIF_PLAN_HOLD) for (const m of p.m) add(m);
   const before = s && s.id && !s.demo ? prevShowId(s, now) : '';
   if (before) for (const e of airJournal) if (e.sid === before) for (const m of e.mot || []) add(m, true);
+  // 2.78.0 (journal de Luc du 29 décembre) : un motif revenu dans au moins deux émissions de la semaine se repose trois jours :
+  // une émission de repos ne suffisait pas quand il y en a deux ou trois par jour.
+  if (s && s.id && !s.demo) {
+    const seen = new Map();
+    for (const e of airJournal) {
+      if (e.sid === s.id || now - e.t > MOTIF_WEEK || e.t > now) continue;
+      for (const m of e.mot || []) {
+        const head = motifHead(m);
+        if (!head) continue;
+        const x = seen.get(head) || { name: m, sids: new Set(), at: 0 };
+        x.sids.add(e.sid);
+        x.at = Math.max(x.at, e.t);
+        seen.set(head, x);
+      }
+    }
+    for (const x of seen.values()) if (x.sids.size >= 2 && now - x.at < MOTIF_REST) add(x.name, true);
+  }
   return out;
 }
 function motifPlanNote(s, names, atMs) {

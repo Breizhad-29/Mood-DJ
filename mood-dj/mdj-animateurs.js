@@ -157,8 +157,8 @@ function resetTeam() {
   withUndo(rawText(tr('Équipe remise à neuf : ') + pack.name), () => { teamApply(teamFresh(pack)); settings.team = pack.id; });
 }
 // ------------------------------------------------ personnages de l'équipe
-// Des habitués de la station qui passent au micro sur le créneau des invités : ils prennent la place d'un animateur
-// pendant quelques interventions (Gemini ne fait que deux voix par dialogue). 2.50 : chaque équipe a les siens,
+// Des habitués de la station qui passent au micro sur le créneau des invités, et qui restent un moment au studio (2.78.0,
+// guestNext dans mdj-annonces.js) : ils parlent un coup avec l'un, un coup avec l'autre, ou se taisent. 2.50 : chaque équipe a les siens,
 // créés dans l'onglet Animateurs (settings.cast, gardés avec l'équipe). Avant, ils venaient d'une équipe livrée.
 // Un personnage : key (stable : ses visites sont retenues dessous), name, gender, role (qui c'est, en quelques mots),
 // fiche, voice (voix Gemini, vide : automatique), voiceNote (direction de la voix), accent (ACCENTS, absent : celui de départ), freq, stay, first (le prénom de
@@ -166,8 +166,10 @@ function resetTeam() {
 const CAST_MAX = 6;
 // Fréquence : son poids au tirage, et le temps de repos entre deux visites (une seule visite par émission).
 const CAST_FREQ = { souvent: { weight: 5, rest: 0 }, parfois: { weight: 2, rest: 6 }, rare: { weight: 1, rest: 20 } };
-// Temps au micro : le nombre d'interventions entre son arrivée et son départ.
-const CAST_STAY = { peu: [0, 1], moment: [1, 2] };
+// Temps passé au studio, en minutes, entre son arrivée et son départ. 2.78.0 (Luc, 29 décembre : « … arrive et elle
+// squatte. parfois elle parle et parfois elle est silencieuse ») : avant, un nombre d'interventions (deux au plus entre
+// l'arrivée et le départ), un quart d'heure environ.
+const CAST_STAY = { peu: [10, 20], moment: [25, 40], squatte: [45, 75] };
 // Part des passages d'invités qui reviennent à un personnage quand l'équipe en a (les autres : un spécialiste).
 const CAST_SHARE = 0.6;
 const castLine = (x, n) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -186,7 +188,7 @@ function castClean(c) {
 const castList = () => (Array.isArray(settings.cast) ? settings.cast : []);
 // Un personnage à l'antenne : sa fiche, avec de quoi le faire jouer (poids au tirage, repos, passages, voix).
 const castView = (c) => Object.assign({}, c, {
-  weight: CAST_FREQ[c.freq].weight, restHours: CAST_FREQ[c.freq].rest, passages: CAST_STAY[c.stay],
+  weight: CAST_FREQ[c.freq].weight, restHours: CAST_FREQ[c.freq].rest, mins: CAST_STAY[c.stay],
   voiceStyle: c.voiceNote || 'a regular of the radio station dropping by the studio, natural everyday spoken voice'
 });
 // Les personnages qui peuvent passer : ceux qui ont un prénom.
@@ -282,6 +284,40 @@ function castLore() {
   const cast = castOn() ? teamCast() : [];
   return cast.length ? 'Personnages qui passent parfois au micro : ' + cast.map((c) => c.name + (c.role ? ' (' + c.role + ')' : '')).join(' ; ') + '.' : '';
 }
+// 2.78.0 (Luc, 29 décembre : « juste dire que … arrive ») : ceux que les auditeurs ont déjà entendus n'ont plus à être
+// présentés. Ajouté à l'univers envoyé à l'IA, mais pas à son découpage (loreWithCast, mdj-themes.js).
+function castKnownLine() {
+  const known = castOn() ? teamCast().filter((c) => castKnown(c.key)).map((c) => c.name) : [];
+  return known.length ? ' Les auditeurs connaissent déjà ' + known.join(', ') + ' : le prénom suffit, sans redire qui c’est.' : '';
+}
+// Un habitué : il est déjà venu au moins une fois (sa visite compte dès son arrivée, guestCame).
+const castKnown = (key) => !!(learn.guests && learn.guests[key] && learn.guests[key].visits > 0);
+// 2.78.0 : la présentation d'un habitué, coupée du texte quand l'IA l'a écrite quand même (« Lou, la serveuse du bar
+// d'en face, arrive » devient « Lou arrive »), sans appel d'IA. Seulement une vraie apposition : juste après son prénom,
+// une virgule, un déterminant, puis le premier mot d'un bout de son rôle (« serveuse », « éclairagiste »…).
+const ROLE_DET = "(?:(?:la|le|les|notre|votre|une?|leur|ma|mon|ta|ton|the|our|your|my|an?)\\s+|l['’]\\s*)";
+function trimRoles(text, people) {
+  let out = String(text || '');
+  const cut = [];
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const det = new RegExp('^' + ROLE_DET, 'iu');
+  for (const p of people || []) {
+    const name = String((p && p.name) || '').trim();
+    if (!name) continue;
+    // Le premier mot de chaque bout de son rôle : « la journaliste de l'équipe, leur patronne » → journaliste, patronne.
+    const heads = String(p.role || '').split(/[,;]| et /).map((x) => x.trim().replace(det, '').match(/^[\p{L}-]{3,}/u)).filter(Boolean).map((m) => esc(m[0]));
+    if (!heads.length) continue;
+    // Un déterminant obligatoire au premier bout (« Lou, patronne ou pas, … » reste), facultatif ensuite.
+    const role = (q) => '\\s*,\\s*' + ROLE_DET + q + '(?:[\\p{L}-]+\\s+)?(?:' + heads.join('|') + ')(?![\\p{L}])[^,.!?…:;\\n]{0,70}';
+    const re = new RegExp('(?<![\\p{L}])(' + esc(name) + ')(' + role('') + '(?:' + role('?') + ')*)(\\s*[,.!?…:;]|(?=\\n)|$)', 'giu');
+    out = out.replace(re, (all, n, r, end) => {
+      cut.push(n + r);
+      const e = end.trim();
+      return n + (e === ',' ? '' : e === '' ? '' : /\s$/.test(r) && '!?:;'.includes(e) ? ' ' + e : end);
+    });
+  }
+  return { text: out, cut };
+}
 const loreWithCast = () => [loreNames(settings.stationLore), castLore()].filter(Boolean).join(' ');
 // Le menu des personnages (onglet Animateurs). Chaque changement est gardé avec l'équipe à l'antenne.
 function castAdd() {
@@ -362,7 +398,12 @@ const CAST_ANGLES = {
   // 2.73.0 (Luc) : c'est toujours l'animateur qui lance le titre ; le personnage, lui, peut glisser une envie de titre.
   depart: "Dernière intervention du personnage : un dernier échange avec A, à sa façon, puis A lance le titre et le personnage file.",
   reco: "Le personnage est toujours au micro avec A : il glisse une envie de titre (voir plus bas), à sa façon, comme un ami de passage au studio ; A réagit comme c'est prévu plus bas, et c'est A qui lance le titre.",
-  reco_titre: "Le titre suivant est celui que le personnage a eu envie d'entendre (voir plus bas)."
+  reco_titre: "Le titre suivant est celui que le personnage a eu envie d'entendre (voir plus bas).",
+  // 2.78.0 (choix de Luc, 29 décembre : « Parfois les trois ensemble ») : A, B et C (le personnage) au micro.
+  trio_arrivee: "Un personnage de l'univers de la station arrive au studio (voir « À TROIS AU MICRO ») : A et B l'accueillent comme une vieille connaissance, il répond avec son caractère, les trois se répondent sur ce qui l'amène, puis A ou B lance le titre.",
+  trio_passage: "A, B et le personnage (C), toujours au studio, font ensemble la conversation suivante, chacun avec son caractère, et ne sont pas forcément d'accord :",
+  trio_depart: "Le personnage (C) s'en va : un dernier échange à trois, à leur façon, puis A ou B lance le titre et le personnage file.",
+  trio_reco: "Le personnage (C), toujours au studio, glisse une envie de titre (voir plus bas), à sa façon ; A et B réagissent, et c'est l'un des deux qui lance le titre."
 };
 // ------------------------------------------------ mise à jour des textes d'une équipe livrée
 // Quand les fiches d'une équipe livrée changent (2.35, 2.41), les anciens textes sont remplacés par les nouveaux,
@@ -460,6 +501,28 @@ function fillPackFields(pack, from) {
   if (n) dlog('session', 'équipe livrée : réglages ajoutés', { equipe: pack.name, reglages: keys, remplis: n });
   return n;
 }
+// 2.78.0 : le temps passé au studio par les personnages d'une équipe livrée (pack.castStay[révision]), chez qui a cette
+// équipe, à l'antenne ou rangée : seulement s'il est encore celui d'avant, avec la phrase de la fiche qui le contredit.
+function refreshPackStay(pack, from) {
+  const list = [].concat(...Object.keys(pack.castStay || {}).filter((r) => Number(r) > from).map((r) => pack.castStay[r]));
+  let n = 0;
+  const fix = (st) => {
+    if (!st || !Array.isArray(st.cast)) return false;
+    let changed = false;
+    st.cast = st.cast.map((c) => {
+      const u = c && list.find((x) => x.key === c.key);
+      if (!u || (c.stay || 'moment') !== u.from) return c;
+      changed = true;
+      n++;
+      return Object.assign({}, c, { stay: u.to }, u.oldLine ? { fiche: String(c.fiche || '').replace(u.oldLine, u.line) } : {});
+    });
+    return changed;
+  };
+  if (settings.team === pack.id && fix(settings)) saveSettings();
+  if (teamStore[pack.id] && fix(teamStore[pack.id].state)) saveTeams();
+  if (n) dlog('session', 'équipe livrée : temps passé au studio par ses personnages', { equipe: pack.name, personnages: n });
+  return n;
+}
 // Le lieu d'où l'équipe anime, tel qu'envoyé à l'IA quand un invité arrive ({A} et {B} : les prénoms).
 const stationPlaceText = () => loreNames(String(settings.stationPlace || '')).replace(/\s+/g, ' ').trim().slice(0, 600);
 // Au démarrage. 1) Première fois avec les équipes (2.44) : à quelle équipe correspondent les réglages d'aujourd'hui ?
@@ -500,6 +563,7 @@ function migrateTeams() {
     const r = refreshPackTexts(pack, false);
     const rc = from < 5 ? refreshPackCast(pack) : { added: [] };
     fillPackFields(pack, from);
+    refreshPackStay(pack, from);
     settings.presetRev = pack.rev;
     saveSettings();
     if (rc.added.length) {
@@ -989,7 +1053,7 @@ function lorePayload(s, kind, chat) {
   // 2.52.1 : les événements de l'univers qui parlent d'un motif épuisé dans l'émission ne sont plus renvoyés (le sifflet,
   // la pendule du camion…) : c'est par eux que les objets inventés revenaient.
   const mots = motifsUsed(s);
-  return { text: loreWithCast(), memories: (hostMemory.L || []).map((m) => m.t).filter((t) => motifFree(t, mots)).slice(-10), focus: chat === 'focus', pick: el.text, fams: el.fams, key: el.key, advance: el.advance };
+  return { text: loreWithCast() + castKnownLine(), memories: (hostMemory.L || []).map((m) => m.t).filter((t) => motifFree(t, mots)).slice(-10), focus: chat === 'focus', pick: el.text, fams: el.fams, key: el.key, advance: el.advance };
 }
 const aiPower = () => (settings.aiPower === 'eco' || settings.aiPower === 'max' ? settings.aiPower : 'normal');
 // Délai laissé à l'IA : la pleine puissance réfléchit plus longtemps (l'annonce est préparée à l'avance).
@@ -1183,12 +1247,19 @@ const DAY_MOODS = ['en pleine forme, envie de parler', 'd’humeur taquine', 'd�
   'd’humeur joueuse, cherche la petite bête', 'tout à son affaire, très à l’écoute des morceaux', 'd’humeur généreuse, compliments faciles'];
 // Ce qui reste d'une émission à l'autre : le dernier running gag placé, les derniers sujets de bavardage et de discussion.
 // topics : par type de discussion musicale, les derniers sujets imposés.
-let airLog = { gag: '', chat: [], topics: {} };
+// 2.78.0 (journal de Luc du 29 décembre : la même blague sur le saut dans le vide dans trois émissions sur quatre) : gags et
+// facets, quand chaque gag et chaque détail de fiche a été placé ; ils se reposent plusieurs jours, d'une émission à l'autre.
+let airLog = { gag: '', chat: [], topics: {}, gags: [], facets: [] };
+const GAG_REST = 4 * 86400000;
+const FACET_REST = 4 * 86400000;
+const airRested = (list, text, rest, now) => !(list || []).some((x) => x.t === text && now - x.at < rest);
+const airUsed = (list, text, rest, now, keep) => (list || []).filter((x) => x.t !== text && now - x.at < rest).concat([{ t: text, at: now }]).slice(-keep);
 function cleanAirLog(x) {
   const strings = (l, n) => (Array.isArray(l) ? l.filter((t) => typeof t === 'string').slice(-n) : []);
   const topics = {};
   if (x && x.topics && typeof x.topics === 'object') for (const k of Object.keys(x.topics).slice(0, 40)) topics[k] = strings(x.topics[k], 60);
-  return { gag: x && typeof x.gag === 'string' ? x.gag : '', chat: strings(x && x.chat, 100), topics };
+  const dated = (l, n) => (Array.isArray(l) ? l : []).filter((y) => y && typeof y.t === 'string' && typeof y.at === 'number').map((y) => ({ t: y.t.slice(0, 420), at: y.at })).slice(-n);
+  return { gag: x && typeof x.gag === 'string' ? x.gag : '', chat: strings(x && x.chat, 100), topics, gags: dated(x && x.gags, 20), facets: dated(x && x.facets, 80) };
 }
 const SAY_REST = 25 * 60e3;
 const SAY_REST_RARE = 60 * 60e3;
@@ -1237,7 +1308,8 @@ function ficheFocus(s, kind, speakers, atMs) {
   fromFile = fromFile.filter(awake);
   fromMem = fromMem.filter(awake);
   const seen = v.facets || [];
-  const freshOf = (list) => list.filter((x) => !seen.includes(x.text));
+  // Pas encore dit dans l'émission, ni ces derniers jours ; à défaut, seulement pas dans l'émission.
+  const freshOf = (list) => { const l = list.filter((x) => !seen.includes(x.text)); const r = l.filter((x) => airRested(airLog.facets, x.text, FACET_REST, now)); return r.length ? r : l; };
   let pool = fromFile.concat(fromMem);
   if (fromFile.length && fromMem.length) {
     const first = Math.random() < 0.5 ? fromFile : fromMem;
@@ -1247,6 +1319,7 @@ function ficheFocus(s, kind, speakers, atMs) {
     const fresh = freshOf(pool);
     facet = pick(fresh.length ? fresh : pool);
     v.facets = seen.concat([facet.text]).slice(-Math.max(1, Math.min(30, fromFile.length + fromMem.length - 1)));
+    if (!s.demo) { airLog.facets = airUsed(airLog.facets, facet.text, FACET_REST, now, 80); store({ airLog }); }
     facet = { who: facet.who, text: facet.text, f: facetFams(facet) };
   }
   // Running gag : un seul par émission, différent de celui de l'émission précédente, placé une seule fois.
@@ -1254,16 +1327,18 @@ function ficheFocus(s, kind, speakers, atMs) {
   let gag = null;
   if (gags.length) {
     if (v.gagAt === undefined) {
-      const others = gags.filter((g) => g !== airLog.gag);
-      v.gag = pick(others.length ? others : gags);
+      // Tous au repos : pas de running gag dans cette émission.
+      const others = gags.filter((g) => g !== airLog.gag && airRested(airLog.gags, g, GAG_REST, now));
+      v.gag = others.length ? pick(others) : '';
       v.gagAt = 2 + Math.floor(Math.random() * 5);
     }
     // 2.52 : le running gag attend que sa famille de thèmes ne soit plus au repos (le compteur de cafés, pas juste
     // après une conversation sur le café). S'il n'a jamais sa place, il n'est pas placé de l'émission.
-    if (!v.gagDone && (v.n >= v.gagAt + 3 || (v.n >= v.gagAt && kind !== 'talkover')) && !themeHits(familiesOf(v.gag), rest).length && motifFree(v.gag, mots)) {
+    if (v.gag && !v.gagDone && (v.n >= v.gagAt + 3 || (v.n >= v.gagAt && kind !== 'talkover')) && !themeHits(familiesOf(v.gag), rest).length && motifFree(v.gag, mots)) {
       gag = v.gag;
       v.gagDone = true;
       airLog.gag = gag;
+      airLog.gags = airUsed(airLog.gags, gag, GAG_REST, now, 20);
       store({ airLog });
     }
   }

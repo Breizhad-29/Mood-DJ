@@ -153,10 +153,10 @@ test('tics : un tic non permis en tête de phrase est coupé sur l’ordinateur 
   assert.match(String(p.run('prepareAnnouncement')), /const tc = cutTics\(text, stayB \? focusView : focus\);/);
 });
 
-test('fiches de l’équipe livrée (rev 7) : « Présente ! » parti, « Oki-doki » rare ; les fiches de la 2.74.1 sont remplacées', () => {
+test('fiches de l’équipe livrée (rev 7, puis 8) : « Présente ! » parti, « Oki-doki » rare ; les fiches de la 2.74.1 sont remplacées', () => {
   const p = loadPanel();
   const pack = 'teamPack(\'jefflaeti\')';
-  assert.equal(p.run(pack + '.rev'), 7);
+  assert.equal(p.run(pack + '.rev'), 8);
   assert.ok(!p.run(pack + '.settings.cohostPersona').includes('Présente'));
   // Les fiches de la 2.74.1, telles qu'elles étaient.
   p.run("var V2741 = { hostPersona: " + pack + ".settings.hostPersona.replace('« Oki-doki » pour dire oui à une idée (rare) ;', '« Oki-doki » pour valider et enchaîner ;'), " +
@@ -167,7 +167,7 @@ test('fiches de l’équipe livrée (rev 7) : « Présente ! » parti, « Oki-do
   p.run("Object.assign(settings, " + pack + ".settings, { team: 'jefflaeti', presetRev: 6, hostPersona: V2741.cohostPersona, cohostPersona: V2741.hostPersona }); migrateTeams();");
   assert.equal(p.run('settings.hostPersona'), p.run(pack + '.settings.cohostPersona'));
   assert.equal(p.run('settings.cohostPersona'), p.run(pack + '.settings.hostPersona'));
-  assert.equal(p.run('settings.presetRev'), 7);
+  assert.equal(p.run('settings.presetRev'), 8);
 });
 
 test('déchaîné : après trois interventions de suite, une respiration en expressif, sauf sur un temps fort', () => {

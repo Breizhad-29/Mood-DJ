@@ -1,6 +1,49 @@
-MOOD DJ — version 2.77.9
+MOOD DJ — version 2.78.0
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.78.0 : LES HABITUÉS SQUATTENT, ET MOINS DE RÉPÉTITIONS
+Luc, 29 décembre, avec son journal de 19 h 48 : « peux tu regarder pour les
+répétitions lors des interventions et des ouvertures d'émissions ? », ne plus
+présenter les habitués à chaque fois (« juste dire que Camille arrive »), et
+des invités qui restent plus longtemps (« Camille arrive et elle squatte »).
+Son choix : « Parfois les trois ensemble ».
+Les invités :
+- Une visite se compte en minutes. Trois durées au choix pour chaque
+  personnage : Squatte (45 à 75 minutes), Un moment (25 à 40), Peu de temps
+  (10 à 20). Un spécialiste reste 15 à 20 minutes.
+- Dans l'équipe Jeff & Laeti, Camille squatte et Arthur reste un moment. Si
+  tu avais changé leur durée toi-même, ton choix est gardé.
+- L'invité parle un coup avec l'un, un coup avec l'autre, ou se tait pendant
+  une ou deux interventions. Plus aucun animateur ne sort du studio pour lui
+  laisser sa place.
+- À trois voix : l'arrivée d'un personnage, son départ, et un moment ou deux
+  de sa visite. Il faut une clé payante, le duo et les voix Gemini ; ces
+  interventions demandent deux à quatre voix au lieu d'une. Avec la clé
+  gratuite seule, il parle avec un animateur à la fois.
+- Un habitué déjà venu est annoncé par son prénom, sans son métier. Si l'IA
+  le présente quand même, Mood DJ coupe la présentation.
+- L'invité s'en va cinq minutes au moins avant la fin de l'émission, et
+  personne n'arrive dans le dernier quart d'heure.
+Les répétitions :
+- L'ouverture est comparée à celles des émissions d'avant, et réécrite une
+  fois si elle leur ressemble. C'était le seul texte que Mood DJ ne relisait
+  pas. Les façons d'ouvrir ne contiennent plus de phrase toute faite (l'IA
+  les recopiait), et chacune se repose trois semaines.
+- « Bon », « Attends », « Alors »… en début de réplique : coupés s'ils
+  viennent de servir.
+- Les jeux : plus de « un, zéro » à chaque fois. Mood DJ se souvient des
+  derniers jeux d'une émission à l'autre : celui qui pose change, et celui
+  qui perd souvent a plus de chances de trouver.
+- Une blague du duo ou un détail de fiche se repose quatre jours ; un motif
+  entendu dans deux émissions de la semaine, trois jours.
+Aussi :
+- Notoriété des titres : un artiste compte comme connu à partir de dix
+  millions d'auditeurs par mois, au lieu d'un million, car YouTube Music
+  compte aussi les Shorts et les vidéos de fans. Les audiences au-delà du
+  milliard sont lues correctement (avant, elles passaient pour minuscules).
+- Aucune demande de texte en plus, sauf une réécriture d'ouverture de temps
+  en temps.
 
 2.77.9 : QUINZE DÉFAUTS CORRIGÉS
 Luc, 29 décembre : « peux-tu faire une analyse complète de l'extension pour

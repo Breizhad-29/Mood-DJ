@@ -62,8 +62,8 @@ test('l’équipe arrive avec ses quatre personnages, chacun sa voix', () => {
   p.run(STUB + "switchTeam('jefflaeti');");
   const cast = J(p.run('teamCast()'));
   assert.deepEqual(cast.map((c) => [c.key, c.name, c.gender, c.freq, c.stay, c.first]), [
-    ['perso:arthur', 'Arthur', 'homme', 'rare', 'peu', 'Jeff'],
-    ['perso:camille', 'Camille', 'femme', 'souvent', 'moment', 'Laeti'],
+    ['perso:arthur', 'Arthur', 'homme', 'rare', 'moment', 'Jeff'],
+    ['perso:camille', 'Camille', 'femme', 'souvent', 'squatte', 'Laeti'],
     ['perso:marielle', 'Marielle', 'femme', 'rare', 'peu', ''],
     ['perso:annaelle', 'Annaëlle', 'femme', 'parfois', 'peu', 'Jeff']]);
   // Rien n'est coupé par castClean (fiche 1 600, rôle 120, direction de voix 200).

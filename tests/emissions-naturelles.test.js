@@ -89,17 +89,16 @@ test('plus de phrase toute faite à recopier : micro, titre promis, arrivée d�
   assert.doesNotMatch(txt, /Glisse une allusion \(« tout à l’heure/);
   // L'arrivée d'un invité.
   const bg2 = loadBackground();
-  const ways = new Set();
   for (let i = 0; i < 12; i++) {
     bg2.__calls.length = 0;
     await bg2.run("writeAnnouncement({ kind: 'interlude', host: 'Jeff', cohost: 'Tom', duo: true, turns: 5, next: 'Titre B de Y', guest: { phase: 'arrivee', name: 'Tom', gender: 'homme', role: 'spécialiste rock', away: 'Laeti', lesson: { hint: 'un instrument', done: [] } } })");
     const t = bg2.__calls[0].body.messages[0].content;
     assert.doesNotMatch(t, /A le dit avec humour en une demi-phrase/);
     assert.doesNotMatch(t, /c'est quoi, au juste/);
-    assert.match(t, /pas de comparaison du genre « avec la discrétion d'un… »/);
-    ways.add(t.match(/a quitté le micro quelques minutes : ([^(]+)\(/)[1]);
+    // 2.78.0 : plus personne ne quitte le micro pour laisser sa place ; l'autre animateur est là, et se tait.
+    assert.doesNotMatch(t, /a quitté le micro/);
+    assert.match(t, /Laeti est là aussi, mais laisse la parole cette fois : aucune réplique pour Laeti, et ne dis jamais que Laeti est ailleurs/);
   }
-  assert.ok(ways.size >= 2, 'la façon change');
   // La promesse ne revient plus (2.77.4 ; 0,35 de chance de la 2.70.1 à la 2.77.3).
   const p = loadPanel();
   assert.doesNotMatch(String(p.run('pickPayload')), /TEASE_CHANCE|hostPickTease/);

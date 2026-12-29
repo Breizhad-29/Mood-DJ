@@ -156,12 +156,14 @@ function guestPhaseFor(s, next) {
   const every = (guestEvery() || 60) * 60e3;
   if (!s.guestNextAt) s.guestNextAt = s.startedAt + Math.max(12 * 60e3, every * 0.45);
   if (now < s.guestNextAt || s.hook) return '';
+  // 2.78.0 : l'émission finit bientôt : pas le temps d'une visite.
+  if (showLeftMs(s) < GUEST_MIN_LEFT) return '';
   // Si l'équipe a ses personnages, une partie des passages leur revient (2.41).
   const c = castPick(s);
   if (c) {
     s.guest = castGuest(c, 'annonce');
     s.castSeen = (s.castSeen || []).concat([c.key]);
-    dlog('annonce', 'personnage prévu', { nom: c.name, voix: s.guest.voice, visites: s.guest.visits, passages: s.guest.passages, recu_par: hostNames()[s.guest.stay] });
+    dlog('annonce', 'personnage prévu', { nom: c.name, voix: s.guest.voice, visites: s.guest.visits, minutes: s.guest.mins, recu_par: hostNames()[s.guest.stay] });
     // 2.73.0 : ce qu'il proposera à l'antenne (mdj-invites.js).
     planGuestReco(s);
     return 'annonce';
@@ -170,24 +172,110 @@ function guestPhaseFor(s, next) {
   const g = guestProfile(role);
   // 2.70.0 : music, le style du titre qui l'a fait venir : la musique de sa visite (guestStyles).
   s.guest = { phase: 'annonce', key: role[0], name: g.name, gender: g.gender, style: g.style, role: g.role, quirk: g.quirk,
-    visits: g.visits || 0, voice: specialistVoice(g), passages: Math.random() < 0.5 ? 1 : 2, done: 0, stay: guestStay(role[0]),
+    visits: g.visits || 0, voice: specialistVoice(g), mins: drawMins(GUEST_STAY), done: 0, stay: guestStay(role[0]),
     music: (next && next.style) || C.onlyStyle(s.sel) || '', lessons: [] };
-  dlog('annonce', 'invité prévu', { nom: g.name, specialite: g.role, style: g.style, voix: s.guest.voice, visites: g.visits || 0, recu_par: hostNames()[s.guest.stay],
+  dlog('annonce', 'invité prévu', { nom: g.name, specialite: g.role, style: g.style, voix: s.guest.voice, visites: g.visits || 0, minutes: s.guest.mins, recu_par: hostNames()[s.guest.stay],
     musique: s.guest.music ? [...guestStyles(s)].join(', ') : 'sans contrainte' });
   guestQueue(s);
   planGuestReco(s);
   return 'annonce';
 }
-// Un personnage de l'équipe en invité. Il est gardé comme les autres invités (nombre de passages, dernière venue).
+// Un personnage de l'équipe en invité. Il est gardé comme les autres invités (nombre de visites, dernière venue).
 function castGuest(c, phase) {
   learn.guests = learn.guests || {};
   const p = learn.guests[c.key] || (learn.guests[c.key] = { visits: 0 });
   Object.assign(p, { name: c.name, gender: c.gender, style: 'chaleureux', role: c.role, quirk: '' });
   return { phase, key: c.key, cast: c.key, name: c.name, gender: c.gender, style: 'chaleureux', role: c.role, quirk: '',
-    visits: p.visits || 0, voice: castVoiceOf(c), passages: pick(c.passages), done: 0,
+    visits: p.visits || 0, voice: castVoiceOf(c), mins: drawMins(c.mins), done: 0,
     stay: guestStay(c.key, c.first) };
 }
+// 2.78.0 (Luc, 29 décembre : « que les invité soit là plus longtemps… arrive et elle squatte. parfois elle parle et
+// parfois elle est silencieuse. ou elle échange un coup avec » l'un « et l'autre avec » l'autre) : une visite se compte en minutes.
+// Entre l'arrivée et le départ, l'invité passe d'une étape à l'autre à chaque intervention (guestNext) :
+//   'passage' : il parle, avec un animateur puis avec l'autre (g.stay change après chaque prise de parole) ;
+//   'present' : il est là et se tait, les deux animateurs font une intervention normale (une allusion au plus, g.nod).
+// Personne ne quitte plus le micro : l'animateur qui ne lui parle pas laisse seulement la parole. Avec une clé payante, son
+// arrivée, son départ et un moment ou deux de la visite d'un personnage se jouent à trois voix (choix de Luc, guestTrio).
 const guestSpeaks = (phase) => phase === 'arrivee' || phase === 'passage' || phase === 'depart';
+// Un spécialiste : assez pour trois ou quatre prises de parole. Les personnages ont leur propre durée (CAST_STAY).
+const GUEST_STAY = [15, 20];
+const drawMins = (r) => { const [a, b] = Array.isArray(r) && r.length === 2 ? r : GUEST_STAY; return a + Math.round(Math.random() * (b - a)); };
+// Pas de nouvel invité à moins d'un quart d'heure de la fin ; celui qui est là part au moins cinq minutes avant.
+const GUEST_MIN_LEFT = 15 * 60e3;
+const GUEST_END_MARGIN = 5 * 60e3;
+// Un titre dure environ quatre minutes : la prochaine intervention ne tombe pas avant.
+const GUEST_TRACK_MS = 4 * 60e3;
+// Présent et muet, il reprend la parole au plus tard après ce temps (g.due, au choix de l'IA : iaMust).
+const GUEST_QUIET_MS = 14 * 60e3;
+// Le temps qu'il reste à l'émission (Infinity : sans fin prévue) : sa durée ou son heure de fin, et la minuterie.
+function showLeftMs(s) {
+  const now = Date.now();
+  const out = [];
+  if (s && s.mode === 'fixe') {
+    if (s.endAt) out.push(s.endAt - now);
+    else if (s.targetSec) out.push((s.targetSec - (s.playedSec || 0) - ((s.current && s.current.lastTime) || 0)) * 1000);
+  }
+  if (s && s.timer && s.timer.endAt) out.push(s.timer.endAt - now);
+  return out.length ? Math.max(0, Math.min(...out)) : Infinity;
+}
+// Sa proposition attend d'être dite : prête, ou déjà dans la file (guestRecoPlace). Il doit être au micro à ce moment-là.
+// saying : le titre que l'intervention qui passe annonce (encore dans la file, mais sa proposition vient d'être dite).
+function guestRecoWaiting(s, g, saying) {
+  const r = g && g.reco;
+  if (!r || r.status !== 'ready') return false;
+  return !r.placed1 || (s.queue || []).some((t) => t.gpick && t.gpick.vid === g.vid && t.gpick.kind !== 'sel' && t.key !== saying);
+}
+// Son temps est-il passé, quand viendra la prochaine intervention (dans « ahead » ms) ? Jamais avant sa première prise
+// de parole, ni avant le débat sur sa proposition, sauf si l'émission finit ou s'il a dix minutes de retard.
+function guestTimeUp(s, g, ahead, saying) {
+  const t = Date.now() + (ahead || GUEST_TRACK_MS);
+  if (showLeftMs(s) < GUEST_END_MARGIN + (ahead || GUEST_TRACK_MS)) return true;
+  if (t < (g.until || 0)) return false;
+  return (g.done > 0 && !guestRecoWaiting(s, g, saying)) || t > (g.until || 0) + 10 * 60e3;
+}
+// L'étape d'après, quand une intervention vient de passer (was : l'étape de cette intervention).
+function guestNext(s, g, was, saying) {
+  const spoke = guestSpeaks(was);
+  // Celui à qui il parlait laisse la place à l'autre.
+  if (spoke && duoOnAir()) g.stay = g.stay === 'B' ? 'A' : 'B';
+  g.row = spoke ? (g.row || 0) + 1 : 0;
+  g.quiet = spoke ? 0 : (g.quiet || 0) + 1;
+  g.tracks = 0;
+  if (spoke) { g.due = false; g.spokeAt = Date.now(); }
+  let to;
+  if (guestTimeUp(s, g, 0, saying)) to = 'depart';
+  else if (!g.done || guestRecoWaiting(s, g, saying)) to = 'passage';
+  else if (spoke) to = g.row >= 3 || Math.random() < 0.6 ? 'present' : 'passage';
+  else to = g.quiet < 2 && Math.random() < 0.3 ? 'present' : 'passage';
+  guestTo(g, to);
+}
+function guestTo(g, to) {
+  g.phase = to;
+  // Un moment ou deux à trois voix dans la visite, en plus de l'arrivée et du départ.
+  g.trio = to === 'passage' && g.done > 0 && (g.trios || 0) < 2 && Math.random() < 0.4;
+  // Muet : une fois sur deux, une allusion en passant ; sinon, on n'en parle pas du tout.
+  g.nod = to === 'present' && Math.random() < 0.5;
+}
+// Un titre démarre sans qu'une intervention ait fait avancer la visite (onTrackStarted) : le temps passe quand même.
+function guestTick(s, track) {
+  const g = s && s.guest;
+  if (!g || s.demo || (g.phase !== 'passage' && g.phase !== 'present')) return;
+  g.tracks = (g.tracks || 0) + 1;
+  const ahead = ((track && Number(track.duration)) || 240) * 1000;
+  const was = g.phase;
+  if (guestTimeUp(s, g, ahead)) guestTo(g, 'depart');
+  else if (was === 'present' && (g.tracks >= (g.cast ? 2 : 1) || guestRecoWaiting(s, g))) guestTo(g, 'passage');
+  if (g.phase === 'passage' && Date.now() + ahead - (g.spokeAt || g.at || 0) > GUEST_QUIET_MS) g.due = true;
+  if (g.phase !== was) dlog('annonce', 'invité : ' + (g.phase === 'depart' ? 'son temps est passé, il repart à la prochaine intervention' : 'il reprend la parole à la prochaine intervention'), { nom: g.name, depuis_min: g.at ? Math.round((Date.now() - g.at) / 60e3) : 0 });
+}
+// 2.78.0 : cette intervention se joue-t-elle à trois voix ? Un personnage seulement (un spécialiste garde son entretien à
+// deux), avec une clé payante (deux à quatre demandes de voix au lieu d'une), à son arrivée, à son départ, et un moment ou
+// deux de sa visite ; jamais avec une dédicace, un jeu ou une contre-offre, qui ont leur propre partage des rôles.
+const trioOn = () => !!settings.duo && useGemini() && hasGemini && paidKey() && !!settings.claudeAnnounce && hasKey;
+function guestTrio(g, phase, busy) {
+  if (!g || !g.cast || g.noTrio || busy || !guestSpeaks(phase) || !trioOn()) return false;
+  return phase !== 'passage' || !!g.trio;
+}
 // L'étape de l'invité déjà prévu, sans en prévoir un nouveau (2.43.1). Sert à vérifier qu'une annonce prête est
 // toujours la bonne. guestPhaseFor, lui, prévoit un invité dès que son heure est passée : appelé dans cette
 // vérification, il déclarait périmée l'annonce déjà écrite et dite (journal du 28/11, 15:52 : un personnage « prévu » à
@@ -269,7 +357,7 @@ function guestLessonAired(s, lesson) {
   const p = learn.guests && learn.guests[lesson.key];
   if (p && lesson.text) { p.notions = (Array.isArray(p.notions) ? p.notions : []).concat([lesson.text]).slice(-LESSONS_KEPT); saveLearn(); }
 }
-// Une intervention avec l'invité a été dite : on passe à l'étape suivante.
+// Une intervention avec l'invité a été dite : on passe à l'étape suivante (guestNext). trio : elle s'est jouée à trois.
 // 2.77.5 : sa visite compte dès son arrivée (avant : à son départ ; une émission arrêtée avant, et il revenait le lendemain
 // comme un inconnu). g.visits, le nombre de ses visites d'avant, ne change pas tant qu'il est là.
 function guestCame(s, g) {
@@ -281,30 +369,33 @@ function guestCame(s, g) {
   if (p) { p.visits = (p.visits || 0) + 1; p.last = Date.now(); p.with = g.stay === 'B' ? n.B : n.A; }
   saveLearn();
 }
-function guestAdvance(s, phase) {
+function guestAdvance(s, phase, trio, sayingKey) {
   const g = s && s.guest;
   if (!g || g.phase !== phase) return;
-  if (phase === 'annonce') g.phase = 'arrivee';
+  if (phase === 'annonce') { g.phase = 'arrivee'; g.announced = true; }
   else if (phase === 'arrivee') {
-    g.phase = g.passages > 0 ? 'passage' : 'depart';
+    g.at = Date.now();
+    g.until = Math.min(g.at + (Number.isFinite(g.mins) ? g.mins : GUEST_STAY[0]) * 60e3, g.at + showLeftMs(s) - GUEST_END_MARGIN);
     // 2.73.0 : l'entrée de la visite garde aussi ses propositions (Historique).
     g.entry = { name: g.name, role: g.role };
     s.guestList = (s.guestList || []).concat([g.entry]);
     guestRecoEntry(g);
     guestCame(s, g);
+    guestNext(s, g, phase, sayingKey);
   }
-  else if (phase === 'passage') { g.done++; if (g.done >= g.passages) g.phase = 'depart'; }
+  else if (phase === 'passage') { g.done = (g.done || 0) + 1; if (trio) g.trios = (g.trios || 0) + 1; guestNext(s, g, phase, sayingKey); }
+  else if (phase === 'present') guestNext(s, g, phase, sayingKey);
   else if (phase === 'depart') {
-    const n = hostNames();
     guestCame(s, g);
     s.guestsSeen = (s.guestsSeen || 0) + 1;
     guestRecoLeave(s, g);
     s.guest = null;
     s.guestNextAt = Date.now() + (guestEvery() || 60) * 60e3;
-    radioLog(s, 'Invité : ' + g.name + (g.gender === 'femme' ? ' est repartie' : ' est reparti') + ', ' + (g.stay === 'B' ? n.A : n.B) + ' revient.');
+    dlog('annonce', 'invité : visite finie', { nom: g.name, minutes: g.at ? Math.round((Date.now() - g.at) / 60e3) : 0, prises_de_parole: (g.done || 0) + 2, a_trois_en_plus: g.trios || 0 });
+    radioLog(s, 'Invité : ' + g.name + (g.gender === 'femme' ? ' est repartie.' : ' est reparti.'));
     return;
   }
-  radioLog(s, 'Invité : ' + g.name + ' (' + g.role + ')' + (g.phase === 'arrivee' ? ' arrive à la prochaine intervention.' : g.phase === 'depart' ? ' repart à la prochaine intervention.' : ' est en studio.'));
+  radioLog(s, 'Invité : ' + g.name + (g.role ? ' (' + g.role + ')' : '') + (g.phase === 'arrivee' ? ' arrive à la prochaine intervention.' : g.phase === 'depart' ? ' repart à la prochaine intervention.' : g.phase === 'present' ? ' reste au studio, sans parler cette fois.' : ' est en studio.'));
 }
 // Réglages : les invités déjà venus (on peut en oublier un : une nouvelle personne prendra sa place).
 function guestListView() {
@@ -324,7 +415,7 @@ function guestListView() {
 }
 // 2.70.0 : l'invité vient apprendre quelque chose aux auditeurs (la notion du passage, voir writeAnnouncement).
 const GUEST_ANGLES = {
-  arrivee: "Un invité arrive en studio : A l'accueille, l'invité se présente en une phrase avec sa spécialité, puis explique tout de suite une première notion, et la relie au titre suivant à partir de la fiche.",
+  arrivee: "Un invité arrive en studio : A l'accueille, l'invité entre dans le vif et explique tout de suite une première notion, et la relie au titre suivant à partir de la fiche.",
   passage: "L'invité explique une notion de son domaine, comme un bon prof passionné ; A pose la question que se pose l'auditeur, réagit, n'est pas forcément d'accord.",
   // 2.73.0 : c'est toujours A qui lance le titre (avant : l'invité, « je vous laisse avec… »).
   depart: "Dernière intervention de l'invité : une dernière notion courte, ou ce qu'il faut retenir, A le remercie, puis c'est A qui lance le titre.",
@@ -470,6 +561,31 @@ function flashPick(s, kind, busy) {
   const voice = castVoiceOf(c);
   return { key: c.key, name: c.name, gender: c.gender, role: c.role, fiche: c.fiche, accent: accentOf(c), voice, direction: guestDirection({ voice, style: 'chaleureux' }, c, sameGenderHostIsB(c.gender)) };
 }
+// 2.78.0 : l'invité présent, au format d'un passage éclair, quand une intervention se joue à trois voix (guestTrio).
+function guestTrioView(guest, cast) {
+  return { trio: true, key: guest.key, name: guest.name, gender: guest.gender, role: guest.role, fiche: cast ? cast.fiche : '', accent: cast ? accentOf(cast) : radioAccent(),
+    voice: guest.voice, direction: guestDirection(guest, cast, sameGenderHostIsB(guest.gender)) };
+}
+// Les morceaux de la voix d'une intervention à trois : les répliques qui se suivent, tant qu'elles n'ont que deux voix, vont
+// ensemble (une seule demande, un vrai dialogue : « A B », puis « C A C »). Deux à quatre demandes au lieu d'une. La réplique
+// dite en entrant ou en partant est à part : la page lui donne sa distance.
+function trioPieces(turns, voices) {
+  const groups = [];
+  const far = (t) => settings.micDistance !== 'off' && t.speaker === 'C' && ['entree', 'sortie'].includes(micCue(t.emotion));
+  for (const t of turns) {
+    const last = groups[groups.length - 1];
+    const who = last ? new Set(last.turns.map((x) => x.speaker).concat([t.speaker])) : null;
+    if (last && !last.mic && !far(t) && who.size <= 2) last.turns.push(t);
+    else groups.push({ turns: [t], mic: far(t) ? micCue(t.emotion) : '' });
+  }
+  return groups.map((g) => {
+    const who = [...new Set(g.turns.map((t) => t.speaker))];
+    // La demande de voix ne connaît que « A » et « B » : le premier qui parle dans ce morceau, puis l'autre.
+    const list = g.turns.map((t) => Object.assign({}, t, { speaker: t.speaker === who[0] ? 'A' : 'B' }));
+    return { turns: g.turns, model: who.length > 1 ? FLASH_TTS : voiceModel(), mic: g.mic || 'normal',
+      req: { turns: list, voiceA: voices[who[0]], voiceB: voices[who[1] || who[0]], style: g.turns[0].style } };
+  });
+}
 // Les morceaux de la voix d'un passage éclair : les répliques d'A et B qui se suivent (un dialogue en une demande à
 // Flash TTS ; avec lite, Flash-Lite réplique par réplique), et celles de C, avec sa voix seule.
 // 2.77.1 : l'animateur du même genre qu'un personnage, pour la ligne de contraste de sa voix : B s'il est le seul.
@@ -505,7 +621,7 @@ function flashPieces(turns, voices, lite) {
   for (const g of groups) {
     if (g.c) {
       // 2.77.5 : sa place au micro (de loin, puis à sa place : il entre en parlant).
-      pieces.push({ turns: g.turns, model: lite ? LITE_TTS : voiceModel(), mic: settings.micDistance !== 'off' && micCue(g.turns[0].emotion) === 'entree' ? 'entree' : 'normal',
+      pieces.push({ turns: g.turns, model: lite ? LITE_TTS : voiceModel(), mic: settings.micDistance !== 'off' && ['entree', 'sortie'].includes(micCue(g.turns[0].emotion)) ? micCue(g.turns[0].emotion) : 'normal',
         req: { turns: g.turns.map((t) => Object.assign({}, t, { speaker: 'A' })), voiceA: voices.C, voiceB: voices.C, style: g.turns[0].style } });
     } else if (!lite && isDialog(g.turns)) {
       pieces.push({ turns: g.turns, model: FLASH_TTS, req: { turns: g.turns, voiceA: voices.A, voiceB: voices.B, style: g.turns[0].style } });
@@ -610,15 +726,25 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   // Spécialiste invité : pendant son passage, il remplace le coanimateur (toujours en duo).
   const gPhase = kind === 'intro' ? '' : guestPhaseFor(s, next);
   const guest = gPhase && s.guest ? s.guest : null;
-  const gTalks = !!(guest && guestSpeaks(gPhase));
-  // L'invité est reçu par le second animateur (2.42) : pour cette intervention, c'est lui que l'IA appelle « A »,
-  // avec son prénom, sa fiche, ses souvenirs, ses choix de titres et sa voix. Le premier a quitté le micro.
-  const stayB = gTalks && guest.stay === 'B' && duoOnAir();
+  const gSpeaks = !!(guest && guestSpeaks(gPhase));
   // Dédicace ou demande sur ce titre : lue juste avant lui.
   const dedic = next && next.dedic && !next.dedic.done && kind !== 'intro' ? next.dedic : null;
   // 2.73.0 : un titre proposé par l'invité, et lui au micro pour en parler (sa proposition, la contre-offre, son départ).
-  const recoHere = !!(gTalks && next && next.gpick && next.gpick.kind !== 'sel' && next.gpick.vid === guest.vid);
-  const plan = planAnnouncement(s, kind, prev, next, atMs, role, progList ? progList.length : 0, !!(gTalks || dedic || hookDue(s, next) || (next && (next.pick || next.gpick))));
+  const recoHere = !!(gSpeaks && next && next.gpick && next.gpick.kind !== 'sel' && next.gpick.vid === guest.vid);
+  const contreHere = recoHere && next.gpick.kind === 'contre';
+  // 2.78.0 : à trois voix (guestTrio), l'invité est « C » et les deux animateurs gardent leur place. Sinon, il prend celle
+  // de « B » (gTalks) : une voix de synthèse ne sait faire que deux personnes à la fois.
+  const gTrio = gSpeaks && guestTrio(guest, gPhase, !!dedic || hookDue(s, next) || contreHere || !!changeFor(s, next));
+  const gTalks = gSpeaks && !gTrio;
+  // La contre-offre est celle d'un animateur en particulier (planGuestReco) : c'est lui qui la défend.
+  // À son départ, si le titre qu'il avait proposé passe enfin, c'est à ce même animateur de tenir parole.
+  const recoBy = contreHere ? next.gpick.host : recoHere && guest.reco && guest.reco.contre && guest.reco.contre.gpick ? guest.reco.contre.gpick.host : '';
+  const recoSide = recoBy && duoOnAir() ? (recoBy === hostNames().B ? 'B' : 'A') : '';
+  if (recoSide) guest.stay = recoSide;
+  // L'invité parle avec le second animateur (2.42) : pour cette intervention, c'est lui que l'IA appelle « A »,
+  // avec son prénom, sa fiche, ses souvenirs, ses choix de titres et sa voix. Le premier laisse la parole.
+  const stayB = gTalks && guest.stay === 'B' && duoOnAir();
+  const plan = planAnnouncement(s, kind, prev, next, atMs, role, progList ? progList.length : 0, !!(gSpeaks || dedic || hookDue(s, next) || (next && (next.pick || next.gpick))));
   // Exemple « anecdote » des Réglages : une vraie histoire sur le titre, tirée des fiches.
   if (s.demo === 'anecdote') {
     plan.angle = (plan.duo ? ANGLES_DUO : ANGLES_SOLO).find((a) => a.id === 'anecdote_oeuvre') || plan.angle;
@@ -626,25 +752,26 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     if (plan.duo) plan.turns = Math.max(plan.turns || 0, 4);
   }
   const cast = castOf(guest);
-  if (gTalks && cast) {
+  if (gSpeaks && cast) {
     // Un personnage n'est pas un spécialiste : pas de fiche sur le titre, une conversation à sa façon. Le programme
     // garde sa forme quand il s'ouvre ; ailleurs, la chronique ou la culture courte laissent la place.
     plan.duo = true;
     // 2.73.0 : il glisse une envie de titre (sa proposition), à la place de la conversation de son passage.
-    const cTxt = !recoHere ? CAST_ANGLES[gPhase] : gPhase === 'passage' ? CAST_ANGLES.reco : CAST_ANGLES[gPhase] + ' ' + CAST_ANGLES.reco_titre;
+    const cAngle = (k) => (gTrio && CAST_ANGLES['trio_' + k]) || CAST_ANGLES[k];
+    const cTxt = !recoHere ? cAngle(gPhase) : gPhase === 'passage' ? cAngle('reco') : cAngle(gPhase) + ' ' + CAST_ANGLES.reco_titre;
     if (plan.angle && plan.angle.id === 'programme') plan.angle = Object.assign({}, plan.angle, { txt: plan.angle.txt + ' ' + cTxt });
     else if (recoHere) {
       plan.angle = { id: 'perso_reco', txt: cTxt };
       plan.long = false;
     } else {
       const talk = gPhase === 'passage' ? otherAngle(s, kind, true, prev) : null;
-      plan.angle = { id: 'perso_' + gPhase, txt: CAST_ANGLES[gPhase] + (talk ? ' ' + talk.txt : ''), topic: talk ? talk.topic || '' : '',
+      plan.angle = { id: 'perso_' + gPhase, txt: cAngle(gPhase) + (talk ? ' ' + talk.txt : ''), topic: talk ? talk.topic || '' : '',
         fams: talk ? talk.fams || [] : [], cb: talk ? talk.cb || '' : '', open: talk ? talk.open || null : null };
       plan.long = false;
       plan.free = true;
       if (!plan.pivot) plan.pivot = drawPivot(s, false);
     }
-    plan.turns = Math.max(plan.turns || 0, gPhase === 'arrivee' ? 4 : 3);
+    plan.turns = Math.max(plan.turns || 0, gTrio ? 5 : gPhase === 'arrivee' ? 4 : 3);
     if (plan.opener === 'B' && gPhase === 'arrivee') plan.opener = 'A';
   } else if (gTalks) {
     plan.duo = true;
@@ -785,7 +912,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const styleSubject = (t) => 'g:' + (((t && t.style) || (s.sel && s.sel.style) || '') + '/' + ((t && t.sub) || (s.sel && s.sel.sub) || ''));
   // Journal d'antenne (2.46) : une anecdote sur cet artiste vient de passer (deux fois la même musicienne à 25 minutes
   // d'écart dans le journal du 28/11). Pas une de plus tout de suite : un autre contenu prend la place.
-  const soonArtist = live && !s.demo && !gTalks && !eph && plan.cat === 'anecdotes' && plan.angle && /^anecdote/.test(plan.angle.id) && plan.angle.facts && plan.angle.facts !== 'genre'
+  const soonArtist = live && !s.demo && !gSpeaks && !eph && plan.cat === 'anecdotes' && plan.angle && /^anecdote/.test(plan.angle.id) && plan.angle.facts && plan.angle.facts !== 'genre'
     ? [plan.angle.facts === 'prev' ? prev : next].filter(Boolean).find((t) => airArtistSoon(s, t.artist, now)) || null : null;
   if (soonArtist) facts = 'AUCUNE FICHE';
   if (plan.angle && plan.angle.facts && live && !soonArtist) {
@@ -854,9 +981,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       if (f.text) {
         const type = Math.random() < 0.57 ? 'pari' : 'question';
         const truth = flip();
-        const b = drawBet(truth);
         const bets = duo && type === 'pari';
         const asker = duo ? nextAsker(s) : 'A';
+        const b = drawBet(truth, asker);
         noteAsker(s, asker);
         hook = { id: uid(), type, forKey: t2.key, title: desc(t2), truth, bet: bets ? b.bet : null, won: bets ? b.won : null, asker,
           subjects: ['a:' + C.artistKey(t2.artist), 's:' + C.keyOf(t2.artist, t2.title)] };
@@ -924,7 +1051,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   // Seul à l'antenne, un animateur ne parle que de ses propres choix (il ne dirait pas « mon choix » pour celui de l'autre).
   const picks = live && !s.demo ? pickPayload(s, prev, next, duo, gTalks, soloB, stayB) : null;
   // 2.73.0 : un titre proposé par un invité (mdj-invites.js).
-  const recoView = live && !s.demo ? guestRecoView(s, next, gTalks, guest) : null;
+  const recoView = live && !s.demo ? guestRecoView(s, next, gSpeaks, guest) : null;
+  // 2.78.0 : à trois voix, celui des deux animateurs qui avait fait la contre-offre.
+  if (recoView && gTrio && recoSide === 'B') recoView.by = 'B';
   // 2.52 : familles de thèmes du sujet imposé. Notées tout de suite : l'intervention suivante, préparée avant que
   // celle-ci passe, ne retombera pas dessus. Les familles au repos (dans l'heure, ou dans l'émission) sont dites à l'IA.
   const famImposed = (plan.angle && plan.angle.fams) || [];
@@ -937,15 +1066,20 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const asA = (x) => (x ? Object.assign({}, x, { who: 'A' }) : null);
   let focusView = stayB && focus ? Object.assign({}, focus, { tic: asA(focus.tic), facet: asA(focus.facet), mood: { A: focus.mood.B, B: '' } }) : focus;
   const me = stayB ? { name: c.cohost, style: settings.cohostStyle, gender: hostGenders().cohost } : { name: c.host, style: settings.hostStyle, gender: hostGenders().host };
-  let dyn = live && duo && !gTalks && !s.demo ? pickDynamic(s, plan.angle, emo) : null;
+  let dyn = live && duo && !gSpeaks && !s.demo ? pickDynamic(s, plan.angle, emo) : null;
   // 2.57 : une façon de revenir à la musique à inventer (seulement pour une conversation, qui en a besoin).
   const pivotCb = plan.pivot === PIVOT_CARTE && !!plan.free && live && !s.demo;
   // Émission à deux sans invité au micro : les deux fiches partent toujours, que l'annonce soit un dialogue ou dite
   // par un seul. La partie fixe des consignes est alors la même pour toutes les annonces, et son cache sert à chacune.
   const team = duoShow && !gTalks;
   // 2.70.7 : un personnage en coup de vent, le temps de cette intervention (flashPick).
-  const flash = live && duo && !gTalks ? flashPick(s, kind, { dedic: !!dedic, game: !!(hook || hookAnswer || express) }) : null;
-  if (flash) {
+  // 2.78.0 : ou l'invité lui-même, quand il est là et que cette intervention se joue à trois : mêmes voix, mêmes morceaux.
+  const flash = live && duo && gTrio ? guestTrioView(guest, cast) : live && duo && !gTalks ? flashPick(s, kind, { dedic: !!dedic, game: !!(hook || hookAnswer || express) }) : null;
+  if (flash && flash.trio) {
+    dlog('annonce', 'à trois voix', { avec: flash.name, moment: gPhase, voix: flash.voice });
+    micPlan = settings.micDistance !== 'off' && emo !== 'sobre' && gPhase !== 'passage' ? { cue: gPhase === 'arrivee' ? 'entree' : 'sortie', who: 'C', guest: true } : null;
+    if (micPlan) noteMic();
+  } else if (flash) {
     plan.turns = Math.max(plan.turns || 0, 4);
     dlog('annonce', 'passage éclair prévu', { nom: flash.name, voix: flash.voice });
     // 2.77.5 : lui aussi entre en parlant ; c'est la seule réplique à distance de l'intervention.
@@ -985,7 +1119,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     // Le nom de la rubrique n'ouvre l'intervention qu'une fois sur trois.
     rubFirst = !rub || Math.random() < 0.34;
     // Radio automatique : la raison du titre, et, de temps en temps, une envie de virage née de la conversation.
-    const whimDue = autoWhimDue(s, plan, kind, { live: true, guest: !!guest, dedic: !!dedic, hook: !!(hook || hookAnswer || express),
+    const whimDue = autoWhimDue(s, plan, kind, { live: true, guest: !!guest && gPhase !== 'present', dedic: !!dedic, hook: !!(hook || hookAnswer || express),
       pick: !!((next && next.pick) || (picks && (picks.view.hostPick || picks.view.hostPickAfter))) });
     const iaPlan = !s.demo && iaMode() && iaFree() ? iaStep(s, next) : null;
     const iaIdea0 = iaPlan && iaPlan.talk && iaPlan.idea && plan.mixed ? iaPlan.idea : '';
@@ -1021,7 +1155,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     // changement d'ambiance) ne reçoit ni le verdict sur un choix d'animateur (il attend la suivante : s.pickPending),
     // ni les promesses (sauf celle qui nomme le titre suivant), ni le sujet laissé en suspens. Le 15 décembre, « un
     // verdict tiède » tombait au milieu de « ce qu'on ne sait pas faire à son âge ».
-    const ownSubject = !s.demo && !!((plan.angle && (plan.angle.topic || plan.angle.cb || plan.angle.id === 'jeu')) || hook || hookAnswer || express || rub || fb || gTalks || flash || dedic || ch);
+    const ownSubject = !s.demo && !!((plan.angle && (plan.angle.topic || plan.angle.cb || plan.angle.id === 'jeu')) || hook || hookAnswer || express || rub || fb || gSpeaks || flash || dedic || ch);
     const waiting = [];
     if (ownSubject && picks && picks.view.hostPickAfter) {
       picks.view.hostPickAfter = null;
@@ -1030,10 +1164,10 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     }
     // 2.74.0 (Luc, 14 décembre : « l'autre sait de quoi il parle ; plutôt que de poser des questions, il va dans le sens
     // de l'autre et en rajoute une couche ») : qui connaît l'histoire du titre, et ce que sait l'autre.
-    const knows = !s.demo && duo && !gTalks && facts && facts !== 'AUCUNE FICHE' && plan.angle && plan.angle.facts && !hook && !express && !eph
+    const knows = !s.demo && duo && !gSpeaks && facts && facts !== 'AUCUNE FICHE' && plan.angle && plan.angle.facts && !hook && !express && !eph
       ? drawKnows(s, plan.angle.facts === 'prev' ? prev : next, picks) : null;
     // 2.74.0 : pas une chute à chaque fois.
-    const plainEnd = !s.demo && plainEndFor(s, kind, { duo, game: !!(hook || hookAnswer || express), dedic: !!dedic, guest: gTalks, change: !!ch });
+    const plainEnd = !s.demo && plainEndFor(s, kind, { duo, game: !!(hook || hookAnswer || express), dedic: !!dedic, guest: gSpeaks, change: !!ch });
     let promises = !s.demo && kind !== 'intro' ? promisesNow(s) : [];
     if (ownSubject && promises.length) {
       const due = promises.filter((x) => promiseNamesNext(x.t, next));
@@ -1041,6 +1175,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       promises = due;
     }
     offeredPromises = promises;
+    const resting = s.demo ? [] : startersResting(s.lastLines);
     const payload = {
         kind, host: me.name, style: me.style, solo: duo ? '' : soloB ? 'B' : 'A', sparse: settings.radioFreq === 'change', time: tp.time, partOfDay: tp.part, today: dateParts(new Date(now)), lang: radioLang(), accent: accentOf(stayB ? 'B' : 'A'), accentB: (duo && !gTalks) || team ? accentOf('B') : '',
         ambiance: oldAmb || (plan.momentOk || promptUsed(s.sel) ? c.ambiance : isAuto(s.sel) ? autoLabel(s.sel) : styleText(s.sel)),
@@ -1054,7 +1189,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         // 2.71.2 : la façon de dire l'heure et le nom de la station, variée (TIME_WAYS, STATION_WAYS).
         timeWay: plan.sayTime && kind !== 'intro' ? drawWay(TIME_WAYS, s.variety, 'timeWays') : '',
         stationWay: plan.sayStation && kind !== 'intro' ? drawWay(STATION_WAYS, s.variety, 'stationWays') : '',
-        momentOk: plan.momentOk, yearOk: plan.yearOk, avoid: plan.avoid, openers: plan.openers,
+        momentOk: plan.momentOk, yearOk: plan.yearOk, avoid: plan.avoid, openers: plan.openers, starters: resting,
         // 2.72.0 : les expressions au repos (trop entendues, ou « déjà entendu » dans tes avis), et des interventions plus
         // courtes si tu les as trouvées trop longues.
         restPhrases: s.demo ? [] : restPhrasesNow().slice(0, 10).concat(stockResting(now)).slice(0, 16), shorter: s.demo ? 0 : avisShorter(teamId()),
@@ -1072,9 +1207,11 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         hostGender: me.gender, cohostGender: gTalks ? guest.gender : hostGenders().cohost,
         show: s.show ? { name: s.show.name, wake: !!s.show.wake } : null,
         dedic: dedic ? { to: dedic.to, msg: dedic.msg, from: dedic.from || c.listener, request: dedic.request, toHost: dedicHost && (duo || dedicHost === (soloB ? 'B' : 'A')) ? dedicHost : '' } : null,
-        guest: guest ? { phase: gPhase, name: guest.name, gender: guest.gender, role: guest.role, quirk: guest.quirk, visits: guest.visits, away: stayB ? c.host : c.cohost, cast: !!cast, accent: cast ? accentOf(cast) : radioAccent(), fiche: cast ? cast.fiche : '', place: gPhase === 'arrivee' ? placeFresh(stationPlaceText(), now) : '',
+        guest: guest ? { phase: gPhase, name: guest.name, gender: guest.gender, role: guest.role, quirk: guest.quirk, visits: guest.visits, away: stayB ? c.host : c.cohost, cast: !!cast,
+          // 2.78.0 : un habitué (déjà venu), déjà annoncé dans l'émission, à trois voix, ou présent sans parler.
+          known: cast ? castKnown(guest.key) : guest.visits > 0, announced: !!guest.announced, trio: gTrio, nod: gPhase === 'present' && guest.nod ? drawFacon(PRESENT_WAYS, 'g', duo, now) : '', accent: cast ? accentOf(cast) : radioAccent(), fiche: cast ? cast.fiche : '', place: gPhase === 'arrivee' ? placeFresh(stationPlaceText(), now) : '',
           lesson: lesson ? { hint: lesson.hint, done: lesson.done, exercise: !!lesson.exercise } : null } : null,
-        flash: flash ? { name: flash.name, gender: flash.gender, role: flash.role, accent: flash.accent, fiche: flash.fiche, place: placeFresh(stationPlaceText(), now) } : null,
+        flash: flash && !flash.trio ? { name: flash.name, known: castKnown(flash.key), gender: flash.gender, role: flash.role, accent: flash.accent, fiche: flash.fiche, place: placeFresh(stationPlaceText(), now) } : null,
         guestReco: recoView,
         tags: settings.voiceEngine === 'gemini' && hasGemini, emotion: emo, tone: toneView(prev, next), sfx: settings.sfx !== false, sing: !!settings.sing || s.demo === 'chant', singNow: s.demo === 'chant',
         mic: settings.voiceEngine === 'gemini' && hasGemini && settings.micDistance !== 'off',
@@ -1152,8 +1289,27 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
           } catch (e) { dlog('annonce', 'réécriture impossible, la première version passe : ' + e.message); }
         } else if (redo) dlog(redo.cat, redo.msg + ', mais plus le temps de réécrire', redo.data);
       }
+      // 2.78.0 : l'ouverture aussi est relue, face à celles des émissions d'avant (introTooClose). Une seule réécriture, s'il
+      // reste le temps de l'écrire et de la mettre en voix avant la fin de l'attente (s.voiceBy).
+      if (out.text && !s.demo && kind === 'intro') {
+        const first = stripTags(takeMarks(parseTurns(out.text, duo)).turns.map((x) => x.text).join(' '));
+        const dup = introTooClose(first, s, airSkipWords(s, prev, next), now);
+        const spare = s.voiceBy ? s.voiceBy - Date.now() : Infinity;
+        if (dup && spare > INTRO_REDO_MIN) {
+          dlog('annonce', 'ouverture trop proche d’une émission récente : réécriture demandée', { raison: dup.why, extrait: dup.quote });
+          try {
+            const again = readOut(await withTimeout(claude('announce', Object.assign({}, payload, { retry: { why: dup.why, quote: dup.quote, first } })), Math.min(wait, spare - INTRO_VOICE_KEEP)));
+            if (again.text) { out = again; rewritten = dup.why; }
+          } catch (e) { dlog('annonce', 'réécriture impossible, la première ouverture passe : ' + e.message); }
+        } else if (dup) dlog('annonce', 'ouverture trop proche d’une émission récente, mais plus le temps de réécrire', { raison: dup.why, extrait: dup.quote });
+      }
       text = out.text;
       hidden = out.hidden;
+      // 2.78.0 : les petits mots de début de réplique déjà entendus il y a peu.
+      if (text && !s.demo) {
+        const st = cutStarters(text, resting);
+        if (st.cut.length) { text = st.text; dlog('annonce', 'petits mots de début coupés', { mots: st.cut.join(' | ') }); }
+      }
       if (lesson && text) {
         lessonAired = { key: guest.key, kind: lesson.kind, text: String(hidden.notion || '').replace(/\s+/g, ' ').trim().slice(0, 120) };
         // Sa part de parole (choix de Luc : l'invité parle le plus), notée au journal.
@@ -1236,11 +1392,23 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     const tc = cutTics(text, stayB ? focusView : focus);
     if (tc.cut.length) { text = tc.text; dlog('annonce', 'tic non permis coupé', { tics: tc.cut.join(' | ') }); }
   }
+  // 2.78.0 (Luc, 29 décembre : « juste dire que … arrive ») : un habitué, ou l'invité déjà annoncé, n'est plus présenté.
+  if (fromClaude && !s.demo) {
+    const people = teamCast().filter((x) => castKnown(x.key) && !(guest && guest.key === x.key));
+    if (guest && (guest.visits > 0 || (guest.announced && gPhase !== 'annonce'))) people.push(guest);
+    const tr2 = trimRoles(text, people);
+    if (tr2.cut.length) { text = tr2.text; dlog('annonce', 'présentation d’un habitué coupée', { coupe: tr2.cut.join(' | ') }); }
+  }
   const marks = takeMarks(parseTurns(text, duo, !!flash));
   const turns = marks.turns;
   // 2.70.7 : le passage éclair a bien eu lieu dans le texte : une fois par émission, c'est fait.
   const flashAired = !!(flash && fromClaude && turns.some((t) => t.speaker === 'C'));
-  if (flashAired) {
+  // 2.78.0 : à trois voix, mais l'IA n'a rien écrit pour l'invité : son étape attend, et se jouera à deux voix.
+  const trioMissed = !!(flash && flash.trio && !flashAired);
+  if (trioMissed) guest.noTrio = true;
+  if (flash && flash.trio) {
+    dlog('annonce', flashAired ? 'à trois voix : ses répliques' : 'à trois voix prévu, mais l’IA n’a pas écrit de réplique pour ' + flash.name, { repliques: turns.filter((t) => t.speaker === 'C').length, sur: turns.length });
+  } else if (flashAired) {
     s.flashDone = flash.key;
     radioLog(s, 'Passage éclair : ' + flash.name + ' (' + flash.role + ').');
     const named = flashNamed(turns, flash);
@@ -1335,13 +1503,13 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       if (flashAired) {
         const voices = { A: vA, B: vB, C: flash.voice };
         const say = async (lite) => {
-          const pieces = flashPieces(styled, voices, lite);
+          const pieces = flash.trio && !lite ? trioPieces(styled, voices) : flashPieces(styled, voices, lite);
           tried = lite ? LITE_TTS : FLASH_TTS;
           const r = await ttsPieces(pieces, Math.min(left, 45000), airAt);
           audio = r.buf;
           segs = r.segs;
           mic = 'normal';
-          voiceInfo = 'Gemini en passage éclair, ' + pieces.length + ' morceaux' + (lite ? ' (Flash-Lite)' : '') + ' (' + secs(Date.now() - t1) + (r.cle && hasGemini2 ? ', clé ' + r.cle : '') + ')';
+          voiceInfo = 'Gemini ' + (flash.trio ? 'à trois voix, ' : 'en passage éclair, ') + pieces.length + ' morceaux' + (lite ? ' (Flash-Lite)' : '') + ' (' + secs(Date.now() - t1) + (r.cle && hasGemini2 ? ', clé ' + r.cle : '') + ')';
         };
         try {
           await say(!flashUp());
@@ -1440,14 +1608,14 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   // 2.71.1 : « coup de cœur » n'entre pas dans le journal (il était relu par l'IA, et revenait ainsi à l'antenne).
   const idea = noCoeur(String(hidden.carnet || '').trim() || plain.split(/(?<=[.!?…])\s+/)[0].slice(0, 120));
   const air = fromClaude && !s.demo && kind !== 'outro' ? {
-    nm: kind === 'intro' ? loreNamed(plain) : undefined,
+    nm: kind === 'intro' ? loreNamed(plain) : undefined, tx: kind === 'intro' ? plain.slice(0, 400) : undefined,
     sid: s.id || '', team: teamId(), kind, cat: plan.cat || '', angle: plan.angle ? plan.angle.id : '', rub: rub ? rub.name : '', who: next ? desc(next) : '', idea,
     // 2.53 : six familles au plus (quatre avant : celles du sujet et de ses cases passaient d'abord, et une famille
     // que l'IA disait avoir abordée pouvait être coupée, donc jamais mise au repos).
     fam: famAired.slice(0, 6), top: plan.angle ? String(plan.angle.topic || (plan.angle.cb ? hidden.sujet || '' : '')).slice(0, 160) : '', lo: lore ? lore.key : '', mot: motAired,
     open: plain.split(/\s+/).slice(0, 4).join(' '),
     // 2.77.0 : la façon de lancer le titre (la fin du texte), le jeu et son issue, l'invité au micro.
-    end: endOf(plain), gm: gameNote(duo, hook, express, hookAnswer, c), gu: guest ? guest.name : '',
+    end: endOf(plain), gm: gameNote(duo, hook, express, hookAnswer, c), gu: guest && gPhase !== 'present' ? guest.name : '',
     subj: [next].filter(Boolean).flatMap((t) => ['a:' + C.artistKey(t.artist), 's:' + C.keyOf(t.artist, t.title)]).concat(subjects, ephKeys).filter((x, i, a) => a.indexOf(x) === i)
   } : null;
   if (air) dlog('annonce', 'journal d’antenne', { idee: idea, par_l_ia: !!hidden.carnet, rappels_emission: payloadSeen.show, rappels_avant: payloadSeen.before, reecrit: rewritten || false });
@@ -1456,21 +1624,23 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   // quand il parle seul).
   const nameOf = (sp) => (sp === 'C' && flash ? flash.name : sp === 'B' ? (gTalks ? guest.name : c.cohost) : (soloB || stayB ? c.cohost : c.host));
   const leadTone = (kind === 'talkover' || kind === 'intro' || !trackTone(prev)) ? trackTone(next) : trackTone(prev);
-  const gWords = (who) => turns.filter((t) => (t.speaker === 'B') === (who === 'B')).map((t) => stripTags(t.text)).join(' ').split(/\s+/).filter(Boolean).length;
+  // L'invité : « B » à deux voix, « C » à trois.
+  const gWho = gTrio ? 'C' : 'B';
+  const gWords = (mine) => turns.filter((t) => (t.speaker === gWho) === mine).map((t) => stripTags(t.text)).join(' ').split(/\s+/).filter(Boolean).length;
   const stat = s.demo || kind === 'outro' ? null : {
     sid: s.id || '', team: teamId(), kind, duo: !!duo, emo, calm: !!(leadTone && leadTone.calm), moment: (s.sel && momentKnown(s) && s.sel.moment) || '',
     time: !!plan.sayTime, station: !!plan.sayStation, weather: c.weatherWhen || (c.weather ? 'now' : ''),
     ai: !!fromClaude, gemini: useGemini(), rewrite: rewritten || '', angle: plan.angle ? plan.angle.id : '', dyn: dyn && dyn.id !== 'carte' ? dyn.id : '',
     mot: air ? (air.mot || []).slice(0, 4) : [],
-    guest: guest && gTalks ? { name: guest.name, role: String(guest.role || '').slice(0, 60), share: duo ? Math.round(100 * gWords('B') / Math.max(1, gWords('A') + gWords('B'))) / 100 : null, notion: lessonAired ? lessonAired.text : '' } : null,
+    guest: guest && gSpeaks && !trioMissed ? { name: guest.name, role: String(guest.role || '').slice(0, 60), share: duo ? Math.round(100 * gWords(true) / Math.max(1, gWords(false) + gWords(true))) / 100 : null, notion: lessonAired ? lessonAired.text : '' } : null,
     names: [c.host, c.cohost, guest && guest.name, flash && flash.name, prev && prev.title, prev && prev.artist, next && next.title, next && next.artist].filter(Boolean),
     lines: turns.map((t) => [nameOf(t.speaker), stripTags(t.text).replace(/\s+/g, ' ').trim()]).filter((l) => l[1]).slice(0, 12).map((l) => [l[0], l[1].slice(0, 400)])
   };
   const infoOf = (voiceInfo) => 'texte : ' + textInfo + ' · ' + voiceInfo + (useGemini() ? ' · émotions ' + (EMO_NAMES[emo] || emo) + (emotionSetting() === 'auto' ? ' (auto)' : '') : '');
   const ann = { text: plain, audio: null, engine: '', voiced: false, voiceP: null, s, kind, role: formOf(plan), saysTime: !!(plan.sayTime || plan.sayWeather), info: infoOf('voix à venir'),
     hook, hookAnswered: hookAnswer ? hookAnswer.id : null, scoreAfter: (hookAnswer && hookAnswer.score) || (express && express.score) || null,
-    express, rubrique: fromClaude && rub ? rub.name : '', sting: fromClaude && gTalks && gPhase === 'arrivee' ? 'invite' : fromClaude && rub ? rub.sting : '',
-    guestPhase: fromClaude ? gPhase : '', guestName: guest ? guest.name : '', sfx, dedic,
+    express, rubrique: fromClaude && rub ? rub.name : '', sting: fromClaude && gSpeaks && !trioMissed && gPhase === 'arrivee' ? 'invite' : fromClaude && rub ? rub.sting : '',
+    guestPhase: fromClaude && !trioMissed ? gPhase : '', guestTrio: flashAired && !!flash.trio, guestName: guest ? guest.name : '', sfx, dedic,
     memory: fromClaude ? memory : null, told: toldNote, pickRefs: fromClaude && picks ? picks.refs : null, solo: duo ? '' : soloB ? 'B' : 'A', air, create: fromClaude ? create : null,
     autoCap: fromClaude ? autoCap : null, nextKey: next ? next.key : '', changeSoon: fromClaude && soon ? soon.ch : null,
     micStaged: micStage.staged >= 0, lesson: fromClaude ? lessonAired : null, guestReco: fromClaude ? recoView : null, stat,
@@ -1514,17 +1684,19 @@ async function sayIt(ann, opts) {
   if (s && !s.demo && ann.kind !== 'outro') s.lastLines = (s.lastLines || []).concat([ann.text]).slice(-24);
   if (s && ann.hookAnswered && s.hook && s.hook.id === ann.hookAnswered) {
     if (ann.scoreAfter) s.score = ann.scoreAfter;
+    if (!s.demo && s.hook.type === 'pari' && s.hook.bet && ann.scoreAfter) noteGameAired(s.hook.asker, s.hook.won);
     if (s.hook.answer) rememberTold(s.hook.subjects || [], s.hook.answer);
     dlog('annonce', 'jeu : réponse donnée', { type: s.hook.type, vrai: s.hook.truth, score: s.score || null });
     s.hook = null;
   }
   if (s && ann.express && ann.express.score) s.score = ann.express.score;
+  if (s && !s.demo && ann.express && ann.express.score) noteGameAired(ann.express.asker, ann.express.won);
   // 2.70.1 : ses formules toutes faites partent au repos deux jours.
   if (s && !s.demo && ann.text) noteFormulas(ann.text);
   // 2.70.0 : la notion expliquée par l'invité, gardée maintenant qu'elle passe à l'antenne (avant son départ).
   if (s && !s.demo && ann.lesson) guestLessonAired(s, ann.lesson);
   if (s && !s.demo && ann.guestReco) guestRecoAired(s, ann.guestReco);
-  if (s && ann.guestPhase) guestAdvance(s, ann.guestPhase);
+  if (s && ann.guestPhase) guestAdvance(s, ann.guestPhase, !!ann.guestTrio, ann.nextKey);
   // 2.73.0 : les titres de l'invité entrent dans la file (après celui que cette intervention annonce).
   if (s && !s.demo) guestRecoPlace(s, ann.nextKey);
   if (s && ann.dedic && !ann.dedic.done) {
@@ -1808,6 +1980,9 @@ const INTRO_LEAD = 4;
 const INTRO_WAIT = 60000;
 // Ce qu'il faut garder, sur les 60 s, pour que la voix de l'ordinateur prenne le relais à temps.
 const INTRO_VOICE_MARGIN = 3000;
+// 2.78.0 : une ouverture n'est réécrite que s'il reste de quoi l'écrire et la dire ; la voix garde toujours sa part.
+const INTRO_VOICE_KEEP = 18000;
+const INTRO_REDO_MIN = 30000;
 async function runIntro(s, first) {
   // De la musique passe déjà (nouvelle sélection lancée en cours d'écoute) : elle continue tout
   // doucement pendant la préparation, au lieu d'un long silence, puis s'efface quand l'intro est prête.
@@ -2282,7 +2457,7 @@ async function demoAnnouncement(what, castKey) {
       const role = guestRoleFor(fake, next);
       const g = guestProfile(role);
       fake.guest = { phase: 'arrivee', key: role[0], name: g.name, gender: g.gender, style: g.style, role: g.role, quirk: g.quirk,
-        visits: g.visits || 0, voice: specialistVoice(g), passages: 1, done: 0, stay: guestStay(role[0]) };
+        visits: g.visits || 0, voice: specialistVoice(g), mins: GUEST_STAY[0], done: 0, stay: guestStay(role[0]) };
     }
     const ann = await prepareAnnouncement(fake, kind, prev, next);
     if (kind === 'interlude') {
@@ -2371,6 +2546,8 @@ async function onTrackStarted(s, track) {
   if (track.pick && !track.pick.discussed) s.pickPending = track.pick;
   logPickOutcome((s.played || [])[s.played.length - 1]);
   maybePlanPick(s);
+  // 2.78.0 : sans intervention sur ce titre, c'est lui qui fait passer le temps de la visite.
+  if (!kind) guestTick(s, track);
   guestRecoPlace(s, '');
   if (kind === 'fadevoice') {
     const fv = s.fadeVoice;

@@ -14,7 +14,7 @@ const LAUNCH_WAYS = [
   { t: "l'artiste d'abord, puis le titre en dernier" },
   { t: "le titre glissé au milieu de la dernière phrase, sans « c'est parti », sans « on y va », sans « place à »" },
   { t: "en reprenant un mot de ce qui vient d'être dit" },
-  { t: "par une consigne simple aux auditeurs (monter le son, s'asseoir, ouvrir la fenêtre…), puis le titre" },
+  { t: "par une consigne simple et inattendue aux auditeurs (jamais « monter le son »), puis le titre" },
   { t: "en une phrase très courte : le titre et l'artiste, presque rien d'autre" },
   { t: "en avouant une envie toute simple de l'entendre" },
   { t: "par contraste avec ce qu'on vient d'écouter" },
@@ -28,10 +28,10 @@ const LAUNCH_WAYS = [
   { t: "comme la suite logique de ce qui vient d'être dit" },
   { t: "après une petite pique à l'autre", duo: true },
   { t: "en rappelant en deux mots ce qu'on vient d'écouter, puis le suivant" },
-  { t: "avec un conseil d'écoute tout simple (au casque, fort, en conduisant…)" },
+  { t: "avec un conseil d'écoute tout simple" },
   { t: "avec un chiffre (année, durée, place dans un classement), seulement s'il est dans les fiches" },
   { t: "en citant la ville ou le pays de l'artiste, seulement si les fiches le donnent" },
-  { t: "en le dédiant à une sorte d'auditeur (ceux qui conduisent, ceux qui cuisinent, ceux qui travaillent encore…)" },
+  { t: "en le dédiant à une sorte d'auditeur bien précise, une seule (jamais ceux qui conduisent, qui cuisinent ou qui travaillent)" },
   { t: "par un clin d'œil à son titre (son nom, un jeu de mots léger)" },
   { t: "en le reliant à un moment de la soirée à l'antenne, s'il y en a un" },
   { t: "à deux voix : l'un dit l'artiste, l'autre le titre", duo: true },
@@ -68,20 +68,37 @@ const OPEN_WAYS = [
   { t: "par une petite hésitation naturelle, une seule" }
 ];
 
-// Façons d'ouvrir l'émission.
+// Façons d'ouvrir l'émission. 2.78.0 (Luc, 29 décembre : les répétitions « des ouvertures d'émissions ») : deux fois plus
+// de façons, et plus un seul exemple à recopier. « Saluer ceux qui écoutent en faisant autre chose (la route, la cuisine, le
+// travail) » avait donné la même phrase le 25 et le 29 décembre : l'IA disait l'exemple mot pour mot. Une façon d'ouvrir se
+// repose maintenant trois semaines (FACON_RESTS).
 const INTRO_WAYS = [
-  { t: "commence par la musique de ce soir, pas par « bonsoir »" },
+  { t: "commence par la musique qui arrive, pas par un salut" },
   { t: "commence par l'heure dite à l'oral, simplement" },
   { t: "commence par une question aux auditeurs" },
   { t: "commence par une remarque de l'un sur l'autre", duo: true },
   { t: "commence par un mot sur le jour de la semaine ou la saison, sans météo" },
-  { t: "commence par un « bonsoir » tout simple, puis va droit au titre" },
+  { t: "commence par un salut de deux mots, puis va droit au titre" },
   { t: "commence par ce que vous étiez en train de faire juste avant l'antenne, sans inventer d'incident" },
-  { t: "commence par une envie pour la soirée" },
+  { t: "commence par une envie pour les heures qui viennent" },
   { t: "commence par le nom de la station, dit comme une signature" },
   { t: "commence par une phrase très courte, puis prends ton temps" },
-  { t: "commence par saluer ceux qui écoutent en faisant autre chose (la route, la cuisine, le travail)" },
-  { t: "commence par une petite promesse sur la soirée, sans en dire trop" }
+  { t: "commence par t'adresser à une seule personne qui écoute, sans dire où elle est ni ce qu'elle fait" },
+  { t: "commence par une petite promesse sur l'émission, sans en dire trop" },
+  { t: "commence au milieu d'une conversation déjà lancée, comme si le micro s'était ouvert trop tôt", duo: true },
+  { t: "commence par un désaccord sur le premier titre", duo: true },
+  { t: "commence par l'artiste du premier titre, nommé tout de suite" },
+  { t: "commence par une devinette sur le premier titre, avec la réponse deux phrases plus loin" },
+  { t: "commence par un aveu tout simple" },
+  { t: "commence par ce qui change par rapport à la dernière émission, si tu le sais ; sinon par l'ambiance choisie" },
+  { t: "commence par un seul mot, puis explique-le" },
+  { t: "commence par l'ambiance de l'émission, décrite comme un endroit" },
+  { t: "commence par celui des deux qui salue, pendant que l'autre a déjà la tête dans la musique", duo: true },
+  { t: "commence par une idée reçue sur le style de ce soir, et dis si tu es d'accord" },
+  { t: "commence sans saluer du tout : le salut vient à la fin, juste avant le titre" },
+  { t: "commence par une règle du jeu pour l'émission, inventée et bon enfant" },
+  { t: "commence par la dernière chose que l'un a dite à l'autre avant l'antenne", duo: true },
+  { t: "commence par un remerciement à ceux qui sont là, en trois mots, sans les décrire" }
 ];
 
 // Façons de saluer un invité qui repart (journal du 16 décembre : « reviens quand tu veux » à chaque départ).
@@ -100,6 +117,21 @@ const BYE_WAYS = [
   { t: "un au revoir en deux mots, sans formule" }
 ];
 
+// 2.78.0 : l'invité est resté au studio et se tait cette fois : l'allusion en passant ({g} : son prénom). Une par intervention
+// au plus, et une fois sur deux seulement (g.nod, guestTo).
+const PRESENT_WAYS = [
+  { t: "ce que {g} est en train de faire dans son coin, d'un demi-mot" },
+  { t: "un regard ou un sourire de {g}, remarqué par l'un des deux" },
+  { t: "l'un des deux prend {g} à témoin, sans attendre de réponse", duo: true },
+  { t: "ce que {g} a dit hors antenne pendant le titre, en quelques mots, sans l'inventer sur un artiste" },
+  { t: "la place que {g} s'est faite chez vous" },
+  { t: "{g} est d'accord avec l'un plutôt qu'avec l'autre, et ça se voit", duo: true },
+  { t: "{g} n'a pas l'air de vouloir partir, et ça vous va" },
+  { t: "la réaction de {g} pendant le titre qui vient de passer" },
+  { t: "l'un des deux baisse la voix pour parler de {g}, qui entend tout", duo: true },
+  { t: "{g} se sert sans demander, comme à la maison" }
+];
+
 // Façons de donner la météo (journal du 16 décembre : « sous un ciel couvert » neuf fois dans les journaux, et la
 // prévision collée en fin de réplique).
 const WEATHER_WAYS = [
@@ -116,13 +148,16 @@ const WEATHER_WAYS = [
 ];
 
 // Une façon tirée ne revient pas avant FACON_REST jours, ni parmi les dernières tirées (gardées dans learn.ways).
+// 2.78.0 : trois semaines pour les ouvertures d'émission : il n'y en a qu'une ou deux par jour, on s'en souvient mieux.
 const FACON_REST = 3 * 86400000;
+const FACON_RESTS = { i: 21 * 86400000 };
+const faconRest = (key) => FACON_RESTS[key] || FACON_REST;
 const FACON_KEEP = 40;
 function faconUsed(key, now) {
   const all = (learn.ways && learn.ways[key]) || [];
-  return all.filter((x) => x && typeof x.t === 'string' && now - (x.at || 0) < FACON_REST);
+  return all.filter((x) => x && typeof x.t === 'string' && now - (x.at || 0) < faconRest(key));
 }
-// Tire une façon de la liste (solo ou duo), jamais une qui s'est reposée moins de trois jours ; si toutes ont servi,
+// Tire une façon de la liste (solo ou duo), jamais une qui se repose encore ; si toutes ont servi,
 // la plus ancienne. Rend son texte.
 function drawFacon(list, key, duo, atMs) {
   const now = atMs || Date.now();
@@ -137,7 +172,7 @@ function drawFacon(list, key, duo, atMs) {
     x = ok.slice().sort((a, b) => at(a) - at(b))[0];
   }
   learn.ways = Object.assign({}, learn.ways || {});
-  learn.ways[key] = ((learn.ways[key] || []).filter((u) => u && now - (u.at || 0) < FACON_REST)).concat([{ t: x.t, at: now }]).slice(-FACON_KEEP);
+  learn.ways[key] = ((learn.ways[key] || []).filter((u) => u && now - (u.at || 0) < faconRest(key))).concat([{ t: x.t, at: now }]).slice(-FACON_KEEP);
   saveLearn();
   return x.t;
 }
@@ -153,4 +188,4 @@ function faconsFor(o) {
   if (o.bye) out.bye = drawFacon(BYE_WAYS, 'b', o.duo, o.now);
   return out;
 }
-const faconCount = () => LAUNCH_WAYS.length + OPEN_WAYS.length + INTRO_WAYS.length + BYE_WAYS.length + WEATHER_WAYS.length;
+const faconCount = () => LAUNCH_WAYS.length + OPEN_WAYS.length + INTRO_WAYS.length + BYE_WAYS.length + WEATHER_WAYS.length + PRESENT_WAYS.length;

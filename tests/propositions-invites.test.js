@@ -22,7 +22,7 @@ const BASE = "Object.assign(settings, PRESET_JEFF_LAETI, { radio: true, claudeAn
   "var __t = (k) => ({ key: k, title: 'Titre ' + k, artist: 'Artiste ' + k, videoId: 'v' + k, energy: 3, style: 'rock', duration: 200 });" +
   "var s = { id: 's1', sel: clone(DEFAULT_SEL), queue: ['b', 'c', 'd', 'e'].map(__t), played: [__t('a')], lastLines: [], startedAt: Date.now(), transitions: 3, usedKeys: new Set(['a', 'b', 'c', 'd', 'e']), failedKeys: new Set(), status: 'playing' };" +
   "session = s;" +
-  "var __spec = (phase, passages) => ({ phase, key: 'rock', name: 'Tom', gender: 'homme', style: 'erudit', role: 'spécialiste rock, ancien disquaire', quirk: '', visits: 0, voice: 'Charon', passages: passages || 1, done: 0, stay: 'A', music: 'rock', lessons: [] });" +
+  "var __spec = (phase, mins) => ({ phase, key: 'rock', name: 'Tom', gender: 'homme', style: 'erudit', role: 'spécialiste rock, ancien disquaire', quirk: '', visits: 0, voice: 'Charon', mins: mins || 0, done: 0, stay: 'A', music: 'rock', lessons: [] });" +
   "var __keys = () => s.queue.map((t) => t.key);" +
   "var __kinds = () => s.queue.map((t) => t.gpick ? t.gpick.kind + ':' + t.title : t.key);";
 
@@ -73,7 +73,9 @@ test('proposition acceptée : elle passe juste après son arrivée, l’animateu
   p.run("guestRecoPlace(s, ''); guestRecoPlace(s, '');");
   assert.equal(p.run("s.queue.filter((t) => t.gpick).length"), 1);
   // Passage dit, puis départ : la sélection entre juste après le titre du départ.
-  p.run("guestAdvance(s, 'passage'); s.queue.shift(); guestAdvance(s, 'depart');");
+  p.run("guestAdvance(s, 'passage', false, s.queue[0].key); s.queue.shift();");
+  assert.equal(p.run('s.guest.phase'), 'depart');
+  p.run("guestAdvance(s, 'depart');");
   assert.equal(p.run('s.guest'), null);
   p.run("guestRecoPlace(s, 'c');");
   assert.deepEqual(J(p.run('__kinds()')), ['c', 'sel:Marquee Moon', 'sel:Outdoor Miner', 'sel:Fa Cé-La', 'd', 'e']);
@@ -91,7 +93,7 @@ test('proposition acceptée : elle passe juste après son arrivée, l’animateu
 
 test('contre-offre : le titre de l’animateur d’abord, ils en débattent ; celui de l’invité à son départ, promesse tenue', async () => {
   const p = loadPanel();
-  p.run(BASE + "s.guest = __spec('annonce', 2); Math.random = () => 0.1;");
+  p.run(BASE + "s.guest = __spec('annonce', 30); Math.random = () => 0.1;");
   await p.run('planGuestReco(s)');
   assert.equal(p.run('s.guest.reco.verdict'), 'contre');
   assert.equal(p.run('s.guest.reco.contre.gpick.host'), 'Jeff');
@@ -103,13 +105,13 @@ test('contre-offre : le titre de l’animateur d’abord, ils en débattent ; ce
   assert.equal(p.run('s.guestList[0].reco.host'), 'Jeff');
   const deb = J(p.run("guestRecoView(s, s.queue[0], true, s.guest)"));
   assert.deepEqual([deb.mode, deb.prop, deb.contre, deb.why, deb.contreWhy], ['contre', 'Thirteen de Big Star', 'Lola de The Kinks', 'un trésor oublié du power pop', 'plus entraînant à cette heure-ci']);
-  // Dite à l'antenne : débattue. Deuxième passage : rien de plus en file.
-  p.run('guestRecoAired(s, ' + JSON.stringify(deb) + "); guestAdvance(s, 'passage'); s.queue.shift(); guestRecoPlace(s, '');");
+  // Dite à l'antenne : débattue. Il reste au studio, sans parler cette fois : rien de plus en file.
+  p.run('guestRecoAired(s, ' + JSON.stringify(deb) + "); guestAdvance(s, 'passage', false, s.queue[0].key); s.queue.shift(); guestRecoPlace(s, '');");
   assert.equal(p.run('s.guest.reco.debated'), true);
-  assert.equal(p.run("s.guest.phase"), 'passage');
+  assert.equal(p.run("s.guest.phase"), 'present');
   assert.deepEqual(J(p.run('__kinds()')), ['c', 'd', 'e']);
-  // Le second passage dit : c'est son départ, et sa proposition passe avec lui.
-  p.run("guestAdvance(s, 'passage'); s.queue.shift(); guestRecoPlace(s, '');");
+  // Son temps est passé : c'est son départ, et sa proposition passe avec lui.
+  p.run("s.guest.until = 1; guestAdvance(s, 'present'); s.queue.shift(); guestRecoPlace(s, '');");
   assert.equal(p.run("s.guest.phase"), 'depart');
   assert.deepEqual(J(p.run('__kinds()')), ['prop:Thirteen', 'd', 'e']);
   const bye = J(p.run("guestRecoView(s, s.queue[0], true, s.guest)"));
@@ -183,21 +185,21 @@ test('arrivées trop tard pour une contre-offre : acceptée ; un titre écarté 
   assert.equal(p5.run('__asked.length'), 0);
 });
 
-test('un personnage de l’équipe : une envie de titre, sans sélection ; et sans passage, pas de contre-offre', async () => {
+test('un personnage de l’équipe : une envie de titre, sans sélection ; il la dit au micro, même pour une visite courte', async () => {
   const p = loadPanel();
-  p.run(BASE + "s.guest = castGuest(CAST_JEFF_LAETI[0], 'annonce'); s.guest.passages = 0; Math.random = () => 0.1;");
+  p.run(BASE + "s.guest = castGuest(CAST_JEFF_LAETI[0], 'annonce'); s.guest.mins = 0; Math.random = () => 0.9;");
   await p.run('planGuestReco(s)');
   const pay = J(p.run('__asked[0]'));
   assert.equal(pay.cast, true);
   assert.equal(pay.selection, 0);
   assert.ok(pay.fiche.length > 20, 'sa fiche');
   const r = J(p.run('s.guest.reco'));
-  assert.equal(r.verdict, 'ok', 'pas de passage : rien à contrer');
+  assert.equal(r.verdict, 'ok');
   assert.deepEqual(r.sel, []);
   assert.equal(r.prop.gpick.cast, true);
-  // Son départ (aucun passage) : il glisse son envie, l'animateur lance le titre.
+  // Il est au micro quand son titre arrive : jamais parti ni muet avant de l'avoir proposé.
   p.run("guestAdvance(s, 'annonce'); guestAdvance(s, 'arrivee'); guestRecoPlace(s, '');");
-  assert.equal(p.run('s.guest.phase'), 'depart');
+  assert.equal(p.run('s.guest.phase'), 'passage');
   assert.deepEqual(J(p.run('__kinds()')), ['prop:Thirteen', 'b', 'c', 'd', 'e']);
   assert.equal(J(p.run("guestRecoView(s, s.queue[0], true, s.guest)")).cast, true);
   // Un personnage n'a pas d'interlude d'office : son titre a quand même son intervention.
@@ -288,9 +290,9 @@ test('la consigne de l’intervention : chaque cas de proposition, et l’animat
   const prom = await ask(Object.assign({ mode: 'promesse', prop: 'Thirteen de Big Star', contre: 'Lola de The Kinks' }, who));
   assert.match(prom, /PROMESSE TENUE : le titre suivant, « Thirteen de Big Star », est celui que Tom avait proposé tout à l’heure, quand A lui avait préféré « Lola de The Kinks »/);
   const apres = await ask(Object.assign({ mode: 'apres', prop: 'Thirteen de Big Star' }, who, { gender: 'femme', name: 'Léa' }));
-  assert.match(apres, /a été recommandé par Léa, spécialiste rock, passée au studio tout à l’heure/);
+  assert.match(apres, /a été recommandé par Léa, passée au studio tout à l’heure/);
   const sel = await ask(Object.assign({ mode: 'selection', list: ['Marquee Moon de Television', 'Outdoor Miner de Wire'] }, who));
-  assert.match(sel, /LA SÉLECTION DE TOM : en partant, Tom, spécialiste rock, a laissé ces titres aux auditeurs, dans cet ordre : « Marquee Moon de Television », « Outdoor Miner de Wire »\. L'un des deux la présente/);
+  assert.match(sel, /LA SÉLECTION DE TOM : en partant, Tom a laissé ces titres aux auditeurs, dans cet ordre : « Marquee Moon de Television », « Outdoor Miner de Wire »\. L'un des deux la présente/);
   const selProg = await ask(Object.assign({ mode: 'selection', list: ['Marquee Moon de Television'] }, who), { programme: ['Marquee Moon de Television', 'Lola de The Kinks'] });
   assert.match(selProg, /parmi les titres du programme, « Marquee Moon de Television » viennent de la sélection/);
   assert.match(await ask(Object.assign({ mode: 'suite' }, who)), /fait partie de la sélection laissée par Tom/);
@@ -298,7 +300,7 @@ test('la consigne de l’intervention : chaque cas de proposition, et l’animat
   assert.match(await ask(Object.assign({}, who, { mode: 'ok', prop: 'X de Y', cast: true })), /comme une envie, avec son caractère, sans rien affirmer sur l’artiste/);
   // Le départ d'un spécialiste : l'animateur lance le titre.
   const bye = await ask(null, { guest: { phase: 'depart', name: 'Tom', gender: 'homme', role: 'spécialiste rock', visits: 0, away: 'Laeti' }, hostGender: 'femme' });
-  assert.match(bye, /remercie chaleureusement, puis lance elle-même le titre suivant/);
+  assert.match(bye, /remercie, puis lance elle-même le titre suivant/);
   assert.doesNotMatch(bye, /c'est Tom qui lance|comme on rend l'antenne/);
 });
 

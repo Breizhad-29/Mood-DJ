@@ -672,10 +672,10 @@ function settingsParts() {
     doseRow('mdj-guest', 'Spécialiste invité', guestIdx, {
       max: GUEST_STEPS.length - 1, step: 1, test: 'guest', ends: ['Jamais', 'Souvent'], hint: true,
       text: (i) => GUEST_TEXT[GUEST_STEPS[i]], set: (i) => { settings.guestFreq = GUEST_STEPS[i]; },
-      note: (i) => (GUEST_STEPS[i] ? "Un spécialiste du style qui passe (critique de jazz, producteur de beats, DJ, musicologue…) vient en studio pour trois ou quatre interventions, une à chaque titre" +
+      note: (i) => (GUEST_STEPS[i] ? "Un spécialiste du style qui passe (critique de jazz, producteur de beats, DJ, musicologue…) vient en studio pour un quart d'heure à vingt minutes. Il parle à presque chaque titre, et se tait de temps en temps" +
         // 2.42 : l'invité ne prend plus toujours la place du second animateur.
-        (duoOnAir() ? ', à la place de l’un des deux animateurs : chacun le reçoit à son tour' : '') +
-        ". L'animateur l'annonce et l'accueille. Il parle le plus, en interlude, et à chaque passage il explique une notion de son domaine, jamais deux fois la même ; une fois, à la place, il propose un titre de son style : l'animateur l'accepte, ou fait une contre-offre et ils en débattent (le titre de l'invité passe alors à son départ). En partant, il laisse sa sélection de deux ou trois titres. C'est toujours l'animateur qui lance les titres. Pendant sa visite, la musique reste dans son style ou un style voisin. Ses textes sont écrits à pleine puissance, quel que soit ton réglage (avec une clé gratuite seule, en puissance Normale), et ses propositions demandent une requête de plus : un peu plus d'IA, seulement pendant sa visite. Chaque spécialité garde son invité d'une émission à l'autre." : "Pas d'invité dans l'émission.") +
+        (duoOnAir() ? ' ; il parle avec l’un de tes animateurs, puis avec l’autre' : '') +
+        ". L'animateur l'annonce et l'accueille. Quand il parle, c'est en interlude, et il explique une notion de son domaine, jamais deux fois la même ; une fois, à la place, il propose un titre de son style : l'animateur l'accepte, ou fait une contre-offre et ils en débattent (le titre de l'invité passe alors à son départ). En partant, il laisse sa sélection de deux ou trois titres. C'est toujours l'animateur qui lance les titres. Pendant sa visite, la musique reste dans son style ou un style voisin. Ses textes sont écrits à pleine puissance, quel que soit ton réglage (avec une clé gratuite seule, en puissance Normale), et ses propositions demandent une requête de plus : un peu plus d'IA, seulement pendant sa visite. Chaque spécialité garde son invité d'une émission à l'autre." : "Pas d'invité dans l'émission.") +
         (useGemini() && hasKey ? '' : ' Il faut les voix Gemini.')
     }),
     // Les personnages d'une équipe partagent ce créneau : leur réglage est avec l'équipe (onglet Animateurs).
@@ -966,10 +966,11 @@ function settingsParts() {
       h('div', { class: 'muted tiphint' }, 'Tout ce que l’IA sait de lui ou d’elle : rien ne s’invente au-delà, et un secret de la fiche reste secret.'),
       h('div', { class: 'label' }, 'Il ou elle passe'),
       seg([['souvent', 'Souvent'], ['parfois', 'Parfois'], ['rare', 'Rarement']], c.freq, (v) => set({ freq: v }, true), 'Fréquence de ses visites'),
-      h('div', { class: 'label' }, 'Au micro'),
-      seg([['moment', 'Un moment'], ['peu', 'Peu de temps']], c.stay, (v) => set({ stay: v }, true), 'Temps passé au micro'),
+      h('div', { class: 'label' }, 'Au studio'),
+      seg([['squatte', 'Squatte'], ['moment', 'Un moment'], ['peu', 'Peu de temps']], c.stay, (v) => set({ stay: v }, true), 'Temps passé au studio'),
       h('div', { class: 'muted tiphint' }, ({ souvent: 'Souvent : à peu près un passage d’invité sur deux.', parfois: 'Parfois : de temps en temps, jamais deux fois en six heures.', rare: 'Rarement : jamais deux fois en vingt heures.' })[c.freq],
-        ' ', c.stay === 'peu' ? 'Peu de temps : il arrive, parfois une intervention de plus, et repart.' : 'Un moment : une ou deux interventions entre son arrivée et son départ.'),
+        ' ', ({ squatte: 'Squatte : 45 à 75 minutes au studio.', moment: 'Un moment : 25 à 40 minutes au studio.', peu: 'Peu de temps : 10 à 20 minutes au studio.' })[c.stay],
+        ' Entre son arrivée et son départ, ce personnage parle avec l’un, puis avec l’autre, ou se tait.'),
       engine === 'gemini' ? h('label', { class: 'label', for: id + '-voice' }, 'Sa voix') : null,
       engine === 'gemini' ? h('div', { class: 'voicepick' },
         geminiSelect(id + '-voice', c.voice, castVoiceOf(Object.assign({}, c, { voice: '' })), c.gender, (v) => set({ voice: v }, true), voiceCloseTo)) : null,
@@ -988,7 +989,7 @@ function settingsParts() {
   };
   const castCard = h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Personnages de l’équipe'),
-    h('div', { class: 'muted tiphint' }, 'Des habitués de la station qui passent parfois au micro, sur le créneau du spécialiste invité, à la place d’un animateur. Ils ne sont pas spécialistes de musique : ils font la conversation, à leur façon. Chaque équipe a les siens.'),
+    h('div', { class: 'muted tiphint' }, 'Des habitués de la station qui passent parfois au micro, sur le créneau du spécialiste invité, et restent un moment au studio. Déjà venus, ils sont annoncés par leur prénom, sans être présentés à nouveau. Ils ne sont pas spécialistes de musique : ils font la conversation, à leur façon. Chaque équipe a les siens.'),
     castRaw.length ? castRaw.map(castBlock) : h('div', { class: 'muted' }, 'Pas encore de personnage dans cette équipe.'),
     h('div', { class: 'btns' },
       h('button', { class: 'btn small', type: 'button', disabled: castRaw.length >= CAST_MAX, onclick: () => { const c = castAdd(); if (c) { castOpen = c.key; render(); } } }, 'Ajouter un personnage')),
@@ -999,7 +1000,9 @@ function settingsParts() {
             : 'Une visite par émission au plus, chacun à son rythme ; les autres passages restent aux spécialistes.')),
       switchBtn('Ils passent au micro', settings.castGuests !== false, (v) => { settings.castGuests = v; saveSettings(); render(); })) : null,
     // 2.70.7 : le passage éclair.
-    castRaw.length ? h('div', { class: 'muted tiphint' }, 'Passage éclair : avec une clé payante (Claude, ou Gemini avec facturation) et le duo, l’un d’eux peut aussi monter le temps d’une seule intervention, une fois par émission au plus. Sa voix est demandée à part : deux ou trois demandes à Gemini au lieu d’une pour cette intervention.') : null);
+    castRaw.length ? h('div', { class: 'muted tiphint' }, 'Passage éclair : avec une clé payante (Claude, ou Gemini avec facturation) et le duo, l’un d’eux peut aussi monter le temps d’une seule intervention, une fois par émission au plus. Sa voix est demandée à part : deux ou trois demandes à Gemini au lieu d’une pour cette intervention.') : null,
+    // 2.78.0 : les scènes à trois voix.
+    castRaw.length ? h('div', { class: 'muted tiphint' }, 'À trois voix : avec une clé payante et le duo, l’arrivée, le départ et un moment ou deux de la visite d’un personnage se jouent à trois (deux à quatre demandes à Gemini au lieu d’une, quatre fois par visite au plus). Sinon, il parle avec un seul animateur à la fois.') : null);
   // 2.47 : la formule d'émission. Même menu que les équipes : les formules livrées, puis celles de l'auditeur.
   const fid = formulaId();
   const fpack = formulaPack(fid);

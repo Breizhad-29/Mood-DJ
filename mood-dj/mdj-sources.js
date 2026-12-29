@@ -59,7 +59,7 @@ function cleanJournal(x) {
       idea: noCoeur(str(e.idea, 160)), open: str(e.open, 40), subj: (Array.isArray(e.subj) ? e.subj : []).filter((k) => typeof k === 'string' && k).slice(0, 10).map((k) => k.slice(0, 90)),
       fam: (Array.isArray(e.fam) ? e.fam : []).filter((k) => typeof k === 'string' && /^[a-z_0-9]{2,20}$/.test(k)).slice(0, 6), top: str(e.top, 160), lo: str(e.lo, 60),
       mot: (Array.isArray(e.mot) ? e.mot : []).map((k) => str(k, 40)).filter(Boolean).slice(0, 4),
-      end: str(e.end, 90), gm: str(e.gm, 140), gu: str(e.gu, 40), up: e.up === true, nm: Array.isArray(e.nm) ? e.nm.map((k) => str(k, 40)).filter(Boolean).slice(0, 8) : undefined }))
+      end: str(e.end, 90), gm: str(e.gm, 140), gu: str(e.gu, 40), up: e.up === true, tx: e.kind === 'intro' && e.tx ? str(e.tx, 400) : undefined, nm: Array.isArray(e.nm) ? e.nm.map((k) => str(k, 40)).filter(Boolean).slice(0, 8) : undefined }))
     .sort((a, b) => a.t - b.t).slice(-AIR_MAX);
 }
 function saveJournal() {
@@ -109,8 +109,21 @@ function airArtistSoon(s, artist, now) {
 // ouvertures des émissions d'avant, pour que l'IA n'en reprenne ni le sujet ni la tournure.
 function introsBefore(s, now) {
   const t = now || Date.now();
-  return airJournal.filter((e) => e.kind === 'intro' && e.sid !== (s && s.id) && t - e.t < AIR_TTL).slice(-5)
-    .map((e) => airAgo(t - e.t) + ' : ' + e.idea + (e.open ? ' (début : « ' + e.open + '… »)' : ''));
+  // 2.78.0 : leur début mot pour mot (tx), et plus seulement les quatre premiers mots.
+  return airJournal.filter((e) => e.kind === 'intro' && e.sid !== (s && s.id) && t - e.t < AIR_TTL).slice(-6)
+    .map((e) => airAgo(t - e.t) + ' : ' + e.idea + (e.tx ? ' (début : « ' + e.tx.slice(0, 120) + '… »)' : e.open ? ' (début : « ' + e.open + '… »)' : ''));
+}
+// 2.78.0 (Luc, 29 décembre) : une ouverture trop proche d'une des dernières ? Jusque-là, c'étaient les seuls textes de
+// l'antenne que Mood DJ ne relisait pas. Mêmes signes que pour les autres (tooClose), et les formules toutes faites.
+const INTROS_COMPARED = 8;
+function introTooClose(text, s, skip, now) {
+  const t = now || Date.now();
+  const past = airJournal.filter((e) => e.kind === 'intro' && e.sid !== (s && s.id) && t - e.t < AIR_TTL).slice(-INTROS_COMPARED).map((e) => e.tx || e.open || '').filter(Boolean);
+  const words = simWords(text);
+  // Les journaux d'avant n'ont que les quatre premiers mots : ils suffisent pour un même début.
+  const open = words.slice(0, 3).join(' ');
+  if (words.length >= 8 && past.some((x) => simWords(x).slice(0, 3).join(' ') === open)) return { why: 'debut', quote: String(text).trim().split(/\s+/).slice(0, 5).join(' ') };
+  return tooClose(text, past, skip) || stockFormula(text);
 }
 // 2.77.0 : débuts et lancements entendus ces trois derniers jours, hors émission en cours (celle-ci a déjà les siens) :
 // l'IA ne recommence ni ne lance un titre de la même façon d'un jour à l'autre.

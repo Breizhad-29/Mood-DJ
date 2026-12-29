@@ -127,14 +127,14 @@ test('les consignes de chaque jeu pour l’IA : la bonne réponse, l’issue et 
   l = line(Object.assign({ game: 'quichante', at: 2, origin: 'Sydney, Australie', year: 1979, won: true }, sc), true);
   assert.match(l, /un indice par réplique/);
   // 2.74.1 (journal de Luc du 14 décembre, 23 h 19) : le déroulé réplique par réplique ; celui qui trouve dit le nom.
-  assert.match(l, /1\. A donne le premier indice, et lui seul ; 2\. B propose un mauvais nom \(un artiste plausible, pas le bon\) ; 3\. A donne le deuxième indice, et lui seul ; 4\. B nomme le bon artiste, en toutes lettres, dans sa réplique \(c'est lui qui dit la réponse\) ; 5\. A confirme, dit le score, puis lance le titre\./);
+  assert.match(l, /1\. A donne le premier indice, et lui seul ; 2\. B propose un mauvais nom \(un artiste plausible, pas le bon\) ; 3\. A donne le deuxième indice, et lui seul ; 4\. B nomme le bon artiste, en toutes lettres, dans sa réplique \(c'est lui qui dit la réponse\) ; 5\. A confirme, [^;]*puis lance le titre\./);
   assert.match(l, /au deuxième indice : les indices suivants ne sont jamais dits, et le point ne compte que parce qu’il a dit le bon nom/);
   assert.match(l, /Jamais le nom de l'artiste/);
   l = line(Object.assign({ game: 'quichante', at: 1, won: true }, sc), true);
   assert.match(l, /1\. A donne le premier indice, et lui seul ; 2\. B nomme le bon artiste, en toutes lettres[^;]*; 3\. A confirme/);
   assert.doesNotMatch(l, /deuxième indice, et lui seul/);
   l = line(Object.assign({ game: 'quichante', at: 0, won: false }, sc), true);
-  assert.match(l, /6\. B propose encore un mauvais nom, puis donne sa langue au chat ; 7\. A donne la réponse, le nom de l'artiste, en lançant le titre/);
+  assert.match(l, /6\. B propose encore un mauvais nom, puis [^;]+ ; 7\. A donne la réponse, le nom de l'artiste, en lançant le titre/);
   l = line({ game: 'quichante', at: 0, won: false }, false);
   assert.match(l, /Donne les trois indices, un par phrase/);
   l = line(Object.assign({ game: 'qcm', right: 3, chosen: 1, won: false }, sc), true);
