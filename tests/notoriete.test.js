@@ -32,7 +32,7 @@ test('l’audience d’un artiste se lit dans la langue du compte', () => {
   const cases = [
     ['29.1M monthly audience', 29.1e6], ['29,1 M d’auditeurs par mois', 29.1e6], ['Audience mensuelle : 512 k', 512e3], ['1,2 Mio. Hörer', 1.2e6], ['12,3万', 123e3],
     ['450 mil oyentes', 450e3], ['1,2 mi de ouvintes', 1.2e6], ['850 тыс. слушателей', 850e3], ['3,4 млн слушателей', 3.4e6], ['29만명', 290e3], ['1.2億', 1.2e8],
-    ['12 345 auditeurs', 12345], ['12.345 Hörer', 12345], ['987 auditeurs', 987], ['450 B dinleyici', 450e3], ['1,2 mill. lyttere', 1.2e6],
+    ['12 345 auditeurs', 12345], ['12.345 Hörer', 12345], ['987 auditeurs', 987], ['450 B dinleyici', 450e3], ['1,2 B aylık dinleyici', 1200], ['1,2 Md d’auditeurs par mois', 1.2e9], ['1.2B monthly audience', 1.2e9], ['1,2 Mrd. Hörer', 1.2e9], ['1,2 mil M de oyentes', 1.2e9], ['3,4 jt pendengar', 3.4e6], ['1,2 mill. lyttere', 1.2e6],
     ['Artiste', 0], ['', 0], ['1,2 लाख', 0]
   ];
   for (const [text, n] of cases) assert.equal(b.countOf(text), n, text);
@@ -73,28 +73,29 @@ test('la page d’un artiste donne son audience et celle de ses voisins', async 
 test('Similaires, de bout en bout : les artistes explorés, leurs titres marqués, l’audience gardée, le journal', async () => {
   const p = panel();
   p.run(`artistCache = { names: {}, pages: {} }; saveArtistCache = () => {};
-    var __asked = []; call = async (what, id) => { __asked.push(id); const big = id[0] === 'B'; return { id, name: (big ? 'Grande vedette ' : 'Petit groupe ') + id, aud: big ? 4e6 : 9e3, about: '', similar: [],
+    var __asked = []; call = async (what, id) => { __asked.push(id); const big = id[0] === 'B'; return { id, name: (big ? 'Grande vedette ' : 'Petit groupe ') + id, aud: big ? 4e7 : 9e3, about: '', similar: [],
       songs: [1, 2, 3, 4].map((n) => ({ videoId: id + n, title: 'Chanson ' + id + n, artists: [(big ? 'Grande vedette ' : 'Petit groupe ') + id], duration: 200 })) }; };
     session = __s({ source: 'similar', fame: 75 }, { source: 'similar', pool: [], levels: [[]] });
     session.sim = { queue: [], seen: new Set(), done: [], energy: 3 };
-    for (let i = 0; i < 30; i++) { const big = i % 5 === 0; session.sim.queue.push({ depth: 1, from: 'X', id: (big ? 'B' : 'P') + i, name: (big ? 'Grande vedette B' : 'Petit groupe P') + i, aud: big ? 4e6 : 9e3 }); }`);
+    for (let i = 0; i < 30; i++) { const big = i % 5 === 0; session.sim.queue.push({ depth: 1, from: 'X', id: (big ? 'B' : 'P') + i, name: (big ? 'Grande vedette B' : 'Petit groupe P') + i, aud: big ? 4e7 : 9e3 }); }`);
   assert.ok(await p.run('expandSimilar(session, 8)') > 0);
   assert.equal(J(p.run('__asked')).filter((x) => x[0] === 'B').length, 6, 'trois artistes connus sur quatre');
   const pool = J(p.run('session.pool.map((t) => [t.videoId[0], t.known, t.aud])'));
   assert.ok(pool.length >= 16);
-  for (const [k, known, aud] of pool) assert.deepEqual([known, aud], k === 'B' ? [true, 4e6] : [false, 9e3]);
-  assert.equal(p.run("artistAudience('Grande vedette B0')"), 4e6, 'l’audience reste connue sans relire la page');
+  for (const [k, known, aud] of pool) assert.deepEqual([known, aud], k === 'B' ? [true, 4e7] : [false, 9e3]);
+  assert.equal(p.run("artistAudience('Grande vedette B0')"), 4e7, 'l’audience reste connue sans relire la page');
   const log = J(p.run("__logs.find((x) => x[1] === 'exploration')[2]"));
   assert.equal(log.notoriete, 'Plutôt connus');
-  assert.ok(Object.values(log.auditeurs_par_mois).includes('4 M') && Object.values(log.auditeurs_par_mois).includes('9 k'));
+  assert.ok(Object.values(log.auditeurs_par_mois).includes('40 M') && Object.values(log.auditeurs_par_mois).includes('9 k'));
   assert.ok(log.titres_connus > log.titres / 2);
 });
 
 test('connu ou pas : l’audience, le catalogue intégré, l’avis de l’IA', () => {
   const p = panel();
   const known = (code) => p.run('knownOf(' + code + ')');
-  assert.equal(known("__t('Zorglub Trio', 1, { aud: 3e6 })"), true);
+  assert.equal(known("__t('Zorglub Trio', 1, { aud: 3e7 })"), true);
   assert.equal(known("__t('Zorglub Trio', 1, { aud: 2e4 })"), false);
+  assert.equal(known("__t('Zorglub Trio', 1, { aud: 3.9e6 })"), false, 'des reprises au piano à 3,9 M (journal du 29 décembre)');
   assert.equal(known("__t('Zorglub Trio', 1)"), null, 'rien pour en juger');
   assert.equal(known("__t('Zorglub Trio', 1, { learned: true })"), false);
   assert.equal(known('BASE_CATALOG[0]'), true);
@@ -107,7 +108,7 @@ test('Similaires : les artistes suivent le curseur, avant ils sortaient au hasar
   const share = (fame) => p.run(`(() => {
     const s = __s({ source: 'similar', fame: ${fame} });
     s.sim = { queue: [], seen: new Set(), done: [], energy: 3 };
-    for (let i = 0; i < 80; i++) s.sim.queue.push({ depth: 1, id: 'U' + i, name: 'Inconnu numéro ' + i, aud: i % 4 ? 2e4 + i : 5e6 + i });
+    for (let i = 0; i < 80; i++) s.sim.queue.push({ depth: 1, id: 'U' + i, name: 'Inconnu numéro ' + i, aud: i % 4 ? 2e4 + i : 5e7 + i });
     let k = 0;
     for (let i = 0; i < 16; i++) { const a = nextSimArtist(s); if (simArtistSeen(s, a, { aud: a.aud }).known) k++; }
     return k + '/' + s.sim.queue.length;
@@ -119,15 +120,23 @@ test('Similaires : les artistes suivent le curseur, avant ils sortaient au hasar
   assert.equal(share(100), '16/64');
 });
 
+test('les audiences du journal du 29 décembre : cinq artistes connus sur dix-sept', () => {
+  const p = panel();
+  const list = { 'John Williams': 215e6, 'The Original Movies Orchestra': 28e3, 'Nick Phoenix': 3.1e6, Pianistec: 3.9e6, 'James Newton Howard': 63.8e6, 'Luke Chu': 122e3, 'Christopher Lennertz': 100e6, 'Hans Zimmer': 366e6, 'Inon Zur': 1e6,
+    'David Arnold': 72e3, 'Karl Jenkins': 4.7e6, 'Mathias Fritsche': 22.5e6, 'Bear McCreary': 5.2e6, 'John Barry': 265e3, 'Anna Lapwood': 2.8e6, 'Jerry Goldsmith': 4.3e6, 'John Dreamer': 1.6e6 };
+  assert.deepEqual(Object.keys(list).filter((n) => p.run(`artistKnown(${JSON.stringify(n)}, ${list[n]})`)), ['John Williams', 'James Newton Howard', 'Christopher Lennertz', 'Hans Zimmer', 'Mathias Fritsche']);
+  assert.deepEqual(J(p.run('[366e6, 1.23e9, 9e3, 0].map(audText)')), ['366 M', '1,2 Md', '9 k', '?']);
+});
+
 test('Similaires : style de niche, artiste de départ, audiences illisibles', () => {
   const p = panel();
   const s = "var __q = __s({ source: 'similar', fame: 100 }); __q.sim = { queue: [], seen: new Set(), done: [], energy: 3 };";
-  // Aucun artiste au million : les plus écoutés du lot, qui comptent alors comme connus.
+  // Aucun artiste au seuil : les plus écoutés du lot, qui comptent alors comme connus.
   p.run(s + "for (let i = 0; i < 40; i++) __q.sim.queue.push({ depth: 1, id: 'N' + i, name: 'Niche numéro ' + i, aud: 1000 * (i + 1) }); var __a = nextSimArtist(__q);");
   assert.ok(p.run('__a.aud') >= 30000, 'parmi le quart le plus écouté : ' + p.run('__a.aud'));
   assert.equal(p.run('simArtistSeen(__q, __a, { aud: __a.aud }).known'), true);
   // « Mix de ce titre » : son artiste d'abord, même peu connu.
-  p.run(s + "__q.sim.queue.push({ depth: 0, id: 'S', name: 'Départ discret', aud: 10 }, { depth: 1, id: 'K', name: 'Vedette bidon', aud: 9e6 });");
+  p.run(s + "__q.sim.queue.push({ depth: 0, id: 'S', name: 'Départ discret', aud: 10 }, { depth: 1, id: 'K', name: 'Vedette bidon', aud: 9e7 });");
   assert.equal(p.run('nextSimArtist(__q).id'), 'S');
   assert.equal(p.run('nextSimArtist(__q).id'), 'K');
   // Rien de lisible : comme avant, le premier de la file.
@@ -135,7 +144,7 @@ test('Similaires : style de niche, artiste de départ, audiences illisibles', ()
   assert.equal(p.run('nextSimArtist(__q).id'), 'A');
   assert.equal(p.run("__q.sim.fame"), undefined);
   // La page de l'artiste dément l'audience affichée chez ses voisins : c'est elle qui compte.
-  p.run(s + "__q.sim.queue.push({ depth: 1, id: 'P', name: 'Surestimé', aud: 2e6 });");
+  p.run(s + "__q.sim.queue.push({ depth: 1, id: 'P', name: 'Surestimé', aud: 2e7 });");
   assert.equal(p.run('simArtistSeen(__q, nextSimArtist(__q), { aud: 3e4 }).known'), false);
 });
 

@@ -17,8 +17,10 @@
 const FAME_STEPS = [0, 25, 50, 75, 100];
 const FAME_NAMES = { 0: 'Peu connus', 25: 'Plutôt peu connus', 50: 'Mix', 75: 'Plutôt connus', 100: 'Connus' };
 const FAME_NOTES = { 0: 'Presque que des titres peu connus', 25: 'Environ 1 titre connu sur 4', 50: 'Environ 1 titre connu sur 2', 75: 'Environ 3 titres connus sur 4', 100: 'Presque que des titres connus' };
-// Un artiste est « connu » à partir d'un million d'auditeurs par mois sur YouTube Music.
-const FAME_KNOWN = 1e6;
+// Un artiste est « connu » à partir de dix millions d'auditeurs par mois sur YouTube Music. Un million (2.77.8) était trop
+// bas : ce chiffre compte aussi les Shorts et les vidéos de fans (journal du 29 décembre, 19 h 48 : des reprises au piano à
+// 3,9 M, Hans Zimmer à 366 M ; 13 artistes sur 17 passaient pour connus, 5 à dix millions).
+const FAME_KNOWN = 1e7;
 // La part visée se tient sur les huit derniers titres, avec un peu de hasard : deux titres connus de suite restent
 // possibles sur « Mix » (Luc préfère ce qui est naturel à ce qui est mécanique).
 const FAME_WINDOW = 8;
@@ -85,7 +87,7 @@ function fameCtx(s, seq) {
 
 // ------------------------------------------------ Similaires : quel artiste explorer ensuite ?
 // Avant : le premier de la file, tirée au hasard ; un inconnu y avait autant de chances qu'une vedette. Dans un style de
-// niche, aucun artiste n'atteint le million : les plus écoutés de la file comptent alors comme « connus » (rel).
+// niche, aucun artiste n'atteint ce seuil : les plus écoutés de la file comptent alors comme « connus » (rel).
 const SIM_WINDOW = 12;
 function nextSimArtist(s) {
   const q = s.sim.queue;
@@ -126,7 +128,7 @@ function fameSeedBias(x, name) {
   return artistKnown(name) === step > 50 ? Math.abs(step - 50) / 50 : 0;
 }
 // Pour le journal : « 31,2 M », « 450 k », « ? ».
-const audText = (n) => (!n ? '?' : n >= 1e6 ? (Math.round(n / 1e5) / 10).toString().replace('.', ',') + ' M' : n >= 1e3 ? Math.round(n / 1e3) + ' k' : String(n));
+const audText = (n) => (!n ? '?' : n >= 1e9 ? (Math.round(n / 1e8) / 10).toString().replace('.', ',') + ' Md' : n >= 1e6 ? (Math.round(n / 1e5) / 10).toString().replace('.', ',') + ' M' : n >= 1e3 ? Math.round(n / 1e3) + ' k' : String(n));
 
 // ------------------------------------------------ pendant une émission
 // Moins de min titres du côté voulu dans la réserve ? Jamais sur « Mix ».
