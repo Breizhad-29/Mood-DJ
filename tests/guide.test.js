@@ -24,7 +24,7 @@ test('neuf chapitres, dans l’ordre des écrans, chacun avec ses pages', () => 
   const ch = J(p.run('GUIDE.map((c) => [c.id, c.pages.length])'));
   assert.deepEqual(ch.map((c) => c[0]), ['debut', 'ambiance', 'energie', 'encours', 'animateurs', 'emission', 'son', 'auto', 'cles']);
   assert.ok(ch.every((c) => c[1] >= 1));
-  assert.equal(ch.reduce((n, c) => n + c[1], 0), 19);
+  assert.equal(ch.reduce((n, c) => n + c[1], 0), 20); // 2.71.0 : « Leur voix et leur ton »
 });
 
 test('chaque page dessine sa maquette, avec autant de repères numérotés que de lignes de légende', () => {
@@ -112,40 +112,12 @@ test('« Essayer » ferme le guide sur le bon écran (onglet, sous-onglet des r�
   assert.deepEqual(J(p.run('[guide, tab]')), [null, 'animateurs']);
 });
 
-test('l’accueil du premier lancement : quatre étapes, une seule fois', () => {
+// 2.72.0 : l'assistant de premier lancement (tests/assistant.test.js) remplace l'accueil en quatre pages de texte.
+test('« Revoir l’accueil » rouvre l’assistant de premier lancement, sans toucher au réglage', () => {
   const p = panel();
-  p.run('settings.welcomeSeen = false; welcomeStep = -1; render();');
-  assert.equal(p.run('welcomeStep'), 0);
-  assert.equal(p.run("__cls(panelEl, 'welcome').length"), 1);
-  assert.equal(p.run("__cls(panelEl, 'welcome')[0].attrs.role"), 'dialog');
-  const btns = "__cls(__cls(panelEl, 'wcard')[0], 'btns')[0].kids.filter(Boolean)";
-  assert.deepEqual(J(p.run(btns + '.map(__own)')), ['Passer', 'Suivant']);
-  p.run(btns + '[1].on.click();');
-  p.run(btns + '[1].on.click();');
-  p.run(btns + '[1].on.click();');
-  assert.equal(p.run('welcomeStep'), 3);
-  // Avec une clé, pas de bouton « Ajouter une clé ».
-  assert.deepEqual(J(p.run(btns + '.map(__own)')), ['Ouvrir le guide', 'C’est parti']);
-  p.run(btns + '[1].on.click();');
-  assert.equal(p.run('welcomeStep'), -1);
-  assert.equal(p.run('settings.welcomeSeen'), true);
-  assert.equal(p.run("__cls(panelEl, 'welcome').length"), 0);
-  p.run('render();');
-  assert.equal(p.run("__cls(panelEl, 'welcome').length"), 0, 'ne revient pas');
-});
-
-test('l’accueil sans clé propose d’en ajouter une, et « Ouvrir le guide » ouvre le sommaire', () => {
-  const p = panel();
-  p.run("hasKey = false; settings.welcomeSeen = false; welcomeStep = 3; render();");
-  const btns = "__cls(__cls(panelEl, 'wcard')[0], 'btns')[0].kids.filter(Boolean)";
-  assert.deepEqual(J(p.run(btns + '.map(__own)')), ['Ouvrir le guide', 'Ajouter une clé', 'C’est parti']);
-  p.run(btns + '[1].on.click();');
-  assert.deepEqual(J(p.run('[welcomeStep, settings.welcomeSeen, tab, regTab, guide]')), [-1, true, 'reglages', 'cles', null]);
-  // « Revoir l'accueil » (Réglages › Général, ou le sommaire du guide) le remet, sans toucher au réglage.
-  p.run("openGuide(); __cls(panelEl, 'gtoc')[0]; __walk(panelEl, (el) => __own(el) === 'Revoir l’accueil', [])[0].on.click();");
-  assert.deepEqual(J(p.run('[welcomeStep, guide]')), [0, null]);
-  p.run("welcomeStep = 3; render(); " + btns + '[0].on.click();');
-  assert.deepEqual(J(p.run('guide')), { toc: true });
+  p.run("settings.welcomeSeen = true; openGuide(); __walk(panelEl, (el) => __own(el) === 'Revoir l’accueil', [])[0].on.click();");
+  assert.deepEqual(J(p.run('[welcomeStep, guide, settings.welcomeSeen]')), [0, null, true]);
+  assert.equal(p.run("__cls(panelEl, 'wizard').length"), 1);
 });
 
 test('« Voir dans le guide » : chaque infobulle mène à la page qui parle de son réglage', () => {
@@ -159,7 +131,8 @@ test('« Voir dans le guide » : chaque infobulle mène à la page qui parle de 
   assert.deepEqual(spot('ambiance', 'Consigne pour la radio i'), ['auto', 0]);
   assert.deepEqual(spot('encours', 'Dédicace ou demande i'), ['encours', 1]);
   assert.deepEqual(spot('encours', 'Minuterie i'), ['encours', 0]);
-  assert.deepEqual(spot('animateurs', 'Allusions à l’univers i'), ['animateurs', 1]);
+  assert.deepEqual(spot('animateurs', 'Allusions à l’univers i'), ['animateurs', 2]);
+  assert.deepEqual(spot('animateurs', 'Émotions des animateurs i'), ['animateurs', 1]);
   assert.deepEqual(spot('animateurs', 'Duo d’animateurs i'), ['animateurs', 0]);
   assert.deepEqual(spot('emission', 'Jingles i'), ['emission', 2]);
   assert.deepEqual(spot('emission', 'Anecdotes i'), ['emission', 1]);
@@ -195,7 +168,7 @@ test('en anglais, le guide et l’accueil sont entièrement traduits', () => {
     const look = (x) => { const t = __text(x); const m = t.match(/[^\\s]*[éèàùâêîôûçœ«»][^\\s]*/g); if (m) out.push(...m); };
     guide = { toc: true }; look(guideView());
     GUIDE.forEach((c, ci) => c.pages.forEach((pg, gi) => { guide = { ch: ci, pg: gi }; look(guideView()); }));
-    hasKey = false; for (let w = 0; w < WELCOME.length; w++) { welcomeStep = w; look(welcomeView()); }
+    hasKey = false; wiz = null; for (let w = 0; w < 3; w++) { wizState().step = w; look(welcomeView()); }
     return out;
   })()`));
   assert.deepEqual(fr, []);

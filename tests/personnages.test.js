@@ -47,7 +47,10 @@ test('personnages : fiches sans rien de l’intrigue du roman, voix choisies par
   assert.doesNotMatch(all, /zinc/i, 'le comptoir du Ty Loup est en bois');
   // 2.50 : l'univers livré ne les nomme plus. Ceux qui les ont les retrouvent dans l'univers envoyé à l'IA, ajoutés
   // d'après leurs personnages : les animateurs peuvent parler d'eux hors de leurs visites.
-  assert.doesNotMatch(p.run('PRESET_JEFF_LAETI.stationLore'), /Camille|Arthur|Ty Loup|Locronan/);
+  // 2.70.5 (choix de l'auteur) : l'univers livré nomme de nouveau leurs proches, sans dire qu'ils passent au micro :
+  // ça, c'est la phrase ajoutée d'après les personnages de l'équipe, qui disparaît s'ils sont coupés.
+  assert.match(p.run('PRESET_JEFF_LAETI.stationLore'), /Leurs proches : Marielle[^]*Camille, la serveuse du Ty Loup, à Locronan/);
+  assert.doesNotMatch(p.run('PRESET_JEFF_LAETI.stationLore'), /passent parfois au micro/);
   p.run("Object.assign(settings, PRESET_JEFF_LAETI, { castGuests: true });");
   assert.match(p.run('loreWithCast()'), /Personnages qui passent parfois au micro : Camille \(la serveuse du Ty Loup, le bar de Locronan\) ; Arthur \(un habitué du Ty Loup, qui vend des pièces de travaux publics à Douarnenez\)\.$/);
   p.run('settings.castGuests = false;');
@@ -73,7 +76,7 @@ test('personnages : Camille vient souvent, Arthur rarement, une seule visite par
   assert.ok(p.run('__a') > 20);
 });
 
-test('personnages : le passage complet, de l’annonce au départ, et Arthur qui reste peu', () => {
+test('personnages : la visite complète, de l’annonce au départ', () => {
   const p = loadPanel();
   p.run(DUO + "radioLog = () => {};" +
     "var __pick = castPick; castPick = () => CAST_JEFF_LAETI[0];" +
@@ -83,19 +86,16 @@ test('personnages : le passage complet, de l’annonce au départ, et Arthur qui
   assert.equal(g.name, 'Camille');
   assert.equal(g.cast, 'perso:camille');
   assert.equal(g.voice, 'Laomedeia');
-  assert.ok(g.passages === 1 || g.passages === 2);
+  p.run('__s.guest.mins = 0;');
   assert.deepEqual([...p.run('__s.castSeen')], ['perso:camille']);
   const phases = ['annonce'];
-  for (let i = 0; i < 6 && p.run('!!__s.guest'); i++) { p.run('guestAdvance(__s, __s.guest.phase)'); phases.push(p.run('__s.guest ? __s.guest.phase : "partie"')); }
+  // 2.79.0 : entre deux interventions, un titre qu'elle écoute.
+  for (let i = 0; i < 12 && p.run('!!__s.guest'); i++) { p.run("guestAdvance(__s, __s.guest.phase, false, '', { key: 'x" + i + "', title: 'X', artist: 'Y' })"); phases.push(p.run('__s.guest ? __s.guest.phase : "partie"')); }
   assert.deepEqual(phases.slice(0, 2), ['annonce', 'arrivee']);
   assert.equal(phases[phases.length - 2], 'depart');
   assert.equal(phases[phases.length - 1], 'partie');
   assert.equal(p.run("learn.guests['perso:camille'].visits"), 1);
   assert.ok(p.run("learn.guests['perso:camille'].last") > 0);
-  // Arthur : l'arrivée, parfois un passage, puis le départ. Jamais deux passages.
-  const pass = new Set();
-  for (let i = 0; i < 40; i++) pass.add(p.run('castGuest(CAST_JEFF_LAETI[1], "annonce").passages'));
-  assert.deepEqual([...pass].sort(), [0, 1]);
   // 2.68 : Algenib, grave et rocailleuse (Schedar se confondait avec la voix de Jeff, Umbriel).
   assert.equal(p.run('castGuest(CAST_JEFF_LAETI[1], "annonce").voice'), 'Algenib');
   // 2.50 : la voix choisie dans son menu passe avant ; une voix retenue pour son prénom ne sert que si la sienne est
@@ -115,6 +115,9 @@ test('personnages : au micro, une conversation à leur façon (pas de fiche du t
     DUO + "Object.assign(settings, { radioFreq: 'every', programme: true, rhythm: 'regulier', chat: 'off' });" +
     "var __t = (k) => ({ key: k, title: 'Titre ' + k, artist: 'Artiste ' + k, energy: 3, style: 'rock' });" +
     "var __mk = (phase, who) => ({ id: 's1', sel: clone(DEFAULT_SEL), queue: ['b', 'c', 'd'].map(__t), played: [], lastLines: [], startedAt: Date.now(), transitions: 3, programme: { keys: ['a', 'b', 'c'], at: 0 }, guest: castGuest(CAST_JEFF_LAETI[who], phase) });");
+  // 2.77.5 : sans l'allègement de la 2.77.4 (il retire parfois le retour à la musique, selon les tirages) : c'est le plan
+  // qui est vérifié ici ; l'allègement a ses tests (tests/naturel.test.js, tests/coherence.test.js).
+  p.run("lightenPlan = (plan, x) => ({ dyn: x.dyn || null, focus: x.focus || null, lore: x.lore || null, dropped: [], kept: [] });");
   // Arrivée de Camille, sur le créneau de la chronique : pas d'anecdote, pas de fiche cherchée, plus de « chronique ».
   p.run("var __s = __mk('arrivee', 0);");
   await p.run("prepareAnnouncement(__s, 'interlude', __t('a'), __s.queue[0], Date.now() + 6e4)");
@@ -171,15 +174,18 @@ test('consignes : un personnage parle avec son caractère, n’affirme rien sur 
   assert.match(soon, /PERSONNAGE À VENIR : glisse que dans quelques minutes, Camille, la serveuse du Ty Loup, le bar de Locronan, passe au micro/);
   assert.match(soon, /sans la faire parler : elle n'est pas encore là/);
   const here = await ask('arrivee');
-  assert.match(here, /PERSONNAGE AU MICRO : pour ce passage, B n'est pas Laeti : B = Camille, une femme/);
+  assert.match(here, /PERSONNAGE AU MICRO : pour ce passage, B = Camille \(une femme ; pour toi : la serveuse du Ty Loup, le bar de Locronan\)\. Camille arrive au studio, et A l'accueille par son prénom/);
   assert.match(here, /Fiche de Camille : Serveuse au Ty Loup depuis huit ans\./);
   assert.match(here, /Camille n'est pas spécialiste de musique : elle parle avec son caractère et son métier, sans rien affirmer sur un artiste ou un morceau/);
   assert.match(here, /N'invente rien sur sa vie au-delà de sa fiche, et ne la fais jamais révéler ce qu'elle garde pour elle/);
   assert.doesNotMatch(here, /regard d'expert|INVITÉ|spécialiste, mais/);
-  assert.match(await ask('passage'), /PERSONNAGE AU MICRO : B = Camille, la serveuse du Ty Loup, le bar de Locronan, toujours au micro à la place de Laeti/);
+  assert.match(await ask('passage'), /PERSONNAGE AU MICRO : B = Camille \(une femme ; pour toi : la serveuse du Ty Loup, le bar de Locronan\), toujours au studio, et cette fois c'est avec A que la conversation se fait\./);
   const bye = await ask('depart');
-  assert.match(bye, /DÉPART DU PERSONNAGE : dernière intervention de Camille \(B\)/);
-  assert.match(bye, /c'est Camille qui lance le titre suivant avant de filer\. Laeti reviendra à la prochaine intervention/);
+  assert.match(bye, /DÉPART DU PERSONNAGE : dernière intervention de B = Camille/);
+  // 2.73.0 (Luc) : c'est toujours l'animateur qui lance le titre, jamais le personnage.
+  assert.match(bye, /A la salue, Camille file, et A lance le titre suivant\. Laeti est là aussi, mais laisse la parole cette fois/);
+  assert.match(bye, /QUI LANCE LE TITRE : toujours A, qui anime l'émission, jamais Camille \(elle peut demander un titre, pas le lancer\)/);
+  assert.doesNotMatch(bye, /c'est Camille qui lance/);
   // Un spécialiste invité garde ses consignes d'avant.
   bg.__calls.length = 0;
   await bg.run("writeAnnouncement({ kind: 'interlude', host: 'Jeff', cohost: 'Laeti', duo: true, turns: 4, next: 'X de Y', guest: { phase: 'arrivee', name: 'Tom', gender: 'homme', role: 'spécialiste rock, ancien disquaire', away: 'Laeti', visits: 0 } })");
@@ -191,8 +197,8 @@ test('mise à jour des textes d’une équipe livrée : remplacés s’ils n’o
   const p = loadPanel();
   // Les textes des versions 2.35 à 2.40, reconstitués : leurs empreintes sont reconnues.
   p.run("var __toasts = []; toast = (m) => { __toasts.push(String(m)); }; render = () => {}; hostProfiles = []; loreProfiles = []; teamStore = {}; hostMemory = { A: [], B: [], L: [] };" +
-    "var __oldHost = PRESET_JEFF_LAETI.hostPersona.replace('Cheffe, c’est le titre', 'Chef, c’est le titre');" +
-    "var __oldLore = PRESET_JEFF_LAETI.stationLore.replace('appelle cheffe', 'appelle chef').replace('sale mine, cheffe', 'sale mine, chef').replace('Annaëlle', 'Annaelle').replace(/ Deux autres passent parfois au micro.*$/, '');");
+    "var __oldHost = V2704.hostPersona.replace('Cheffe, c’est le titre', 'Chef, c’est le titre');" +
+    "var __oldLore = V2704.stationLore.replace('appelle cheffe', 'appelle chef').replace('sale mine, cheffe', 'sale mine, chef').replace('Annaëlle', 'Annaelle').replace(/ Deux autres passent parfois au micro.*$/, '');");
   assert.equal(p.run('PRESET_OLD_PRINTS[textPrint(__oldHost)]'), 'hostPersona');
   assert.equal(p.run('PRESET_OLD_PRINTS[textPrint(__oldLore)]'), 'stationLore');
   p.run("Object.assign(settings, PRESET_JEFF_LAETI, { hostPersona: __oldHost, stationLore: __oldLore, presetRev: 2, geminiVoice: 'Puck' }); migrateTeams();");

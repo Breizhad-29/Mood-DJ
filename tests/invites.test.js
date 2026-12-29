@@ -69,20 +69,20 @@ test('Arthur commence par Jeff, où que Jeff soit placé ; Camille suit l’alte
   assert.equal(p.run("castGuest(CAST_JEFF_LAETI[1], 'annonce').stay"), 'A');
 });
 
-test('au départ de l’invité : on retient qui l’a reçu, et le journal dit qui revient', () => {
+test('au départ de l’invité : on retient qui l’a reçu, et personne ne « revient » (l’autre animateur n’était pas parti)', () => {
   const p = loadPanel();
   p.run(DUO + "var __log = []; radioLog = (s, m) => { __log.push(String(m)); }; var __s = { startedAt: Date.now() - " + H + ", queue: [], played: [] };");
   const visit = () => {
-    p.run("__s.guest = castGuest(CAST_JEFF_LAETI[0], 'annonce'); var __stay = __s.guest.stay; for (var i = 0; i < 6 && __s.guest; i++) guestAdvance(__s, __s.guest.phase);");
+    p.run("__s.guest = castGuest(CAST_JEFF_LAETI[0], 'annonce'); __s.guest.mins = 0; var __stay = __s.guest.stay; for (var i = 0; i < 12 && __s.guest; i++) guestAdvance(__s, __s.guest.phase, false, '', { key: 'x' + i, title: 'X', artist: 'Y' });");
     return p.run('__stay');
   };
   // Trois visites de Camille : Jeff, Laeti, Jeff.
   assert.equal(visit(), 'A');
   assert.equal(p.run("learn.guests['perso:camille'].with"), 'Jeff');
-  assert.match(p.run('__log[__log.length - 1]'), /Camille est repartie, Laeti revient\./);
+  assert.match(p.run('__log[__log.length - 1]'), /Camille est repartie\.$/);
   assert.equal(visit(), 'B');
   assert.equal(p.run("learn.guests['perso:camille'].with"), 'Laeti');
-  assert.match(p.run('__log[__log.length - 1]'), /Camille est repartie, Jeff revient\./);
+  assert.match(p.run('__log[__log.length - 1]'), /Camille est repartie\.$/);
   assert.equal(visit(), 'A');
   assert.equal(p.run("learn.guests['perso:camille'].visits"), 3);
 });

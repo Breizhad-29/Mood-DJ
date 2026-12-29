@@ -147,7 +147,7 @@ test('le sous-format part avec l’ambiance ; une ambiance d’avant la 2.49 pre
   assert.match(lecture.match(/const MUSIC_KEYS = \[[^\]]*\];/)[0], /'subformat'/);
   assert.match(lecture.match(/const AMB_KEYS = \[[^\]]*\];/)[0], /'subformat'/);
   // L'historique reprend une émission avec les valeurs d'office pour ce qui lui manque ; le journal note le sous-format.
-  assert.match(fs.readFileSync(path.join(DIR, 'mdj-ui-onglets.js'), 'utf8'), /sel = Object\.assign\(clone\(sel\), clone\(ambSnap\(e\.sel\)\)\);/);
+  assert.match(fs.readFileSync(path.join(DIR, 'mdj-ui-onglets.js'), 'utf8'), /sel = Object\.assign\(clone\(sel\), ambLoad\(e\.sel\)\);/);
   assert.match(fs.readFileSync(path.join(DIR, 'mdj-moteur.js'), 'utf8'), /sous_format: snap\.source === 'auto' \? autoSub\(snap\)\.id : undefined/);
   // À l'écran : les sous-formats sous le format, celui d'office allumé.
   p.run("sel = autoSnap(Object.assign(clone(DEFAULT_SEL), { source: 'auto', format: 'generaliste' }));");

@@ -27,6 +27,77 @@ function call(method) {
     window.postMessage({ __mdj: 'content', kind: 'req', id, method, args }, location.origin);
   });
 }
+// ================================================ 2.72.0 : vérification de YouTube Music
+// Luc, 14 décembre (sixième proposition) : une bonne partie de Mood DJ repose sur l'intérieur de la page de YouTube
+// Music ; le jour où Google la change, une fonction peut cesser de marcher sans rien dire. À chaque ouverture, Mood DJ
+// vérifie ce dont il a besoin (sans rien envoyer à personne : quelques demandes à YouTube Music lui-même, comme en temps
+// normal) ; une panne revue une minute plus tard s'affiche dans un bandeau, le détail dans Réglages › Général.
+const YT_CHECK_SONG = 'Daft Punk Get Lucky';
+const YT_CHECK_ARTIST = 'Daft Punk';
+const YT_CHECK_IDS = ['lecteur', 'barre', 'recherche', 'jaime', 'artiste', 'paroles'];
+let ytCheck = null; // { at, items: [{ id, state: 'ok' | 'casse' | 'off', note }], fails: 'id,id' }
+let ytChecking = false;
+async function runYtCheck() {
+  const items = [];
+  const add = (id, state, note) => items.push({ id, state, note: String(note || '').slice(0, 120) });
+  const page = await call('selfCheck').catch(() => null);
+  add('lecteur', page && page.player ? 'ok' : 'casse', page ? '' : 'la page ne répond pas');
+  add('barre', page && page.bar ? 'ok' : 'casse');
+  let song = null;
+  try {
+    const found = await call('search', YT_CHECK_SONG, true);
+    song = Array.isArray(found) ? found.find((x) => x && x.videoId && x.title) : null;
+    add('recherche', song ? 'ok' : 'casse', song ? '' : 'aucun titre lisible');
+  } catch (e) { add('recherche', 'casse', e.message); }
+  // Les J'aime : seulement pour qui s'en sert déjà (Mood DJ les a lus au moins une fois).
+  if (!likedKeys.size) add('jaime', 'off', 'pas utilisés');
+  else if (page && !page.loggedIn) add('jaime', 'off', 'pas connecté à YouTube Music');
+  else {
+    try {
+      const l = await call('browseTracks', 'VLLM', 3, true);
+      add('jaime', Array.isArray(l) && l.length ? 'ok' : 'casse', Array.isArray(l) && l.length ? '' : 'liste vide ou illisible');
+    } catch (e) { add('jaime', /Connecte-toi/.test(e.message) ? 'off' : 'casse', e.message); }
+  }
+  try {
+    const a = await call('findArtist', YT_CHECK_ARTIST);
+    const pg = a && a.id ? await call('artistPage', a.id, 3) : null;
+    add('artiste', pg && Array.isArray(pg.songs) && pg.songs.length ? 'ok' : 'casse', a && a.id ? '' : 'artiste introuvable');
+  } catch (e) { add('artiste', 'casse', e.message); }
+  if (!settings.lyrics) add('paroles', 'off', 'éteintes');
+  else if (!song) add('paroles', 'off', 'pas de titre pour essayer');
+  else {
+    try { await call('lyrics', song.videoId); add('paroles', 'ok'); } catch (e) { add('paroles', 'casse', e.message); }
+  }
+  return { at: Date.now(), items, fails: items.filter((x) => x.state === 'casse').map((x) => x.id).join(',') };
+}
+// again : une panne n'est retenue que si elle se retrouve une minute plus tard (une coupure passagère ne compte pas).
+async function checkYouTubeMusic(again) {
+  if (ytChecking) return ytCheck;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) { dlog('youtube', 'vérification remise : pas de connexion'); return ytCheck; }
+  ytChecking = true;
+  try {
+    const r = await runYtCheck();
+    const firstFails = r.fails;
+    if (firstFails && again !== false) {
+      dlog('youtube', 'vérification : à revoir dans une minute', { en_panne: firstFails });
+      await new Promise((ok) => setTimeout(ok, 60000));
+      const r2 = await runYtCheck();
+      // Ne reste en panne que ce qui l'était les deux fois.
+      const both = new Set(firstFails.split(','));
+      for (const it of r2.items) if (it.state === 'casse' && !both.has(it.id)) it.state = 'ok';
+      r2.fails = r2.items.filter((x) => x.state === 'casse').map((x) => x.id).join(',');
+      ytCheck = r2;
+    } else ytCheck = r;
+    dlog('youtube', 'vérification de YouTube Music', Object.fromEntries(ytCheck.items.map((x) => [x.id, x.state + (x.note ? ' (' + x.note + ')' : '')])));
+    render();
+    return ytCheck;
+  } finally {
+    ytChecking = false;
+  }
+}
+// Le bandeau : des pannes, pas encore écartées par « Plus tard » (jusqu'à ce que la liste des pannes change).
+const ytBannerOn = () => !!(ytCheck && ytCheck.fails && settings.ytCheckLater !== ytCheck.fails);
+
 const LOGGED_RPC = { play: 1, pause: 1, resume: 1, fadeTo: 1, playVoice: 1, playJingle: 1, bedStart: 1, bedStop: 1, stopVoice: 1, seek: 1, initAudio: 1, setInterceptNext: 1, setRate: 1 };
 function callSafe() {
   return call.apply(null, arguments).catch(() => null);
@@ -46,6 +117,7 @@ window.addEventListener('message', (e) => {
   } else if (m.kind === 'evt') {
     if (m.type === 'state') {
       ps = m.data || {};
+      psAt = Date.now();
       if (!bridgeReady) { bridgeReady = true; applySound(); }
       autoplayGuard();
       onTick();
@@ -77,9 +149,24 @@ window.addEventListener('message', (e) => {
 });
 
 // ======================================================== Claude
+// 2.77.9 : le service coupe une demande sans réponse (textAbortMs, background.js) et passe à l'autre IA ; ceci est un
+// filet, si le service lui-même s'arrête sans répondre. Un style complet, long à écrire, a plus de temps.
+const AI_WAIT_MS = 300000;
+const AI_WAIT_LONG_MS = 480000;
 function claude(action, payload) {
+  return withTimeout(askService(action, payload), action === 'newstyle' ? AI_WAIT_LONG_MS : AI_WAIT_MS);
+}
+function askService(action, payload) {
   const t0 = Date.now();
+  // 2.72.0 : comptée par émission, pour le bilan d'antenne.
+  try { countAi(action); } catch (e) { /* le bilan n'empêche rien */ }
   const info = payload && payload.kind ? ' (' + payload.kind + (payload.duo ? ', duo' : '') + ')' : payload && payload.turns ? ' (' + payload.turns.length + ' réplique' + (payload.turns.length > 1 ? 's' : '') + ')' : '';
+  // 2.70.1 : ce qui part vers la voix Gemini, réplique par réplique, avec la direction de chacune (jamais la clé).
+  if (action === 'gemini-tts' && payload && Array.isArray(payload.turns)) {
+    const two = payload.turns.some((t) => t && t.speaker === 'B');
+    dlog('voix', 'demande à Gemini', { modele: payload.model || 'réglage', voix: two ? (payload.voiceA || '') + ' (A), ' + (payload.voiceB || '') + ' (B)' : payload.voiceA || '',
+      demande: payload.turns.map((t) => (two ? (t.speaker === 'B' ? 'B' : 'A') + ' ' : '') + '[' + String(t.style || payload.style || '').replace(/\s+/g, ' ').trim() + '] ' + String(t.text || '')).join('\n') });
+  }
   return new Promise((resolve, reject) => {
     try {
       chrome.runtime.sendMessage({ type: 'mdj-claude', action, payload }, (res) => {
@@ -89,7 +176,8 @@ function claude(action, payload) {
         if (!res) { dlog('api', action + info + ' sans réponse ' + ms + ' ms'); reject(new Error('pas de réponse')); return; }
         if (res.ok) {
           const d = res.data;
-          dlog('api', action + info + ' ok ' + ms + ' ms', typeof d === 'string' ? { texte: d } : d && d.b64 ? { audio: Math.round(d.b64.length * 0.75) + ' octets', type: d.mime } : undefined);
+          // 2.70.1 : le texte d'une intervention, en entier (avec ses indications de ton et ses lignes cachées).
+          dlog('api', action + info + ' ok ' + ms + ' ms', typeof d === 'string' ? (action === 'announce' ? { texte_complet: d } : { texte: d }) : d && d.b64 ? { audio: Math.round(d.b64.length * 0.75) + ' octets', type: d.mime } : undefined);
           resolve(d);
         } else { dlog('api', action + info + ' échec ' + ms + ' ms : ' + res.error); reject(new Error(res.error)); }
       });
@@ -101,7 +189,7 @@ function claude(action, payload) {
 
 // ======================================================== son
 function soundSel() {
-  return session && session.status !== 'ended' ? session.sel : sel;
+  return session && session.status !== 'ended' ? session.sel : aloneSel(sel);
 }
 function effectiveEq() {
   return settings.autoSound ? C.autoEq(soundSel()) : settings.eq;
@@ -131,7 +219,8 @@ async function resolveClip(t) {
   const lenient = t.style === 'classique' || t.style === 'bo';
   const ck = t.key + '|clip';
   const c = cache[ck];
-  if (c) {
+  // 2.77.5 : une vidéo trop longue gardée par une version d'avant est cherchée de nouveau.
+  if (c && !(c.v && C.tooLong({ duration: c.d, type: c.t }, lenient))) {
     if (c.v) return { videoId: c.v, duration: c.d || 0, type: c.t || CLIP_TYPES[0], ytTitle: c.n || t.title, clip: true };
     if (Date.now() - (c.at || 0) < 7 * 864e5) return null;
   }
@@ -160,20 +249,19 @@ async function resolveFor(s, cand) {
 async function resolveTrack(t) {
   const lenient = t.style === 'classique' || t.style === 'bo';
   const c = cache[t.key];
-  if (c) {
+  if (c && !(c.v && C.tooLong({ duration: c.d, type: c.t }, lenient))) {
     if (c.v) return { videoId: c.v, duration: c.d || 0, type: c.t || '', ytTitle: c.n || t.title };
     if (Date.now() - (c.at || 0) < 7 * 864e5) return null;
   }
   const q = t.title + ' ' + t.artist;
-  let items;
+  let m;
+  // undefined : la recherche n'a pas pu se faire (réseau) ; null : elle s'est faite, et le titre n'y est pas. Une
+  // erreur n'est jamais mise en cache (2.77.9 : la deuxième recherche non plus).
   try {
-    items = await call('search', q, true);
+    m = C.bestMatch(t, await call('search', q, true), lenient);
+    if (!m) m = C.bestMatch(t, await call('search', q, false), lenient);
   } catch (e) {
-    return undefined; // erreur réseau : on ne met rien en cache
-  }
-  let m = C.bestMatch(t, items, lenient);
-  if (!m) {
-    try { m = C.bestMatch(t, await call('search', q, false), lenient); } catch (e) { /* ignore */ }
+    return undefined;
   }
   if (!m) {
     cache[t.key] = { v: null, at: Date.now() };
@@ -196,16 +284,27 @@ function firstArtist(it) {
   return String(it.subtitle || '').split(' • ')[0] || '';
 }
 
+const LIKES_TTL = 12 * 3600e3;
+let likesRetryAt = 0;
 async function loadLikes(force) {
-  if (!force && likes.items.length && Date.now() - likes.at < 12 * 3600e3) return likes.items;
+  if (!force && likes.items.length && (Date.now() - likes.at < LIKES_TTL || Date.now() < likesRetryAt)) return likes.items;
   if (!ps.loggedIn) throw new Error("Connecte-toi à YouTube Music pour utiliser tes J'aime.");
   likesLoading = true;
   render();
   try {
-    const items = await call('browseTracks', 'VLLM', 3000, true);
+    const items = (await call('browseTracks', 'VLLM', 3000, true)) || [];
+    // 2.77.9 : YouTube Music renvoie parfois une page vide : la liste gardée reste, et la lecture sera refaite dans une
+    // heure. Avant, elle était remplacée par une liste vide.
+    if (!items.length && likes.items.length) {
+      likesRetryAt = Date.now() + 3600e3;
+      dlog('session', "J'aime : YouTube Music a renvoyé une liste vide, l'ancienne est gardée", { titres: likes.items.length });
+      if (force) throw new Error("YouTube Music a renvoyé une liste vide : l'ancienne est gardée. Réessaie plus tard.");
+      return likes.items;
+    }
+    likesRetryAt = 0;
     likes = {
       at: Date.now(),
-      items: (items || []).map((it) => ({ v: it.videoId, t: it.title, a: firstArtist(it), d: it.duration || 0, y: it.type || '' }))
+      items: items.map((it) => ({ v: it.videoId, t: it.title, a: firstArtist(it), d: it.duration || 0, y: it.type || '' }))
     };
     indexLikes();
     store({ likes });
@@ -338,12 +437,12 @@ async function buildLikesPool(s) {
   if (hasKey) {
     const missing = tracks.filter((t) => !t.tagged);
     if (missing.length) {
-      s.note = "Claude classe tes J'aime (" + missing.length + ' titres à découvrir)…';
+      s.note = "L'IA classe tes J'aime (" + missing.length + ' titres à découvrir)…';
       render();
       try { await classify(missing.slice(0, 160)); } catch (e) { toast('Classement : ' + e.message); }
       if (missing.length > 160) {
         classify(missing.slice(160)).then(() => {
-          if (session === s) s.levels = C.poolLevels(s.pool, s.sel, apartOk(s.sel));
+          if (alive(s)) s.levels = C.poolLevels(s.pool, s.sel, apartOk(s.sel));
         }).catch(() => {});
       }
     }
@@ -352,7 +451,7 @@ async function buildLikesPool(s) {
   s.levels = C.poolLevels(tracks, s.sel, apartOk(s.sel));
   // La revérification ne retarde pas le début de l'émission : ses titres sont reclassés quand elle arrive.
   if (hasKey && !learn.asiaChecked) {
-    checkAsianArtists(tracks, hadMeta).then((n) => { if (n && session === s) reapplyApart(s); })
+    checkAsianArtists(tracks, hadMeta).then((n) => { if (n && alive(s)) reapplyApart(s); })
       .catch((e) => dlog('session', 'musique asiatique : revérification impossible (' + e.message + '), réessayée plus tard'));
   }
 }
@@ -410,7 +509,7 @@ async function buildLivePool(s) {
   s.liveNames = chosen.map((p) => p.title);
   const prompt = (s.sel.prompt || '').trim();
   if (hasKey) {
-    s.note = 'Claude écoute les nouveautés…';
+    s.note = 'L’IA écoute les nouveautés…';
     render();
     try { await classify(tracks.slice(0, 160), prompt); } catch (e) { toast('Classement : ' + e.message); }
     // Le style vient de la playlist ; on garde l'énergie et l'humeur estimées.

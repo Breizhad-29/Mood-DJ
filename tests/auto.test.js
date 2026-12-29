@@ -227,7 +227,7 @@ test('consignes du programmateur : le format, la liberté, l’enchaînement, le
     "{ artiste: ' The Police ', titre: 'Walking on the Moon', energie: 9, annee: 1979, style: 'Reggae', pourquoi: 'un pied dans chaque monde' }, { artiste: 'X', titre: '', energie: 3, pourquoi: 'y' }, { artiste: 'Y', titre: 'Z', energie: 2, style: 'zouk', pourquoi: '' }] } }] }; };");
   const r = J(await bg.run('programBlock')(base));
   assert.equal(r.thread, 'du rock vers le reggae');
-  assert.deepEqual(r.tracks, [{ artist: 'The Police', title: 'Walking on the Moon', energy: 5, year: 1979, style: 'reggae', why: 'un pied dans chaque monde' }, { artist: 'Y', title: 'Z', energy: 2, year: 0, style: '', why: '' }]);
+  assert.deepEqual(r.tracks, [{ artist: 'The Police', title: 'Walking on the Moon', energy: 5, year: 1979, flags: '', style: 'reggae', why: 'un pied dans chaque monde' }, { artist: 'Y', title: 'Z', energy: 2, year: 0, flags: '', style: '', why: '' }]);
   assert.equal(bg.__calls[bg.__calls.length - 1].body.tool_choice.name, 'programmer_bloc');
   assert.equal(bg.run("PAID_ACTIONS.autoblock"), 'texte', 'les blocs comptent dans le garde-fou de dépenses');
 });

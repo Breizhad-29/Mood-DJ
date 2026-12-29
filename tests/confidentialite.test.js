@@ -46,7 +46,8 @@ test('ce qui n’existe plus n’y est plus ; ce qui est nouveau y est', () => {
     assert.match(text, /sous-styles|sub-styles/i, rel + ' : les sous-styles');
     assert.match(text, /Ce que Mood DJ change dans YouTube Music|What Mood DJ changes in YouTube Music/, rel);
     assert.match(text, /vendue|sold/, rel + ' : aucune donnée vendue');
-    assert.match(text, /4 décembre 2026|December 4, 2026/, rel + ' : date');
+    assert.match(text, /empreinte de la clé|fingerprint of the key/, rel + ' : état des clés (2.77.2)');
+    assert.match(text, /17 décembre 2026|December 17, 2026/, rel + ' : date');
   }
 });
 
