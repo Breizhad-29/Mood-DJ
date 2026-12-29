@@ -71,7 +71,7 @@ async function planGuestReco(s) {
       energy: Math.round(C.targetEnergy(s.sel, posFromSec(s, at))) || 3,
       focus: focusSet(s) ? { artists: s.focus.artists, open: s.focus.open } : null,
       avoid: (s.played || []).slice(-30).concat(s.queue).map((t) => t.artist + ' – ' + t.title).concat(focusClosed(s) ? [] : heardNames(s, 30)),
-      power: guestPower(), apartOff: apartOff(s.sel)
+      power: guestPower(), apartOff: apartOff(s.sel), fame: fameNow(s)
     }), Math.max(60000, aiTimeout(25000)));
     if (session !== s || s.guest !== g) return drop('l’invité est déjà reparti');
     const mk = (x, kind, extra) => guestRecoTrack(s, x, Object.assign({ kind }, ident, extra || {}));

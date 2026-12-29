@@ -737,7 +737,7 @@ async function maybePlanPick(s) {
       // 2.77.4 : et les titres entendus dans les 24 h, dans les émissions d'avant (Working on the Highway, le 17 décembre :
       // choix de l'une à 16 h 30, de l'autre à 19 h 20).
       avoid: (s.played || []).slice(-30).concat(s.queue).map((t) => t.artist + ' – ' + t.title).concat((s.pickMissed || []).slice(-10), focusClosed(s) ? [] : heardNames(s, 30)),
-      power: aiPower(), apartOff: apartOff(s.sel)
+      power: aiPower(), apartOff: apartOff(s.sel), fame: fameNow(s)
     }), aiTimeout(25000));
     if (session !== s || !r) return;
     // Même rapprochement que pour le catalogue : version studio préférée, live, karaoké et remix écartés.

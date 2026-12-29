@@ -394,6 +394,8 @@ function tabAmbiance() {
     sel.source === 'similar' ? h('div', { class: 'muted tiphint' }, settings.similarDepth === 'loin'
       ? 'Plus loin : les similaires des similaires, pour sortir des sentiers battus.'
       : 'Artistes proches : les similaires directs des artistes de départ.') : null));
+  // 2.77.8 : la part de titres connus (mdj-notoriete.js).
+  const fameSec = auto ? null : fameSection();
   // 2.63.0 : clips vidéo, pour toutes les sources (radio automatique comprise).
   const clipNow = clipMode(sel);
   const clipSec = h('div', { class: 'section' },
@@ -586,8 +588,8 @@ function tabAmbiance() {
       h('div', { class: 'btns' },
         h('button', { class: 'btn small', type: 'button', onclick: () => setTab('animateurs') }, 'Choisir l’équipe'),
         h('button', { class: 'btn small', type: 'button', onclick: () => setTab('emission') }, 'Quand ils parlent')));
-    const affiner = foldCard('amb-affiner', 'Affiner', 'Radio automatique, source des titres, clips, sous-styles, humeur, époque, courbe d’énergie, durée, mode de lecture',
-      () => [autoCard, srcSec, clipSec, styleBtns, subSec, curve, cycleSec, moodSec, eraSec, modeSec, timing]);
+    const affiner = foldCard('amb-affiner', 'Affiner', 'Radio automatique, source et notoriété des titres, clips, sous-styles, humeur, époque, courbe d’énergie, durée, mode de lecture',
+      () => [autoCard, srcSec, fameSec, clipSec, styleBtns, subSec, curve, cycleSec, moodSec, eraSec, modeSec, timing]);
     const top = [mixCard(), keyInvite, promptSec, presetSection(true)];
     if (isFull()) append(body, [levelBar(), cols([top, radioSum], [styleSec, momentSec, energySec, affiner])]);
     else append(body, [levelBar(), top, divider, styleSec, momentSec, energySec, affiner, radioSum]);
@@ -602,12 +604,12 @@ function tabAmbiance() {
     // reste le moment.
     const autoPicker = auto ? h('div', { class: 'picker' }, pcol(formatSec), pcol(subFmtSec), pcol(momentSec)) : null;
     append(body, [levelBar(), h('div', { class: 'ambgrid' },
-      h('div', { class: 'col aleft' }, colTitle('Point de départ'), mixCard(), keyInvite, autoCard, auto ? null : promptSec, auto ? null : card(presetSection(false)), card(ambianceSection()), auto ? null : srcSec, card(clipSec), card(showSec)),
+      h('div', { class: 'col aleft' }, colTitle('Point de départ'), mixCard(), keyInvite, autoCard, auto ? null : promptSec, auto ? null : card(presetSection(false)), card(ambianceSection()), auto ? null : srcSec, fameSec, card(clipSec), card(showSec)),
       h('div', { class: 'col amid' }, colTitle(auto ? 'Compose ta radio' : alone ? 'Réglages en pause' : filled() ? 'Dirige ta description' : 'Compose ton ambiance'), auto ? autoPicker : picker),
       h('div', { class: 'col aright' }, colTitle('Énergie et durée'), energySec, curve, cycleSec, modeSec, timing))]);
   } else {
     append(body, [levelBar(), auto ? [mixCard(), keyInvite, autoCard, formatSec, subFmtSec, ambianceSection(), momentSec, energySec, curve, cycleSec, modeSec, timing, clipSec, showSec]
-      : [mixCard(), keyInvite, autoCard, promptSec, presetSection(false), ambianceSection(), srcSec, clipSec, divider, styleSec, subSec, momentSec, energySec, curve, cycleSec, moodSec, eraSec, modeSec, timing, showSec]]);
+      : [mixCard(), keyInvite, autoCard, promptSec, presetSection(false), ambianceSection(), srcSec, fameSec, clipSec, divider, styleSec, subSec, momentSec, energySec, curve, cycleSec, moodSec, eraSec, modeSec, timing, showSec]]);
   }
 
   const foot = h('div', { class: 'foot' });

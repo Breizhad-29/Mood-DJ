@@ -1220,7 +1220,7 @@ async function mixFromTrack() {
     sel = Object.assign(clone(DEFAULT_SEL), {
       source: 'similar', mode: 'continu', moment: sel.moment, cycle: sel.cycle,
       style: styleOk ? t.style : 'all', sub: subOk ? t.style + '/' + t.sub : 'all',
-      energy: Math.max(1, Math.min(5, Math.round(Number(t.energy) || Number(sel.energy) || 3))),
+      energy: Math.max(1, Math.min(5, Math.round(Number(t.energy) || Number(sel.energy) || 3))), fame: fameStep(sel.fame),
       seed: { artist: np.artist, title: np.title }
     });
     saveSel();

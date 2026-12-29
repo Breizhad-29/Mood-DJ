@@ -217,7 +217,9 @@ function pickCtx(s, target) {
     // « Tous les styles », vers les styles voisins.
     flow: C.styleFlow(seq, s.sel),
     // 2.70.0 : un invité en studio : la musique de sa visite (guestStyles) ; les « Je n'aime pas » sous un autre nom.
-    guestStyles: guestStyles(s), disliked: dislikedSet()
+    guestStyles: guestStyles(s), disliked: dislikedSet(),
+    // 2.77.8 : le curseur « Notoriété des titres ».
+    fame: fameCtx(s, seq)
   };
 }
 // 2.70.0 : les « Je n'aime pas » sous leur clé large (C.looseKey) : le même titre sous un autre nom (« – Remastered »,
@@ -438,6 +440,7 @@ async function fetchClaudePool(s, count) {
       .filter((k) => learn.skips[k] >= 2 && !(fs && fs.has(k)))
       .map((k) => (learn.skipNames && learn.skipNames[k]) || k)
       .slice(0, 15);
+    s.poolFame = fameNow(s);
     const res = await claude('tracks', {
       prompt: (s.sel.prompt || '').trim(),
       styleHint: C.styleList(s.sel.style).length ? styleText(s.sel) : '',
@@ -451,7 +454,7 @@ async function fetchClaudePool(s, count) {
       era: s.sel.era && s.sel.era !== 'all' ? eraLabel(s.sel.era) : '',
       instrumental: s.sel.moment === 'concentration' || s.sel.moment === 'meditation',
       count, exclude, avoidArtists, bannedArtists: Object.values(learn.banned || {}).slice(0, 60), apartOff: apartOff(s.sel),
-      discover: !!s.discover,
+      discover: !!s.discover, fame: fameNow(s),
       knownArtists: s.discover ? knownArtists().filter((a) => !(fs && C.artistIn(fs, a))) : [],
       focus: s.focus ? { artists: s.focus.artists, open: s.focus.open, style: s.focus.style, era: s.focus.era, sum: s.focus.sum, rare: !!s.focus.rare, energy: s.focus.energy || 0, moment: s.focus.moment || '' } : null,
       // 2.72.0 : les vrais titres des artistes de l'émission, à choisir parmi eux.
@@ -488,6 +491,8 @@ async function fetchClaudePool(s, count) {
       // 2.69 : un titre asiatique que ni le panneau ni la description ne demandent est écarté.
       // 2.70.2 : l'humeur donnée par l'IA est gardée (avant, effacée), pour le ton des animateurs.
       const one = markApart({ artist: t.artist, title: t.title, energy: t.energy, year: t.year, flags: t.flags || '', style: t.style || '', sub: '', key });
+      // 2.77.8 : l'IA dit si le titre est très connu.
+      if (typeof t.known === 'boolean') one.known = t.known;
       if (found) Object.assign(one, { videoId: found.videoId, duration: found.duration, type: found.type });
       s.poolKeys.add(key);
       if (C.apartOut(one, s.sel, apartOk(s.sel))) { dlog('piste', 'titre de l’IA écarté : style à part non demandé', { titre: t.artist + ' – ' + t.title, style: one.style }); continue; }
@@ -604,11 +609,11 @@ function ensureQueue() {
       let guard = 0;
       let misses = 0;
       while (session === s && s.status !== 'ended' && !s.switching && guard++ < 300 && needMore(s)) {
-        if (s.source === 'claude' && availablePool(s) < 3 && !s.poolExhausted) {
+        if (s.source === 'claude' && (availablePool(s) < 3 || famePoolShort(s)) && !s.poolExhausted) {
           const before = s.pool.length;
           try { await fetchClaudePool(s, 12); } catch (e) { s.poolError = e.message; }
           if (session !== s) return;
-          if (s.pool.length === before) s.poolExhausted = true;
+          if (s.pool.length === before && availablePool(s) < 3) s.poolExhausted = true;
         }
         if (s.source === 'auto' && availablePool(s) < 3 && !s.poolExhausted) {
           let got = 0;
@@ -800,7 +805,7 @@ async function startSession(snap, opts) {
   checkDuplicate(true);
   dlog('session', 'lancement', {
     source: snap.source, format: snap.source === 'auto' ? snap.format : undefined, sous_format: snap.source === 'auto' ? autoSub(snap).id : undefined, liberte: snap.source === 'auto' ? libertyOf(snap) + ' %' : undefined, consigne: snap.source === 'auto' ? consigneText(snap) || undefined : undefined, mode: snap.mode, style: snap.style, sous: snap.sub, moment: snap.moment, energie: snap.energy, humeur: snap.mood,
-    epoque: snap.era, cycle: snap.cycle, duree: snap.duration, libre: snap.prompt ? 'oui' : 'non', reglages: promptUsed(snap) ? (snap.promptPlus ? 'ajoutés à la description' : 'en pause') : undefined, melange: snap.source === 'likes' ? snap.likesMix || 'off' : undefined,
+    epoque: snap.era, cycle: snap.cycle, duree: snap.duration, libre: snap.prompt ? 'oui' : 'non', reglages: promptUsed(snap) ? (snap.promptPlus ? 'ajoutés à la description' : 'en pause') : undefined, melange: snap.source === 'likes' ? snap.likesMix || 'off' : undefined, notoriete: fameOf(snap) === null ? undefined : FAME_NAMES[fameOf(snap)],
     fondu: effectiveFade(), radio: settings.radio, formule: formulaName(formulaId()), annonces: settings.radioFreq, programme: programmeOn(), interludes: ilPct() + ' %', contenu: mixLine(), invites: guestEvery() ? 'toutes les ' + guestEvery() + ' min' : 'non', choix_animateurs: pickPct() + ' %', univers: lorePct() + ' %', moment_annonce: settings.announceAt,
     voix: settings.voiceEngine, duo: settings.duo, prioritaire: settings.priority, jingles: settings.jingles, fond: settings.radioBed, claude: settings.claudeAnnounce
   });
@@ -912,7 +917,7 @@ async function playTrack(s, track, opts) {
   // L'annonce préparée pour ce titre reste disponible pour son démarrage (sinon elle serait refaite).
   s.startPrefetch = s.prefetch && s.prefetch.key === track.key ? s.prefetch : null;
   s.prefetch = null;
-  dlog('piste', 'lecture « ' + track.title + ' » — ' + track.artist, { vid: track.videoId, energie: track.energy, intervention: track.announceKind || 'aucune', rang: s.transitions, invite: !!track.guest });
+  dlog('piste', 'lecture « ' + track.title + ' » — ' + track.artist, { vid: track.videoId, energie: track.energy, connu: { true: 'oui', false: 'non' }[knownOf(track)] || '?', intervention: track.announceKind || 'aucune', rang: s.transitions, invite: !!track.guest });
   await callSafe('fadeTo', effectiveFade() > 0 || (opts && opts.silent) ? 0 : 1, 0);
   render();
   let r = null;

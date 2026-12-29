@@ -2584,6 +2584,8 @@ function scheduleSnap(e) {
   const a = e.amb ? savedAmb.find((x) => x.name === e.amb) : null;
   const snap = Object.assign(clone(DEFAULT_SEL), clone(a ? a.sel : (e.sel || sel)));
   snap.prompt = snap.prompt || '';
+  // 2.77.8 : la notoriété des titres n'est pas gardée avec une ambiance : c'est celle du curseur.
+  snap.fame = fameStep(sel.fame);
   if (Number(e.minutes) > 0) { snap.mode = 'fixe'; snap.duration = String(Number(e.minutes)); } else snap.mode = 'continu';
   if (e.wake && !a && !e.sel) snap.moment = 'reveil';
   return snap;

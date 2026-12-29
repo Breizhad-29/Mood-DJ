@@ -434,7 +434,8 @@ var MDJ_CORE = (function () {
 
   // ------------------------------------------------------- choix des titres
   // ctx : { target, used:Set, failed:Set, artistDist:{artiste: titres d'écart}, lastArtists:[], skips:{}, recent:Set, sel, rnd,
-  //         focus:Set (2.53, artistes imposés par la description), flow (2.67.0, glissement entre styles : styleFlow) }
+  //         focus:Set (2.53, artistes imposés par la description), flow (2.67.0, glissement entre styles : styleFlow),
+  //         fame:{ want, pull, known } (2.77.8, notoriété : le côté voulu, sa force, et de quel côté est un titre) }
   function scoreTrack(t, ctx) {
     const sel = ctx.sel || {};
     let s = Math.abs(t.energy - ctx.target) * 2;
@@ -477,6 +478,8 @@ var MDJ_CORE = (function () {
     if (ctx.recent && ctx.recent.has(t.key)) s += 2.5;
     if (typeof t.fit === 'number') s += (3 - t.fit) * 0.8;
     if (ctx.flow && t.style) s += flowCost(t.style, ctx.flow, ctx.target);
+    // 2.77.8 : du côté voulu par le curseur « Notoriété des titres » ; un titre dont on ne sait rien compte à moitié.
+    if (ctx.fame) { const k = ctx.fame.known(t); s += k === null ? ctx.fame.pull / 2 : k === ctx.fame.want ? 0 : ctx.fame.pull; }
     s += (ctx.rnd ? ctx.rnd() : Math.random()) * 0.9;
     return s;
   }

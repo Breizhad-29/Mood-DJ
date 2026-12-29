@@ -1576,6 +1576,27 @@
     return { text, source: runs(shelf.footer).replace(/^\s*(Source|Fuente|Quelle)\s*:\s*/i, '').trim() };
   }
 
+  // 2.77.8 : un nombre écrit par YouTube Music, dans la langue du compte (« 29,1 M d'auditeurs », « 450K subscribers »,
+  // « 1,2 Mio. Abonnenten », « 12,3万 »). 0 : rien de lisible.
+  function countOf(text) {
+    const m = String(text || '').replace(/[\u00a0\u202f\u2009]/g, ' ').match(/(\d[\d.,\s]*)([^\d\s]*)/);
+    if (!m) return 0;
+    const u = m[2].toLowerCase().replace(/\.$/, '');
+    const mult = /^(md|mrd|mld|bn|b$|bi$|млрд)/.test(u) ? 1e9 : /^[億亿억]/.test(u) ? 1e8 : /^(m$|mio|mln|mn$|mi$|mill$|milli|millo|milh|млн|مليون)/.test(u) ? 1e6
+      : /^[万萬만]/.test(u) ? 1e4 : /^(k$|mil$|mille$|mila$|tn$|tsd|tys|тыс|ألف|천|千)/.test(u) ? 1e3 : 0;
+    const raw = m[1].trim();
+    // Avec une unité, la virgule ou le point sépare les décimales ; sans unité, ce sont des milliers (« 12 345 »). Des
+    // décimales sans unité connue (« 1,2 लाख ») : illisible.
+    if (!mult && /[.,]\d{1,2}$/.test(raw)) return 0;
+    const n = mult ? parseFloat(raw.replace(/\s/g, '').replace(',', '.')) * mult : parseInt(raw.replace(/\D/g, ''), 10);
+    // En turc, « B » veut dire mille ; aucun artiste n'a un milliard d'auditeurs.
+    return Math.round(n >= 1e9 ? n / 1e6 : n) || 0;
+  }
+  // L'audience d'un artiste, en auditeurs par mois. YouTube Music donne parfois ses abonnés à la place : cinq fois moins
+  // nombreux, en gros, que ses auditeurs.
+  const SUBS_TO_MONTH = 5;
+  const audienceOf = (o) => countOf(textOf(o)) * (/abon|subscri|suscri|inscri|iscri|подпис|登録|訂閱|订阅|구독/i.test(textOf(o)) ? SUBS_TO_MONTH : 1);
+
   async function artistPage(browseId, nSongs) {
     const context = cfg('INNERTUBE_CONTEXT');
     if (!context) throw new Error('Configuration YouTube Music introuvable (recharge la page).');
@@ -1608,7 +1629,8 @@
         if (artists.length && artists.length === items.length) {
           similar = artists.map((it) => ({
             id: it.navigationEndpoint.browseEndpoint.browseId,
-            name: (it.title && it.title.runs ? it.title.runs.map((r) => r.text || '').join('') : '')
+            name: (it.title && it.title.runs ? it.title.runs.map((r) => r.text || '').join('') : ''),
+            aud: audienceOf(it.subtitle)
           })).filter((x) => x.id && x.name);
         }
       }
@@ -1622,7 +1644,10 @@
       } catch (e) { /* on garde le top 5 */ }
     }
     for (const it of songs) if (!it.artists || !it.artists.length) it.artists = name ? [name] : [];
-    return { id: browseId, name, songs: songs.slice(0, want), similar, about: aboutText(json, head) };
+    // Ses auditeurs par mois ; à défaut, ses abonnés.
+    const aud = audienceOf(head && head.monthlyListenerCount) ||
+      countOf(textOf(dig(head, ['subscriptionButton', 'subscribeButtonRenderer', 'subscriberCountText']))) * SUBS_TO_MONTH;
+    return { id: browseId, name, songs: songs.slice(0, want), similar, about: aboutText(json, head), aud };
   }
 
   // -------------------------------------------------------------- lecture

@@ -199,7 +199,7 @@ function learnedToTrack(r) {
   // 2.69 : un titre asiatique rangé ailleurs par le classement passe dans « Pop asiatique » (markApart).
   return markApart({
     artist: r[0], title: r[1], style: r[2] || '', sub: r[3] || '', energy: r[4] || 3, year: r[5] || 0, flags: r[6] || '',
-    videoId: r[7] || '', type: r[8] || '', key: C.keyOf(r[0], r[1]), learned: true
+    videoId: r[7] || '', type: r[8] || '', key: C.keyOf(r[0], r[1]), learned: true, aud: Number(r[9]) || 0
   });
 }
 // Ajoute (ou retire) le catalogue personnel au catalogue utilisé par les sélections.
@@ -218,7 +218,7 @@ function addLearned(tracks) {
   for (const t of tracks) {
     if (!t.videoId || !t.style || !t.key || have.has(t.key) || CAT_BY_KEY.has(t.key)) continue;
     have.add(t.key);
-    learned.push([t.artist, t.title, t.style, t.sub || '', t.energy || 3, t.year || 0, t.flags || '', t.videoId, t.type || '']);
+    learned.push([t.artist, t.title, t.style, t.sub || '', t.energy || 3, t.year || 0, t.flags || '', t.videoId, t.type || '', t.aud || 0]);
     n++;
   }
   if (learned.length > LEARNED_MAX) learned = learned.slice(-LEARNED_MAX);
@@ -235,9 +235,9 @@ async function artistByName(name) {
 }
 async function artistPageCached(id, n) {
   const c = artistCache.pages[id];
-  if (c && Date.now() - c.at < ARTIST_TTL && (c.max >= n || c.songs.length < c.max) && c.about !== undefined) {
+  if (c && Date.now() - c.at < ARTIST_TTL && (c.max >= n || c.songs.length < c.max) && c.about !== undefined && c.aud !== undefined) {
     return {
-      id, name: c.name, about: c.about, similar: c.similar.map((x) => ({ id: x[0], name: x[1] })),
+      id, name: c.name, about: c.about, aud: c.aud, similar: c.similar.map((x) => ({ id: x[0], name: x[1], aud: x[2] || 0 })),
       songs: c.songs.slice(0, n).map((x) => ({ videoId: x[0], title: x[1], artists: [x[2]], type: x[3], duration: x[4] }))
     };
   }
@@ -245,7 +245,9 @@ async function artistPageCached(id, n) {
   if (p) {
     artistCache.pages[id] = {
       name: p.name, at: Date.now(), max: n, about: String(p.about || '').slice(0, 1000),
-      similar: (p.similar || []).map((x) => [x.id, x.name]),
+      // 2.77.8 : l'audience (auditeurs par mois), la sienne et celle de ses voisins.
+      aud: Number(p.aud) || 0,
+      similar: (p.similar || []).map((x) => [x.id, x.name, Number(x.aud) || 0]),
       songs: (p.songs || []).map((x) => [x.videoId, x.title, (x.artists && x.artists[0]) || p.name, x.type || '', x.duration || 0])
     };
     if (p.name) artistCache.names[normName(p.name)] = id;
@@ -273,7 +275,7 @@ function rankArtists(pool, sel) {
   const count = new Map();
   for (const t of pool) count.set(t.artist, (count.get(t.artist) || 0) + 1);
   for (const t of pool) {
-    const v = Math.random() + (Math.abs((t.energy || 3) - target) <= 1 ? 1 : 0) + Math.min(1, Math.log2(count.get(t.artist)) * 0.4);
+    const v = Math.random() + (Math.abs((t.energy || 3) - target) <= 1 ? 1 : 0) + Math.min(1, Math.log2(count.get(t.artist)) * 0.4) + fameSeedBias(sel, t.artist);
     if (!best.has(t.artist) || best.get(t.artist) < v) best.set(t.artist, v);
   }
   return Array.from(best.entries()).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
@@ -403,17 +405,21 @@ async function expandSimilar(s, nArtists) {
   try {
     const fresh = [];
     const names = [];
+    const auds = {};
     let used = 0;
     const wantLive = /\blive\b|concert/i.test(s.sel.prompt || '');
     while (used < nArtists && s.sim.queue.length) {
       if (session !== s) return 0;
-      const a = s.sim.queue.shift();
+      // 2.77.8 : selon le curseur « Notoriété des titres » (avant : le premier de la file, tirée au hasard).
+      const a = nextSimArtist(s);
       if (C.isBanned(bannedSet(), a.name)) continue;
       const pg = await artistPageCached(a.id, 8).catch(() => null);
       if (!pg) continue;
       used++;
       const artistName = pg.name || a.name;
       names.push(artistName);
+      const seen = simArtistSeen(s, a, pg);
+      auds[artistName] = audText(seen.aud);
       // Les similaires de cet artiste nourrissent les explorations suivantes.
       for (const x of pg.similar || []) {
         const k = normName(x.name);
@@ -430,6 +436,8 @@ async function expandSimilar(s, nArtists) {
         if (!t.key || !t.videoId || tgt.poolKeys.has(t.key) || s.usedKeys.has(t.key)) continue;
         if ((s.discover || s.mix) && likedIds.has(t.videoId)) continue;
         t.simFrom = a.from;
+        t.aud = seen.aud;
+        if (typeof seen.known === 'boolean') t.known = seen.known;
         tgt.poolKeys.add(t.key);
         fresh.push(t);
         kept++;
@@ -447,7 +455,7 @@ async function expandSimilar(s, nArtists) {
     tgt.levels = C.poolLevels(tgt.pool, s.sel, apartOk(s.sel));
     s.sim.done.push(...names);
     const added = addLearned(fresh.filter((t) => t.tagged));
-    dlog('similaires', 'exploration', { artistes: names, titres: fresh.length, classes: fresh.filter((t) => t.tagged).length, catalogue_perso: learned.length, nouveaux: added, en_attente: s.sim.queue.length });
+    dlog('similaires', 'exploration', { artistes: names, auditeurs_par_mois: auds, notoriete: fameOf(s.sel) === null ? undefined : FAME_NAMES[fameOf(s.sel)], titres_connus: fresh.filter((t) => t.known).length, titres: fresh.length, classes: fresh.filter((t) => t.tagged).length, catalogue_perso: learned.length, nouveaux: added, en_attente: s.sim.queue.length });
     if (s.status === 'preparing') s.note = 'Préparation des titres…';
     return fresh.length;
   } finally {

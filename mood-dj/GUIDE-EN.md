@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.77.7.
+Up to date with version 2.77.8.
 
 ---
 
@@ -58,7 +58,7 @@ Good to know:
 
 **Essentials or Show all** (2.71.0): at the top of the Vibe, Hosts and Show tabs, and of Settings › AI and keys, **Display** switches between **Essentials** and **Show all**. A new install starts in **Essentials**: each tab keeps its main settings and folds the rest into a card you open with a click (**Fine-tune** in the Vibe tab, **More settings** elsewhere). **Show all** shows every setting, as before; an existing install stays there. Nothing is lost either way: it only changes what is on screen.
 
-- **Vibe** in Essentials: **What do you feel like hearing?** (the description), **Ready to play** (five ready-made vibes, Focus, Quiet morning, Night drive, Evening with friends, Party, plus your saved vibes and **+ Save mine**), eight styles and six moments (**+ 11 more** and **+ 9 more** show the rest; a chosen one always stays visible), energy, **Fine-tune** (automatic radio, track source, videos, sub-styles, mood, era, energy curve, length, playback mode), and **The hosts** in short (on or off, who and how often, with shortcuts to their tabs).
+- **Vibe** in Essentials: **What do you feel like hearing?** (the description), **Ready to play** (five ready-made vibes, Focus, Quiet morning, Night drive, Evening with friends, Party, plus your saved vibes and **+ Save mine**), eight styles and six moments (**+ 11 more** and **+ 9 more** show the rest; a chosen one always stays visible), energy, **Fine-tune** (automatic radio, track source, how well-known tracks are, videos, sub-styles, mood, era, energy curve, length, playback mode), and **The hosts** in short (on or off, who and how often, with shortcuts to their tabs).
 - **Hosts** in Essentials: the team and its hosts on one line each (**Edit** opens their full sheets), the **Their voice and tone** card (voice, tone, voice sound), and **More settings** (manage the team, characters, the station's world and place, sound effects and singing, distance from the mic, radio language).
 - **Show** in Essentials: the formula, when they talk (radio mode, frequency, breaks, recap), **Games**, the guests and sound branding; **More settings** holds the announcement rhythm, what they talk about (shares, lyrics, concerts), the hosts' picks, AI creations and the show schedule.
 - **Settings › AI and keys** in Essentials: **To start: a free Gemini key** in three steps (open Google AI Studio, create a key, paste it in the extension's secure page), **To unlock everything (paid)** (Claude, paid Gemini), AI power, and the optional keys folded away.
@@ -93,9 +93,10 @@ The panel has five tabs: **Vibe**, **Now playing**, **Hosts**, **Show** and **Se
 
 - **All**: the built-in catalog (about 5,150 tracks) plus your discoveries.
 - **My Likes**: your liked tracks, filtered by vibe and ordered by the energy curve. You can mix in tracks from close artists (1 for 1, 1 for 2 or 1 for 3); they are marked "discovery" in Up next, for you only.
-- **Discovery**: none of your Likes or history; with an AI key, less obvious artists and tracks. With a description naming artists, their B-sides and lesser-known albums (2.53).
+- **Discovery**: none of your Likes or history; with an AI key, artists you don't already listen to. Since 2.77.8, how famous the tracks are depends on the slider below: on the two little-known steps, less obvious tracks, and B-sides and lesser-known albums when the description names artists (2.53).
 - **Similar**: starts from artists that fit the vibe (first from your Likes), explores their "You might also like" on YouTube Music and picks their most-played tracks (no live versions or remixes). **Close artists** or **Further out** (similar artists of similar artists). A discovered artist plays at most twice an hour.
 - My Likes and Discovery need you to be signed in to YouTube Music.
+- **How well-known tracks are** (2.77.8): a five-step slider, just below the source: almost only little-known tracks, about 1 well-known track in 4, 1 in 2 (**Mix**, the default), 3 in 4, almost only well-known tracks. **Similar** picks its artists by their audience on YouTube Music (an artist counts as well known from about a million listeners a month; in a niche style, the most-played ones do). The AI follows the same setting for your description, the hosts' picks and the guests' tracks; a description that asks for rarities has the final say. It is a target, not an exact count, and the built-in catalog has mostly well-known tracks. During a show it applies right away, from the next unlocked tracks. The Automatic radio ignores it: its format decides.
 
 ### Music videos (2.63)
 
@@ -115,7 +116,7 @@ Since 2.53, **the description has the final say**. Whatever it specifies (artist
 
 - **Artists you name** ("ZZ Top and AC/DC special", "only Queen") get the whole show: no two-tracks-per-artist limit, no spacing between their tracks beyond never twice in a row, and the selection alternates between them. Your past skips don't hold them back. They also set the style and era (their whole career, unless the description says otherwise, like "80s ZZ Top"); the panel's moment and energy still apply.
 - **To open it up**, say so: "ZZ Top, AC/DC and bands like them" — about half the tracks go to similar artists.
-- **With Discovery**, the AI digs into their repertoire (B-sides, lesser-known albums) instead of replacing them, and your Likes by those artists are no longer filtered out.
+- **With Discovery**, the AI digs into their repertoire (B-sides and lesser-known albums on the two little-known steps of **How well-known tracks are**) instead of replacing them, and your Likes by those artists are no longer filtered out.
 - **Their real tracks (2.72.0)**: for a show devoted to one to four artists (and no others), Mood DJ reads their 50 most-played tracks on their YouTube Music page and the AI must choose among them; a track the AI invents anyway is dropped (and logged), and if it finds nothing, Mood DJ fills in with those real tracks itself. A description asking for lesser-known songs ("deep cuts", "B-sides", "not the hits") removes each artist's ten most-played tracks from the list.
 - **The hosts' picks** stay within those artists (or close to them, if you opened it up).
 - **The blocklist** still comes first, even for an artist you name.

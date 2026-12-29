@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.77.7';
+const VERSION = '2.77.8';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -78,6 +78,8 @@ const DEFAULT_SEL = {
   mode: 'continu', duration: '90', until: '18:30', source: 'all', cycle: 'auto', likesMix: 'off', curve: null, seed: null,
   // 2.63.0 : clips vidéo (« any » peu importe, « prefer » de préférence, « only » uniquement).
   clips: 'any',
+  // 2.77.8 : notoriété des titres, de 0 (peu connus) à 100 (connus) ; 50 : mix. Voir mdj-notoriete.js.
+  fame: 50,
   // Radio automatique (2.48) : source « auto », avec son format et la liberté laissée aux animateurs.
   // 2.49 : subformat, le sous-format du format (null : celui d'office).
   format: 'generaliste', subformat: null, liberty: 50,

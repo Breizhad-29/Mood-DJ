@@ -419,7 +419,7 @@ function changeAmbianceNow() {
 // Pendant une émission, les réglages de l'onglet Ambiance restent en attente : rien ne bouge tant
 // que tu n'as pas cliqué sur « Mettre à jour l'ambiance » (ou « Annuler les modifications »). Une fois
 // appliquée, la nouvelle ambiance peut encore être annulée tant qu'elle n'a pas commencé.
-const AMB_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'prompt', 'format', 'subformat', 'liberty', 'consigne', 'clips', 'promptPlus'];
+const AMB_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'prompt', 'format', 'subformat', 'liberty', 'consigne', 'clips', 'fame', 'promptPlus'];
 // Le format d'une radio automatique (et son sous-format, 2.49) compte comme la musique ; la liberté des animateurs
 // s'applique tout de suite.
 const MUSIC_KEYS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'source', 'cycle', 'subformat', 'format'];
@@ -440,13 +440,16 @@ function pendingAmb(s) {
   // « Diriger avec mes réglages » : un autre style, une autre humeur ou une autre époque demandent d'autres titres.
   const steer = !prompt && promptUsed(sel) && !!sel.promptPlus && ['style', 'sub', 'mood', 'era'].some(diff);
   const mix = (sel.likesMix || 'off') !== (s.sel.likesMix || 'off');
+  // 2.77.8 : la réserve d'artistes similaires a été faite pour un style et une époque : un autre style ou une autre époque
+  // demandent d'autres artistes de départ (sauf un « Mix de ce titre », qui part toujours du même).
+  const near = !promptUsed(sel) && ((sel.source === 'similar' && !sel.seed) || (sel.source === 'likes' && Number(sel.likesMix) > 0)) && ['style', 'sub', 'era'].some(diff);
   if (!prompt && !plus && !consigne && !others && !curve && !mix) return null;
   // 2.51 : seule une sélection fixe demande encore de relancer (sa liste est prête d'avance). Une autre source (radio
   // automatique ou ambiance composée, J'aime, similaires et leur point de départ, nouveautés, description, mélange)
   // s'applique à l'émission en cours, sans couper la musique (switchSource).
   // 2.56 : une nouvelle consigne aussi : la programmation repart de zéro, avec sa nouvelle lecture.
   const relaunch = s.mode !== 'continu' && (others || curve || prompt || plus || consigne || mix) ? 'fixe' : '';
-  const source = !relaunch && (prompt || plus || steer || consigne || mix || sel.source !== s.sel.source || (diff('era') && (sel.era === 'actuel') !== (was.era === 'actuel')) ||
+  const source = !relaunch && (prompt || plus || steer || consigne || mix || near || sel.source !== s.sel.source || (diff('era') && (sel.era === 'actuel') !== (was.era === 'actuel')) ||
     (sel.source === 'similar' && !sameJ(sel.seed, s.sel.seed)));
   return { prompt, plus, consigne, others, curve, mix, relaunch, source, curveOnly: curve && !others && !prompt && !plus && !consigne && !mix };
 }
@@ -465,9 +468,12 @@ function cancelPendingAmb() {
 }
 function refreshSessionSel(s) {
   s.label = selLabel(s.sel);
+  // 2.77.8 (journal du 29 décembre) : « Similaires » et « Mes J'aime » gardent leurs titres. Avant, une mise à jour de
+  // l'ambiance les remplaçait par le catalogue intégré, sans le dire.
   if (s.source === 'likes' || s.source === 'similar') s.levels = C.poolLevels(s.pool, s.sel, apartOk(s.sel));
-  if (s.mix) s.mix.levels = C.poolLevels(s.mix.pool, s.sel, apartOk(s.sel));
   else if (s.source !== 'live') s.levels = C.catalogLevels(CATALOG, s.sel, apartOk(s.sel));
+  if (s.mix) s.mix.levels = C.poolLevels(s.mix.pool, s.sel, apartOk(s.sel));
+  if (s.sim) s.sim.energy = Number(s.sel.energy) || 3;
   s.loop = C.momentById(s.sel.moment).loop;
   setSpan(s, C.cycleMinutes(s.sel));
   applySound();
@@ -529,7 +535,7 @@ function applyAmbiance(now) {
 // en cours finit et les titres déjà annoncés restent : ils servent de sas, le temps que la nouvelle source se prépare
 // et que les animateurs annoncent le changement. Puis ses titres suivent. Si elle ne peut pas être préparée (J'aime
 // illisibles…), l'émission garde l'ancienne. « Annuler » la rétablit tant que la nouvelle n'a pas commencé.
-const SOURCE_KEYS = ['sel', 'source', 'label', 'levels', 'pool', 'poolKeys', 'poolExhausted', 'fetchingPool', 'discover', 'sim', 'mix', 'auto', 'loop', 'span', 'spanOffset'];
+const SOURCE_KEYS = ['sel', 'source', 'label', 'levels', 'pool', 'poolKeys', 'poolExhausted', 'poolFame', 'fetchingPool', 'discover', 'sim', 'mix', 'auto', 'loop', 'span', 'spanOffset'];
 async function switchSource(now) {
   const s = session;
   const p = pendingAmb(s);

@@ -238,7 +238,9 @@ const PLAYLIST_TOOL = {
             // 2.70.2 : l'humeur du titre, pour le ton des animateurs (sans appel d'IA en plus).
             humeurs: { type: 'string', description: 'Lettres parmi j (joyeux), r (romantique), m (mélancolique), n (nostalgique), i (instrumental), d (dansant)' },
             // 2.67.0 : plusieurs styles choisis : celui que ce titre représente, pour glisser de l'un à l'autre.
-            style: { type: 'string', description: 'Quand plusieurs styles sont proposés : l\'identifiant de celui que ce morceau représente. Vide sinon.' }
+            style: { type: 'string', description: 'Quand plusieurs styles sont proposés : l\'identifiant de celui que ce morceau représente. Vide sinon.' },
+            // 2.77.8 : pour tenir la part de titres connus au fil de l'émission.
+            connu: { type: 'boolean', description: 'true si beaucoup de gens reconnaissent ce morceau, false s\'il est peu connu du grand public.' }
           },
           required: ['artiste', 'titre', 'energie']
         }
@@ -281,6 +283,35 @@ const PLAYLIST_SYSTEM = [
   'Remplis « lecture » avec ce que tu as compris de la description.',
   'Ne propose aucun morceau de la liste d\'exclusion.'
 ].join('\n');
+
+// 2.77.8 (Luc, 29 décembre : « tendance à éviter les titres connu ? ») : le curseur « Notoriété des titres » dit la part de
+// titres connus, de 0 à 100. La description garde le dernier mot, et la liste sans les tubes (p.rare) aussi.
+const FAME_LINES = {
+  0: 'presque que des titres peu connus du grand public : artistes de niche ou émergents, titres d\'album, faces B ; ni tube, ni incontournable du style',
+  25: 'environ un titre sur quatre que beaucoup de gens reconnaissent, et le reste peu connu du grand public (artistes de niche ou émergents, titres d\'album, faces B)',
+  50: 'environ un titre sur deux que beaucoup de gens reconnaissent, et l\'autre moitié moins connue (artistes de niche, titres d\'album)',
+  75: 'environ trois titres sur quatre que beaucoup de gens reconnaissent, et le reste moins connu',
+  100: 'presque que des titres que beaucoup de gens reconnaissent : les succès et les incontournables du style'
+};
+const fameSet = (p) => !!p && typeof p.fame === 'number' && !!FAME_LINES[p.fame] && !p.rare && !(p.focus && p.focus.rare);
+function fameLine(p) {
+  return fameSet(p) ? 'NOTORIÉTÉ DES TITRES, sauf si la description demande autre chose : ' + FAME_LINES[p.fame] +
+    '. Pour des artistes imposés, cela vaut pour leurs titres : leurs succès d\'un côté, leurs titres moins joués de l\'autre. Dis pour chaque morceau s\'il est « connu ».' : '';
+}
+// Pour UN titre (le choix d'un animateur, d'un invité) : rien à dire sur « Mix », le compte se fait sur l'émission.
+function famePickLine(p) {
+  if (!fameSet(p) || p.fame === 50) return '';
+  return p.fame > 50 ? 'L’auditeur veut surtout des titres connus : choisis un titre que beaucoup de gens reconnaissent. '
+    : 'L’auditeur veut surtout des titres peu connus : choisis un titre que peu de gens connaissent, ni un tube, ni un incontournable du style. ';
+}
+// À partir de « Mix », Découverte ne fuit plus les titres connus : elle garde seulement des artistes nouveaux pour lui.
+const DISCOVER_KNOWN_OK = [
+  'MODE DÉCOUVERTE : l\'utilisateur trouve que les recommandations habituelles tournent en rond.',
+  'Au moins 70 % des artistes doivent être absents de la liste des artistes qu\'il écoute déjà.',
+  'Reste fidèle à l\'ambiance demandée : surprendre, mais sans hors-sujet.',
+  'Les artistes que la description impose ne sont jamais écartés par ces règles : la règle des 70 % ne vaut que pour les artistes ajoutés autour.'
+].join('\n');
+const DISCOVER_FOCUS_KNOWN_OK = 'MODE DÉCOUVERTE, dans le cadre de la description : pour les artistes ajoutés autour (si la description en accepte), des artistes que l\'utilisateur n\'écoute pas déjà.';
 
 const DISCOVER_RULES = [
   'MODE DÉCOUVERTE : l\'utilisateur trouve que les recommandations habituelles tournent en rond.',
@@ -373,12 +404,14 @@ function buildPlaylistPrompt(p) {
   const avoid = (p.avoidArtists || []).filter((a) => !isImposed(a));
   if (avoid.length) lines.push('Artistes que l\'utilisateur passe souvent, à éviter (sauf ceux que la description impose) : ' + avoid.join(', '));
   if (p.bannedArtists && p.bannedArtists.length) lines.push('Artistes en liste noire, à ne JAMAIS proposer (ni seuls, ni en featuring) : ' + p.bannedArtists.map((x) => String(x).slice(0, 60)).join(', '));
+  const knownOk = fameSet(p) && p.fame >= 50;
   if (p.discover && imposed.length) {
-    lines.push(DISCOVER_FOCUS_RULES);
+    lines.push(knownOk ? DISCOVER_FOCUS_KNOWN_OK : DISCOVER_FOCUS_RULES);
   } else if (p.discover) {
-    lines.push(DISCOVER_RULES);
+    lines.push(knownOk ? DISCOVER_KNOWN_OK : DISCOVER_RULES);
     if (p.knownArtists && p.knownArtists.length) lines.push('Artistes qu\'il écoute déjà (à éviter en majorité, sauf ceux que la description impose) : ' + p.knownArtists.join(', '));
   }
+  if (fameLine(p)) lines.push(fameLine(p));
   lines.push('Utilise l\'outil proposer_titres pour répondre.');
   return lines.join('\n');
 }
@@ -412,7 +445,8 @@ async function proposeTracks(p) {
         energy: Math.max(1, Math.min(5, Math.round(Number(t.energie) || 3))),
         year: Number(t.annee) || 0,
         flags: String(t.humeurs || '').replace(/[^jrmnid]/g, '').slice(0, 4),
-        style: allowed.includes(String(t.style || '').trim()) ? String(t.style).trim() : ''
+        style: allowed.includes(String(t.style || '').trim()) ? String(t.style).trim() : '',
+        known: typeof t.connu === 'boolean' ? t.connu : undefined
       })),
     focus: p.prompt ? cleanFocus(block.input.lecture) : null
   };
@@ -1271,8 +1305,9 @@ async function hostPick(p) {
   const fOpen = !!(p.focus && p.focus.open);
   const avoidList = Array.isArray(p.avoid) && p.avoid.length ? p.avoid.slice(-40).map((x) => q(x, 120)).join(' ; ') : '';
   lines.push('CONTRAINTES : le titre doit coller à l’ambiance en cours, « ' + q(p.ambiance, 200) + ' »' + (q(p.styles, 200) ? ' (styles : ' + q(p.styles, 200) + ')' : '') + ', avec une énergie autour de ' + (Number(p.energy) || 3) + ' sur 5. ' +
-    (fa.length && !fOpen ? 'L’émission est consacrée à ' + fa.join(', ') + ' : choisis un titre de l’un d’eux, et d’aucun autre artiste ; un morceau que tu aimes vraiment, de préférence pas leur tube le plus connu. ' : '') +
+    (fa.length && !fOpen ? 'L’émission est consacrée à ' + fa.join(', ') + ' : choisis un titre de l’un d’eux, et d’aucun autre artiste ; un morceau que tu aimes vraiment' + (fameSet(p) && p.fame > 50 ? '' : ', de préférence pas leur tube le plus connu') + '. ' : '') +
     (fa.length && fOpen ? 'L’émission tourne autour de ' + fa.join(', ') + ' : choisis un titre de l’un d’eux ou d’un artiste proche. ' : '') +
+    famePickLine(p) +
     'Un vrai titre qui existe en version studio sur YouTube Music ; pas de live, de remix ni de karaoké. ' + (apartLine(p) ? apartLine(p) + ' ' : '') +
     (avoidList ? (fa.length && !fOpen ? 'Pas un de ces titres (déjà passés ou prévus) : '
       : fa.length ? 'Pas un de ces titres, ni un autre titre de ces artistes sauf ' + fa.join(', ') + ' (déjà passés ou prévus) : '
@@ -1330,6 +1365,7 @@ async function guestPick(p) {
   lines.push('CONTRAINTES : chaque titre colle à l’ambiance en cours, « ' + q(p.ambiance, 200) + ' »' + (q(p.styles, 200) ? ' (styles : ' + q(p.styles, 200) + ')' : '') + ', avec une énergie autour de ' + (Number(p.energy) || 3) + ' sur 5. ' +
     (fa.length && !fOpen ? 'L’émission est consacrée à ' + fa.join(', ') + ' : chaque titre est de l’un d’eux, et d’aucun autre artiste. ' : '') +
     (fa.length && fOpen ? 'L’émission tourne autour de ' + fa.join(', ') + ' : chaque titre est de l’un d’eux ou d’un artiste proche. ' : '') +
+    famePickLine(p) +
     'De vrais titres qui existent en version studio sur YouTube Music ; pas de live, de remix ni de karaoké. ' + (apartLine(p) ? apartLine(p) + ' ' : '') +
     (avoidList ? 'Aucun de ceux-ci (déjà passés ou prévus) : ' + avoidList + '. ' : ''));
   lines.push('Réponds uniquement avec ce JSON, sans rien autour : {"proposition": {"artiste": "…", "titre": "…", "energie": 1 à 5, "pourquoi": "en une phrase, ce que ' + gn + ' en dit"}, ' +

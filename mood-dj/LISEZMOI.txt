@@ -1,6 +1,38 @@
-MOOD DJ — version 2.77.7
+MOOD DJ — version 2.77.8
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.77.8 : NOTORIÉTÉ DES TITRES
+Luc, 29 décembre, avec son journal de 16 h 09 : « j'ai l'impression que
+l'extension va chercher des titres pas connus à chaque fois ; peut-être un
+réglage via une scroll bar ? ». Vrai, mais ce n'était pas l'IA : la source
+« Similaires » tirait ses artistes au hasard, sans regarder leur audience.
+Maquette validée, avec un curseur à cinq crans.
+- « Notoriété des titres », sous « Source des titres » (onglet Ambiance ;
+  dans « Affiner » en affichage Essentiel) : Peu connus, Plutôt peu connus,
+  Mix, Plutôt connus, Connus. Sur Mix au départ : environ un titre connu
+  sur deux.
+- Similaires choisit ses artistes selon leur audience sur YouTube Music :
+  connu à partir d'un million d'auditeurs par mois environ. Dans un style
+  de niche, ce sont les plus écoutés du lot qui comptent comme connus.
+- L'IA suit le même réglage pour ta description, les choix des animateurs
+  et les titres des invités. Une description qui demande des raretés garde
+  le dernier mot.
+- Découverte n'écarte plus les tubes d'office : seulement sur les deux
+  crans « peu connus ». Elle cherche toujours des artistes nouveaux pour
+  toi.
+- Pendant une émission, le curseur s'applique tout de suite : les titres
+  déjà annoncés restent, la suite est refaite.
+- C'est une cible, pas un compte exact : le catalogue intégré a surtout des
+  titres connus. La radio automatique garde le choix de son format.
+- Corrigé : « Mettre à jour l'ambiance » pendant une émission faisait passer
+  Similaires et Mes J'aime au catalogue intégré, sans le dire. La source
+  est gardée ; un autre style ou une autre époque refait la réserve de
+  Similaires.
+- Journal : « notoriete » au lancement, « connu » à chaque lecture, et
+  l'audience des artistes dans « exploration ».
+- Aucun appel à l'IA en plus, sauf parfois si tu bouges le curseur pendant
+  une émission (il faut trouver des titres du bon côté).
 
 2.77.7 : UN ACCENT PAR VOIX
 Luc, 25 décembre : « peut-être ajouter une possibilité d'ajouter un type
