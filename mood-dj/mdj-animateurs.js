@@ -397,13 +397,19 @@ const CAST_ANGLES = {
   passage: "Le personnage est toujours au micro avec A. Ils font la conversation suivante, chacun avec son caractère (là où la consigne dit « B », « l'un » ou « l'autre », c'est le personnage) :",
   // 2.73.0 (Luc) : c'est toujours l'animateur qui lance le titre ; le personnage, lui, peut glisser une envie de titre.
   depart: "Dernière intervention du personnage : un dernier échange avec A, à sa façon, puis A lance le titre et le personnage file.",
-  reco: "Le personnage est toujours au micro avec A : il glisse une envie de titre (voir plus bas), à sa façon, comme un ami de passage au studio ; A réagit comme c'est prévu plus bas, et c'est A qui lance le titre.",
-  reco_titre: "Le titre suivant est celui que le personnage a eu envie d'entendre (voir plus bas).",
+  // 2.79.0 (Luc, 29 décembre : « que les invités demande à passer les morceaux ») : une demande, pas une annonce.
+  reco: "Le personnage est toujours au micro avec A : il demande si on peut passer un titre (voir plus bas), à sa façon, comme un ami de passage au studio ; A répond comme c'est prévu plus bas, et c'est A qui passe et qui lance le titre.",
+  reco_titre: "Le titre suivant est celui que le personnage a demandé (voir plus bas).",
+  // 2.79.0 (Luc : « faire passer une série de musique. puis ils font une annecdocte sur l'un ou plusieurs des morceaux qui
+  // sont passés ») : le personnage n'est pas spécialiste ; il parle du titre, un animateur raconte.
+  anecdote: "Le personnage est toujours au micro avec A : il revient sur un des titres qui viennent de passer (voir plus bas), avec son caractère, et A raconte la vraie anecdote de ce titre ; le personnage réagit, la conversation rebondit, puis A lance le titre suivant.",
+  depart_anecdote: "Avant de partir, il revient d'un mot sur un des titres qui viennent de passer (voir plus bas), et un animateur en dit la vraie anecdote, en bref.",
+  trio_anecdote: "Le personnage (C), toujours au studio, revient sur un des titres qui viennent de passer (voir plus bas), avec son caractère ; A ou B raconte la vraie anecdote de ce titre, l'autre et le personnage réagissent, puis A ou B lance le titre suivant.",
   // 2.78.0 (choix de Luc, 29 décembre : « Parfois les trois ensemble ») : A, B et C (le personnage) au micro.
   trio_arrivee: "Un personnage de l'univers de la station arrive au studio (voir « À TROIS AU MICRO ») : A et B l'accueillent comme une vieille connaissance, il répond avec son caractère, les trois se répondent sur ce qui l'amène, puis A ou B lance le titre.",
   trio_passage: "A, B et le personnage (C), toujours au studio, font ensemble la conversation suivante, chacun avec son caractère, et ne sont pas forcément d'accord :",
   trio_depart: "Le personnage (C) s'en va : un dernier échange à trois, à leur façon, puis A ou B lance le titre et le personnage file.",
-  trio_reco: "Le personnage (C), toujours au studio, glisse une envie de titre (voir plus bas), à sa façon ; A et B réagissent, et c'est l'un des deux qui lance le titre."
+  trio_reco: "Le personnage (C), toujours au studio, demande à A et B s'ils peuvent passer un titre (voir plus bas), à sa façon ; A et B répondent, et c'est l'un des deux qui le passe et qui le lance."
 };
 // ------------------------------------------------ mise à jour des textes d'une équipe livrée
 // Quand les fiches d'une équipe livrée changent (2.35, 2.41), les anciens textes sont remplacés par les nouveaux,

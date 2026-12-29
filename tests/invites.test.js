@@ -73,7 +73,7 @@ test('au départ de l’invité : on retient qui l’a reçu, et personne ne « 
   const p = loadPanel();
   p.run(DUO + "var __log = []; radioLog = (s, m) => { __log.push(String(m)); }; var __s = { startedAt: Date.now() - " + H + ", queue: [], played: [] };");
   const visit = () => {
-    p.run("__s.guest = castGuest(CAST_JEFF_LAETI[0], 'annonce'); __s.guest.mins = 0; var __stay = __s.guest.stay; for (var i = 0; i < 6 && __s.guest; i++) guestAdvance(__s, __s.guest.phase);");
+    p.run("__s.guest = castGuest(CAST_JEFF_LAETI[0], 'annonce'); __s.guest.mins = 0; var __stay = __s.guest.stay; for (var i = 0; i < 12 && __s.guest; i++) guestAdvance(__s, __s.guest.phase, false, '', { key: 'x' + i, title: 'X', artist: 'Y' });");
     return p.run('__stay');
   };
   // Trois visites de Camille : Jeff, Laeti, Jeff.

@@ -89,7 +89,8 @@ test('personnages : la visite complète, de l’annonce au départ', () => {
   p.run('__s.guest.mins = 0;');
   assert.deepEqual([...p.run('__s.castSeen')], ['perso:camille']);
   const phases = ['annonce'];
-  for (let i = 0; i < 6 && p.run('!!__s.guest'); i++) { p.run('guestAdvance(__s, __s.guest.phase)'); phases.push(p.run('__s.guest ? __s.guest.phase : "partie"')); }
+  // 2.79.0 : entre deux interventions, un titre qu'elle écoute.
+  for (let i = 0; i < 12 && p.run('!!__s.guest'); i++) { p.run("guestAdvance(__s, __s.guest.phase, false, '', { key: 'x" + i + "', title: 'X', artist: 'Y' })"); phases.push(p.run('__s.guest ? __s.guest.phase : "partie"')); }
   assert.deepEqual(phases.slice(0, 2), ['annonce', 'arrivee']);
   assert.equal(phases[phases.length - 2], 'depart');
   assert.equal(phases[phases.length - 1], 'partie');
@@ -182,8 +183,8 @@ test('consignes : un personnage parle avec son caractère, n’affirme rien sur 
   const bye = await ask('depart');
   assert.match(bye, /DÉPART DU PERSONNAGE : dernière intervention de B = Camille/);
   // 2.73.0 (Luc) : c'est toujours l'animateur qui lance le titre, jamais le personnage.
-  assert.match(bye, /A la salue, puis lance le titre suivant, et Camille file\. Laeti est là aussi, mais laisse la parole cette fois/);
-  assert.match(bye, /QUI LANCE LE TITRE : toujours A, qui anime l'émission, jamais Camille \(elle peut le recommander, pas le lancer\)/);
+  assert.match(bye, /A la salue, Camille file, et A lance le titre suivant\. Laeti est là aussi, mais laisse la parole cette fois/);
+  assert.match(bye, /QUI LANCE LE TITRE : toujours A, qui anime l'émission, jamais Camille \(elle peut demander un titre, pas le lancer\)/);
   assert.doesNotMatch(bye, /c'est Camille qui lance/);
   // Un spécialiste invité garde ses consignes d'avant.
   bg.__calls.length = 0;

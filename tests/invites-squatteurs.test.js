@@ -33,7 +33,7 @@ const STUDIO = "var __asked = []; var __pays = []; var __down = {}; var __logs =
   "var __who = (n) => teamCast().find((c) => c.name === n);";
 const TRIO = 'A: Tiens, Camille !\\nC: Salut vous deux.\\nB: Tu tombes bien, on parlait de toi.\\nA: En bien.\\nC: Menteurs.\\nB: Un peu. Titre 4, Artiste 4.';
 
-test('la durée des visites se règle par personnage, en minutes ; un spécialiste reste un quart d’heure', () => {
+test('la durée des visites se règle par personnage, en minutes ; un spécialiste reste une demi-heure environ', () => {
   const p = loadPanel();
   p.run(STUDIO);
   const range = (name) => { const s = new Set(); for (let i = 0; i < 200; i++) s.add(p.run("castGuest(__who('" + name + "'), 'annonce').mins")); return [Math.min(...s), Math.max(...s)]; };
@@ -43,7 +43,7 @@ test('la durée des visites se règle par personnage, en minutes ; un spécialis
   assert.ok(cam[0] >= 45 && cam[1] <= 75 && cam[1] - cam[0] > 15, 'Camille squatte : ' + cam);
   assert.ok(art[0] >= 25 && art[1] <= 40, 'Arthur : ' + art);
   assert.ok(mar[0] >= 10 && mar[1] <= 20, 'Marielle : ' + mar);
-  assert.deepEqual(J(p.run('GUEST_STAY')), [15, 20]);
+  assert.deepEqual(J(p.run('GUEST_STAY')), [25, 35]);
 });
 
 // Une visite entière, un titre de quatre minutes entre deux interventions (l'horloge avance à la main).
@@ -53,7 +53,8 @@ function visit(p, name, mins, extra) {
   const out = [];
   for (let i = 0; i < 60 && p.run('!!__s.guest'); i++) {
     out.push(J(p.run('({ phase: __s.guest.phase, stay: __s.guest.stay, trio: guestTrio(__s.guest, __s.guest.phase, false), at: (__now - (__s.guest.at || __now)) / 60e3 })')));
-    p.run('guestAdvance(__s, __s.guest.phase, guestTrio(__s.guest, __s.guest.phase, false)); __now += 240e3;');
+    // 2.79.0 : chaque intervention lance un titre, qu'elle entend aussi.
+    p.run("guestAdvance(__s, __s.guest.phase, guestTrio(__s.guest, __s.guest.phase, false), '', __t('v" + i + "')); __now += 240e3;");
   }
   return out;
 }
@@ -64,7 +65,8 @@ test('elle squatte : une heure au studio, elle parle ou se tait, un coup avec l�
   const seen = { present: 0, talk: 0, stays: new Set(), trio: 0, visits: 30 };
   for (let v = 0; v < seen.visits; v++) {
     const steps = visit(p, 'Camille', 60);
-    assert.deepEqual(steps.slice(0, 3).map((x) => x.phase), ['annonce', 'arrivee', 'passage'], 'elle parle au moins une fois avant de se taire');
+    // 2.79.0 : d'abord une série de titres, sans elle.
+    assert.deepEqual(steps.slice(0, 5).map((x) => x.phase), ['annonce', 'arrivee', 'present', 'present', 'passage'], 'elle papote, écoute, puis reprend la parole');
     assert.equal(steps[steps.length - 1].phase, 'depart');
     const end = steps[steps.length - 1].at;
     assert.ok(end >= 56 && end <= 72, 'une heure environ : ' + end);
@@ -94,7 +96,7 @@ test('elle squatte : une heure au studio, elle parle ou se tait, un coup avec l�
 
 test('des interventions espacées : muet trop longtemps, il reprend la parole ; son heure passée, il s’en va', () => {
   const p = loadPanel();
-  p.run(STUDIO + "var __now = 1.8e12; Date.now = () => __now; __s.guest = castGuest(__who('Camille'), 'arrivee'); __s.guest.mins = 60; guestAdvance(__s, 'arrivee'); guestAdvance(__s, 'passage'); guestTo(__s.guest, 'present');");
+  p.run(STUDIO + "var __now = 1.8e12; Date.now = () => __now; __s.guest = castGuest(__who('Camille'), 'arrivee'); __s.guest.mins = 60; guestAdvance(__s, 'arrivee'); __s.guest.phase = 'passage'; __s.guest.done = 2; guestAdvance(__s, 'passage'); __s.guest.need = 0; guestTo(__s.guest, 'present');");
   p.run('__now += 240e3; guestTick(__s, __t(5));');
   assert.equal(p.run('__s.guest.phase'), 'present');
   p.run('__now += 240e3; guestTick(__s, __t(6));');
@@ -106,11 +108,11 @@ test('des interventions espacées : muet trop longtemps, il reprend la parole ; 
   assert.equal(p.run('__s.guest.phase'), 'depart');
 });
 
-test('fin d’émission : l’invité s’en va avant, et personne n’arrive dans le dernier quart d’heure', () => {
+test('fin d’émission : l’invité s’en va avant, et personne n’arrive dans les vingt-cinq dernières minutes', () => {
   const p = loadPanel();
   p.run(STUDIO + "var __now = 1.8e12; Date.now = () => __now; __s.mode = 'fixe'; __s.endAt = __now + 30 * 60e3; __s.guest = castGuest(__who('Camille'), 'arrivee'); __s.guest.mins = 60; guestAdvance(__s, 'arrivee');");
   assert.ok(p.run('__s.guest.until <= __s.endAt - GUEST_END_MARGIN'));
-  p.run("__now += 22 * 60e3; guestAdvance(__s, 'passage');");
+  p.run("__now += 22 * 60e3; guestAdvance(__s, 'present');");
   assert.equal(p.run('__s.guest.phase'), 'depart');
   p.run("__s.guest = null; __s.guestNextAt = __now - 1; settings.guestFreq = 30; __s.startedAt = __now - 3600e3; castPick = () => __who('Camille');");
   assert.equal(p.run('guestPhaseFor(__s, __t(4))'), '');

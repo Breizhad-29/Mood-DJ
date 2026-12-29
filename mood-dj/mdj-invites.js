@@ -11,8 +11,10 @@
 // Une seule demande d'IA par visite (guestpick), faite dès que l'invité est annoncé : la proposition, la contre-offre
 // et la sélection. Chaque titre est cherché sur YouTube Music et passe les mêmes filtres que les choix des animateurs.
 // Mood DJ tire la réponse de l'animateur. Les titres entrent dans la file au bon moment (guestRecoPlace) : la
-// proposition (ou la contre-offre) juste après l'arrivée de l'invité, son titre à son départ en cas de contre-offre,
-// sa sélection juste après son départ.
+// proposition (ou la contre-offre) une fois qu'il a raconté son anecdote (2.79.0 ; avant, juste après son arrivée), son
+// titre à son départ en cas de contre-offre, sa sélection juste après son départ.
+// 2.79.0 (Luc, 29 décembre : « que les invités demande à passer les morceaux quand ils en proposent ») : à l'antenne, il
+// demande aux animateurs s'ils peuvent passer son titre ; ce sont eux qui décident, et qui le passent.
 
 // Une fois sur deux à peu près, l'animateur fait une contre-offre.
 const GUEST_CONTRE_CHANCE = 0.45;
@@ -77,8 +79,8 @@ async function planGuestReco(s) {
     const mk = (x, kind, extra) => guestRecoTrack(s, x, Object.assign({ kind }, ident, extra || {}));
     const prop = await mk(r && r.prop, 'prop', { why: noCoeur(r && r.prop && r.prop.why) });
     if (!prop) return drop('aucun titre retenu');
-    // Il reprend toujours la parole au moins une fois entre son arrivée et son départ (guestNext, 2.78.0) : la contre-offre
-    // a donc toujours son débat.
+    // Il reprend la parole au moins deux fois entre son arrivée et son départ (guestNext) : la contre-offre a son débat. Si
+    // l'émission finit avant, sa proposition est acceptée (guestRecoPlace).
     const contre = r.contre ? await mk(r.contre, 'contre', { why: noCoeur(r.contre.why), host: host.name }) : null;
     let sel = [];
     for (const x of (r.sel || []).slice(0, cast ? 0 : GUEST_SEL_ASK)) {
@@ -138,7 +140,8 @@ function guestRecoPlace(s, sayingKey) {
   const g = s.guest;
   const r = g && g.reco;
   let moved = false;
-  if (r && r.status === 'ready' && (g.phase === 'passage' || g.phase === 'depart')) {
+  // 2.79.0 : d'abord son anecdote sur les titres passés (g.done) ; sa proposition vient à la prise de parole d'après.
+  if (r && r.status === 'ready' && ((g.phase === 'passage' && g.done > 0) || g.phase === 'depart')) {
     if (!r.placed1) {
       // Arrivées trop tard pour une contre-offre (l'invité en est à son départ) : sa proposition est acceptée.
       if (g.phase === 'depart' && r.verdict === 'contre') {
@@ -227,6 +230,108 @@ function guestRecoAired(s, view) {
   if (!s || !view) return;
   if (view.mode === 'contre' && s.guest && s.guest.vid === view.vid && s.guest.reco) s.guest.reco.debated = true;
   if (view.mode === 'selection') s.gselSaid = Object.assign({}, s.gselSaid, { [view.vid]: true });
+}
+// ---------------------------------------------------------- un invité ne lance jamais un titre (2.79.0)
+// Luc, 29 décembre : « je parlais des invités qui font des lancement de titres. c'est pas normal. » La consigne le disait
+// déjà (« QUI LANCE LE TITRE », 2.73.0), mais rien ne le vérifiait. Le texte est donc relu avant la voix, sans appel
+// d'IA : la phrase de l'invité qui lance le titre suivant est retirée, et l'animateur le lance (artiste, puis titre :
+// la même forme dans toutes les langues). L'invité peut toujours en parler, et le demander.
+const LAUNCH_EDGE = "(?<![\\p{L}'])(?:";
+const LAUNCH_END = ')(?![\\p{L}])';
+// Sans ambiguïté : c'est un lancement, où que ce soit dans sa réplique, dès qu'il nomme le titre suivant ou son artiste.
+const LAUNCH_HARD = new RegExp(LAUNCH_EDGE + [
+  "place à", "voici(?! (?:pourquoi|comment|ce ))", "écoutez(?:-moi)?", "je (?:vous |te |nous |l'|le |la )*(?:lance|envoie|balance|mets|passe|annonce)", "je vous laisse avec", "on (?:lance|envoie|balance)",
+  "here's", 'here (?:is|comes)', "let's (?:hear|play|listen to)", "i(?:'m| am) (?:playing|putting on)", "i(?:'ll| will) (?:play|put on|leave you with)", '(?:coming )?up next', 'next up', 'now playing'
+].join('|') + LAUNCH_END, 'iu');
+// Des mots de tous les jours : un lancement seulement à la toute fin de ce que dit l'invité, juste avant la musique.
+const LAUNCH_SOFT = new RegExp(LAUNCH_EDGE + [
+  "on (?:l'|s')?écoute", 'écoutons', 'voilà', "c'est parti", 'on (?:y va|enchaîne|attaque|démarre|commence|continue|repart|part|passe à)', 'mont(?:e|ez|ons) le (?:son|volume)', 'tout de suite', 'maintenant', 'à suivre',
+  'this is', "let's go", 'here we go', 'turn (?:it|this|that) up', 'right now', 'enjoy',
+  'hier (?:ist|kommt|is|komt)', 'jetzt', 'wir hören', 'we luisteren', 'aquí (?:está|viene|llega)', 'escuchamos', 'vamos con', 'suena', 'ecco', 'ascoltiamo', 'aqui (?:está|vem)', 'vamos (?:ouvir|com)', 'com vocês'
+].join('|') + LAUNCH_END, 'iu');
+// Lancer sans nommer le titre : il fait partir la musique lui-même…
+const LAUNCH_ACT = new RegExp(LAUNCH_EDGE + [
+  "je (?:vous |te |nous )?(?:lance|envoie|balance) (?:le|la|ce|cette|mon) (?:titre|morceau|chanson|disque|musique|son|suite)", "je (?:vous |te )(?:le|la) (?:lance|envoie|balance)", "i(?:'m| am) (?:starting|playing) (?:the|this|that) (?:track|song|record)"
+].join('|') + LAUNCH_END, 'iu');
+// … ou il a le dernier mot, et c'est un mot d'animateur.
+const LAUNCH_LAST = new RegExp(LAUNCH_EDGE + ["c'est parti", 'on y va', "on (?:l'|s')?écoute", 'mont(?:e|ez|ons) le (?:son|volume)', 'place à la musique', 'musique', "let's go", 'here we go', 'turn (?:it|this|that) up'].join('|') + LAUNCH_END, 'iu');
+// Une demande reste une demande, et une habitude (« chez moi, on l'écoute tous les soirs ») n'est pas un lancement.
+const LAUNCH_ASK = new RegExp('\\?|' + LAUNCH_EDGE + [
+  "s'il (?:te|vous) pla[iî]t", "(?:tu|vous) (?:me |nous |m'|peux|pouvez|pourrais|pourriez|veux|voulez)", 'passe(?:z)?-(?:moi|nous|le|la)', 'mets-(?:moi|nous|le|la)', 'mettez-(?:moi|nous|le|la)', "j'aimerais", 'je voudrais', "j'ai (?:très |bien )?envie", '(?:te|vous) (?:le |la )?demande', 'ma demande', 'si (?:tu|vous)',
+  "i'd (?:love|like)", '(?:could|can|would) (?:you|we)', 'please', 'play (?:me|us)', 'my request', 'if you'
+].join('|') + LAUNCH_END, 'iu');
+const LAUNCH_HABIT = new RegExp(LAUNCH_EDGE + ['tous les', 'toutes les', 'souvent', 'toujours', 'chaque', "d'habitude", 'chez (?:moi|nous)', 'quand', 'every', 'always', 'often', 'when', 'at home'].join('|') + LAUNCH_END, 'iu');
+
+const launchNorm = (x) => ' ' + themeNorm(x).replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+// Les mots qui nomment le titre suivant : son titre tel qu'on le dit, son artiste, et chaque artiste d'un duo.
+function launchNames(next) {
+  const artist = String((next && next.artist) || '');
+  return [spokenTitle(next && next.title), String((next && next.title) || '').replace(/\s*[([].*$/, ''), artist].concat(artist.split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\s+x\s+|\s+et\s+|\s+and\s+)\s*/i))
+    .map((x) => String(x || '').trim()).filter((x, i, a) => x && a.indexOf(x) === i);
+}
+function launchNamed(text, names) {
+  const t = launchNorm(stripTags(text));
+  // Un nom très court (« U2 ») : seulement écrit tel quel, avec ses majuscules.
+  const raw = ' ' + stripTags(text).replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ';
+  return names.some((n) => { const k = launchNorm(n).trim(); return k.length >= 4 ? t.includes(' ' + k + ' ') : k.length >= 2 && raw.includes(' ' + n + ' '); });
+}
+// « Titre, de Artiste. », et rien d'autre ou presque : c'est ainsi qu'un animateur annonce.
+function launchBare(text, names) {
+  if (!launchNamed(text, names)) return false;
+  let t = launchNorm(stripTags(text));
+  for (const n of names.slice().sort((a, b) => b.length - a.length)) { const k = launchNorm(n).trim(); if (k) t = t.split(' ' + k + ' ').join(' '); }
+  return t.trim().split(' ').filter(Boolean).length <= 3;
+}
+// Les phrases d'une réplique, sans couper « Jr. », « feat. » ni un titre qui finit par « ? ».
+const launchSentences = (text) => String(text || '')
+  .split(/(?<!(?<!\p{L})(?:[Jj]r|[Ss]r|[Vv]ol|[Ff]eat|[Ff]t|Mrs?|Dr|St|No|Pt|Op)\.)(?<=[.!?…]["»”]?)\s+(?=["«“<{(]?\s*[\p{Lu}\p{Lo}\p{N}])/u).filter(Boolean);
+
+// turns : les répliques, dans l'ordre ; who : celle de l'invité (« B » à deux voix, « C » à trois ou en passage éclair).
+// Rend les répliques corrigées, ce qui a été retiré à l'invité, et ce que l'animateur dit à sa place.
+function hostLaunches(turns, who, next) {
+  const same = { turns, cut: [], add: '' };
+  if (!next || !next.title || !Array.isArray(turns) || !turns.some((t) => t.speaker === who)) return same;
+  const names = launchNames(next);
+  const lastG = turns.reduce((a, t, i) => (t.speaker === who ? i : a), -1);
+  const closing = lastG === turns.length - 1;
+  const cut = [];
+  const out = [];
+  turns.forEach((t, i) => {
+    if (t.speaker !== who) { out.push(Object.assign({}, t)); return; }
+    const parts = launchSentences(t.text);
+    const keep = [];
+    parts.forEach((x, j) => {
+      const plain = stripTags(x).replace(/[’‘`]/g, "'");
+      const end = i === lastG && i >= turns.length - 2 && j === parts.length - 1;
+      const named = launchNamed(x, names);
+      const free = !LAUNCH_ASK.test(plain) && !LAUNCH_HABIT.test(plain);
+      const launch = free && ((named && (LAUNCH_HARD.test(plain) || (end && LAUNCH_SOFT.test(plain)) || (end && closing && launchBare(x, names)))) || LAUNCH_ACT.test(plain) || (end && closing && LAUNCH_LAST.test(plain)));
+      if (launch) { cut.push(plain.trim()); return; }
+      // « C'est la chanson qui m'a fait aimer le rock : Titre, de Artiste. » : le début reste à l'invité.
+      const m = free && named && end && closing ? x.match(/^(.*\S)\s*:\s+([^:]+)$/) : null;
+      if (m && launchBare(m[2], names) && !launchNamed(m[1], names)) { cut.push(stripTags(m[2]).trim()); keep.push(m[1] + '.'); return; }
+      keep.push(x);
+    });
+    const text = keep.join(' ').trim();
+    if (stripTags(text).trim()) out.push(Object.assign({}, t, { text }));
+  });
+  // Le dernier à nommer le titre suivant est un animateur, et l'invité n'a pas le dernier mot sur un titre jamais annoncé.
+  let said = -1;
+  out.forEach((t, i) => { if (launchNamed(t.text, names)) said = i; });
+  const last = out[out.length - 1];
+  const need = said >= 0 ? out[said].speaker === who : cut.length > 0 || !last || last.speaker === who;
+  if (!cut.length && !need) return same;
+  let add = '';
+  if (need) {
+    add = String(next.artist || '').trim();
+    add = (add ? add + ', ' : '') + spokenTitle(next.title);
+    if (!/[.!?…]$/.test(add)) add += '.';
+    if (last && last.speaker !== who) last.text = last.text.replace(/\s+$/, '') + ' ' + add;
+    else out.push({ speaker: (turns.filter((t) => t.speaker !== who).pop() || { speaker: 'A' }).speaker, text: add });
+  }
+  // Une réplique retirée : personne ne coupe plus la parole à celui qui vient juste de parler.
+  out.forEach((t, i) => { if (t.cut && (!i || out[i - 1].speaker === t.speaker)) t.cut = false; });
+  return { turns: out, cut, add };
 }
 // Les mots de la file « À venir » : qui a proposé ce titre.
 function gpickLabel(k) {

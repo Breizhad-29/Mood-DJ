@@ -1,6 +1,42 @@
-MOOD DJ — version 2.78.2
+MOOD DJ — version 2.79.0
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.79.0 : LES INVITÉS PAPOTENT D'ABORD, ET RACONTENT APRÈS LA MUSIQUE
+Luc, 29 décembre : « qu'ils ne fassent pas leur exposé tout de suite en
+arrivant. ajouter du tchitchat à leur arrivé et faire passer une série de
+musique. puis ils font une anecdote sur l'un ou plusieurs des morceaux qui
+sont passés ? » ; « que les invités demandent à passer les morceaux quand ils
+en proposent » ; « des invités toucher et maîtriser une console c'est pas
+vraiment autorisé dans les radios ».
+- L'arrivée : on papote (le trajet, le temps, la journée…), sur un sujet
+  tiré parmi quatorze. Ni notion, ni anecdote, ni avis d'expert.
+- Puis trois titres passent (deux pour une visite courte), sans l'invité.
+  Les animateurs ne parlent que s'il le faut : une dédicace, leur choix de
+  titre, la réponse d'un jeu, un changement d'ambiance. En « À chaque
+  titre » ou avec le programme, ils gardent leurs interventions.
+- Ensuite, l'invité raconte une anecdote vraie sur un ou deux des titres
+  passés, tirée de leurs fiches, cherchées dès que chaque titre commence.
+  Un personnage n'est pas spécialiste de musique : il ramène le titre sur
+  la table, et c'est l'animateur qui raconte.
+- Un spécialiste continue ainsi : deux ou trois titres, une prise de parole.
+  Une fois sur deux, c'est une notion de son domaine, comme avant ; aussi
+  quand aucun des titres passés n'a de fiche.
+- Un spécialiste reste 25 à 35 minutes (avant : 15 à 20), et personne
+  n'arrive dans les vingt-cinq dernières minutes de l'émission.
+- Quand un invité propose un titre, il demande aux animateurs s'ils peuvent
+  le passer. Ils disent oui ou font une contre-offre, et le lancent. Sa
+  demande vient après son anecdote, plus juste après son arrivée.
+- Un invité ne lance plus jamais un titre (Luc : « des invités qui font des
+  lancements de titres, c'est pas normal »). La consigne le disait déjà ;
+  maintenant, chaque texte est relu avant la voix, sans appel d'IA. La phrase
+  de l'invité qui lance le titre suivant est retirée, et l'animateur le lance.
+  Le journal le note : « le titre est lancé par l'animateur, pas par
+  l'invité ». C'est vrai aussi à trois voix et pendant un passage éclair.
+- Seuls les animateurs touchent au matériel du studio : la consigne le dit à
+  chaque intervention d'un invité, et pendant un passage éclair.
+- L'arrivée d'un personnage est un interlude (avant, parfois 35 mots sur le
+  début d'un titre), si la part d'interludes n'est pas à 0.
 
 2.78.2 : LA VOIX DE MARIELLE
 Luc, 29 décembre, avec son journal de 21 h 50 : « marielle avec une voix

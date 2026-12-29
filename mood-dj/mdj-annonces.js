@@ -194,19 +194,51 @@ function castGuest(c, phase) {
 // Entre l'arrivée et le départ, l'invité passe d'une étape à l'autre à chaque intervention (guestNext) :
 //   'passage' : il parle, avec un animateur puis avec l'autre (g.stay change après chaque prise de parole) ;
 //   'present' : il est là et se tait, les deux animateurs font une intervention normale (une allusion au plus, g.nod).
+// 2.79.0 (Luc, 29 décembre : « qu'ils ne fassent pas leur exposé tout de suite en arrivant. ajouter du tchitchat à leur
+// arrivé et faire passer une série de musique. puis ils font une annecdocte sur l'un ou plusieurs des morceaux qui sont
+// passés ») : à son arrivée, on papote, rien de savant ; puis une série de titres (g.need), pendant laquelle il se tait et
+// les animateurs ne parlent que s'il le faut ; puis il raconte une anecdote sur un ou plusieurs des titres passés
+// (guestStory). Un spécialiste recommence ainsi jusqu'à son départ : une série, une prise de parole.
 // Personne ne quitte plus le micro : l'animateur qui ne lui parle pas laisse seulement la parole. Avec une clé payante, son
 // arrivée, son départ et un moment ou deux de la visite d'un personnage se jouent à trois voix (choix de Luc, guestTrio).
 const guestSpeaks = (phase) => phase === 'arrivee' || phase === 'passage' || phase === 'depart';
-// Un spécialiste : assez pour trois ou quatre prises de parole. Les personnages ont leur propre durée (CAST_STAY).
-const GUEST_STAY = [15, 20];
+// Un spécialiste : assez pour son arrivée, deux ou trois séries de titres et ce qu'il raconte après chacune (2.79.0 ; avant,
+// 15 à 20 minutes). Les personnages ont leur propre durée (CAST_STAY).
+const GUEST_STAY = [25, 35];
 const drawMins = (r) => { const [a, b] = Array.isArray(r) && r.length === 2 ? r : GUEST_STAY; return a + Math.round(Math.random() * (b - a)); };
-// Pas de nouvel invité à moins d'un quart d'heure de la fin ; celui qui est là part au moins cinq minutes avant.
-const GUEST_MIN_LEFT = 15 * 60e3;
+// Pas de nouvel invité à moins de vingt-cinq minutes de la fin (2.79.0 ; avant, un quart d'heure : il n'aurait pas le temps
+// d'écouter une série de titres et d'en parler) ; celui qui est là part au moins cinq minutes avant.
+const GUEST_MIN_LEFT = 25 * 60e3;
 const GUEST_END_MARGIN = 5 * 60e3;
 // Un titre dure environ quatre minutes : la prochaine intervention ne tombe pas avant.
 const GUEST_TRACK_MS = 4 * 60e3;
 // Présent et muet, il reprend la parole au plus tard après ce temps (g.due, au choix de l'IA : iaMust).
 const GUEST_QUIET_MS = 14 * 60e3;
+// 2.79.0 : la série de titres qui suit son arrivée, et la plus courte (visite brève, émission qui finit bientôt) ; celles
+// d'après font deux ou trois titres.
+const GUEST_RUN = 3;
+const GUEST_RUN_MIN = 2;
+// Les titres passés depuis sa dernière prise de parole, sans ceux que l'auditeur a zappés.
+const guestRunDone = (g) => (g.heard || []).slice(g.from || 0).filter((t) => !t.skipped).length;
+// Combien de titres de la série doivent encore commencer avant qu'il reprenne la parole (0 : pas de série en cours).
+function guestRunLeft(s) {
+  const g = s && s.guest;
+  return g && g.phase === 'present' && g.need ? Math.max(0, g.need - guestRunDone(g)) : 0;
+}
+function guestRun(g, first) {
+  if (!first) return GUEST_RUN_MIN + (Math.random() < 0.4 ? 1 : 0);
+  return Math.max(GUEST_RUN_MIN, Math.min(GUEST_RUN, Math.floor(((g.until || 0) - Date.now()) / GUEST_TRACK_MS)));
+}
+// Un titre qu'il entend au studio (onTrackStarted, et sayIt pour celui que l'intervention lance). Pour un spécialiste, sa
+// fiche est cherchée tout de suite : elle sera prête quand il en parlera.
+function guestHears(s, t) {
+  const g = s && s.guest;
+  if (!g || !g.at || !t || !t.key || s.demo || t.guest) return;
+  g.heard = g.heard || [];
+  if (g.heard.some((x) => x.key === t.key)) return;
+  g.heard.push(t);
+  if (settings.claudeAnnounce && hasKey) Promise.resolve(factsFor(t, { concerts: false })).catch(() => {});
+}
 // Le temps qu'il reste à l'émission (Infinity : sans fin prévue) : sa durée ou son heure de fin, et la minuterie.
 function showLeftMs(s) {
   const now = Date.now();
@@ -223,8 +255,9 @@ function showLeftMs(s) {
 function guestRecoWaiting(s, g, saying) {
   const r = g && g.reco;
   if (!r || r.status !== 'ready') return false;
-  return !r.placed1 || (s.queue || []).some((t) => t.gpick && t.gpick.vid === g.vid && t.gpick.kind !== 'sel' && t.key !== saying);
+  return !r.placed1 || guestRecoQueued(s, g, saying);
 }
+const guestRecoQueued = (s, g, saying) => (s.queue || []).some((t) => t.gpick && t.gpick.vid === g.vid && t.gpick.kind !== 'sel' && t.key !== saying);
 // Son temps est-il passé, quand viendra la prochaine intervention (dans « ahead » ms) ? Jamais avant sa première prise
 // de parole, ni avant le débat sur sa proposition, sauf si l'émission finit ou s'il a dix minutes de retard.
 function guestTimeUp(s, g, ahead, saying) {
@@ -241,10 +274,18 @@ function guestNext(s, g, was, saying) {
   g.row = spoke ? (g.row || 0) + 1 : 0;
   g.quiet = spoke ? 0 : (g.quiet || 0) + 1;
   g.tracks = 0;
-  if (spoke) { g.due = false; g.spokeAt = Date.now(); }
+  const left = spoke ? 0 : guestRunLeft(s);
+  const ran = !spoke && !!g.need && !left;
+  if (spoke) { g.due = false; g.spokeAt = Date.now(); g.from = (g.heard || []).length; g.need = 0; }
   let to;
   if (guestTimeUp(s, g, 0, saying)) to = 'depart';
-  else if (!g.done || guestRecoWaiting(s, g, saying)) to = 'passage';
+  // Un titre qu'il a proposé est le prochain : il doit être au micro pour en parler.
+  else if (guestRecoQueued(s, g, saying)) to = 'passage';
+  // 2.79.0 : une série de titres après son arrivée. Ensuite aussi pour un spécialiste, et pour un personnage après sa
+  // première prise de parole ou avant sa proposition ; le reste du temps, un personnage squatte à sa façon.
+  else if (spoke && (was === 'arrivee' || !g.cast || g.done === 1 || guestRecoWaiting(s, g, saying))) { g.need = guestRun(g, was === 'arrivee'); to = 'present'; }
+  else if (left) to = 'present';
+  else if (ran || !g.done || guestRecoWaiting(s, g, saying)) { to = 'passage'; if (ran) g.due = true; }
   else if (spoke) to = g.row >= 3 || Math.random() < 0.6 ? 'present' : 'passage';
   else to = g.quiet < 2 && Math.random() < 0.3 ? 'present' : 'passage';
   guestTo(g, to);
@@ -264,6 +305,8 @@ function guestTick(s, track) {
   const ahead = ((track && Number(track.duration)) || 240) * 1000;
   const was = g.phase;
   if (guestTimeUp(s, g, ahead)) guestTo(g, 'depart');
+  // 2.79.0 : la série est finie avec ce titre : à la fin de celui-ci, il reprend la parole, quoi qu'il arrive (g.due).
+  else if (was === 'present' && g.need) { if (!guestRunLeft(s)) { guestTo(g, 'passage'); g.due = true; } }
   else if (was === 'present' && (g.tracks >= (g.cast ? 2 : 1) || guestRecoWaiting(s, g))) guestTo(g, 'passage');
   if (g.phase === 'passage' && Date.now() + ahead - (g.spokeAt || g.at || 0) > GUEST_QUIET_MS) g.due = true;
   if (g.phase !== was) dlog('annonce', 'invité : ' + (g.phase === 'depart' ? 'son temps est passé, il repart à la prochaine intervention' : 'il reprend la parole à la prochaine intervention'), { nom: g.name, depuis_min: g.at ? Math.round((Date.now() - g.at) / 60e3) : 0 });
@@ -284,8 +327,8 @@ function guestTrio(g, phase, busy) {
 const guestPhaseNow = (s) => (s && s.guest ? s.guest.phase : '');
 // 2.70.0 (Luc, 11 décembre : des invités qui parlent plus, qui apprennent quelque chose aux auditeurs, avec une
 // musique raccord). Un spécialiste invité (pas un personnage de l'équipe) est au micro : son arrivée, ses passages,
-// son départ. Choix de Luc : chacune de ces interventions est un interlude, et il y en a une à chaque titre
-// (announceKind) ; son annonce aussi est toujours dite, pour que la visite s'enchaîne.
+// son départ. Choix de Luc : chacune de ces interventions est un interlude, toujours dite (announceKind) ; son annonce
+// aussi, pour que la visite s'enchaîne. 2.79.0 : entre deux, une série de titres (guestNext), plus une à chaque titre.
 const guestOnStage = (s) => !!(s && s.guest && !s.guest.cast && guestSpeaks(s.guest.phase));
 const guestVisiting = (s) => !!(s && s.guest && !s.guest.cast);
 // Choix de Luc (« les invités ne passent que de temps en temps : on peut consommer plus d'IA ») : la pleine puissance
@@ -369,9 +412,43 @@ function guestCame(s, g) {
   if (p) { p.visits = (p.visits || 0) + 1; p.last = Date.now(); p.with = g.stay === 'B' ? n.B : n.A; }
   saveLearn();
 }
-function guestAdvance(s, phase, trio, sayingKey) {
+// L'anecdote est passée à l'antenne (sayIt) : ces titres-là ont eu la leur.
+function guestStoryAired(s, story) {
+  const g = s && s.guest;
+  if (!g || !story || g.key !== story.key) return;
+  g.stories = (g.stories || 0) + 1;
+  g.told = (g.told || []).concat(story.keys);
+}
+// 2.79.0 : ce qu'il raconte après une série : une anecdote sur un ou plusieurs des titres passés depuis son arrivée. Les
+// deux titres les mieux documentés, avec leurs fiches ; les autres sont seulement nommés. null : pas cette fois (aucune
+// fiche, ou au tour d'une notion pour un spécialiste, d'une conversation pour un personnage).
+const STORY_TITLES = 2;
+const STORY_FACTS = 4000;
+async function guestStory(s, g, phase, now) {
+  if (!g || s.demo || !(settings.claudeAnnounce && hasKey)) return null;
+  // À son départ, seulement s'il n'a encore rien raconté (l'émission finit avant la fin de la série).
+  if (phase === 'depart' ? !!g.done : phase !== 'passage') return null;
+  if (g.stories && (g.done || 0) % (g.cast ? 3 : 2)) return null;
+  const heard = (g.heard || []).filter((t) => t && t.title && !t.skipped);
+  const fresh = heard.filter((t) => !(g.told || []).includes(t.key)).slice(-4);
+  if (!fresh.length) return null;
+  const got = await Promise.all(fresh.map((t) => Promise.resolve(factsFor(t, { concerts: false })).catch(() => null)));
+  // Le mieux documenté d'abord : une fiche du morceau, sinon celle de l'artiste ; pas un artiste dont on vient de parler.
+  const rate = (t, f) => (/^(Fiche du morceau|Article sur l'album)/m.test(f.text) ? 4 : 0) + Math.min(2, f.text.length / 1500) - (airArtistSoon(s, t.artist, now) ? 3 : 0);
+  const best = fresh.map((t, i) => ({ t, f: got[i] })).filter((x) => x.f && x.f.text).sort((a, b) => rate(b.t, b.f) - rate(a.t, a.f)).slice(0, STORY_TITLES);
+  const label = (t) => '« ' + spokenTitle(t.title) + ' » de ' + t.artist;
+  dlog('annonce', 'invité : ' + (best.length ? 'anecdote sur les titres passés' : 'pas de fiche sur les titres passés'), { nom: g.name, titres: fresh.map((t) => t.title + ' — ' + t.artist), avec_fiche: best.map((x) => x.t.title) });
+  if (!best.length) return null;
+  return { key: g.key, keys: best.map((x) => x.t.key), about: best.map((x) => label(x.t)), heard: fresh.map(label),
+    facts: best.map((x) => 'FICHE DE ' + label(x.t) + ' (déjà passé) :\n' + x.f.text.slice(0, STORY_FACTS)).join('\n'),
+    src: best.map((x) => x.f.src).filter(Boolean).join(' / '),
+    subjects: best.flatMap((x) => ['a:' + C.artistKey(x.t.artist), 's:' + C.keyOf(x.t.artist, x.t.title)]) };
+}
+function guestAdvance(s, phase, trio, sayingKey, track) {
   const g = s && s.guest;
   if (!g || g.phase !== phase) return;
+  // Muet, il entend aussi le titre que cette intervention lance ; s'il vient de parler, ce titre ouvre la série d'après.
+  if (phase === 'present') guestHears(s, track);
   if (phase === 'annonce') { g.phase = 'arrivee'; g.announced = true; }
   else if (phase === 'arrivee') {
     g.at = Date.now();
@@ -385,7 +462,8 @@ function guestAdvance(s, phase, trio, sayingKey) {
   }
   else if (phase === 'passage') { g.done = (g.done || 0) + 1; if (trio) g.trios = (g.trios || 0) + 1; guestNext(s, g, phase, sayingKey); }
   else if (phase === 'present') guestNext(s, g, phase, sayingKey);
-  else if (phase === 'depart') {
+  if (phase === 'arrivee' || phase === 'passage') guestHears(s, track);
+  if (phase === 'depart') {
     guestCame(s, g);
     s.guestsSeen = (s.guestsSeen || 0) + 1;
     guestRecoLeave(s, g);
@@ -395,7 +473,7 @@ function guestAdvance(s, phase, trio, sayingKey) {
     radioLog(s, 'Invité : ' + g.name + (g.gender === 'femme' ? ' est repartie.' : ' est reparti.'));
     return;
   }
-  radioLog(s, 'Invité : ' + g.name + (g.role ? ' (' + g.role + ')' : '') + (g.phase === 'arrivee' ? ' arrive à la prochaine intervention.' : g.phase === 'depart' ? ' repart à la prochaine intervention.' : g.phase === 'present' ? ' reste au studio, sans parler cette fois.' : ' est en studio.'));
+  radioLog(s, 'Invité : ' + g.name + (g.role ? ' (' + g.role + ')' : '') + (g.phase === 'arrivee' ? ' arrive à la prochaine intervention.' : g.phase === 'depart' ? ' repart à la prochaine intervention.' : g.phase === 'present' ? (guestRunLeft(s) ? ' est au studio : une série de titres avant sa prochaine prise de parole.' : ' reste au studio, sans parler cette fois.') : ' est en studio.'));
 }
 // Réglages : les invités déjà venus (on peut en oublier un : une nouvelle personne prendra sa place).
 function guestListView() {
@@ -415,13 +493,17 @@ function guestListView() {
 }
 // 2.70.0 : l'invité vient apprendre quelque chose aux auditeurs (la notion du passage, voir writeAnnouncement).
 const GUEST_ANGLES = {
-  arrivee: "Un invité arrive en studio : A l'accueille, l'invité entre dans le vif et explique tout de suite une première notion, et la relie au titre suivant à partir de la fiche.",
+  // 2.79.0 (Luc : « qu'ils ne fassent pas leur exposé tout de suite en arrivant ») : son arrivée est un moment de papotage.
+  arrivee: "Un invité arrive en studio, et on papote : A l'accueille, ils prennent des nouvelles, se taquinent et se répondent du tac au tac, comme des gens contents de se voir. Rien de savant : ni notion, ni anecdote musicale, ni avis d'expert. Puis A lance le titre.",
+  anecdote: "L'invité raconte une anecdote vraie sur un ou plusieurs des titres qui viennent de passer (voir plus bas), comme on raconte une histoire à des amis ; A réagit, relance, n'est pas forcément d'accord, puis A lance le titre suivant.",
   passage: "L'invité explique une notion de son domaine, comme un bon prof passionné ; A pose la question que se pose l'auditeur, réagit, n'est pas forcément d'accord.",
   // 2.73.0 : c'est toujours A qui lance le titre (avant : l'invité, « je vous laisse avec… »).
-  depart: "Dernière intervention de l'invité : une dernière notion courte, ou ce qu'il faut retenir, A le remercie, puis c'est A qui lance le titre.",
+  depart: "Dernière intervention de l'invité : une notion courte, ou ce qu'il retient de la musique entendue pendant sa visite, A le remercie, puis c'est A qui lance le titre.",
+  depart_anecdote: "Dernière intervention de l'invité : avant de partir, il raconte en quelques mots une anecdote vraie sur un des titres qui viennent de passer (voir plus bas), A le remercie, puis c'est A qui lance le titre.",
   // 2.73.0 : le passage où l'invité propose un titre (à la place de la notion), et son départ sur ce titre.
-  reco: "L'invité propose le titre suivant (voir plus bas) et le défend en connaisseur ; A réagit comme c'est prévu plus bas, et c'est A qui lance le titre.",
-  depart_reco: "Dernière intervention de l'invité : A le remercie chaleureusement, et le titre suivant est celui qu'il a proposé (voir plus bas) ; c'est A qui le lance."
+  // 2.79.0 : il demande s'ils peuvent le passer (avant : il le proposait, comme si c'était fait).
+  reco: "L'invité demande si on peut passer un titre (voir plus bas) et dit pourquoi, en connaisseur ; A répond comme c'est prévu plus bas, et c'est A qui passe et qui lance le titre.",
+  depart_reco: "Dernière intervention de l'invité : A le remercie chaleureusement, et le titre suivant est celui qu'il avait demandé (voir plus bas) ; c'est A qui le lance."
 };
 
 // opts.voice === 'later' : le texte est écrit tout de suite, la voix seulement quand on la demande (ann.voice()).
@@ -752,6 +834,8 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     if (plan.duo) plan.turns = Math.max(plan.turns || 0, 4);
   }
   const cast = castOf(guest);
+  // 2.79.0 : l'anecdote sur les titres passés (pas avec un titre qu'il propose, ni un changement d'ambiance, qui a sa forme).
+  const story = gSpeaks && !recoHere && !changeFor(s, next) && !(plan.angle && plan.angle.id === 'programme') ? await guestStory(s, guest, gPhase, now) : null;
   if (gSpeaks && cast) {
     // Un personnage n'est pas un spécialiste : pas de fiche sur le titre, une conversation à sa façon. Le programme
     // garde sa forme quand il s'ouvre ; ailleurs, la chronique ou la culture courte laissent la place.
@@ -763,6 +847,12 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     else if (recoHere) {
       plan.angle = { id: 'perso_reco', txt: cTxt };
       plan.long = false;
+    } else if (story) {
+      // Un personnage n'est pas spécialiste : il ramène le titre sur la table, et c'est un animateur qui raconte.
+      plan.angle = { id: 'perso_anecdote', txt: gPhase === 'depart' ? cAngle('depart') + ' ' + CAST_ANGLES.depart_anecdote : cAngle('anecdote') };
+      plan.cat = 'anecdotes';
+      plan.long = true;
+      plan.free = false;
     } else {
       const talk = gPhase === 'passage' ? otherAngle(s, kind, true, prev) : null;
       plan.angle = { id: 'perso_' + gPhase, txt: cAngle(gPhase) + (talk ? ' ' + talk.txt : ''), topic: talk ? talk.topic || '' : '',
@@ -777,8 +867,19 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     plan.duo = true;
     // Pas de vrai ou faux pendant qu'un invité parle (2.42) : le pari et le score sont ceux des deux animateurs.
     // 2.73.0 : sa proposition prend la place de la notion du passage, ou de l'anecdote tirée (sauf un programme).
-    const gTxt = !recoHere ? GUEST_ANGLES[gPhase] : gPhase === 'passage' ? GUEST_ANGLES.reco : gPhase === 'depart' ? GUEST_ANGLES.depart_reco : GUEST_ANGLES[gPhase] + ' ' + GUEST_ANGLES.reco;
-    if (plan.angle && plan.angle.id !== 'jeu' && (plan.angle.id === 'programme' || (plan.angle.facts && !recoHere))) plan.angle = Object.assign({}, plan.angle, { txt: plan.angle.txt + ' ' + gTxt });
+    const gTxt = !recoHere ? (story ? GUEST_ANGLES[gPhase === 'depart' ? 'depart_anecdote' : 'anecdote'] : GUEST_ANGLES[gPhase]) : gPhase === 'passage' ? GUEST_ANGLES.reco : gPhase === 'depart' ? GUEST_ANGLES.depart_reco : GUEST_ANGLES[gPhase] + ' ' + GUEST_ANGLES.reco;
+    if (gPhase === 'arrivee' && !recoHere && !(plan.angle && plan.angle.id === 'programme')) {
+      // 2.79.0 : on papote. Pas de fiche : l'IA en ferait un exposé.
+      plan.angle = { id: 'invite_arrivee', txt: gTxt };
+      plan.cat = 'bavardage';
+      plan.free = true;
+      if (!plan.pivot) plan.pivot = drawPivot(s, false);
+    } else if (story) {
+      plan.angle = { id: 'invite_anecdote', txt: gTxt };
+      plan.cat = 'anecdotes';
+      plan.free = false;
+    }
+    else if (plan.angle && plan.angle.id !== 'jeu' && (plan.angle.id === 'programme' || (plan.angle.facts && !recoHere))) plan.angle = Object.assign({}, plan.angle, { txt: plan.angle.txt + ' ' + gTxt });
     else plan.angle = { id: recoHere ? 'invite_reco' : 'invite_' + gPhase, txt: gTxt, facts: 'next' };
     // 2.70.0 : plus de place pour l'invité (avant : 3 ou 4 répliques, la place longue seulement à son arrivée).
     plan.turns = Math.max(plan.turns || 0, gPhase === 'depart' ? 4 : 5);
@@ -803,8 +904,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   if (!duo && duoShow && !s.demo) v.soloLast = soloB ? 'B' : 'A';
   const speakers = duo ? (gTalks ? [stayB ? 'B' : 'A'] : ['A', 'B']) : [soloB ? 'B' : 'A'];
   const live = !!(settings.claudeAnnounce && hasKey);
-  // 2.73.0 : le passage où l'invité propose un titre n'a pas de notion (sa proposition en tient lieu).
-  const lesson = gStage && live && !s.demo && !recoHere ? guestLesson(s) : null;
+  // 2.73.0 : le passage où l'invité propose un titre n'a pas de notion (sa proposition en tient lieu). 2.79.0 : ni son
+  // arrivée (on papote), ni celui où il raconte une anecdote sur les titres passés.
+  const lesson = gStage && live && !s.demo && !recoHere && !story && gPhase !== 'arrivee' ? guestLesson(s) : null;
   const desc = (t) => spokenTitle(t.title) + ' de ' + t.artist + (t.year ? ' (' + t.year + ')' : '');
   // La rubrique du programme (chronique, culture courte) n'existe que si elle raconte bien une anecdote (2.45).
   let inProg = programmeOn() && (role === 'chronique' || role === 'culture') && !plan.free && plan.cat === 'anecdotes';
@@ -915,7 +1017,11 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
   const soonArtist = live && !s.demo && !gSpeaks && !eph && plan.cat === 'anecdotes' && plan.angle && /^anecdote/.test(plan.angle.id) && plan.angle.facts && plan.angle.facts !== 'genre'
     ? [plan.angle.facts === 'prev' ? prev : next].filter(Boolean).find((t) => airArtistSoon(s, t.artist, now)) || null : null;
   if (soonArtist) facts = 'AUCUNE FICHE';
-  if (plan.angle && plan.angle.facts && live && !soonArtist) {
+  if (story) {
+    facts = story.facts;
+    factSrc = story.src;
+    subjects.push(...story.subjects);
+  } else if (plan.angle && plan.angle.facts && live && !soonArtist) {
     if (plan.angle.facts === 'genre') {
       const g = await genreFacts(prev || next, s.sel);
       if (g) { facts = 'Fiche du style « ' + g.title + ' » (Wikipédia) : ' + g.text; factSrc = 'style'; gTitle = g.title; }
@@ -1210,7 +1316,10 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         guest: guest ? { phase: gPhase, name: guest.name, gender: guest.gender, role: guest.role, quirk: guest.quirk, visits: guest.visits, away: stayB ? c.host : c.cohost, cast: !!cast,
           // 2.78.0 : un habitué (déjà venu), déjà annoncé dans l'émission, à trois voix, ou présent sans parler.
           known: cast ? castKnown(guest.key) : guest.visits > 0, announced: !!guest.announced, trio: gTrio, nod: gPhase === 'present' && guest.nod ? drawFacon(PRESENT_WAYS, 'g', duo, now) : '', accent: cast ? accentOf(cast) : radioAccent(), fiche: cast ? cast.fiche : '', place: gPhase === 'arrivee' ? placeFresh(stationPlaceText(), now) : '',
-          lesson: lesson ? { hint: lesson.hint, done: lesson.done, exercise: !!lesson.exercise } : null } : null,
+          lesson: lesson ? { hint: lesson.hint, done: lesson.done, exercise: !!lesson.exercise } : null,
+          // 2.79.0 : de quoi on papote à son arrivée, et les titres passés dont il parle après la série.
+          chat: gPhase === 'arrivee' ? drawFacon(ARRIVE_WAYS, 'a', duo, now) : '', music: gPhase === 'arrivee' && !s.demo,
+          story: story ? { about: story.about, heard: story.heard } : null } : null,
         flash: flash && !flash.trio ? { name: flash.name, known: castKnown(flash.key), gender: flash.gender, role: flash.role, accent: flash.accent, fiche: flash.fiche, place: placeFresh(stationPlaceText(), now) } : null,
         guestReco: recoView,
         tags: settings.voiceEngine === 'gemini' && hasGemini, emotion: emo, tone: toneView(prev, next), sfx: settings.sfx !== false, sing: !!settings.sing || s.demo === 'chant', singNow: s.demo === 'chant',
@@ -1400,7 +1509,11 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     if (tr2.cut.length) { text = tr2.text; dlog('annonce', 'présentation d’un habitué coupée', { coupe: tr2.cut.join(' | ') }); }
   }
   const marks = takeMarks(parseTurns(text, duo, !!flash));
-  const turns = marks.turns;
+  // 2.79.0 (Luc, 29 décembre : « des invités qui font des lancement de titres. c'est pas normal ») : l'invité, ou le
+  // personnage de passage, ne lance jamais le titre suivant : c'est rendu à l'animateur (hostLaunches, mdj-invites.js).
+  const launched = fromClaude && duo && kind !== 'outro' && (gTalks || flash) ? hostLaunches(marks.turns, gTalks ? 'B' : 'C', next) : null;
+  if (launched && (launched.cut.length || launched.add)) dlog('annonce', 'le titre est lancé par l’animateur, pas par l’invité', { invite: gTalks ? guest.name : flash.name, retire: launched.cut.join(' | '), ajoute: launched.add });
+  const turns = launched ? launched.turns : marks.turns;
   // 2.70.7 : le passage éclair a bien eu lieu dans le texte : une fois par émission, c'est fait.
   const flashAired = !!(flash && fromClaude && turns.some((t) => t.speaker === 'C'));
   // 2.78.0 : à trois voix, mais l'IA n'a rien écrit pour l'invité : son étape attend, et se jouera à deux voix.
@@ -1643,7 +1756,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
     guestPhase: fromClaude && !trioMissed ? gPhase : '', guestTrio: flashAired && !!flash.trio, guestName: guest ? guest.name : '', sfx, dedic,
     memory: fromClaude ? memory : null, told: toldNote, pickRefs: fromClaude && picks ? picks.refs : null, solo: duo ? '' : soloB ? 'B' : 'A', air, create: fromClaude ? create : null,
     autoCap: fromClaude ? autoCap : null, nextKey: next ? next.key : '', changeSoon: fromClaude && soon ? soon.ch : null,
-    micStaged: micStage.staged >= 0, lesson: fromClaude ? lessonAired : null, guestReco: fromClaude ? recoView : null, stat,
+    micStaged: micStage.staged >= 0, lesson: fromClaude ? lessonAired : null, guestStory: fromClaude && !trioMissed && story ? { key: story.key, keys: story.keys } : null, nextTrack: next || null, guestReco: fromClaude ? recoView : null, stat,
     promises: fromClaude ? { offered: offeredPromises, made: memory ? memory.promesse : '', kept: memory ? memory.tenue : '' } : null,
     // 2.77.0 : la météo dite (jamais redite), le souvenir rappelé (pas avant quinze jours).
     wxKeys: fromClaude && plan.sayWeather && wx && wx.keys ? wx.keys : null, flashT: fromClaude && fb ? fb.t : 0 };
@@ -1696,7 +1809,8 @@ async function sayIt(ann, opts) {
   // 2.70.0 : la notion expliquée par l'invité, gardée maintenant qu'elle passe à l'antenne (avant son départ).
   if (s && !s.demo && ann.lesson) guestLessonAired(s, ann.lesson);
   if (s && !s.demo && ann.guestReco) guestRecoAired(s, ann.guestReco);
-  if (s && ann.guestPhase) guestAdvance(s, ann.guestPhase, !!ann.guestTrio, ann.nextKey);
+  if (s && !s.demo && ann.guestStory) guestStoryAired(s, ann.guestStory);
+  if (s && ann.guestPhase) guestAdvance(s, ann.guestPhase, !!ann.guestTrio, ann.nextKey, ann.nextTrack);
   // 2.73.0 : les titres de l'invité entrent dans la file (après celui que cette intervention annonce).
   if (s && !s.demo) guestRecoPlace(s, ann.nextKey);
   if (s && ann.dedic && !ann.dedic.done) {
@@ -2554,6 +2668,8 @@ async function onTrackStarted(s, track) {
   if (track.pick && !track.pick.discussed) s.pickPending = track.pick;
   logPickOutcome((s.played || [])[s.played.length - 1]);
   maybePlanPick(s);
+  // 2.79.0 : l'invité au studio entend ce titre (il pourra en parler).
+  guestHears(s, track);
   // 2.78.0 : sans intervention sur ce titre, c'est lui qui fait passer le temps de la visite.
   if (!kind) guestTick(s, track);
   guestRecoPlace(s, '');

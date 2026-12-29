@@ -188,7 +188,7 @@ test('invité : sa visite compte dès son arrivée, une seule fois, et un autre 
   assert.equal(p.run('learn.guests.country.visits'), 1, 'comptée même si l’émission s’arrête là');
   assert.ok(p.run('learn.guests.country.last') > 0);
   assert.equal(p.run('s.guest.visits'), 0, 'c’est toujours sa première visite tant qu’il est là');
-  p.run("guestAdvance(s, 'passage'); guestAdvance(s, 'depart');");
+  p.run("s.guest.phase = 'passage'; guestAdvance(s, 'passage'); guestAdvance(s, 'depart');");
   assert.equal(p.run('learn.guests.country.visits'), 1);
   assert.equal(p.run('s.guest'), null);
   // Le lendemain : pas lui ; au bout de quelques jours, il peut revenir.

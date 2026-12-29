@@ -1017,6 +1017,9 @@ const KIND_RULES = {
 const quietHost = (name) => ' ' + name + ' est là aussi, mais laisse la parole cette fois : aucune réplique pour ' + name + ', et ne dis jamais que ' + name + ' est ailleurs, au téléphone ou en pause ; n\'en parle pas, ou d\'un mot en passant.';
 // 2.77.0 (journal de Luc du 16 décembre : « reviens quand tu veux » à chaque départ) : une façon de se quitter, tirée par
 // Mood DJ, et jamais les formules d'au revoir toutes faites.
+// 2.79.0 (Luc, 29 décembre : « voir des invités toucher et maitriser une console c'est pas vraiment autoriser dans les
+// radio ») : le matériel est aux animateurs ; l'invité demande.
+const handsOff = (name) => 'MATÉRIEL DU STUDIO : seuls les animateurs y touchent (la console, l\'ordinateur, les platines, le volume, les micros). ' + name + ' n\'y met jamais les mains, ne règle rien, ne lance rien et ne monte pas le son, même pour rire, même en connaisseur, et personne ne le lui propose : pour entendre un titre, ' + name + ' le demande aux animateurs.';
 const cq = (x, n) => String(x || '').replace(/[«»"\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim();
 const byeLine = (p) => (p && p.facons && p.facons.bye ? ' Pour se quitter cette fois : ' + cq(p.facons.bye, 200) + '.' : '') +
   " Jamais « reviens quand tu veux », « la porte reste ouverte », « merci pour tout » ni « quelle soirée ».";
@@ -1553,7 +1556,8 @@ async function writeAnnouncement(p) {
       : p.chatMode && !p.long && p.kind === 'talkover' ? 55
       : p.kind === 'intro' ? 50
       // 2.70.0 : un spécialiste invité au micro a plus de place (choix de Luc).
-      : guestTalk ? (p.kind === 'talkover' ? 60 : p.guest.phase === 'depart' ? Math.min(110, n * 20) : Math.min(150, n * 25))
+      // 2.79.0 : son arrivée est un papotage, un peu plus court.
+      : guestTalk ? (p.kind === 'talkover' ? 60 : p.guest.phase === 'depart' ? Math.min(110, n * 20) : p.guest.phase === 'arrivee' ? Math.min(120, n * 20) : Math.min(150, n * 25))
       : p.long ? (p.kind === 'talkover' ? (p.role === 'culture' ? 45 : 55) : p.role === 'chronique' ? Math.min(135, n * 24) : Math.min(115, n * 22)) : p.kind === 'talkover' ? 35 : Math.min(90, n * 20)) +
       hookWords + answerWords + expressWords + ((p.flash && p.flash.name) || trio ? 30 : 0);
     // 2.72.0 : « trop long » dans les avis de l'auditeur : 10 % de mots en moins par cran (trois au plus).
@@ -1590,7 +1594,7 @@ async function writeAnnouncement(p) {
         'L\'auditeur ne voit personne entrer : la réplique d\'A ou B juste avant la première de ' + fn + ' ' + (ffem ? 'la' : 'le') + ' salue par son prénom (ou le surnom que lui donne sa fiche), à sa façon, comme quand quelqu\'un entre dans la pièce ; ' +
         'et quand ' + (ffem ? 'elle' : 'il') + ' repart, l\'un des deux ' + (ffem ? 'la' : 'le') + ' nomme encore, en ' + (ffem ? 'la' : 'le') + ' saluant ou en ' + (ffem ? 'la' : 'le') + ' remerciant. ' +
         'Pas de présentation en règle pour autant : A et B ' + (ffem ? 'la' : 'le') + ' connaissent bien, et l\'un des deux peut ' + (ffem ? 'la' : 'le') + ' chambrer, ou se faire chambrer. Fiche de ' + fn + ' : ' + ffiche + visitorVariety(fn, f, p) + ' ' +
-        "N'invente rien sur sa vie au-delà de sa fiche, et ne " + (ffem ? 'la' : 'le') + " fais jamais révéler ce qu'" + (ffem ? 'elle' : 'il') + ' garde pour ' + (ffem ? 'elle' : 'lui') + '.');
+        "N'invente rien sur sa vie au-delà de sa fiche, et ne " + (ffem ? 'la' : 'le') + " fais jamais révéler ce qu'" + (ffem ? 'elle' : 'il') + ' garde pour ' + (ffem ? 'elle' : 'lui') + '. ' + handsOff(fn));
     }
     const some = (list, k) => list.slice().sort(() => Math.random() - 0.5).slice(0, k);
     lines.push("NATUREL DU DIALOGUE : chaque réplique dit quelque chose, en une ou deux vraies phrases qui s'enchaînent, et elles n'ont pas toutes la même longueur. Les petites réactions (" + some(SHORT_REACTIONS, 4).join(', ') + ", un rire…) sont les bienvenues : elles ouvrent la réplique de celui qui réagit, qui enchaîne aussitôt sur ce qu'il a à dire (« Non ! Tu veux dire que… »). Une seule fois au plus dans l'intervention, une réaction peut tenir seule sur sa ligne ; jamais d'échange en ping-pong de deux ou trois mots. " +
@@ -1863,6 +1867,20 @@ async function writeAnnouncement(p) {
       "Tu n'entends pas la musique : ne décris jamais le son d'un morceau précis (pas de « écoutez la basse à la deuxième minute ») si la fiche ne le dit pas ; relie la notion au style, à l'artiste ou au titre par ce que dit la fiche, ou par une connaissance certaine. " +
       (done.length ? 'Notions déjà expliquées par ' + gn + ', à ne pas reprendre, même dites autrement : ' + done.join(' ; ') + '. ' : '') +
       'Après le texte, sur sa propre ligne cachée (jamais lue, hors du nombre de mots), écris « NOTION : … », la notion expliquée, en quelques mots.';
+    // 2.79.0 (Luc, 29 décembre : « qu'ils ne fassent pas leur exposé tout de suite en arrivant. ajouter du tchitchat à leur
+    // arrivé et faire passer une série de musique. puis ils font une annecdocte sur l'un ou plusieurs des morceaux qui sont
+    // passés ») : à l'arrivée, on papote ; après la série (guestStory, mdj-annonces.js), une anecdote sur les titres passés.
+    const chat = g.phase !== 'arrivee' ? '' : ' ON PAPOTE : ' + (g.chat ? 'la conversation part de ceci : ' + cq(String(g.chat).replace(/\{g\}/g, gn), 200) + ' ; puis elle va où elle veut' : 'des nouvelles, une taquinerie, une petite chose du jour') +
+      '. On se répond du tac au tac, sur la vie de tous les jours, comme des gens contents de se voir. RIEN DE SAVANT CETTE FOIS : pas d\'anecdote musicale, pas de notion, pas d\'avis d\'expert, pas un mot sur l\'histoire d\'un artiste ou d\'un titre ; ' + gn + ' parlera musique plus tard, quand quelques titres seront passés.' +
+      (g.music ? ' Avant de lancer le titre, on peut dire d\'un mot que ' + gn + ' reste et qu\'on écoute d\'abord de la musique, sans compter les titres ni promettre un sujet.' : '');
+    const tl = (l) => (Array.isArray(l) ? l : []).map((x) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 160)).filter(Boolean).slice(0, 4);
+    const about = tl(g.story && g.story.about);
+    const heardT = tl(g.story && g.story.heard);
+    const which = about.length > 1 ? about[0] + ' ou ' + about[1] + ' (ou les deux, si leurs histoires se répondent)' : about[0] || '';
+    const past = ' Ces titres sont DÉJÀ passés : on en parle comme de ce qu\'on vient d\'écouter ensemble, jamais comme d\'un titre à venir, et le titre dont on parle est nommé. Sur un titre sans fiche, une impression au plus, jamais un fait. Tu n\'entends pas la musique : ne décris jamais le son d\'un morceau si la fiche ne le dit pas.';
+    const tell = !about.length ? '' : ' TITRES ÉCOUTÉS PENDANT SA VISITE : ' + heardT.join(' ; ') + '. ' + (g.cast
+      ? gn + ' revient sur ' + which + ' avec son caractère : ce que ça lui a fait, une question, une moquerie, sans affirmer de fait. C\'est ' + (g.trio ? 'A ou B' : 'A') + ' qui raconte alors UNE vraie anecdote sur ce titre, tirée des FICHES, et ' + gn + ' réagit.'
+      : 'ANECDOTE : ' + gn + ' revient sur ' + which + ' et raconte UNE vraie anecdote tirée des FICHES : ce qui est arrivé, à qui, et pourquoi ça l\'amuse ou l\'étonne, comme une histoire dite à des amis. Ni cours, ni définition, ni liste de dates.') + past;
     if (g.phase === 'present') {
       // 2.78.0 : l'invité est resté, et se tait : une intervention normale des animateurs.
       lines.push(gn.toUpperCase() + ' EST TOUJOURS LÀ, SANS PARLER : ' + gn + ' est ' + (fem ? 'restée' : 'resté') + ' au studio avec vous, mais ne dit rien cette fois : aucune réplique pour ' + gn + ', aucune question qui attende sa réponse. ' +
@@ -1872,9 +1890,9 @@ async function writeAnnouncement(p) {
       // 2.78.0 (choix de Luc : « Parfois les trois ensemble ») : A, B et le personnage (C), trois voix.
       const nameIt = 'L\'auditeur ne voit personne : la réplique d\'A ou B juste avant la première de ' + gn + ' dit son prénom (ou le surnom que lui donne sa fiche).';
       lines.push('À TROIS AU MICRO : A, B et C = ' + whoIs + '. ' +
-        (g.phase === 'arrivee' ? gn + ' arrive au studio : A et B ' + la + ' voient entrer et ' + la + ' saluent par son prénom, simplement, comme une vieille connaissance ; ' + elle + ' répond, et les trois se répondent.' + (named ? '' : ' C\'est sa première visite : un mot, un seul, sur qui ' + elle + ' est.') + stays
-          : g.phase === 'depart' ? gn + ' s\'en va après être ' + (fem ? 'restée' : 'resté') + ' un moment : un dernier échange à trois, puis ' + elle + ' file, et l\'un des deux animateurs lance le titre.' + byeLine(p)
-            : gn + ' est toujours au studio et se mêle à la conversation d\'A et B.' + here) +
+        (g.phase === 'arrivee' ? gn + ' arrive au studio : A et B ' + la + ' voient entrer et ' + la + ' saluent par son prénom, simplement, comme une vieille connaissance ; ' + elle + ' répond, et les trois se répondent.' + (named ? '' : ' C\'est sa première visite : un mot, un seul, sur qui ' + elle + ' est.') + chat + stays
+          : g.phase === 'depart' ? gn + ' s\'en va après être ' + (fem ? 'restée' : 'resté') + ' un moment : un dernier échange à trois, puis ' + elle + ' file, et l\'un des deux animateurs lance le titre.' + tell + byeLine(p)
+            : gn + ' est toujours au studio et se mêle à la conversation d\'A et B.' + here + tell) +
         ' Les répliques de ' + gn + ' commencent par « C: » : deux ou trois en tout, jamais la première ni la dernière de l\'intervention ; elles comptent dans le nombre de répliques demandé. A et B parlent tous les deux, aussi l\'un à l\'autre. ' +
         nameIt + byName + ' Fiche de ' + gn + ' : ' + fiche + keep);
       if (g.phase === 'arrivee' && g.place) lines.push(welcomeLine(g.place, gn));
@@ -1884,33 +1902,36 @@ async function writeAnnouncement(p) {
         : 'PERSONNAGE À VENIR : glisse que dans quelques minutes, ' + gn + ', ' + gr + ', passe au micro. Une demi-phrase qui donne envie, sans ' + la + ' faire parler : ' + elle + ' n\'est pas encore là.');
     } else if (g.cast && g.phase === 'arrivee') {
       lines.push('PERSONNAGE AU MICRO : pour ce passage, B = ' + whoIs + '. ' + gn + ' arrive au studio, et A l\'accueille par son prénom, simplement, comme une vieille connaissance.' +
-        (named ? '' : ' C\'est sa première visite : un mot, un seul, sur qui ' + elle + ' est.') + stays + quietHost(away) + ' Fiche de ' + gn + ' : ' + fiche + byName + keep);
+        (named ? '' : ' C\'est sa première visite : un mot, un seul, sur qui ' + elle + ' est.') + chat + stays + quietHost(away) + ' Fiche de ' + gn + ' : ' + fiche + byName + keep);
       if (g.place) lines.push(welcomeLine(g.place, gn));
     } else if (g.cast && g.phase === 'passage') {
-      lines.push('PERSONNAGE AU MICRO : B = ' + whoIs + ', toujours au studio, et cette fois c\'est avec A que la conversation se fait.' + here + quietHost(away) + ' Fiche de ' + gn + ' : ' + fiche + byName + keep);
+      lines.push('PERSONNAGE AU MICRO : B = ' + whoIs + ', toujours au studio, et cette fois c\'est avec A que la conversation se fait.' + here + tell + quietHost(away) + ' Fiche de ' + gn + ' : ' + fiche + byName + keep);
     } else if (g.cast && g.phase === 'depart') {
-      lines.push('DÉPART DU PERSONNAGE : dernière intervention de B = ' + whoIs + ', qui est ' + (fem ? 'restée' : 'resté') + ' un moment au studio. Fiche de ' + gn + ' : ' + fiche + ' A ' + la + ' salue, puis lance le titre suivant, et ' + gn + ' file.' + quietHost(away) + byeLine(p) + byName + keep);
+      lines.push('DÉPART DU PERSONNAGE : dernière intervention de B = ' + whoIs + ', qui est ' + (fem ? 'restée' : 'resté') + ' un moment au studio. Fiche de ' + gn + ' : ' + fiche + ' A ' + la + ' salue, ' + gn + ' file, et A lance le titre suivant.' + tell + quietHost(away) + byeLine(p) + byName + keep);
     } else if (g.phase === 'annonce') {
       lines.push('INVITÉ À VENIR : glisse que dans quelques minutes, l\'émission reçoit ' + gn + (again ? ', qui revient nous voir (' + gr + ' : un mot de sa spécialité suffit)' : ', ' + gr) + '. Une demi-phrase qui donne envie, sans ' + la + ' faire parler : ' + elle + ' n\'est pas encore là.');
     } else if (g.phase === 'arrivee') {
       lines.push('ARRIVÉE DE L\'INVITÉ : pour ce passage, B = ' + whoIs + ', ' + (fem ? 'invitée' : 'invité') + ' en studio. A l\'accueille par son prénom, ' +
-        (named ? 'sans refaire sa présentation, et ' + elle + ' donne tout de suite' : 'dit en quelques mots sa spécialité, et ' + elle + ' donne tout de suite') + ' son regard d\'expert sur le titre suivant.' + stays + quietHost(away) + again + quirk + sure + share + teach + byName);
+        (named ? 'sans refaire sa présentation.' : 'et dit en quelques mots sa spécialité, sans la développer.') + chat + ' Les deux parlent autant l\'un que l\'autre, en répliques courtes.' + stays + quietHost(away) + again + byName);
       if (g.place) lines.push(welcomeLine(g.place, gn));
     } else if (g.phase === 'passage') {
-      lines.push('INVITÉ EN STUDIO : B = ' + whoIs + ', toujours en studio, et cette fois c\'est avec A que la conversation se fait. ' + gn + ' parle en spécialiste qui aime transmettre : ' + (ls ? 'la notion ci-dessous d\'abord, avec un détail tiré de la fiche si elle en donne' : 'un détail que seul un connaisseur remarque, une anecdote tirée de la fiche, son avis à ' + (fem ? 'elle' : 'lui')) + ' ; A réagit, relance et peut ne pas être d\'accord.' + here + quietHost(away) + quirk + sure + share + teach + byName);
+      lines.push('INVITÉ EN STUDIO : B = ' + whoIs + ', toujours en studio, et cette fois c\'est avec A que la conversation se fait. ' + gn + (tell ? ' a écouté les derniers titres avec vous, et a une histoire à raconter' : ' parle en spécialiste qui aime transmettre : ' + (ls ? 'la notion ci-dessous d\'abord, avec un détail tiré de la fiche si elle en donne' : 'un détail que seul un connaisseur remarque, une anecdote tirée de la fiche, son avis à ' + (fem ? 'elle' : 'lui'))) + ' ; A réagit, relance et peut ne pas être d\'accord.' + here + tell + quietHost(away) + quirk + sure + share + teach + byName);
     } else if (g.phase === 'depart') {
-      lines.push('DÉPART DE L\'INVITÉ : dernière intervention de B = ' + whoIs + '. ' + (ls ? 'Une dernière notion, courte, ou ce qu\'il faut retenir de sa visite' : 'Un dernier mot d\'expert sur le titre suivant') + ', A ' + la + ' remercie, puis lance ' + (p.hostGender === 'femme' ? 'elle' : 'lui') + '-même le titre suivant.' + quietHost(away) + sure + share + teach + byeLine(p) + byName);
+      lines.push('DÉPART DE L\'INVITÉ : dernière intervention de B = ' + whoIs + '. ' + (tell ? 'Avant de partir, une histoire courte sur la musique qu\'on vient d\'écouter' : ls ? 'Une notion courte, ou ce que ' + gn + ' retient de la musique écoutée pendant sa visite' : 'Un dernier mot d\'expert sur le titre suivant') + ', A ' + la + ' remercie, puis lance ' + (p.hostGender === 'femme' ? 'elle' : 'lui') + '-même le titre suivant.' + tell + quietHost(away) + sure + share + teach + byeLine(p) + byName);
     }
     // 2.73.0 (Luc : « avoir un invité qui fait une annonce de morceau c'est bizarre ») : l'invité ou le personnage ne
     // lance jamais un titre, même quand une autre consigne dit « ils lancent le titre » ou « l'un lance le titre ».
     if (g.phase === 'arrivee' || g.phase === 'passage' || g.phase === 'depart') {
       const variety = visitorVariety(gn, g, p).trim();
       if (variety) lines.push(variety);
-      lines.push(g.trio ? 'QUI LANCE LE TITRE : A ou B, qui animent l\'émission, jamais ' + gn + ' (' + elle + ' peut le recommander, pas le lancer).'
-        : 'QUI LANCE LE TITRE : toujours A, qui anime l\'émission, jamais ' + gn + ' (' + elle + ' peut le recommander, pas le lancer) : là où une consigne dit « ils lancent le titre » ou « l\'un lance le titre », c\'est A.');
+      lines.push(g.trio ? 'QUI LANCE LE TITRE : A ou B, qui animent l\'émission, jamais ' + gn + ' (' + elle + ' peut demander un titre, pas le lancer). La dernière réplique est à A ou à B, et c\'est là que le titre suivant est annoncé.'
+        : 'QUI LANCE LE TITRE : toujours A, qui anime l\'émission, jamais ' + gn + ' (' + elle + ' peut demander un titre, pas le lancer) : là où une consigne dit « ils lancent le titre » ou « l\'un lance le titre », c\'est A. La dernière réplique est toujours à A, et c\'est là que le titre suivant est annoncé.');
     }
   }
+  // Aussi quand il est là sans parler et qu'on fait allusion à ce qu'il fait dans son coin.
+  if (g && g.name && (['arrivee', 'passage', 'depart'].includes(g.phase) || (g.phase === 'present' && g.nod))) lines.push(handsOff(String(g.name).slice(0, 30)));
   // 2.73.0 : les titres proposés par un invité (sa proposition, la contre-offre de l'animateur, sa sélection).
+  // 2.79.0 (Luc, 29 décembre : « que les invités demande à passer les morceaux quand ils en proposent ») : il le demande.
   const gr2 = p.guestReco;
   if (gr2 && gr2.name && gr2.mode) {
     const rq = (x, n) => String(x || '').replace(/[«»"\n]/g, ' ').replace(/\s+/g, ' ').slice(0, n).trim();
@@ -1922,23 +1943,24 @@ async function writeAnnouncement(p) {
     // 2.78.0 : à trois voix, l'animateur qui avait fait la contre-offre peut être B.
     const HA = gr2.by === 'B' ? 'B' : 'A';
     const how = gr2.cast ? 'comme une envie, avec son caractère, sans rien affirmer sur l’artiste' : 'en connaisseur, en une ou deux répliques, sans décrire le son';
+    const ask = rn + ' le demande aux animateurs, comme on demande un disque à la radio : une vraie question, avec ses mots, jamais comme si c’était décidé ni déjà lancé, et dit pourquoi';
     if (gr2.mode === 'ok') {
-      lines.push('PROPOSITION DE ' + rn.toUpperCase() + ' : le titre suivant, ' + prop + ', c’est ' + rn + ' qui le propose' + said(gr2.why) + '. ' + rn + ' le recommande ' + how +
-        ' ; A ne connaît pas ce titre, ou seulement de nom : il pose une vraie question, puis accepte, à sa façon (convaincu d’emblée, ou après une petite hésitation), et c’est A qui lance le titre en disant que c’est la proposition de ' + rn + '. N’emploie pas l’expression « coup de cœur ».');
+      lines.push('DEMANDE DE ' + rn.toUpperCase() + ' : le titre suivant, ' + prop + ', c’est ' + rn + ' qui aimerait l’entendre' + said(gr2.why) + '. ' + ask + ', ' + how +
+        ' ; A ne connaît pas ce titre, ou seulement de nom : il pose une vraie question, puis dit oui, à sa façon (convaincu d’emblée, ou après une petite hésitation), et c’est A qui le passe et qui le lance, en disant que c’est ' + rn + ' qui l’a demandé. N’emploie pas l’expression « coup de cœur ».');
     } else if (gr2.mode === 'contre') {
-      lines.push('PROPOSITION ET CONTRE-OFFRE : ' + rn + ' propose ' + prop + said(gr2.why) + ', ' + how + ' ; A ne le connaît pas, ou seulement de nom. A fait une contre-offre : le titre suivant, « ' + rq(gr2.contre, 160) + ' »' + said(gr2.contreWhy, 'A') +
+      lines.push('DEMANDE ET CONTRE-OFFRE : ' + rn + ' aimerait entendre ' + prop + said(gr2.why) + '. ' + ask + ', ' + how + ' ; A ne le connaît pas, ou seulement de nom. A fait une contre-offre : le titre suivant, « ' + rq(gr2.contre, 160) + ' »' + said(gr2.contreWhy, 'A') +
         '. Ils en débattent gentiment, en deux ou trois répliques, chacun défend son titre ; A garde le sien pour maintenant et promet que celui de ' + rn + ' passera avant ' + (rfem ? 'qu’elle reparte' : 'qu’il reparte') +
         '. Puis A lance « ' + rq(gr2.contre, 160) + ' ». N’emploie pas l’expression « coup de cœur ».');
     } else if (gr2.mode === 'promesse') {
-      lines.push('PROMESSE TENUE : le titre suivant, ' + prop + ', est celui que ' + rn + ' avait proposé tout à l’heure, quand ' + HA + ' lui avait préféré « ' + rq(gr2.contre, 160) + ' ». ' + HA + ' tient parole : c’est le titre du départ de ' + rn +
+      lines.push('PROMESSE TENUE : le titre suivant, ' + prop + ', est celui que ' + rn + ' avait demandé tout à l’heure, quand ' + HA + ' lui avait préféré « ' + rq(gr2.contre, 160) + ' ». ' + HA + ' tient parole : c’est le titre du départ de ' + rn +
         ', qui peut savourer ou chambrer ' + HA + ' en une réplique. C’est ' + HA + ' qui le lance.');
     } else if (gr2.mode === 'apres') {
-      lines.push('Le titre suivant, ' + prop + ', a été recommandé par ' + rn + ', ' + (rfem ? 'passée' : 'passé') + ' au studio tout à l’heure' + said(gr2.why) + ' : dis-le en quelques mots en le lançant.');
+      lines.push('Le titre suivant, ' + prop + ', a été demandé par ' + rn + ', ' + (rfem ? 'passée' : 'passé') + ' au studio tout à l’heure' + said(gr2.why) + ' : dis-le en quelques mots en le lançant.');
     } else if (gr2.mode === 'selection') {
       const list = (Array.isArray(gr2.list) ? gr2.list : []).map((x) => '« ' + rq(x, 160) + ' »').slice(0, 3);
       lines.push(p.programme
-        ? 'LA SÉLECTION DE ' + rn.toUpperCase() + ' : parmi les titres du programme, ' + list.join(', ') + ' viennent de la sélection que ' + rn + ' a laissée aux auditeurs en partant : dis-le en les présentant, avec son prénom.'
-        : 'LA SÉLECTION DE ' + rn.toUpperCase() + ' : en partant, ' + rn + ' a laissé ces titres aux auditeurs, dans cet ordre : ' + list.join(', ') + '. ' +
+        ? 'LA SÉLECTION DE ' + rn.toUpperCase() + ' : parmi les titres du programme, ' + list.join(', ') + ' viennent de la sélection que ' + rn + ' a demandé de passer en partant : dis-le en les présentant, avec son prénom.'
+        : 'LA SÉLECTION DE ' + rn.toUpperCase() + ' : en partant, ' + rn + ' a demandé qu’on passe ces titres aux auditeurs, dans cet ordre : ' + list.join(', ') + '. ' +
           (p.duo ? "L'un des deux la présente" : 'Présente-la') + ' comme sa sélection, avec son prénom, en une ou deux phrases, sans commenter les titres un par un, puis lance le premier.');
     } else if (gr2.mode === 'suite') {
       lines.push('Le titre suivant fait partie de la sélection laissée par ' + rn + ' tout à l’heure : tu peux le dire en passant, en quelques mots.');

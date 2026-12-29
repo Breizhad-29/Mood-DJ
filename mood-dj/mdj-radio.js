@@ -374,6 +374,7 @@ function quietReason(idx, reason, pending) {
   if (reason === 'skip') return "Titre passé : pas d'annonce, pour ne pas couper ton geste.";
   if (reason === 'late') return "Plus le temps de préparer l'annonce : la musique enchaîne.";
   if (reason === 'failed') return "Titre précédent illisible : pas d'annonce.";
+  if (guestRunLeft(session)) return "Pas d'annonce : une série de titres, puis l'invité reprend la parole.";
   if (settings.radioFreq === 'change') return "Pas d'annonce : réglage « seulement quand l'ambiance change ».";
   if (iaMode()) return "Pas d'annonce : l'IA laisse la musique enchaîner.";
   if (programmeOn()) return "Pas d'annonce : ce titre était déjà au programme.";
@@ -579,12 +580,20 @@ function announceKind(s, idx, reason, peek, nextTrack) {
   let k = announceKindBase(s, idx, reason, peek, nextTrack);
   // 2.73.0 : un titre proposé par un invité (sa proposition, la contre-offre, le premier de sa sélection) aussi.
   if (!k && settings.radio && idx > 0 && nextTrack && (nextTrack.dedic || ((nextTrack.pick || gpickMust(s, nextTrack)) && settings.claudeAnnounce && hasKey))) k = 'talkover';
-  // 2.70.0 (choix de Luc) : un spécialiste invité au micro parle à chaque titre, en interlude (sans interludes dans
-  // les Réglages : sur le début du titre) ; son annonce est toujours dite, pour que sa visite s'enchaîne.
+  // 2.70.0 (choix de Luc) : un spécialiste invité parle en interlude (sans interludes dans les Réglages : sur le début du
+  // titre) ; son annonce est toujours dite, pour que sa visite s'enchaîne. 2.79.0 (Luc : « faire passer une série de
+  // musique ») : plus à chaque titre. Après son arrivée, puis entre deux prises de parole, une série de titres sans
+  // intervention, sauf ce qui doit être dit (iaMust) ; « À chaque titre » et le programme gardent la leur, sans l'invité.
   if (settings.radio && idx > 0 && nextTrack && k !== 'intro' && !SKIP_REASONS.includes(reason)) {
     if (guestOnStage(s)) k = ilPct() > 0 ? 'interlude' : k || 'talkover';
     else if (!k && guestVisiting(s) && s.guest.phase === 'annonce') k = 'talkover';
+    // Un personnage, quand sa série est finie : c'est son tour (g.due).
+    else if (!k && s.guest && s.guest.phase === 'passage' && s.guest.due) k = 'talkover';
+    else if (k && !iaMode() && !programmeOn() && settings.radioFreq !== 'every' && guestRunLeft(s) && !iaMust(s, nextTrack)) k = null;
   }
+  // 2.79.0 : le papotage de son arrivée et ce qu'il raconte après la série ont besoin de place : un interlude, pour un
+  // personnage aussi (sur le début d'un titre : 35 à 55 mots en tout).
+  if (k === 'talkover' && ilPct() > 0 && idx > 0 && s.guest && (s.guest.phase === 'arrivee' || (s.guest.phase === 'passage' && s.guest.due)) && !SKIP_REASONS.includes(reason)) k = 'interlude';
   // 2.58 : au choix de l'IA, chaque enchaînement réel compte pour le garde-fou et pour le conducteur suivant.
   if (!peek && iaMode() && s && s.queue) iaNote(s, idx, nextTrack, k);
   return k;
@@ -653,8 +662,8 @@ function iaMust(s, t) {
   if (changeFor(s, t)) return 'changement d’ambiance';
   if (hookDue(s, t)) return 'réponse du jeu';
   if (s.guest && (s.guest.phase === 'arrivee' || s.guest.phase === 'depart')) return s.guest.phase === 'arrivee' ? 'arrivée de l’invité' : 'départ de l’invité';
-  // 2.78.0 : un invité au studio qui n'a pas parlé depuis un moment (g.due, guestTick).
-  if (s.guest && s.guest.phase === 'passage' && s.guest.due) return 'l’invité n’a pas parlé depuis un moment';
+  // 2.78.0 : un invité au studio qui n'a pas parlé depuis un moment, ou dont la série de titres est finie (g.due, guestTick).
+  if (s.guest && s.guest.phase === 'passage' && s.guest.due) return 'l’invité reprend la parole';
   return '';
 }
 // La décision pour l'enchaînement vers t, sans rien changer. silent : enchaînements muets juste avant.
@@ -663,7 +672,15 @@ function iaDecide(s, idx, t, silent) {
   let why = d ? 'conducteur' : 'sans conducteur';
   // Sans conducteur (pas encore arrivé, ou l'IA n'a pas répondu) : un titre sur trois.
   let talk = d ? d.talk : silent >= 2;
-  const must = iaMust(s, t);
+  let must = iaMust(s, t);
+  // 2.79.0 : la série de titres d'un invité (guestRunLeft : combien doivent encore commencer avant qu'il parle). step :
+  // le rang de cet enchaînement, 1 pour le prochain (l'onglet En cours regarde plus loin).
+  const run = guestRunLeft(s);
+  if (run && !must) {
+    const step = Math.max(1, idx - (s.transitions || 0));
+    if (step <= run && silent < IA_MAX_SILENT) return { kind: null, why: 'série de titres avant que l’invité reprenne la parole', d };
+    if (step === run + 1) must = 'l’invité reprend la parole';
+  }
   if (!talk && must) { talk = true; why = must; }
   if (!talk && silent >= IA_MAX_SILENT) { talk = true; why = 'garde-fou'; }
   if (!talk) return { kind: null, why, d };

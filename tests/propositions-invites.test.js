@@ -23,6 +23,10 @@ const BASE = "Object.assign(settings, PRESET_JEFF_LAETI, { radio: true, claudeAn
   "var s = { id: 's1', sel: clone(DEFAULT_SEL), queue: ['b', 'c', 'd', 'e'].map(__t), played: [__t('a')], lastLines: [], startedAt: Date.now(), transitions: 3, usedKeys: new Set(['a', 'b', 'c', 'd', 'e']), failedKeys: new Set(), status: 'playing' };" +
   "session = s;" +
   "var __spec = (phase, mins) => ({ phase, key: 'rock', name: 'Tom', gender: 'homme', style: 'erudit', role: 'spécialiste rock, ancien disquaire', quirk: '', visits: 0, voice: 'Charon', mins: mins || 0, done: 0, stay: 'A', music: 'rock', lessons: [] });" +
+  // 2.79.0 : la série de titres que l'invité écoute avant de reprendre la parole.
+  "var __z = 0; var __run = () => { for (var i = 0; i < 6 && s.guest && s.guest.phase === 'present'; i++) { var t = __t('z' + __z++); guestHears(s, t); guestTick(s, t); } };" +
+  // Son arrivée, la série, puis son anecdote ; la série d'après, et sa demande peut entrer dans la file.
+  "factsFor = async () => ({ text: '', src: '' }); var __visit = () => { guestAdvance(s, 'annonce'); guestAdvance(s, 'arrivee'); __run(); guestAdvance(s, 'passage'); __run(); };" +
   "var __keys = () => s.queue.map((t) => t.key);" +
   "var __kinds = () => s.queue.map((t) => t.gpick ? t.gpick.kind + ':' + t.title : t.key);";
 
@@ -53,13 +57,18 @@ test('une seule demande à l’IA, dès l’annonce de l’invité : sa proposit
   assert.equal(p.run('__asked.length'), 1);
 });
 
-test('proposition acceptée : elle passe juste après son arrivée, l’animateur la lance ; sa sélection après son départ', async () => {
+test('demande acceptée : elle passe après son anecdote, l’animateur la lance ; sa sélection après son départ', async () => {
   const p = loadPanel();
   p.run(BASE + "s.guest = __spec('annonce'); Math.random = () => 0.9;");
   await p.run('planGuestReco(s)');
-  // L'arrivée est dite (sur le fondu : le titre qu'elle annonce, b, est encore en tête de file).
-  p.run("guestAdvance(s, 'annonce'); guestAdvance(s, 'arrivee'); guestRecoPlace(s, 'b');");
-  assert.deepEqual(J(p.run('__kinds()')), ['b', 'prop:Thirteen', 'c', 'd', 'e'], 'juste après le titre de l’arrivée');
+  // 2.79.0 : rien n'entre à son arrivée, ni avant son anecdote sur les titres passés.
+  p.run("guestAdvance(s, 'annonce'); guestAdvance(s, 'arrivee'); guestRecoPlace(s, 'b'); __run(); guestRecoPlace(s, 'b');");
+  assert.equal(p.run('s.guest.phase'), 'passage');
+  assert.deepEqual(J(p.run('__kinds()')), ['b', 'c', 'd', 'e'], 'd’abord son anecdote');
+  p.run("guestAdvance(s, 'passage'); guestRecoPlace(s, 'b');");
+  assert.deepEqual(J(p.run('__kinds()')), ['b', 'c', 'd', 'e'], 'puis des titres');
+  p.run("__run(); guestRecoPlace(s, 'b');");
+  assert.deepEqual(J(p.run('__kinds()')), ['b', 'prop:Thirteen', 'c', 'd', 'e'], 'juste après le titre annoncé');
   assert.deepEqual(J(p.run('s.guestList[0].reco')), { prop: { t: 'Thirteen', a: 'Big Star', v: p.run('s.queue[1].videoId') }, contre: null, host: '',
     sel: [{ t: 'Marquee Moon', a: 'Television', v: p.run('s.guest.reco.sel[0].videoId') }, { t: 'Outdoor Miner', a: 'Wire', v: p.run('s.guest.reco.sel[1].videoId') }, { t: 'Fa Cé-La', a: 'The Feelies', v: p.run('s.guest.reco.sel[2].videoId') }] });
   assert.match(J(p.run('__radio')).join(' '), /Tom propose « Thirteen » de Big Star/);
@@ -74,7 +83,7 @@ test('proposition acceptée : elle passe juste après son arrivée, l’animateu
   assert.equal(p.run("s.queue.filter((t) => t.gpick).length"), 1);
   // Passage dit, puis départ : la sélection entre juste après le titre du départ.
   p.run("guestAdvance(s, 'passage', false, s.queue[0].key); s.queue.shift();");
-  assert.equal(p.run('s.guest.phase'), 'depart');
+  assert.equal(p.run('s.guest.phase'), 'depart', 'son temps est passé');
   p.run("guestAdvance(s, 'depart');");
   assert.equal(p.run('s.guest'), null);
   p.run("guestRecoPlace(s, 'c');");
@@ -98,7 +107,7 @@ test('contre-offre : le titre de l’animateur d’abord, ils en débattent ; ce
   assert.equal(p.run('s.guest.reco.verdict'), 'contre');
   assert.equal(p.run('s.guest.reco.contre.gpick.host'), 'Jeff');
   // Annonce dite sur le début du titre : b joue déjà, la contre-offre passe en tête de file.
-  p.run("s.queue.shift(); guestAdvance(s, 'annonce'); guestAdvance(s, 'arrivee'); guestRecoPlace(s, 'b');");
+  p.run("s.queue.shift(); __visit(); guestRecoPlace(s, 'b');");
   assert.deepEqual(J(p.run('__kinds()')), ['contre:Lola', 'c', 'd', 'e']);
   assert.match(J(p.run('__radio')).join(' '), /Tom propose « Thirteen », Jeff fait une contre-offre/);
   assert.deepEqual(J(p.run('s.guestList[0].reco.contre')).t, 'Lola');
@@ -130,7 +139,7 @@ test('la file : jamais devant un programme annoncé, une voix déjà fabriquée 
   const p = loadPanel();
   p.run(BASE + "s.guest = __spec('annonce'); Math.random = () => 0.9;");
   await p.run('planGuestReco(s)');
-  p.run("settings.programme = true; s.programme = { keys: ['b', 'c'], at: Date.now() }; guestAdvance(s, 'annonce'); guestAdvance(s, 'arrivee'); guestRecoPlace(s, '');");
+  p.run("settings.programme = true; s.programme = { keys: ['b', 'c'], at: Date.now() }; __visit(); guestRecoPlace(s, '');");
   assert.deepEqual(J(p.run('__kinds()')), ['b', 'c', 'prop:Thirteen', 'd', 'e']);
   assert.equal(p.run("guestSlot(s, 'd')"), 4, 'après le titre que l’intervention annonce');
   p.run("s.programme = null; s.prefetch = { key: 'b', voiceAsked: true };");
@@ -139,7 +148,7 @@ test('la file : jamais devant un programme annoncé, une voix déjà fabriquée 
   assert.equal(p.run("guestSlot(s, '')"), 1);
   // Ses propositions arrivent pendant une annonce : elles attendent le titre suivant.
   const p2 = loadPanel();
-  p2.run(BASE + "s.guest = __spec('passage'); s.announcing = true; Math.random = () => 0.9;");
+  p2.run(BASE + "s.guest = __spec('passage'); s.guest.done = 1; s.announcing = true; Math.random = () => 0.9;");
   await p2.run('planGuestReco(s)');
   assert.deepEqual(J(p2.run('__keys()')), ['b', 'c', 'd', 'e']);
   p2.run("s.announcing = false; guestRecoPlace(s, '');");
@@ -198,12 +207,14 @@ test('un personnage de l’équipe : une envie de titre, sans sélection ; il la
   assert.deepEqual(r.sel, []);
   assert.equal(r.prop.gpick.cast, true);
   // Il est au micro quand son titre arrive : jamais parti ni muet avant de l'avoir proposé.
-  p.run("guestAdvance(s, 'annonce'); guestAdvance(s, 'arrivee'); guestRecoPlace(s, '');");
+  p.run("__visit(); guestRecoPlace(s, '');");
   assert.equal(p.run('s.guest.phase'), 'passage');
   assert.deepEqual(J(p.run('__kinds()')), ['prop:Thirteen', 'b', 'c', 'd', 'e']);
   assert.equal(J(p.run("guestRecoView(s, s.queue[0], true, s.guest)")).cast, true);
-  // Un personnage n'a pas d'interlude d'office : son titre a quand même son intervention.
+  // Son titre a toujours son intervention (2.79.0 : un interlude, quand c'est aussi la fin de la série de titres).
   p.run('announceKindBase = () => null;');
+  assert.equal(p.run("announceKind(s, 5, 'ended', true, s.queue[0])"), 'interlude');
+  p.run('s.guest.due = false;');
   assert.equal(p.run("announceKind(s, 5, 'ended', true, s.queue[0])"), 'talkover');
   assert.equal(p.run("iaMust(s, s.queue[0])"), 'proposition d’un invité');
 });
@@ -214,19 +225,19 @@ test('l’intervention : sa proposition à la place de la notion, le bon angle, 
     "factsFor = async () => ({ text: '', src: '' }); genreFacts = async () => null; weatherLine = async () => '';" +
     "hasClaude = true; s.guest = __spec('annonce'); Math.random = () => 0.9;");
   await p.run('planGuestReco(s)');
-  p.run("guestAdvance(s, 'annonce'); guestAdvance(s, 'arrivee'); guestRecoPlace(s, '');");
+  p.run("__visit(); guestRecoPlace(s, '');");
   const ann = await p.run("prepareAnnouncement(s, 'interlude', __t('a'), s.queue[0], Date.now() + 6e4, { voice: 'later' })");
   const pay = J(p.run('__pay'));
   assert.equal(pay.guestReco.mode, 'ok');
   assert.equal(pay.guestReco.prop, 'Thirteen de Big Star');
   assert.equal(pay.guest.lesson, null, 'pas de notion ce passage-là');
-  assert.match(pay.angle, /L'invité propose le titre suivant/);
+  assert.match(pay.angle, /L'invité demande si on peut passer un titre/);
   assert.doesNotMatch(pay.angle, /notion/, 'pas de notion annoncée');
   assert.equal(J(ann.guestReco).mode, 'ok');
   // Une anecdote tirée pour cette intervention laisse la place à sa proposition.
   p.run("var __pa = planAnnouncement; planAnnouncement = (...a) => Object.assign(__pa(...a), { angle: { id: 'anecdote', facts: 'next', txt: 'Une anecdote sur le titre.' } });");
   await p.run("prepareAnnouncement(s, 'interlude', __t('a'), s.queue[0], Date.now() + 6e4, { voice: 'later' })");
-  assert.match(J(p.run('__pay')).angle, /^L'invité propose le titre suivant/);
+  assert.match(J(p.run('__pay')).angle, /^L'invité demande si on peut passer un titre/);
   p.run('planAnnouncement = __pa;');
   // L'étiquette de la file « À venir ».
   assert.equal(p.run('gpickLabel(s.queue[0].gpick)'), ' · proposé par Tom');
@@ -280,19 +291,19 @@ test('la consigne de l’intervention : chaque cas de proposition, et l’animat
   const who = { name: 'Tom', gender: 'homme', role: 'spécialiste rock', cast: false };
   const ok = await ask(Object.assign({ mode: 'ok', prop: 'Thirteen de Big Star', why: 'un trésor oublié' }, who),
     { guest: { phase: 'passage', name: 'Tom', gender: 'homme', role: 'spécialiste rock', visits: 0, away: 'Laeti' } });
-  assert.match(ok, /PROPOSITION DE TOM : le titre suivant, « Thirteen de Big Star », c’est Tom qui le propose \(ce qu’il en dit, à reprendre avec ses mots : « un trésor oublié »\)\. Tom le recommande en connaisseur/);
-  assert.match(ok, /A ne connaît pas ce titre, ou seulement de nom : il pose une vraie question, puis accepte, à sa façon .* et c’est A qui lance le titre en disant que c’est la proposition de Tom/);
-  assert.match(ok, /QUI LANCE LE TITRE : toujours A, qui anime l'émission, jamais Tom \(il peut le recommander, pas le lancer\)/);
+  assert.match(ok, /DEMANDE DE TOM : le titre suivant, « Thirteen de Big Star », c’est Tom qui aimerait l’entendre \(ce qu’il en dit, à reprendre avec ses mots : « un trésor oublié »\)\. Tom le demande aux animateurs, .*jamais comme si c’était décidé ni déjà lancé, et dit pourquoi, en connaisseur/);
+  assert.match(ok, /A ne connaît pas ce titre, ou seulement de nom : il pose une vraie question, puis dit oui, à sa façon .* et c’est A qui le passe et qui le lance, en disant que c’est Tom qui l’a demandé/);
+  assert.match(ok, /QUI LANCE LE TITRE : toujours A, qui anime l'émission, jamais Tom \(il peut demander un titre, pas le lancer\)/);
   const contre = await ask(Object.assign({ mode: 'contre', prop: 'Thirteen de Big Star', why: 'un trésor oublié', contre: 'Lola de The Kinks', contreWhy: 'plus entraînant' }, who));
-  assert.match(contre, /PROPOSITION ET CONTRE-OFFRE : Tom propose « Thirteen de Big Star »/);
+  assert.match(contre, /DEMANDE ET CONTRE-OFFRE : Tom aimerait entendre « Thirteen de Big Star »/);
   assert.match(contre, /A fait une contre-offre : le titre suivant, « Lola de The Kinks » \(ce qu’A en dit/);
   assert.match(contre, /promet que celui de Tom passera avant qu’il reparte\. Puis A lance « Lola de The Kinks »/);
   const prom = await ask(Object.assign({ mode: 'promesse', prop: 'Thirteen de Big Star', contre: 'Lola de The Kinks' }, who));
-  assert.match(prom, /PROMESSE TENUE : le titre suivant, « Thirteen de Big Star », est celui que Tom avait proposé tout à l’heure, quand A lui avait préféré « Lola de The Kinks »/);
+  assert.match(prom, /PROMESSE TENUE : le titre suivant, « Thirteen de Big Star », est celui que Tom avait demandé tout à l’heure, quand A lui avait préféré « Lola de The Kinks »/);
   const apres = await ask(Object.assign({ mode: 'apres', prop: 'Thirteen de Big Star' }, who, { gender: 'femme', name: 'Léa' }));
-  assert.match(apres, /a été recommandé par Léa, passée au studio tout à l’heure/);
+  assert.match(apres, /a été demandé par Léa, passée au studio tout à l’heure/);
   const sel = await ask(Object.assign({ mode: 'selection', list: ['Marquee Moon de Television', 'Outdoor Miner de Wire'] }, who));
-  assert.match(sel, /LA SÉLECTION DE TOM : en partant, Tom a laissé ces titres aux auditeurs, dans cet ordre : « Marquee Moon de Television », « Outdoor Miner de Wire »\. L'un des deux la présente/);
+  assert.match(sel, /LA SÉLECTION DE TOM : en partant, Tom a demandé qu’on passe ces titres aux auditeurs, dans cet ordre : « Marquee Moon de Television », « Outdoor Miner de Wire »\. L'un des deux la présente/);
   const selProg = await ask(Object.assign({ mode: 'selection', list: ['Marquee Moon de Television'] }, who), { programme: ['Marquee Moon de Television', 'Lola de The Kinks'] });
   assert.match(selProg, /parmi les titres du programme, « Marquee Moon de Television » viennent de la sélection/);
   assert.match(await ask(Object.assign({ mode: 'suite' }, who)), /fait partie de la sélection laissée par Tom/);

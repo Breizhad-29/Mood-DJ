@@ -129,7 +129,26 @@ const PRESENT_WAYS = [
   { t: "{g} n'a pas l'air de vouloir partir, et ça vous va" },
   { t: "la réaction de {g} pendant le titre qui vient de passer" },
   { t: "l'un des deux baisse la voix pour parler de {g}, qui entend tout", duo: true },
-  { t: "{g} se sert sans demander, comme à la maison" }
+  { t: "{g} se ressert à boire sans demander, comme à la maison" }
+];
+
+// 2.79.0 (Luc, 29 décembre : « ajouter du tchitchat à leur arrivé ») : de quoi on papote quand un invité arrive ({g} : son
+// prénom). Des choses de tous les jours, vraies au moment où on parle ; rien sur la musique.
+const ARRIVE_WAYS = [
+  { t: "le trajet de {g} pour venir, et ce qui a failli tout retarder" },
+  { t: "le temps qu'il fait dehors, et dans quel état {g} arrive" },
+  { t: "ce que {g} tient dans les mains en entrant" },
+  { t: "ce que {g} a mangé, ou pas encore, et ce qu'il y a à boire" },
+  { t: "la journée de {g} en deux phrases, comparée à la vôtre" },
+  { t: "une petite chose du studio que {g} remarque et qui fait réagir" },
+  { t: "qui a bonne mine et qui a l'air fatigué, sans ménagement" },
+  { t: "ce que {g} serait en train de faire à cette heure-ci sans vous" },
+  { t: "un petit désaccord sans importance (la température, la meilleure place, le sucre dans le café)" },
+  { t: "ce que {g} vient de croiser en chemin" },
+  { t: "la question de tous les jours que l'un de vous voulait poser à {g}" },
+  { t: "un projet de week-end ou de vacances, et l'avis de chacun" },
+  { t: "un petit service que l'un demande à {g}, qui négocie" },
+  { t: "ce que {g} a entendu de l'émission avant d'entrer, et sa pique là-dessus" }
 ];
 
 // Façons de donner la météo (journal du 16 décembre : « sous un ciel couvert » neuf fois dans les journaux, et la
@@ -150,7 +169,7 @@ const WEATHER_WAYS = [
 // Une façon tirée ne revient pas avant FACON_REST jours, ni parmi les dernières tirées (gardées dans learn.ways).
 // 2.78.0 : trois semaines pour les ouvertures d'émission : il n'y en a qu'une ou deux par jour, on s'en souvient mieux.
 const FACON_REST = 3 * 86400000;
-const FACON_RESTS = { i: 21 * 86400000 };
+const FACON_RESTS = { i: 21 * 86400000, a: 7 * 86400000 };
 const faconRest = (key) => FACON_RESTS[key] || FACON_REST;
 const FACON_KEEP = 40;
 function faconUsed(key, now) {
@@ -188,4 +207,4 @@ function faconsFor(o) {
   if (o.bye) out.bye = drawFacon(BYE_WAYS, 'b', o.duo, o.now);
   return out;
 }
-const faconCount = () => LAUNCH_WAYS.length + OPEN_WAYS.length + INTRO_WAYS.length + BYE_WAYS.length + WEATHER_WAYS.length + PRESENT_WAYS.length;
+const faconCount = () => LAUNCH_WAYS.length + OPEN_WAYS.length + INTRO_WAYS.length + BYE_WAYS.length + WEATHER_WAYS.length + PRESENT_WAYS.length + ARRIVE_WAYS.length;
