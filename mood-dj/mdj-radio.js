@@ -131,7 +131,10 @@ function guestContrast(guestV, hostV) {
   const hv = geminiVoiceRow(hostV);
   if (g && hv && g[1] === hv[1]) {
     const d = voicePitch(g[0]) - voicePitch(hv[0]);
-    parts.push(d > 0 ? 'a noticeably higher, lighter register than the host' : d < 0 ? 'a noticeably deeper, lower register than the host' : 'a timbre and rhythm clearly different from the host');
+    parts.push(d > 0 ? 'a noticeably higher, lighter register than the host'
+      // 2.78.2 : jamais « plus grave » pour une voix de femme : elle finit par sonner comme celle d'un homme.
+      : d < 0 ? (g[1] === 'femme' ? 'a calmer, rounder timbre than the host' : 'a noticeably deeper, lower register than the host')
+      : 'a timbre and rhythm clearly different from the host');
   }
   return parts.join('; ');
 }

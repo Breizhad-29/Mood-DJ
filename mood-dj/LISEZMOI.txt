@@ -1,6 +1,17 @@
-MOOD DJ — version 2.78.1
+MOOD DJ — version 2.78.2
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.78.2 : LA VOIX DE MARIELLE
+Luc, 29 décembre, avec son journal de 21 h 50 : « marielle avec une voix
+d'homme ? ».
+- Mood DJ avait bien demandé une voix de femme, mais la direction de voix de
+  Marielle réclamait un ton grave. Elle demande maintenant une voix claire
+  et posée, et Marielle passe de la voix Pulcherrima à la voix Erinome.
+- Si tu avais changé sa voix ou sa direction toi-même, ton choix est gardé.
+- Une invitée n'est plus jamais dirigée vers une voix « plus grave » que
+  celle de l'animatrice.
+- Pour l'écouter : onglet Animateurs, fiche de Marielle, « Écouter sa voix ».
 
 2.78.1 : UN TITRE NE REVIENT PLUS APRÈS UN RECHARGEMENT DE LA PAGE
 Luc, 29 décembre, avec son journal de 21 h 18 : « répétition ? ». Blood Upon

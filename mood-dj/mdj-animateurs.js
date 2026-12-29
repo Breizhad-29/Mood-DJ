@@ -379,7 +379,7 @@ function migrateCastVoices() {
       if (!u || castLine(c.voiceNote, 200) !== castLine(u.oldNote, 200)) return c;
       changed = true;
       n++;
-      return Object.assign({}, c, { voiceNote: u.note }, u.oldVoice && c.voice === u.oldVoice ? { voice: u.voice } : {});
+      return Object.assign({}, c, { voiceNote: u.note }, u.voice && (c.voice || '') === (u.oldVoice || '') ? { voice: u.voice } : {});
     });
     return changed;
   };
