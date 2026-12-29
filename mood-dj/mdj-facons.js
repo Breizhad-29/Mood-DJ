@@ -99,7 +99,6 @@ const BYE_WAYS = [
   { t: "l'invité dit en une phrase ce qu'il retient de la soirée" },
   { t: "un au revoir en deux mots, sans formule" }
 ];
-const BYE_NOT = "jamais « reviens quand tu veux », « la porte reste ouverte », « merci pour tout » ni « quelle soirée »";
 
 // Façons de donner la météo (journal du 16 décembre : « sous un ciel couvert » neuf fois dans les journaux, et la
 // prévision collée en fin de réplique).
@@ -115,7 +114,6 @@ const WEATHER_WAYS = [
   { t: "avec une petite réaction sincère (contente ou résignée)" },
   { t: "en peu de mots, au milieu de l'intervention, jamais en dernier" }
 ];
-const WEATHER_NOT = "dis le temps avec tes mots, sans reprendre la tournure de la ligne météo ni « sous un ciel couvert », et jamais comme un post-scriptum en fin de réplique";
 
 // Une façon tirée ne revient pas avant FACON_REST jours, ni parmi les dernières tirées (gardées dans learn.ways).
 const FACON_REST = 3 * 86400000;

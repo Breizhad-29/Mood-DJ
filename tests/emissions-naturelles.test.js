@@ -183,6 +183,6 @@ test('le journal garde le texte entier et la demande envoyée à Gemini', () => 
   assert.equal(g[2].voix, 'Puck (A), Kore (B)');
   assert.equal(g[2].demande, 'A [warm; very excited] Salut.\nB [radio] Bonsoir.');
   // Le texte d'une intervention, en entier.
-  assert.match(String(p.run('claude')), /action === 'announce' \? \{ texte_complet: d \}/);
+  assert.match(String(p.run('askService')), /action === 'announce' \? \{ texte_complet: d \}/);
   assert.match(String(p.run('sayIt')), /texte_complet: ann\.text/);
 });

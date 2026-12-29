@@ -261,10 +261,10 @@ test('2.56.1 : Entrée dans « Décris ton ambiance » pendant l’émission app
   p.run("var __in2 = " + field('mdj-prompt') + '; __in2.blur = () => {}; __in2.on.keydown(' + keyEnter + ')');
   await flushAll();
   assert.equal(p.run('__started'), 0);
-  // Sans émission en cours, Entrée lance comme avant, et ✨ dit « Demander à Claude ».
+  // Sans émission en cours, Entrée lance comme avant, et ✨ dit « Demander à l’IA ».
   p.run("s.status = 'ended'; var __in3 = " + field('mdj-prompt') + '; __in3.blur = () => {}; __in3.on.keydown(' + keyEnter + ')');
   assert.equal(p.run('__started'), 1);
-  assert.equal(J(p.run("__tag(tabAmbiance(), 'button').filter((b) => b.attrs['aria-label'] === 'Demander à Claude').length")), 1);
+  assert.equal(J(p.run("__tag(tabAmbiance(), 'button').filter((b) => b.attrs['aria-label'] === 'Demander à l’IA').length")), 1);
 });
 
 test('2.56.1 : Entrée dans « Consigne pour la radio » pendant l’émission applique la consigne', async () => {

@@ -117,6 +117,7 @@ window.addEventListener('message', (e) => {
   } else if (m.kind === 'evt') {
     if (m.type === 'state') {
       ps = m.data || {};
+      psAt = Date.now();
       if (!bridgeReady) { bridgeReady = true; applySound(); }
       autoplayGuard();
       onTick();
@@ -148,7 +149,14 @@ window.addEventListener('message', (e) => {
 });
 
 // ======================================================== Claude
+// 2.77.9 : le service coupe une demande sans réponse (textAbortMs, background.js) et passe à l'autre IA ; ceci est un
+// filet, si le service lui-même s'arrête sans répondre. Un style complet, long à écrire, a plus de temps.
+const AI_WAIT_MS = 300000;
+const AI_WAIT_LONG_MS = 480000;
 function claude(action, payload) {
+  return withTimeout(askService(action, payload), action === 'newstyle' ? AI_WAIT_LONG_MS : AI_WAIT_MS);
+}
+function askService(action, payload) {
   const t0 = Date.now();
   // 2.72.0 : comptée par émission, pour le bilan d'antenne.
   try { countAi(action); } catch (e) { /* le bilan n'empêche rien */ }
@@ -246,15 +254,14 @@ async function resolveTrack(t) {
     if (Date.now() - (c.at || 0) < 7 * 864e5) return null;
   }
   const q = t.title + ' ' + t.artist;
-  let items;
+  let m;
+  // undefined : la recherche n'a pas pu se faire (réseau) ; null : elle s'est faite, et le titre n'y est pas. Une
+  // erreur n'est jamais mise en cache (2.77.9 : la deuxième recherche non plus).
   try {
-    items = await call('search', q, true);
+    m = C.bestMatch(t, await call('search', q, true), lenient);
+    if (!m) m = C.bestMatch(t, await call('search', q, false), lenient);
   } catch (e) {
-    return undefined; // erreur réseau : on ne met rien en cache
-  }
-  let m = C.bestMatch(t, items, lenient);
-  if (!m) {
-    try { m = C.bestMatch(t, await call('search', q, false), lenient); } catch (e) { /* ignore */ }
+    return undefined;
   }
   if (!m) {
     cache[t.key] = { v: null, at: Date.now() };
@@ -277,16 +284,27 @@ function firstArtist(it) {
   return String(it.subtitle || '').split(' • ')[0] || '';
 }
 
+const LIKES_TTL = 12 * 3600e3;
+let likesRetryAt = 0;
 async function loadLikes(force) {
-  if (!force && likes.items.length && Date.now() - likes.at < 12 * 3600e3) return likes.items;
+  if (!force && likes.items.length && (Date.now() - likes.at < LIKES_TTL || Date.now() < likesRetryAt)) return likes.items;
   if (!ps.loggedIn) throw new Error("Connecte-toi à YouTube Music pour utiliser tes J'aime.");
   likesLoading = true;
   render();
   try {
-    const items = await call('browseTracks', 'VLLM', 3000, true);
+    const items = (await call('browseTracks', 'VLLM', 3000, true)) || [];
+    // 2.77.9 : YouTube Music renvoie parfois une page vide : la liste gardée reste, et la lecture sera refaite dans une
+    // heure. Avant, elle était remplacée par une liste vide.
+    if (!items.length && likes.items.length) {
+      likesRetryAt = Date.now() + 3600e3;
+      dlog('session', "J'aime : YouTube Music a renvoyé une liste vide, l'ancienne est gardée", { titres: likes.items.length });
+      if (force) throw new Error("YouTube Music a renvoyé une liste vide : l'ancienne est gardée. Réessaie plus tard.");
+      return likes.items;
+    }
+    likesRetryAt = 0;
     likes = {
       at: Date.now(),
-      items: (items || []).map((it) => ({ v: it.videoId, t: it.title, a: firstArtist(it), d: it.duration || 0, y: it.type || '' }))
+      items: items.map((it) => ({ v: it.videoId, t: it.title, a: firstArtist(it), d: it.duration || 0, y: it.type || '' }))
     };
     indexLikes();
     store({ likes });
@@ -419,12 +437,12 @@ async function buildLikesPool(s) {
   if (hasKey) {
     const missing = tracks.filter((t) => !t.tagged);
     if (missing.length) {
-      s.note = "Claude classe tes J'aime (" + missing.length + ' titres à découvrir)…';
+      s.note = "L'IA classe tes J'aime (" + missing.length + ' titres à découvrir)…';
       render();
       try { await classify(missing.slice(0, 160)); } catch (e) { toast('Classement : ' + e.message); }
       if (missing.length > 160) {
         classify(missing.slice(160)).then(() => {
-          if (session === s) s.levels = C.poolLevels(s.pool, s.sel, apartOk(s.sel));
+          if (alive(s)) s.levels = C.poolLevels(s.pool, s.sel, apartOk(s.sel));
         }).catch(() => {});
       }
     }
@@ -433,7 +451,7 @@ async function buildLikesPool(s) {
   s.levels = C.poolLevels(tracks, s.sel, apartOk(s.sel));
   // La revérification ne retarde pas le début de l'émission : ses titres sont reclassés quand elle arrive.
   if (hasKey && !learn.asiaChecked) {
-    checkAsianArtists(tracks, hadMeta).then((n) => { if (n && session === s) reapplyApart(s); })
+    checkAsianArtists(tracks, hadMeta).then((n) => { if (n && alive(s)) reapplyApart(s); })
       .catch((e) => dlog('session', 'musique asiatique : revérification impossible (' + e.message + '), réessayée plus tard'));
   }
 }
@@ -491,7 +509,7 @@ async function buildLivePool(s) {
   s.liveNames = chosen.map((p) => p.title);
   const prompt = (s.sel.prompt || '').trim();
   if (hasKey) {
-    s.note = 'Claude écoute les nouveautés…';
+    s.note = 'L’IA écoute les nouveautés…';
     render();
     try { await classify(tracks.slice(0, 160), prompt); } catch (e) { toast('Classement : ' + e.message); }
     // Le style vient de la playlist ; on garde l'énergie et l'humeur estimées.

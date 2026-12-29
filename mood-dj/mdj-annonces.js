@@ -1190,7 +1190,7 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
       }
       if (whimDue && hidden.cap) autoCap = { cap: String(hidden.cap).slice(0, 100), idea: String(hidden.carnet || '').slice(0, 200), by: duo ? (hidden.capWho === 'B' ? c.cohost : hidden.capWho === 'A' ? c.host : '') : (soloB ? c.cohost : c.host) };
       else if (whimDue) dlog('auto', 'envie de virage proposée, mais aucun cap rendu par l’IA');
-      textInfo = 'Claude (' + secs(Date.now() - t0) + (rewritten ? ', réécrit' : '') + ')';
+      textInfo = 'IA (' + secs(Date.now() - t0) + (rewritten ? ', réécrit' : '') + ')';
       if (hidden.cache) dlog('api', 'cache des consignes', { lus: hidden.cache.lus, ecrits: hidden.cache.ecrits, hors_cache: hidden.cache.autres });
       // Mémoire des animateurs : gardée avec l'annonce, et retenue seulement si elle passe à l'antenne
       // (une annonce refaite ou un exemple des Réglages ne laisse aucun faux souvenir).
@@ -1207,9 +1207,9 @@ async function prepareAnnouncement(s, kind, prev, next, atMs, opts) {
         };
       }
       fromClaude = !!text;
-    } catch (e) { text = ''; textInfo = 'phrases toutes faites (Claude : ' + e.message + ')'; }
+    } catch (e) { text = ''; textInfo = 'phrases toutes faites (IA : ' + e.message + ')'; }
   } else if (!hasKey) {
-    textInfo = 'phrases toutes faites (pas de clé Claude)';
+    textInfo = 'phrases toutes faites (pas de clé d’IA)';
   }
   c.sayTime = plan.sayTime;
   c.sayStation = plan.sayStation;
@@ -2256,7 +2256,7 @@ async function demoAnnouncement(what, castKey) {
   if (demoBusy) { toast('Un exemple est déjà en préparation.', null, 2500); return; }
   if (session && session.announcing) { toast("L'animateur parle déjà : réessaie juste après.", null, 3000); return; }
   const live = settings.claudeAnnounce && hasKey;
-  if ((what === 'anecdote' || what === 'guest' || what === 'perso') && !live) { toast("Il faut la clé Claude (et « Claude écrit les annonces ») pour cet exemple.", null, 5000); return; }
+  if ((what === 'anecdote' || what === 'guest' || what === 'perso') && !live) { toast("Il faut une clé Claude ou Gemini (et « L'IA écrit les annonces ») pour cet exemple.", null, 5000); return; }
   if ((what === 'guest' || what === 'perso') && !useGemini()) { toast("L'invité a besoin des voix Gemini : choisis Gemini dans Animateurs › Leur voix et leur ton.", null, 5000); return; }
   if (what === 'chant') {
     if (!live) { toast("Pour le chant, il faut une IA pour les textes (clé Claude ou Gemini, et « L'IA écrit les annonces »).", null, 6000); return; }
@@ -2462,7 +2462,8 @@ async function advance(reason) {
       render();
       ensureQueue();
       await waitQueue(s, 1, 30000);
-      if (session !== s) return;
+      if (!s.queue.length) await waitOnline(s);
+      if (session !== s || s.status !== 'playing') return;
       next = s.queue.shift();
     }
     if (!next) { await endSession('vide', 0); return; }
@@ -2523,21 +2524,53 @@ async function skip() {
     }
     return;
   }
-  if (!s || s.status !== 'playing' || s.advancing) return;
-  if (s.announcing) { hush(); radioLog(s, 'Annonce coupée : passage au titre suivant.'); }
-  const cur = s.current;
-  if (cur) {
-    cur.skipped = true;
-    const ak = C.artistKey(cur.artist);
-    learn.skips[ak] = (learn.skips[ak] || 0) + 1;
-    learn.skipNames = learn.skipNames || {};
-    learn.skipNames[ak] = cur.artist;
-    saveLearn();
+  // 2.77.9 : un deuxième clic pendant le fondu ne compte pas (avant, l'artiste était noté deux fois, et à deux l'IA l'évite).
+  if (!s || s.status !== 'playing' || s.advancing || s.skipping) return;
+  s.skipping = true;
+  try {
+    if (s.announcing) { hush(); radioLog(s, 'Annonce coupée : passage au titre suivant.'); }
+    const cur = s.current;
+    if (cur && !cur.skipped) {
+      cur.skipped = true;
+      noteSkip(cur.artist);
+    }
+    s.lastUserNextAt = Date.now();
+    await callSafe('fadeTo', 0, 0.5);
+    await sleep(450);
+    advance('skip');
+  } finally {
+    s.skipping = false;
   }
-  s.lastUserNextAt = Date.now();
-  await callSafe('fadeTo', 0, 0.5);
-  await sleep(450);
-  advance('skip');
+}
+// Un artiste passé : à deux zaps, l'IA l'évite et le catalogue le propose moins.
+function noteSkip(artist) {
+  const ak = C.artistKey(artist);
+  learn.skips = learn.skips || {};
+  learn.skips[ak] = (learn.skips[ak] || 0) + 1;
+  learn.skipNames = learn.skipNames || {};
+  learn.skipNames[ak] = artist;
+  learn.skipAt = learn.skipAt || {};
+  learn.skipAt[ak] = Date.now();
+  saveLearn();
+}
+// 2.77.9 : un zap s'oublie : un de moins par artiste tous les 30 jours sans nouveau zap (avant, il restait pour toujours).
+// Ceux d'avant la 2.77.9 n'ont pas de date : leurs 30 jours commencent au premier chargement.
+const SKIP_FADE_MS = 30 * 86400000;
+function fadeSkips(now) {
+  const skips = learn.skips = learn.skips && typeof learn.skips === 'object' ? learn.skips : {};
+  const at = learn.skipAt = learn.skipAt && typeof learn.skipAt === 'object' ? learn.skipAt : {};
+  let changed = false;
+  for (const k of Object.keys(skips)) {
+    if (!(at[k] > 0)) { at[k] = now; changed = true; continue; }
+    const n = Math.floor((now - at[k]) / SKIP_FADE_MS);
+    if (n <= 0) continue;
+    changed = true;
+    if ((Number(skips[k]) || 0) > n) { skips[k] -= n; at[k] += n * SKIP_FADE_MS; continue; }
+    delete skips[k];
+    delete at[k];
+    if (learn.skipNames) delete learn.skipNames[k];
+  }
+  return changed;
 }
 
 function onUserNext() {
@@ -2586,6 +2619,7 @@ async function endSession(reason, fadeSecs) {
     return;
   }
   try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  wakeEnd(s);
   await callSafe('fadeTo', 1, reason === 'stop' ? 0.8 : 0);
   await callSafe('setRate', 1);
   await callSafe('setInterceptNext', false);
@@ -2700,15 +2734,25 @@ async function suspend(message) {
 
 async function resume() {
   const s = session;
-  if (!s || s.status !== 'suspended') return;
-  await callSafe('initAudio');
+  // 2.77.9 : un deuxième clic pendant la reprise ne fait rien (avant, il lançait un deuxième titre).
+  if (!s || s.status !== 'suspended' || s.resuming) return;
+  s.resuming = true;
+  try { await callSafe('initAudio'); } finally { s.resuming = false; }
+  if (session !== s || s.status !== 'suspended') return;
   s.status = 'playing';
   s.note = '';
   await callSafe('setInterceptNext', true);
   let next = s.queue.shift();
   // 2.55.3 : « Terminer l'émission » demandé, et plus aucun titre à reprendre : c'est la fin, avec son bilan.
   if (!next && s.finishAsked) { await endSession('fin', 0); return; }
-  if (!next) { ensureQueue(); await waitQueue(s, 1, 30000); next = s.queue.shift(); }
+  if (!next) {
+    ensureQueue();
+    await waitQueue(s, 1, 30000);
+    if (!s.queue.length) await waitOnline(s);
+    if (session !== s || s.status !== 'playing') return;
+    s.note = '';
+    next = s.queue.shift();
+  }
   if (!next) { await endSession('vide', 0); return; }
   // Le cycle reprend où il en était : on recompte les titres pour les annonces et interludes.
   s.transitions++;

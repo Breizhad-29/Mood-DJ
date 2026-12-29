@@ -12,7 +12,7 @@ const C = MDJ_CORE;
 const WHERE = 'dans ce navigateur';
 const CATALOG = C.parseCatalog(typeof MDJ_CATALOG_RAW === 'string' ? MDJ_CATALOG_RAW : '');
 const LOOKAHEAD = 5;
-const VERSION = '2.77.8';
+const VERSION = '2.77.9';
 // Catalogue intégré complet : CATALOG n'en garde que les styles présents (retirés ou non), plus les
 // titres des styles ajoutés par l'IA (applyStyleSet).
 const BASE_CATALOG = CATALOG.slice();
@@ -93,9 +93,12 @@ let settings = clone(DEFAULT_SETTINGS);
 let sel = clone(DEFAULT_SEL);
 // Mes ambiances : des réglages d'Ambiance enregistrés sous un nom, à recharger d'un clic.
 let savedAmb = [];
-const AMB_FIELDS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'prompt', 'mode', 'duration', 'until', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'format', 'subformat', 'liberty', 'consigne', 'promptPlus'];
+const AMB_FIELDS = ['style', 'sub', 'moment', 'energy', 'mood', 'era', 'prompt', 'mode', 'duration', 'until', 'source', 'cycle', 'likesMix', 'curve', 'seed', 'format', 'subformat', 'liberty', 'consigne', 'promptPlus', 'clips'];
 const ambSnap = (x) => { const o = {}; for (const k of AMB_FIELDS) o[k] = x[k] === undefined ? DEFAULT_SEL[k] : x[k]; return o; };
-const sameAmb = (a, b) => AMB_FIELDS.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
+// 2.77.9 : le choix des clips vidéo est gardé aussi. Une ambiance ou une émission enregistrée avant ne le connaît pas : le
+// choix du panneau reste, et elle est reconnue sans lui.
+const ambLoad = (x) => { const o = clone(ambSnap(x)); if (x.clips === undefined) delete o.clips; return o; };
+const sameAmb = (a, b) => AMB_FIELDS.every((k) => (k === 'clips' && (a[k] === undefined || b[k] === undefined)) || JSON.stringify(a[k] ?? DEFAULT_SEL[k] ?? null) === JSON.stringify(b[k] ?? DEFAULT_SEL[k] ?? null));
 let learn = { skips: {}, skipNames: {}, recent: [] };
 let cache = {};
 // hasKey : une IA peut écrire les textes (clé Claude, ou clé Gemini). hasClaude : clé Claude seule.
@@ -126,7 +129,13 @@ let meta = {};
 let likesLoading = false;
 let classifying = 0;
 let session = null;
+// 2.77.9 : « Enregistrer en playlist » pendant une émission : la liste se prépare à part, l'antenne continue.
+let playlistJob = null;
+// Ce travail est-il encore attendu ? L'émission du moment, ou la playlist en préparation.
+const alive = (s) => !!s && (session === s || playlistJob === s);
 let ps = {};
+// 2.77.9 : quand le lecteur a donné son état pour la dernière fois.
+let psAt = 0;
 let bridgeReady = false;
 let tab = 'ambiance';
 let starting = false;
@@ -230,6 +239,8 @@ function markProblem() {
 // animateurs (jamais les clés API ni le journal). Importer : le même fichier, par exemple sur un autre
 // ordinateur.
 const BACKUP_KEYS = ['settings', 'sel', 'savedAmbiances', 'showHistory', 'learn', 'resolveCache', 'likes', 'trackMeta', 'learnedCat', 'artistCache', 'wikiCache', 'toldCache', 'airJournal', 'dataVersion', 'customStyles', 'customSubs', 'hostMemory', 'hostTeams', 'showFormulas', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'themeStore'];
+// Celles qui sont des listes ; les autres sont des objets, sauf dataVersion (un nombre).
+const BACKUP_LISTS = ['savedAmbiances', 'showHistory', 'learnedCat', 'airJournal', 'customStyles', 'customSubs', 'hostProfiles', 'loreProfiles', 'pickLog'];
 async function exportData() {
   try {
     const all = await chrome.storage.local.get(BACKUP_KEYS);
@@ -264,6 +275,13 @@ async function importData(file) {
         if (Array.isArray(def) ? !Array.isArray(obj.settings[k]) : typeof obj.settings[k] !== typeof def) delete obj.settings[k];
       }
     } else delete obj.settings;
+    // 2.77.9 : une partie abîmée du fichier est laissée de côté, elle ne remplace pas ce qui est déjà là.
+    for (const k of Object.keys(obj)) {
+      if (BACKUP_LISTS.includes(k) ? !Array.isArray(obj[k]) : k === 'dataVersion' ? !(Number(obj[k]) > 0) : !isObj(obj[k])) delete obj[k];
+    }
+    if (obj.learnedCat) obj.learnedCat = cleanLearned(obj.learnedCat);
+    if (obj.likes) obj.likes = cleanLikes(obj.likes);
+    if (obj.learn) obj.learn = cleanLearn(obj.learn);
     if (!Object.keys(obj).length) throw new Error('la sauvegarde est vide');
     importing = true;
     await chrome.storage.local.set(obj);
@@ -284,9 +302,25 @@ function backupCard() {
       file));
 }
 
+// 2.77.9 : une donnée abîmée est laissée de côté, le reste se charge. Avant, une seule ligne illisible arrêtait tout : la
+// liste noire, l'ambiance et l'état des clés gardaient leurs valeurs de départ, et pouvaient être écrasés ensuite.
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const cleanLearned = (l) => (Array.isArray(l) ? l.filter((r) => Array.isArray(r) && typeof r[0] === 'string' && r[0] && typeof r[1] === 'string' && r[1]) : []);
+const cleanLikes = (x) => ({ at: Number(x && x.at) || 0, items: x && Array.isArray(x.items) ? x.items.filter((i) => isObj(i) && i.v) : [] });
+function cleanLearn(x) {
+  const l = Object.assign({ skips: {}, skipNames: {}, recent: [] }, isObj(x) ? x : {});
+  for (const k of ['skips', 'skipNames', 'skipAt', 'banned', 'disliked', 'plays', 'asianArtists']) if (k in l && !isObj(l[k])) l[k] = {};
+  if (!Array.isArray(l.recent)) l.recent = [];
+  return l;
+}
+// Une étape du chargement : si elle échoue, elle est notée au journal et les autres continuent.
+function loadPart(name, fn) {
+  try { fn(); } catch (e) { dlog('session', 'chargement : ' + name + ' illisible, laissé de côté (' + e.message + ')'); }
+}
 async function loadAll() {
   const d = await chrome.storage.local.get(['keyHealth', 'lastfmPause', 'settings', 'sel', 'learn', 'resolveCache', 'apiKey', 'likes', 'trackMeta', 'elevenKey', 'geminiKey', 'geminiKey2', 'debugLog', 'learnedCat', 'artistCache', 'wikiCache', 'dataVersion', 'toldCache', 'airJournal', 'savedAmbiances', 'lastfmKey', 'discogsToken', 'setlistfmKey', 'ticketmasterKey', 'hostTeams', 'showFormulas', 'showHistory', 'customStyles', 'customSubs', 'hostMemory', 'hostProfiles', 'loreProfiles', 'pickLog', 'airLog', 'aiUsage', 'themeStore', 'airStats', 'aiCount']);
-  showHistory = Array.isArray(d.showHistory) ? d.showHistory.filter((x) => x && x.id && Array.isArray(x.tracks)) : [];
+  if (Array.isArray(d.debugLog)) dbgBuf = d.debugLog.filter(Boolean).slice(-DEBUG_MAX);
+  loadPart('historique', () => { showHistory = Array.isArray(d.showHistory) ? d.showHistory.filter((x) => x && x.id && Array.isArray(x.tracks)) : []; });
   hasSetlist = !!d.setlistfmKey;
   // 2.43 : Ticketmaster est retiré. Sa clé ne sert plus à rien : elle est effacée de ce navigateur.
   hadTicketmaster = !!d.ticketmasterKey;
@@ -294,104 +328,113 @@ async function loadAll() {
   hasLastfm = !!d.lastfmKey;
   lastfmPause = d.lastfmPause && typeof d.lastfmPause === 'object' ? d.lastfmPause : { until: 0 };
   hasDiscogs = !!d.discogsToken;
-  savedAmb = Array.isArray(d.savedAmbiances) ? d.savedAmbiances.filter((a) => a && a.name && a.sel) : [];
+  loadPart('ambiances enregistrées', () => { savedAmb = Array.isArray(d.savedAmbiances) ? d.savedAmbiances.filter((a) => a && a.name && a.sel) : []; });
   wikiCache = d.wikiCache && typeof d.wikiCache === 'object' ? d.wikiCache : {};
   toldCache = d.toldCache && typeof d.toldCache === 'object' ? d.toldCache : {};
-  airJournal = cleanJournal(d.airJournal);
-  teamStore = cleanTeams(d.hostTeams);
-  formulaStore = cleanFormulas(d.showFormulas);
-  hostProfiles = Array.isArray(d.hostProfiles) ? d.hostProfiles.filter((x) => x && typeof x.name === 'string' && x.name).map((x) => Object.assign(x, { memories: cleanMemories(x.memories) })) : [];
-  loreProfiles = Array.isArray(d.loreProfiles) ? d.loreProfiles.filter((x) => x && typeof x.name === 'string' && x.name).map((x) => Object.assign(x, { events: cleanMemories(x.events) })) : [];
-  const hm = d.hostMemory && typeof d.hostMemory === 'object' ? d.hostMemory : {};
-  hostMemory = { A: cleanMemories(hm.A), B: cleanMemories(hm.B), L: cleanMemories(hm.L) };
-  pickLog = Array.isArray(d.pickLog) ? d.pickLog.filter((x) => x && typeof x.title === 'string').slice(-40) : [];
-  airLog = cleanAirLog(d.airLog);
+  loadPart('journal d’antenne', () => { airJournal = cleanJournal(d.airJournal); });
+  loadPart('équipes', () => { teamStore = cleanTeams(d.hostTeams); });
+  loadPart('formules', () => { formulaStore = cleanFormulas(d.showFormulas); });
+  loadPart('mémoires des animateurs', () => { hostProfiles = Array.isArray(d.hostProfiles) ? d.hostProfiles.filter((x) => x && typeof x.name === 'string' && x.name).map((x) => Object.assign(x, { memories: cleanMemories(x.memories) })) : []; });
+  loadPart('univers', () => { loreProfiles = Array.isArray(d.loreProfiles) ? d.loreProfiles.filter((x) => x && typeof x.name === 'string' && x.name).map((x) => Object.assign(x, { events: cleanMemories(x.events) })) : []; });
+  loadPart('mémoire des animateurs', () => {
+    const hm = d.hostMemory && typeof d.hostMemory === 'object' ? d.hostMemory : {};
+    hostMemory = { A: cleanMemories(hm.A), B: cleanMemories(hm.B), L: cleanMemories(hm.L) };
+  });
+  loadPart('choix des animateurs', () => { pickLog = Array.isArray(d.pickLog) ? d.pickLog.filter((x) => x && typeof x.title === 'string').slice(-40) : []; });
+  loadPart('interventions', () => { airLog = cleanAirLog(d.airLog); });
   // 2.52 : ce que l'IA a créé (familles de thèmes, sujets, valeurs de cases), voir mdj-themes.js.
-  themeStore = cleanThemeStore(d.themeStore);
+  loadPart('thèmes', () => { themeStore = cleanThemeStore(d.themeStore); });
   aiUsage = d.aiUsage && typeof d.aiUsage === 'object' ? d.aiUsage : null;
   // 2.72.0 : les interventions des sept derniers jours et les demandes à l'IA par émission (bilan d'antenne).
-  airStats = cleanStats(d.airStats);
-  aiCount = cleanAiCount(d.aiCount);
-  learned = Array.isArray(d.learnedCat) ? d.learnedCat : [];
-  artistCache = d.artistCache && d.artistCache.pages ? d.artistCache : { names: {}, pages: {} };
-  if (Array.isArray(d.debugLog)) dbgBuf = d.debugLog.slice(-DEBUG_MAX);
-  settings = Object.assign(clone(DEFAULT_SETTINGS), d.settings || {});
-  // 2.45 : une installation mise à jour garde son émission, ses anciens réglages sont convertis une fois.
-  const hadSettings = !!(d.settings && typeof d.settings === 'object' && Object.keys(d.settings).length);
-  const oldMix = hadSettings ? { bavardage: settings.chat, curseur: settings.chatMix, anecdotes: settings.anecdotes, jeux: settings.games } : null;
-  settingsExisted = hadSettings;
-  // 2.65.1 : un nouvel utilisateur (aucun réglage enregistré) démarre économe (Luc : avec une clé gratuite, il serait
-  // « siphonné en moins de deux » et ne pourrait pas tester l'extension). Ce qui coûte le plus d'IA est éteint au
-  // départ : puissance « Économe » (le modèle le plus léger, textes courts, ni souvenirs, ni univers, ni choix de titres
-  // par les animateurs, 40 textes et 60 voix par heure au plus) ; les paroles, les prochains concerts, la pleine
-  // puissance, « Au choix de l'IA » et la radio automatique l'étaient déjà. Les réglages d'un utilisateur existant ne
-  // changent pas, et tout se rallume dans les réglages ; une fois choisi, le réglage est gardé.
-  if (!hadSettings) {
-    Object.assign(settings, NEW_USER_SETTINGS);
-    store({ settings });
-    dlog('session', 'nouvel utilisateur : réglages économes', NEW_USER_SETTINGS);
-  }
-  // 2.61.1 : un seul lecteur partout, celui de YouTube Music (choix de Luc) : sa barre n'est plus masquée en pleine
-  // page par défaut. Une installation qui la masquait (l'ancien défaut) la retrouve, une fois (oneBar). Le réglage reste
-  // (Réglages › Lecture et bibliothèque) pour qui préfère le mini-lecteur de Mood DJ en pleine page.
-  if (hadSettings && d.settings.oneBar !== true) {
-    settings.hideYtBar = false;
-    settings.oneBar = true;
-    store({ settings });
-  }
-  if (migrateMix(hadSettings)) {
-    if (hadSettings) mixMigrated = { avant: oldMix, apres: mixLine() };
-    store({ settings });
-  }
-  // 2.22.1 : l'animateur breton n'existe plus ; il devient chaleureux (ou décalé pour le coanimateur).
-  if (settings.hostStyle === 'breton') settings.hostStyle = 'chaleureux';
-  if (settings.cohostStyle === 'breton') settings.cohostStyle = 'decale';
-  settings.eq = Object.assign({ bass: 0, mid: 0, treble: 0 }, settings.eq || {});
-  mergeLearnedIntoCatalog();
-  sel = Object.assign(clone(DEFAULT_SEL), d.sel || {});
-  sel.prompt = sel.prompt || '';
+  loadPart('bilan d’antenne', () => { airStats = cleanStats(d.airStats); });
+  loadPart('demandes à l’IA', () => { aiCount = cleanAiCount(d.aiCount); });
+  learned = cleanLearned(d.learnedCat);
+  artistCache = isObj(d.artistCache) && isObj(d.artistCache.pages) ? Object.assign({ names: {} }, d.artistCache) : { names: {}, pages: {} };
+  loadPart('réglages', () => {
+    settings = Object.assign(clone(DEFAULT_SETTINGS), d.settings || {});
+    // 2.45 : une installation mise à jour garde son émission, ses anciens réglages sont convertis une fois.
+    const hadSettings = !!(d.settings && typeof d.settings === 'object' && Object.keys(d.settings).length);
+    const oldMix = hadSettings ? { bavardage: settings.chat, curseur: settings.chatMix, anecdotes: settings.anecdotes, jeux: settings.games } : null;
+    settingsExisted = hadSettings;
+    // 2.65.1 : un nouvel utilisateur (aucun réglage enregistré) démarre économe (Luc : avec une clé gratuite, il serait
+    // « siphonné en moins de deux » et ne pourrait pas tester l'extension). Ce qui coûte le plus d'IA est éteint au
+    // départ : puissance « Économe » (le modèle le plus léger, textes courts, ni souvenirs, ni univers, ni choix de titres
+    // par les animateurs, 40 textes et 60 voix par heure au plus) ; les paroles, les prochains concerts, la pleine
+    // puissance, « Au choix de l'IA » et la radio automatique l'étaient déjà. Les réglages d'un utilisateur existant ne
+    // changent pas, et tout se rallume dans les réglages ; une fois choisi, le réglage est gardé.
+    if (!hadSettings) {
+      Object.assign(settings, NEW_USER_SETTINGS);
+      store({ settings });
+      dlog('session', 'nouvel utilisateur : réglages économes', NEW_USER_SETTINGS);
+    }
+    // 2.61.1 : un seul lecteur partout, celui de YouTube Music (choix de Luc) : sa barre n'est plus masquée en pleine
+    // page par défaut. Une installation qui la masquait (l'ancien défaut) la retrouve, une fois (oneBar). Le réglage reste
+    // (Réglages › Lecture et bibliothèque) pour qui préfère le mini-lecteur de Mood DJ en pleine page.
+    if (hadSettings && d.settings.oneBar !== true) {
+      settings.hideYtBar = false;
+      settings.oneBar = true;
+      store({ settings });
+    }
+    if (migrateMix(hadSettings)) {
+      if (hadSettings) mixMigrated = { avant: oldMix, apres: mixLine() };
+      store({ settings });
+    }
+    // 2.22.1 : l'animateur breton n'existe plus ; il devient chaleureux (ou décalé pour le coanimateur).
+    if (settings.hostStyle === 'breton') settings.hostStyle = 'chaleureux';
+    if (settings.cohostStyle === 'breton') settings.cohostStyle = 'decale';
+    settings.eq = Object.assign({ bass: 0, mid: 0, treble: 0 }, settings.eq || {});
+  });
+  loadPart('découvertes', () => mergeLearnedIntoCatalog());
+  sel = Object.assign(clone(DEFAULT_SEL), isObj(d.sel) ? d.sel : {});
+  sel.prompt = typeof sel.prompt === 'string' ? sel.prompt : '';
   sel.consigne = typeof sel.consigne === 'string' ? sel.consigne : '';
-  learn = Object.assign({ skips: {}, skipNames: {}, recent: [] }, d.learn || {});
-  cache = d.resolveCache || {};
+  learn = cleanLearn(d.learn);
+  cache = isObj(d.resolveCache) ? d.resolveCache : {};
   hasClaude = !!d.apiKey;
-  // 2.3 : ElevenLabs n'est plus proposé. Sa clé est effacée de ce navigateur et la voix passe sur Gemini.
-  if (d.elevenKey || settings.voiceEngine === 'eleven' || 'elevenVoiceId' in settings || 'elevenModel' in settings) {
-    if (d.elevenKey) { try { chrome.storage.local.remove('elevenKey'); } catch (e) { /* ignore */ } }
-    const wasEleven = settings.voiceEngine === 'eleven';
-    if (wasEleven) settings.voiceEngine = d.geminiKey ? 'gemini' : 'systeme';
-    delete settings.elevenVoiceId; delete settings.elevenVoiceName; delete settings.elevenModel;
-    if (d.elevenKey || wasEleven) elevenRemoved = { cle_effacee: !!d.elevenKey, voix: settings.voiceEngine };
-    store({ settings });
-  }
+  loadPart('ancienne voix', () => {
+    // 2.3 : ElevenLabs n'est plus proposé. Sa clé est effacée de ce navigateur et la voix passe sur Gemini.
+    if (d.elevenKey || settings.voiceEngine === 'eleven' || 'elevenVoiceId' in settings || 'elevenModel' in settings) {
+      if (d.elevenKey) { try { chrome.storage.local.remove('elevenKey'); } catch (e) { /* ignore */ } }
+      const wasEleven = settings.voiceEngine === 'eleven';
+      if (wasEleven) settings.voiceEngine = d.geminiKey ? 'gemini' : 'systeme';
+      delete settings.elevenVoiceId; delete settings.elevenVoiceName; delete settings.elevenModel;
+      if (d.elevenKey || wasEleven) elevenRemoved = { cle_effacee: !!d.elevenKey, voix: settings.voiceEngine };
+      store({ settings });
+    }
+  });
   hasGemini1 = !!d.geminiKey;
   hasGemini2 = !!d.geminiKey2;
   hasGemini = hasGemini1 || hasGemini2;
   syncTextKey();
   // 2.77.2 : l'état des clés d'IA, tenu par le service (mdj-bilan.js).
-  noteKeyPrints(d);
+  loadPart('état des clés', () => noteKeyPrints(d));
   keyHealth = d.keyHealth && typeof d.keyHealth === 'object' ? d.keyHealth : {};
-  likes = d.likes && Array.isArray(d.likes.items) ? d.likes : { at: 0, items: [] };
-  meta = d.trackMeta || {};
-  // 2.2 : « Rap » et « Hip-hop » sont séparés. Les titres classés « rap » avant la séparation
-  // sont revus une fois : par Claude s'il y a une clé (reclassement en arrière-plan),
-  // sinon d'après l'année (avant 2004 : hip-hop). Les titres du catalogue intégré suivent seuls.
-  if ((Number(d.dataVersion) || 0) < 22) {
-    let toClaude = 0;
-    let byYear = 0;
-    for (const k of Object.keys(meta)) {
-      const m = meta[k];
-      if (!m || m.s !== 'rap') continue;
-      if (hasKey) { delete meta[k]; toClaude++; } else if (m.y && m.y < 2004) { m.s = 'hiphop'; byYear++; }
+  likes = cleanLikes(d.likes);
+  meta = isObj(d.trackMeta) ? d.trackMeta : {};
+  loadPart('titres classés', () => {
+    // 2.2 : « Rap » et « Hip-hop » sont séparés. Les titres classés « rap » avant la séparation
+    // sont revus une fois : par Claude s'il y a une clé (reclassement en arrière-plan),
+    // sinon d'après l'année (avant 2004 : hip-hop). Les titres du catalogue intégré suivent seuls.
+    if ((Number(d.dataVersion) || 0) < 22) {
+      let toClaude = 0;
+      let byYear = 0;
+      for (const k of Object.keys(meta)) {
+        const m = meta[k];
+        if (!m || m.s !== 'rap') continue;
+        if (hasKey) { delete meta[k]; toClaude++; } else if (m.y && m.y < 2004) { m.s = 'hiphop'; byYear++; }
+      }
+      for (const r of learned) if (r[2] === 'rap' && r[5] && r[5] < 2004) { r[2] = 'hiphop'; byYear++; }
+      store({ trackMeta: meta, learnedCat: learned, dataVersion: 22 });
+      mergeLearnedIntoCatalog();
+      if (toClaude || byYear) dataMigration = { toClaude, byYear };
     }
-    for (const r of learned) if (r[2] === 'rap' && r[5] && r[5] < 2004) { r[2] = 'hiphop'; byYear++; }
-    store({ trackMeta: meta, learnedCat: learned, dataVersion: 22 });
-    mergeLearnedIntoCatalog();
-    if (toClaude || byYear) dataMigration = { toClaude, byYear };
-  }
-  indexLikes();
+  });
+  loadPart('J’aime', () => indexLikes());
   customStyles = Array.isArray(d.customStyles) ? d.customStyles.filter((x) => x && x.id && x.label) : [];
   customSubs = Array.isArray(d.customSubs) ? d.customSubs.filter((x) => x && x.id && x.style && x.label) : [];
-  applyStyleSet();
+  loadPart('styles', () => applyStyleSet());
+  // 2.77.9 : les zaps s'oublient avec le temps.
+  loadPart('zaps', () => { if (fadeSkips(Date.now())) saveLearn(); });
 }
 let dataMigration = null;
 

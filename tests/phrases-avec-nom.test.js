@@ -207,8 +207,8 @@ test('messages : styles ajoutés, grille des émissions et « Mix de ce titre »
     p.run("session = null; hasKey = true; classify = async () => {}; ps.videoId = 'v1'; ps.title = '" + TITLE + "'; ps.author = '" + ARTIST + "'; startFromUi = () => {}; savedAmb = []; __said = [];");
     await p.run('mixFromTrack()');
   }
-  t.get('__said', ['Claude écoute « ' + TITLE + ' » pour trouver son style…', 'Mix dans l’esprit de ' + ARTIST + ' – ' + TITLE + ' : Tous styles, énergie 3.'],
-    ['Claude is listening to “' + TITLE + '” to find its style…', 'Mix in the spirit of ' + ARTIST + ' – ' + TITLE + ': All styles, energy 3.']);
+  t.get('__said', ['L’IA écoute « ' + TITLE + ' » pour trouver son style…', 'Mix dans l’esprit de ' + ARTIST + ' – ' + TITLE + ' : Tous styles, énergie 3.'],
+    ['The AI is listening to “' + TITLE + '” to find its style…', 'Mix in the spirit of ' + ARTIST + ' – ' + TITLE + ': All styles, energy 3.']);
   t.toast('toastEl.kids[1].on.click()', 'Ambiance « Dans l’esprit de ' + ARTIST + ' » enregistrée.', 'Vibe “In the spirit of ' + ARTIST + '” saved.');
   t.get('savedAmb[0].name', 'Dans l’esprit de ' + ARTIST, 'In the spirit of ' + ARTIST);
 });

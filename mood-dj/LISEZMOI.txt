@@ -1,6 +1,53 @@
-MOOD DJ — version 2.77.8
+MOOD DJ — version 2.77.9
 ========================
 Un DJ et une radio animée pour YouTube Music.
+
+2.77.9 : QUINZE DÉFAUTS CORRIGÉS
+Luc, 29 décembre : « peux-tu faire une analyse complète de l'extension pour
+regarder s'il y a des conflits dans le code, ou des choses à améliorer ? »
+Aucun conflit entre les fichiers, mais quinze défauts, tous corrigés ici,
+avec un essai pour chacun.
+- YouTube Music ne devient plus muet : « Enregistrer en playlist » pendant
+  une émission prépare la liste à part, et l'émission continue. Une
+  émission remplacée par une autre qui ne démarre pas rend le lecteur.
+- La touche « Suivant » du clavier, après une émission, passe au titre
+  suivant de YouTube Music sans couper le son.
+- Coupure Internet : les titres ne sont plus rayés, et une description
+  n'est plus abandonnée. Mood DJ réessaie de plus en plus lentement, et
+  l'émission attend le retour de la connexion, cinq minutes au plus.
+- Époque « Actuel » : changer de style cherche les nouveautés du nouveau
+  style (avant, il était annoncé, et la file gardait l'ancien).
+- « Annuler » après une nouvelle description : l'IA reprend vraiment
+  l'ancienne. Les titres promis à l'antenne reviennent aussi.
+- Le choix des clips vidéo est gardé avec une ambiance enregistrée et dans
+  la grille. Une ambiance enregistrée avant garde le choix du panneau.
+- Clé Gemini gratuite refusée pour un paiement ou un accès : la clé
+  payante prend le relais, et la gratuite est réessayée une fois par heure.
+- Une dédicace reste en file quand tu changes les clips vidéo ou que tu
+  demandes « Regénérer la suite ».
+- Un double clic sur « Suivant » ne compte qu'un zap, et un double clic
+  sur « Reprendre » ne lance qu'un titre.
+- Le plafond de demandes compte aussi les propositions des invités et
+  l'essai de la clé Gemini.
+- Mes J'aime : si YouTube Music renvoie une page vide, ta liste est gardée.
+- Une donnée abîmée ne bloque plus le chargement du reste (liste noire,
+  ambiance, clés). L'import d'une sauvegarde fait le même tri.
+- Réveil : si tu touches au volume pendant la montée, elle s'arrête. Une
+  émission arrêtée en route rend ton volume habituel.
+- Une IA qui ne répond jamais est coupée au bout d'une minute environ (plus
+  pour un texte long), et l'autre prend le relais si tu as les deux clés.
+Améliorations :
+- Claude Sonnet 5.6 et Claude Opus 5.6 dans la liste « Modèle Claude », au
+  même prix que les 5.5. Le modèle de départ ne change pas. Avec la pleine
+  puissance, l'Opus que tu as choisi est gardé.
+- Un artiste zappé est pardonné petit à petit : un zap de moins tous les
+  30 jours (avant, il restait évité pour toujours).
+- Plus rapide avec beaucoup de découvertes : un nouveau titre s'ajoute au
+  catalogue sans le refaire en entier.
+- L'écran dit « l'IA » au lieu de « Claude » là où Gemini répond aussi.
+- L'extension ne se réveille plus chaque minute quand la grille est vide.
+- Du code qui ne servait plus est retiré.
+- Aucun appel à l'IA en plus.
 
 2.77.8 : NOTORIÉTÉ DES TITRES
 Luc, 29 décembre, avec son journal de 16 h 09 : « j'ai l'impression que

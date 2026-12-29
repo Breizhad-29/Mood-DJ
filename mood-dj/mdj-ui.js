@@ -1062,10 +1062,12 @@ function recallFormula(id, what) {
   return { text: rawText(what + ' ' + tr('Formule d’émission : ') + formulaShown(id) + '.'), action: { label: 'Garder ma formule', fn: () => { switchFormula(back, true); render(); toast(rawText(tr('Formule d’émission : ') + formulaShown(back))); } } };
 }
 function loadAmbiance(a) {
-  sel = Object.assign(clone(sel), clone(ambSnap(a.sel)));
+  sel = Object.assign(clone(sel), ambLoad(a.sel));
   const loaded = inLang('Ambiance « ' + a.name + ' » chargée.', 'Vibe “' + a.name + '” loaded.');
   const f = recallFormula(a.formula, loaded);
   selChanged();
+  // Seul le choix des clips diffère de l'émission en cours : il s'applique tout de suite, comme au panneau.
+  if (!pendingAmb(session)) applyClipsNow();
   if (f) toast(f.text, f.action, 12000);
   else toast(rawText(loaded), { label: 'Lancer', fn: () => startFromUi(false) }, 6000);
 }
@@ -1211,7 +1213,7 @@ async function mixFromTrack() {
     const cur = session && session.current && session.current.videoId === np.videoId ? session.current : null;
     let t = cur || trackFromItem({ v: np.videoId, t: np.title, a: np.artist });
     if (!t.tagged && !t.style && hasKey) {
-      toast(rawText(inLang('Claude écoute « ' + np.title + ' » pour trouver son style…', 'Claude is listening to “' + np.title + '” to find its style…')), null, 4000);
+      toast(rawText(inLang('L’IA écoute « ' + np.title + ' » pour trouver son style…', 'The AI is listening to “' + np.title + '” to find its style…')), null, 4000);
       await withTimeout(classify([t]), 9000).catch(() => null);
       t = trackFromItem({ v: np.videoId, t: np.title, a: np.artist });
     }
@@ -1530,15 +1532,15 @@ function sourceNote() {
     const tagged = likes.items.filter((it) => trackFromItem(it).tagged).length;
     const likeNote = !likes.items.length ? " Les artistes de départ viennent d'abord de tes J'aime (lus au lancement), sinon du catalogue."
       : tagged ? " Les artistes de départ viennent d'abord de tes J'aime qui collent à l'ambiance (" + tagged + ' classés par style), puis du catalogue.'
-        : hasKey ? " Tes J'aime ne sont pas encore classés par style : Claude les classe au premier lancement, ils serviront de départ ensuite."
-          : " Pour partir de tes J'aime, il faut les classer par style (clé Claude).";
+        : hasKey ? " Tes J'aime ne sont pas encore classés par style : l’IA les classe au premier lancement, ils serviront de départ ensuite."
+          : " Pour partir de tes J'aime, il faut les classer par style (clé Claude ou Gemini).";
     return "Mood DJ part de quelques artistes qui collent à l'ambiance, explore leurs « Vous aimerez peut-être aussi » sur YouTube Music et pioche dans leurs titres les plus écoutés." + likeNote + " La réserve s'agrandit toute seule pendant l'écoute, et chaque titre découvert rejoint ton catalogue personnel (" + learned.length + ' titres pour l\'instant).' +
-      (hasKey ? ' Claude Haiku estime leur style, leur énergie et leur époque.' : " Sans clé API, l'énergie des titres découverts reste approximative.");
+      (hasKey ? ' L’IA estime leur style, leur énergie et leur époque.' : " Sans clé API, l'énergie des titres découverts reste approximative.");
   }
   if (sel.source === 'discover') {
     return "Aucun titre de tes J'aime ni de ton historique Mood DJ." + (hasKey
-      ? ' Claude va chercher des artistes et des morceaux moins évidents.'
+      ? ' L’IA va chercher des artistes et des morceaux moins évidents.'
       : ' Sans clé API, la découverte reste limitée au catalogue intégré.');
   }
-  return "Catalogue intégré, ou Claude si tu décris l'ambiance.";
+  return "Catalogue intégré, ou l’IA si tu décris l'ambiance.";
 }

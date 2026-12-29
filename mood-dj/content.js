@@ -6,7 +6,7 @@
 
 // ============================================================ démarrage
 async function init() {
-  try { await loadAll(); } catch (e) { /* valeurs par défaut */ }
+  try { await loadAll(); } catch (e) { dlog('session', 'chargement incomplet, valeurs de départ : ' + e.message); }
   mountUi();
   // 2.44 : les réglages sont rattachés à une équipe ; les textes d'une équipe livrée sont mis à jour (une seule fois).
   try { migrateTeams(); } catch (e) { dlog('session', 'équipes : ' + e.message); }

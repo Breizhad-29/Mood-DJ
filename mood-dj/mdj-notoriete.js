@@ -153,10 +153,7 @@ async function applyFameNow() {
     if (fameShort(s, (s.mix || s).pool, LOOKAHEAD)) await expandSimilar(s, 7).catch(() => 0);
   }
   if (session !== s || s.switching || fameNow(s) !== step || s.status === 'ended') return;
-  const n = lockedCount(s);
-  const cut = s.queue.slice(n).filter((t) => !keepOnChange(t));
-  s.queue = s.queue.filter((t) => !cut.includes(t));
-  for (const t of cut) s.usedKeys.delete(t.key);
+  const cut = cutTail(s);
   dlog('session', 'notoriété changée pendant l’émission', { choix: FAME_NAMES[step], titres_refaits: cut.length });
   ensureQueue();
   render();

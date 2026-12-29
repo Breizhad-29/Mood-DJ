@@ -424,38 +424,15 @@ function guideView() {
 }
 
 // ------------------------------------------------ l'accueil du premier lancement
-const WELCOME = [
-  { t: ['Bienvenue sur Mood DJ', 'Welcome to Mood DJ'],
-    x: ['Mood DJ fait de YouTube Music ta radio : des titres choisis pour ton ambiance, enchaînés en fondu, et des animateurs qui parlent entre les morceaux.',
-      'Mood DJ turns YouTube Music into your own radio: tracks picked for your vibe, crossfaded, and hosts who talk between songs.'] },
-  { t: ['Choisis, puis lance', 'Choose, then start'],
-    x: ['Dans l’onglet Ambiance, décris ce que tu veux écouter ou compose-le (style, moment, énergie), puis « Lancer ». L’onglet En cours suit le direct.',
-      'In the Vibe tab, describe what you want to hear or build it (style, moment, energy), then “Start”. The Now playing tab follows the show live.'] },
-  { t: ['Donne-leur de la voix', 'Give them a voice'],
-    x: ['Sans clé, Mood DJ marche avec le catalogue intégré et la voix de l’ordinateur. Avec une clé Claude ou Gemini (Réglages › IA et clés), l’IA choisit les titres et les animateurs écrivent chaque annonce. Le guide « ? » montre tout, écran par écran.',
-      'Without a key, Mood DJ uses the built-in catalog and the computer voice. With a Claude or Gemini key (Settings › API keys), the AI picks tracks and the hosts write every announcement. The “?” guide shows everything, screen by screen.'] },
-  // 2.66.0 : Luc veut qu'on sache dès le départ qu'avec une clé gratuite, Mood DJ n'est qu'une démonstration, bridée
-  // exprès pour ménager la clé ; la version complète demande une clé payante (Claude, ou Gemini avec facturation).
-  { t: ['Une démonstration, volontairement bridée', 'A demo, held back on purpose'],
-    x: ['Au départ, Mood DJ ménage l’IA pour qu’une clé gratuite tienne. Ce que tu entends alors n’est qu’une démonstration :',
-      'At first, Mood DJ goes easy on the AI so a free key lasts. What you hear then is only a demo:'],
-    l: [['puissance Économe : modèle léger, textes courts, animateurs sans mémoire ;', 'Economy power: a light model, short texts, hosts without memory;'],
-      ['voix de l’ordinateur, sans duo ;', 'the computer voice, no duo;'],
-      ['paroles, concerts et radio automatique éteints.', 'lyrics, concerts and automatic radio off.']],
-    y: ['Avec une clé payante, Claude ou Gemini, débride tout : puissance Normale ou Pleine (Réglages › IA et clés), voix Gemini et duo (onglet Animateurs › Leur voix et leur ton).',
-      'With a paid key, Claude or Gemini, unlock everything: Normal or Full power (Settings › API keys), Gemini voices and the duo (Hosts tab › Voices).'] }
-];
-function closeWelcome(then) {
+function closeWelcome() {
   welcomeStep = -1;
   if (!settings.welcomeSeen) { settings.welcomeSeen = true; saveSettings(); }
-  if (then === 'guide') openGuide();
-  else if (then === 'keys') guideTry({ tab: 'reglages', reg: 'cles' });
-  else render();
+  render();
 }
 // 2.72.0 (revue de l'ergonomie, maquette validée par Luc le 14 décembre) : l'assistant de premier lancement remplace
 // l'accueil en quatre pages de texte : trois questions (l'ambiance, les animateurs avec ton prénom et ta ville, la clé
 // gratuite, avec l'avertissement « démonstration volontairement bridée »), puis « Lancer ». Seule une nouvelle
-// installation le voit. WELCOME (l'accueil en texte) reste pour oldWelcomeView, que plus rien n'affiche.
+// installation le voit.
 let wiz = null;
 const WIZ_PRESET_SUB = {
   concentration: ['Lo-fi calme, pour travailler', 'Calm lo-fi, for working'],
@@ -552,23 +529,4 @@ function wizardView() {
 }
 function welcomeView() {
   return wizardView();
-}
-function oldWelcomeView() {
-  const i = Math.max(0, Math.min(welcomeStep, WELCOME.length - 1));
-  const w = WELCOME[i];
-  const lastStep = i === WELCOME.length - 1;
-  return h('div', { class: 'welcome', role: 'dialog', 'aria-modal': 'true', 'aria-label': G('Bienvenue sur Mood DJ', 'Welcome to Mood DJ').raw },
-    h('div', { class: 'wcard' },
-      h('div', { class: 'wdots', 'aria-hidden': 'true' }, WELCOME.map((x, k) => h('span', { class: k === i ? 'on' : '' }))),
-      h('div', { class: 'gtitle' }, G(w.t[0], w.t[1])),
-      h('div', { class: 'gintro' }, G(w.x[0], w.x[1])),
-      w.l ? h('ul', { class: 'wlist' }, w.l.map((it) => h('li', null, G(it[0], it[1])))) : null,
-      w.y ? h('div', { class: 'gintro' }, G(w.y[0], w.y[1])) : null,
-      h('div', { class: 'btns' },
-        lastStep
-          ? [h('button', { class: 'btn small', type: 'button', onclick: () => closeWelcome('guide') }, G('Ouvrir le guide', 'Open the guide')),
-            hasKey ? null : h('button', { class: 'btn small', type: 'button', onclick: () => closeWelcome('keys') }, G('Ajouter une clé', 'Add a key')),
-            h('button', { class: 'btn primary grow', type: 'button', onclick: () => closeWelcome() }, G('C’est parti', 'Let’s go'))]
-          : [h('button', { class: 'btn small', type: 'button', onclick: () => closeWelcome() }, G('Passer', 'Skip')),
-            h('button', { class: 'btn primary grow', type: 'button', onclick: () => { welcomeStep = i + 1; render(); } }, G('Suivant', 'Next'))])));
 }

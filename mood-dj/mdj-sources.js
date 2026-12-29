@@ -204,26 +204,45 @@ function learnedToTrack(r) {
 }
 // Ajoute (ou retire) le catalogue personnel au catalogue utilisé par les sélections.
 function mergeLearnedIntoCatalog() {
-  for (let i = CATALOG.length - 1; i >= 0; i--) if (CATALOG[i].learned) CATALOG.splice(i, 1);
+  let n = 0;
+  for (const t of CATALOG) if (!t.learned) CATALOG[n++] = t;
+  CATALOG.length = n;
+  pushLearned(learned);
+}
+function pushLearned(rows) {
   if (settings.useLearned === false) return;
   const ok = new Set(C.STYLES.map((s) => s.id));
-  for (const r of learned) {
+  for (const r of rows) {
     const t = learnedToTrack(r);
     if (t.style && ok.has(t.style) && !CAT_BY_KEY.has(t.key)) CATALOG.push(t);
   }
 }
+// 2.77.9 : les clés des découvertes, gardées d'un ajout à l'autre (la liste peut compter 20 000 titres).
+let learnedIdx = { src: null, keys: null };
+function learnedKeys() {
+  if (learnedIdx.src !== learned) learnedIdx = { src: learned, keys: new Set(learned.map((r) => C.keyOf(r[0], r[1]))) };
+  return learnedIdx.keys;
+}
+// Au-delà du maximum, les plus anciennes partent par paquets : la liste n'est pas refaite à chaque ajout.
+const LEARNED_TRIM = 200;
+// 2.77.9 : les nouveaux titres s'ajoutent au catalogue sans le refaire en entier (avant, 0,15 à 0,25 s par ajout avec
+// 20 000 découvertes).
 function addLearned(tracks) {
-  const have = new Set(learned.map((r) => C.keyOf(r[0], r[1])));
-  let n = 0;
+  const have = learnedKeys();
+  const rows = [];
   for (const t of tracks) {
-    if (!t.videoId || !t.style || !t.key || have.has(t.key) || CAT_BY_KEY.has(t.key)) continue;
+    if (!t.artist || !t.title || !t.videoId || !t.style || !t.key || have.has(t.key) || CAT_BY_KEY.has(t.key)) continue;
     have.add(t.key);
-    learned.push([t.artist, t.title, t.style, t.sub || '', t.energy || 3, t.year || 0, t.flags || '', t.videoId, t.type || '', t.aud || 0]);
-    n++;
+    rows.push([t.artist, t.title, t.style, t.sub || '', t.energy || 3, t.year || 0, t.flags || '', t.videoId, t.type || '', t.aud || 0]);
   }
-  if (learned.length > LEARNED_MAX) learned = learned.slice(-LEARNED_MAX);
-  if (n) { store({ learnedCat: learned }); mergeLearnedIntoCatalog(); }
-  return n;
+  if (!rows.length) return 0;
+  learned.push(...rows);
+  if (learned.length > LEARNED_MAX) {
+    learned = learned.slice(LEARNED_TRIM - LEARNED_MAX);
+    mergeLearnedIntoCatalog();
+  } else pushLearned(rows);
+  store({ learnedCat: learned });
+  return rows.length;
 }
 
 async function artistByName(name) {
@@ -313,7 +332,7 @@ async function buildSimilarPool(s) {
     s.note = "Lecture de tes J'aime…";
     render();
     await withTimeout(loadLikes(false), 10000).catch(() => null);
-    if (session !== s) return;
+    if (!alive(s)) return;
   }
   const picked = similarSeeds(s.sel, 6);
   const seeds = picked.names;
@@ -327,7 +346,7 @@ async function buildSimilarPool(s) {
   classifyLikesLater();
   const level1 = [];
   for (const name of seeds) {
-    if (session !== s) return;
+    if (!alive(s)) return;
     const a = await artistByName(name).catch(() => null);
     if (!a || !a.id) continue;
     const pg = await artistPageCached(a.id, 5).catch(() => null);
@@ -346,7 +365,7 @@ async function buildSimilarPool(s) {
     render();
     const level2 = [];
     for (const a of shuffle(level1).slice(0, 6)) {
-      if (session !== s) return;
+      if (!alive(s)) return;
       const pg = await artistPageCached(a.id, 5).catch(() => null);
       if (!pg) continue;
       for (const x of pg.similar || []) {
@@ -368,7 +387,7 @@ async function buildSimilarPool(s) {
       const r = await withTimeout(claude('lastfmsimilar', { artist: s.sel.seed.artist, limit: 25 }), 6000).catch((e) => { noteLastfmError(e); return null; });
       const extra = [];
       for (const x of ((r && r.artists) || []).slice(0, 10)) {
-        if (session !== s || extra.length >= 6) break;
+        if (!alive(s) || extra.length >= 6) break;
         const k = normName(x.name);
         if (s.sim.seen.has(k)) continue;
         const b = await withTimeout(artistByName(x.name), 4000).catch(() => null);
@@ -376,7 +395,7 @@ async function buildSimilarPool(s) {
         s.sim.seen.add(k);
         extra.push({ depth: 1, from: s.sel.seed.artist, id: b.id, name: b.name || x.name, lastfm: true });
       }
-      if (session !== s) return;
+      if (!alive(s)) return;
       const rest = s.sim.queue.splice(0);
       while (extra.length || rest.length) {
         if (rest.length) s.sim.queue.push(rest.shift());
@@ -391,7 +410,7 @@ async function buildSimilarPool(s) {
   tgt.poolKeys = new Set();
   // 2.77.0 : dix artistes au départ, trois titres chacun (avant : huit, six titres) : plus d'artistes différents.
   await expandSimilar(s, 10);
-  if (session !== s) return;
+  if (!alive(s)) return;
   if (!tgt.pool.length) throw new Error('aucun titre trouvé chez les artistes similaires');
 }
 
@@ -406,14 +425,23 @@ async function expandSimilar(s, nArtists) {
     const fresh = [];
     const names = [];
     const auds = {};
+    const later = [];
     let used = 0;
     const wantLive = /\blive\b|concert/i.test(s.sel.prompt || '');
     while (used < nArtists && s.sim.queue.length) {
-      if (session !== s) return 0;
+      if (!alive(s)) return 0;
       // 2.77.8 : selon le curseur « Notoriété des titres » (avant : le premier de la file, tirée au hasard).
       const a = nextSimArtist(s);
       if (C.isBanned(bannedSet(), a.name)) continue;
-      const pg = await artistPageCached(a.id, 8).catch(() => null);
+      // 2.77.9 : une page qui ne répond pas (réseau) : l'artiste sera réessayé plus tard, deux fois au plus. Avant, une
+      // coupure vidait toute la file des artistes à explorer.
+      let lost = false;
+      const pg = await artistPageCached(a.id, 8).catch(() => { lost = true; return null; });
+      if (lost) {
+        a.miss = (a.miss || 0) + 1;
+        if (a.miss < 3) later.push(a);
+        if (later.length >= 3) break;
+      }
       if (!pg) continue;
       used++;
       const artistName = pg.name || a.name;
@@ -443,14 +471,15 @@ async function expandSimilar(s, nArtists) {
         kept++;
       }
     }
+    s.sim.queue.push(...later);
     if (!fresh.length) return 0;
     const missing = fresh.filter((t) => !t.tagged);
     if (hasKey && missing.length) {
-      s.note = 'Claude classe ' + missing.length + ' titres découverts (style, énergie, époque)…';
+      s.note = 'L’IA classe ' + missing.length + ' titres découverts (style, énergie, époque)…';
       renderSoon();
       try { await classify(missing, (s.sel.prompt || '').trim()); } catch (e) { dlog('similaires', 'classement raté : ' + e.message); }
     }
-    if (session !== s) return 0;
+    if (!alive(s)) return 0;
     tgt.pool.push(...fresh);
     tgt.levels = C.poolLevels(tgt.pool, s.sel, apartOk(s.sel));
     s.sim.done.push(...names);

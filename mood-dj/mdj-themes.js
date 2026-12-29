@@ -687,7 +687,6 @@ const facetFams = (x) => withSeen(x && Array.isArray(x.f) && x.f.length ? x.f : 
 // Les noms des familles, pour la liste envoyée à l'IA (partie fixe des consignes : elle ne change qu'avec une famille
 // créée, acceptée ou retirée).
 const themeNamesForPrompt = () => themeFamilies().map((f) => f.name);
-const themeRestNames = (rest, except) => [...rest].filter((id) => !(except || []).includes(id)).map(famName).filter(Boolean);
 
 // ------------------------------------------------ ce que l'IA rapporte d'une carte blanche
 // Appliqué quand l'intervention passe à l'antenne (comme les souvenirs). c : { list, duo, sujet, famNew, cases, fams },

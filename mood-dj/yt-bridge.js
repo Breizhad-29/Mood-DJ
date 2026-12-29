@@ -2109,15 +2109,23 @@
     send({ kind: 'evt', type: 'youthere' });
   }
 
+  // 2.77.9 : la touche reste branchée ici après la fin d'une émission. Elle rend alors la main au bouton de YouTube
+  // Music ; avant, elle coupait le volume, et plus rien ne le remontait.
+  function barButton(cls) {
+    const b = document.querySelector('ytmusic-player-bar .' + cls);
+    if (b) b.click();
+  }
   function claimMediaKeys() {
     if (!interceptNext || !('mediaSession' in navigator)) return;
     try {
       navigator.mediaSession.setActionHandler('nexttrack', () => {
+        if (!interceptNext) { barButton('next-button'); return; }
         lastNextAt = Date.now();
         fadeTo(0, 0);
         send({ kind: 'evt', type: 'next' });
       });
       navigator.mediaSession.setActionHandler('previoustrack', () => {
+        if (!interceptNext) { barButton('previous-button'); return; }
         lastNextAt = Date.now();
         send({ kind: 'evt', type: 'prev' });
       });

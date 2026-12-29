@@ -581,6 +581,8 @@ const keyDayLabel = (at) => {
 const keyWhenLabel = (at) => keyDayLabel(at) + inLang(' à ', ' at ') + hourFmt(at);
 // Ce qui se passe pendant ce temps-là, et quoi faire.
 function keyEffect(name, x) {
+  // 2.77.9 : la payante prend le relais aussi dans ces deux cas ; la gratuite est réessayée une fois par heure.
+  if (name === 'geminiKey' && hasGemini2 && (x.state === 'credits' || x.state === 'acces')) return 'En attendant, la clé payante fait tout (facturée). Mood DJ réessaie celle-ci une fois par heure.';
   if (x.state === 'credits') return name === 'apiKey'
     ? 'Mood DJ réessaie à chaque demande : elle remarchera dès que le compte Anthropic sera rechargé. En attendant, les textes passent par Gemini s’il a une clé, sinon les animateurs disent des phrases toutes faites.'
     : 'Mood DJ réessaie à chaque demande : elle remarchera dès que le projet Google aura de nouveau du crédit.';

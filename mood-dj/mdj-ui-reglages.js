@@ -301,7 +301,7 @@ function settingsParts() {
     h('div', { class: 'muted tiphint' }, 'Qui fait parler les animateurs ?'),
     seg([['systeme', 'Ordinateur'], ['gemini', 'Gemini']], engine, (id) => { settings.voiceEngine = id; settings.voiceChosen = true; saveSettings(); render(); }, 'Moteur de voix'),
     h('div', { class: 'muted tiphint' }, engine === 'gemini'
-      ? 'Voix naturelles de Google, avec le duo à deux voix. Le ton suit le style de chaque animateur, avec de petits rires ou des pauses quand Claude écrit les annonces. Chaque intervention compte une requête de plus sur ta clé Gemini : avec une clé gratuite, la limite du jour arrive bien plus vite.'
+      ? 'Voix naturelles de Google, avec le duo à deux voix. Le ton suit le style de chaque animateur, avec de petits rires ou des pauses quand l’IA écrit les annonces. Chaque intervention compte une requête de plus sur ta clé Gemini : avec une clé gratuite, la limite du jour arrive bien plus vite.'
       : "Les voix installées sur ton ordinateur : gratuites et immédiates, mais plus robotiques. Pas de duo. C'est la voix de départ, pour ménager une clé gratuite : les voix Gemini font la version complète."),
     missing ? needKey('Les voix Gemini demandent une clé Gemini. En attendant, c’est la voix de l’ordinateur qui parle.', { label: 'Ajouter une clé', fn: goKeys }) : null);
   if (engine === 'gemini') {
@@ -812,7 +812,7 @@ function settingsParts() {
         onclick: () => {
           const missingTags = likes.items.map((it) => trackFromItem(it)).filter((t) => !t.tagged);
           if (!missingTags.length) { toast("Tous tes J'aime sont déjà classés."); return; }
-          toast('Classement de ' + missingTags.length + ' titres par Claude…', null, 4000);
+          toast('Classement de ' + missingTags.length + ' titres par l’IA…', null, 4000);
           classify(missingTags).then(() => { toast("J'aime classés."); render(); }).catch((e) => toast(e.message));
           render();
         }
@@ -852,7 +852,7 @@ function settingsParts() {
   const disliked = Object.entries(learn.disliked || {}).slice(-40).reverse();
   const banCard = h('div', { class: 'card' },
     h('h2', { class: 'label white' }, 'Liste noire'),
-    h('div', { class: 'muted tiphint' }, "Les artistes de cette liste ne passent plus jamais, quelle que soit la source (catalogue, J'aime, similaires, nouveautés, Claude), même en featuring. Tu peux aussi en ajouter depuis En cours ou l'Historique."),
+    h('div', { class: 'muted tiphint' }, "Les artistes de cette liste ne passent plus jamais, quelle que soit la source (catalogue, J'aime, similaires, nouveautés, IA), même en featuring. Tu peux aussi en ajouter depuis En cours ou l'Historique."),
     h('div', { class: 'row' }, banIn, h('button', { class: 'btn small', type: 'button', onclick: () => banArtist(banIn.value) }, 'Ajouter')),
     banned.length ? h('div', { class: 'chips' }, banned.map(([k, n]) => h('span', { class: 'ambchip' },
       h('span', { class: 'ambload' }, rawText(n)),

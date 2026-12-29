@@ -899,9 +899,6 @@ async function weatherData() {
   }
   return weatherCache.data;
 }
-async function weatherLine() {
-  return fmtWeather(await weatherData());
-}
 // 2.71.2 (Luc, 14 décembre : « la météo est donnée à l'instant ; ajouter le prévisionnel pour la journée en cours, le
 // lendemain et le surlendemain, mais du coup espacer les points météo ») : ce que dit chaque point météo, tiré selon
 // l'heure, jamais deux fois de suite le même. now : à l'instant ; today : à l'instant puis la suite de la journée ;
@@ -2586,6 +2583,9 @@ function scheduleSnap(e) {
   snap.prompt = snap.prompt || '';
   // 2.77.8 : la notoriété des titres n'est pas gardée avec une ambiance : c'est celle du curseur.
   snap.fame = fameStep(sel.fame);
+  // 2.77.9 : les clips vidéo le sont ; une ambiance enregistrée avant ne les connaît pas : le choix du panneau.
+  const kept = a ? a.sel : e.sel;
+  if (!kept || kept.clips === undefined) snap.clips = clipMode(sel);
   if (Number(e.minutes) > 0) { snap.mode = 'fixe'; snap.duration = String(Number(e.minutes)); } else snap.mode = 'continu';
   if (e.wake && !a && !e.sel) snap.moment = 'reveil';
   return snap;
@@ -2616,17 +2616,48 @@ async function startScheduled(e) {
   }
 }
 // Réveil en douceur : le volume part bas et remonte sur trois minutes jusqu'au réglage habituel.
+// 2.77.9 : l'auditeur garde la main (dès qu'il touche au volume, la montée s'arrête), et une émission arrêtée ou
+// remplacée pendant la montée rend le volume habituel (wakeEnd). Avant, il était remis toutes les 10 secondes, et un
+// arrêt en route le laissait bas.
 async function wakeRamp(s) {
   const target = Math.max(30, Math.min(100, Number(ps.volume) || 70));
   let v = Math.round(target * 0.15);
+  const w = s.wake = { target, set: v, at: Date.now(), id: 0 };
   await callSafe('setVolume', v);
+  if (s.wake !== w) return;
   const step = Math.max(1, Math.round((target - v) / 18));
-  const id = setInterval(() => {
-    if (session !== s || s.status === 'ended') { clearInterval(id); return; }
+  w.id = setInterval(() => {
+    if (session !== s || s.status === 'ended') { wakeEnd(s); return; }
+    if (wakeTouched(w)) {
+      wakeStop(s);
+      dlog('session', 'réveil : le volume est réglé à la main, la montée s’arrête', { pose: w.set, choisi: ps.volume });
+      return;
+    }
     v = Math.min(target, v + step);
+    w.set = v;
+    w.at = Date.now();
     callSafe('setVolume', v);
-    if (v >= target) clearInterval(id);
+    if (v >= target) wakeStop(s);
   }, 10000);
+}
+// Le lecteur dit son volume deux fois par seconde : un écart avec le dernier volume posé vient de l'auditeur (le son
+// coupé aussi). Un état d'avant ce volume ne prouve rien.
+function wakeTouched(w) {
+  if (psAt < w.at + 1000) return false;
+  return !!ps.muted || (Number.isFinite(Number(ps.volume)) && Math.abs(Number(ps.volume) - w.set) > 2);
+}
+// La montée s'arrête là où elle en est.
+function wakeStop(s) {
+  const w = s && s.wake;
+  if (!w) return null;
+  clearInterval(w.id);
+  s.wake = null;
+  return w;
+}
+// L'émission s'arrête pendant la montée : le volume habituel revient, sauf si l'auditeur a choisi le sien.
+function wakeEnd(s) {
+  const w = wakeStop(s);
+  if (w && !wakeTouched(w)) callSafe('setVolume', w.target);
 }
 // Onglet ouvert par la grille (aucun n'était prêt) : l'émission démarre dès qu'il est chargé.
 async function checkGridPending() {

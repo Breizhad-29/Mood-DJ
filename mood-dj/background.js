@@ -17,16 +17,20 @@ async function getSettings() {
 // Opus 5.5 réfléchit toujours (on ne peut pas couper la réflexion) : on règle seulement son « effort »
 // et on lui laisse de la place dans max_tokens. En cas de refus de sécurité, le serveur repasse la
 // demande à un autre modèle (« fallbacks »).
+// 2.77.9 : Sonnet 5.6 et Opus 5.6 au choix. Aucun des deux ne laisse couper la réflexion : l'effort est au plus bas pour
+// Sonnet (une annonce doit arriver vite), moyen pour Opus, comme le 5.5.
 const OPUS_MODEL = 'claude-opus-5-5';
+const ALWAYS_THINKS = /opus-5-5|opus-5-6|sonnet-5-6/;
 function adaptForModel(body, model) {
   const b = Object.assign({}, body);
   const sonnet55 = /sonnet-5-5/.test(model);
   const haiku55 = /haiku-5-5/.test(model);
-  const opus55 = /opus-5-5/.test(model);
-  if (opus55) {
+  const thinks = ALWAYS_THINKS.test(model);
+  if (thinks) {
+    const opus = /opus/.test(model);
     delete b.thinking;
-    b.output_config = Object.assign({ effort: 'medium' }, b.output_config || {});
-    b.max_tokens = Math.max(Number(b.max_tokens) || 0, 6000);
+    b.output_config = Object.assign({ effort: opus ? 'medium' : 'low' }, b.output_config || {});
+    b.max_tokens = Math.max(Number(b.max_tokens) || 0, opus ? 6000 : 4000);
     b.fallbacks = 'default';
   } else {
     if (!b.thinking) {
@@ -34,7 +38,7 @@ function adaptForModel(body, model) {
       else if (haiku55) b.thinking = { type: 'disabled' };
     }
   }
-  if ((sonnet55 || opus55) && b.tool_choice && (b.tool_choice.type === 'tool' || b.tool_choice.type === 'any')) {
+  if ((sonnet55 || thinks) && b.tool_choice && (b.tool_choice.type === 'tool' || b.tool_choice.type === 'any')) {
     // Ces modèles refusent qu'on force un outil. Quand l'outil ne servait qu'à obtenir des données
     // structurées, on demande une réponse JSON garantie conforme à son schéma (« structured outputs ») ;
     // callClaude la remet ensuite sous forme d'appel d'outil, comme avant.
@@ -69,12 +73,12 @@ function parseJsonText(t) {
 }
 
 // Seuls ces modèles sont envoyés à l'API (un réglage importé ou abîmé ne peut pas en imposer un autre).
-const CLAUDE_MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'];
+const CLAUDE_MODELS = ['claude-sonnet-5-5', 'claude-sonnet-5-6', 'claude-opus-5-5', 'claude-opus-5-6', 'claude-haiku-5-5'];
 // --------------------------------------------------- consommation du jour
 // Estimation en dollars des appels à Claude (tarifs par million de mots-jetons : entrée, sortie, lecture
 // du cache ; l'écriture en cache coûte 1,25 fois l'entrée pour 5 minutes, 2 fois pour une heure), et nombre
 // d'appels Gemini par clé.
-const CLAUDE_PRICES = { 'claude-sonnet-5-5': [2, 10, 0.1], 'claude-opus-5-5': [4, 20, 0.2], 'claude-haiku-5-5': [0.1, 0.5, 0.01] };
+const CLAUDE_PRICES = { 'claude-sonnet-5-5': [2, 10, 0.1], 'claude-sonnet-5-6': [2, 10, 0.1], 'claude-opus-5-5': [4, 20, 0.2], 'claude-opus-5-6': [4, 20, 0.2], 'claude-haiku-5-5': [0.1, 0.5, 0.01] };
 let usageMem = null;
 let usageLoad = null;
 const usageDay = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
@@ -151,9 +155,40 @@ const KEY_FIX = {
 };
 const CLAUDE_REFUSED = 'Claude ne reconnaît plus cette clé (supprimée ou désactivée sur console.anthropic.com)';
 
+// 2.77.9 : une demande sans réponse est coupée. Avant, seules les voix avaient une limite : un texte que l'IA n'envoyait
+// jamais, sans erreur, bloquait la préparation d'une sélection. who : le service, pour le message.
+async function askJson(url, init, ms, who) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const res = await fetch(url, Object.assign({}, init, { signal: ctl.signal }));
+    let data = null;
+    let bad = null;
+    try { data = await res.json(); } catch (e) { if (ctl.signal.aborted) throw e; bad = e; }
+    return { res, data, bad };
+  } catch (e) {
+    if (!ctl.signal.aborted) throw e;
+    const err = new Error(who + ' ne répond pas (' + Math.round(ms / 1000) + ' s)');
+    err.timeout = true;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+// La limite d'un texte suit la longueur demandée : 60 s, plus 10 s par millier de mots-jetons (une annonce : 70 s, une
+// liste de titres : 100 s, un style complet : 220 s).
+const textAbortMs = (body) => 60000 + Math.min(16000, Number(body && body.max_tokens) || 1000) * 10;
+// Les autres services (Wikipédia, MusicBrainz, météo…) : 20 s, pour ne pas bloquer ceux qui attendent derrière.
+const WEB_ABORT_MS = 20000;
+async function webFetch(url, init) {
+  const { res, data, bad } = await askJson(url, init, WEB_ABORT_MS, new URL(url).hostname);
+  return { ok: res.ok, status: res.status, json: async () => { if (bad) throw bad; return data; } };
+}
+
 async function callClaude(body, forceModel, opts) {
   const { apiKey, model: chosen } = await getSettings();
-  const wanted = forceModel || chosen;
+  // La pleine puissance demande Opus : celui que l'auditeur a choisi, s'il en a choisi un.
+  const wanted = forceModel === OPUS_MODEL && /opus/.test(chosen) ? chosen : forceModel || chosen;
   const model = CLAUDE_MODELS.includes(wanted) ? wanted : DEFAULT_MODEL;
   body = adaptForModel(body, model);
   const asTool = body.asTool;
@@ -166,27 +201,28 @@ async function callClaude(body, forceModel, opts) {
     e.keyState = 'refused';
     throw e;
   }
-  const send = () => fetch(API_URL, {
+  const limit = textAbortMs(body);
+  const send = () => askJson(API_URL, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       'x-api-key': apiKey,
       'anthropic-version': '2023-06-01',
       'anthropic-dangerous-direct-browser-access': 'true',
-      ...(/opus-5-5/.test(model) ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {})
+      ...(ALWAYS_THINKS.test(model) ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {})
     },
     body: JSON.stringify(Object.assign({}, body, { model }))
-  });
-  let res = await send();
+  }, limit, 'Claude');
+  let { res, data } = await send();
   // Claude surchargé ou en erreur passagère : un seul nouvel essai, 2,5 s plus tard, avant de passer la main.
   if (res.status === 529 || res.status === 503 || res.status === 500) {
     await new Promise((r) => setTimeout(r, 2500));
-    res = await send();
+    ({ res, data } = await send());
   }
-  let data = null;
-  try { data = await res.json(); } catch (e) { /* ignore */ }
   if (res.ok && data) recordClaudeUsage(data.model || model, data.usage);
   if (res.ok) await noteKeyHealth('apiKey', apiKey, 'ok', '', opts && opts.force);
+  // Les 5.6 signalent ainsi une réponse qui ne suit pas le schéma demandé : elle ne sert à rien.
+  if (res.ok && data && data.stop_reason === 'schema_enforcement_failed') throw new Error('Claude : réponse incomplète, à redemander');
   if (res.ok && data && asTool) {
     const txt = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
     const input = parseJsonText(txt);
@@ -1041,7 +1077,6 @@ function toneLine(p) {
 // Sobre = comme avant ; Expressif = plus de rires et un ton par réplique ; Déchaîné = grands éclats.
 // 2.70.8 : Posé = le niveau calme du mode Auto (travail, concentration, détente, titres doux) : calme mais vivant.
 // Avant, c'était Sobre, sans indication de ton par réplique ni direction de voix : la diction devenait plate.
-const SFX_NAMES = ['applaudissements', 'acclamations', 'badumtss', 'roulement', 'buzzer', 'victoire'];
 function emotionRules(p) {
   if (!p.tags) return 'Aucune balise ni indication sonore.';
   const lvl = ['sobre', 'pose', 'intime', 'dechaine'].includes(p.emotion) ? p.emotion : 'expressif';
@@ -2350,11 +2385,11 @@ function storyOf(full, max) {
 }
 async function wikiQuery(lang, params) {
   const url = 'https://' + lang + '.wikipedia.org/w/api.php?' + new URLSearchParams(Object.assign({ format: 'json', origin: '*' }, params));
-  let res = await fetch(url);
+  let res = await webFetch(url);
   // Trop de demandes d'un coup (une fiche en lance plusieurs en parallèle) : un seul nouvel essai, après une pause.
   if (res.status === 429) {
     await new Promise((r) => setTimeout(r, 1500));
-    res = await fetch(url);
+    res = await webFetch(url);
   }
   if (!res.ok) throw new Error('Wikipédia : HTTP ' + res.status);
   return res.json();
@@ -2538,7 +2573,8 @@ async function ephemeride(p) {
 // Faits structurés (membres, instruments, auteurs, reprises, récompenses, dates, tempo) :
 // plus précis que le texte libre, donc moins de risque d'erreur dans les anecdotes.
 // Jamais la vie privée, la santé, les décès ni les affaires judiciaires.
-const UA_HEADERS = { 'User-Agent': 'MoodDJ/2.9 (extension Chrome)', Accept: 'application/json' };
+const APP_VERSION = (() => { try { return String(chrome.runtime.getManifest().version); } catch (e) { return '2'; } })();
+const UA_HEADERS = { 'User-Agent': 'MoodDJ/' + APP_VERSION + ' (extension Chrome)', Accept: 'application/json' };
 // Résultats gardés 10 minutes en mémoire : une demande arrivée après le délai de l'onglet sert la fois suivante.
 const memo = new Map();
 function memoized(key, fn) {
@@ -2559,7 +2595,7 @@ function mbGet(path) {
       const wait = mbLast + 1100 - Date.now();
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       mbLast = Date.now();
-      const res = await fetch('https://musicbrainz.org/ws/2/' + path + (path.includes('?') ? '&' : '?') + 'fmt=json', { headers: UA_HEADERS });
+      const res = await webFetch('https://musicbrainz.org/ws/2/' + path + (path.includes('?') ? '&' : '?') + 'fmt=json', { headers: UA_HEADERS });
       // « Occupé » : on patiente de plus en plus longtemps (2 s, 4 s, 6 s).
       if (res.status === 503 && attempt < 3) { mbLast = Date.now() + 2000 * (attempt + 1); continue; }
       if (!res.ok) throw new Error('MusicBrainz : HTTP ' + res.status);
@@ -2728,7 +2764,7 @@ async function wdFacts(p) {
       ' VALUES ?item { ' + ids.map((x) => 'wd:' + x).join(' ') + ' }' +
       ' ?item ?p ?st . ?st ?ps ?val . OPTIONAL { ?st pq:P585 ?t }' +
       ' SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". } } LIMIT 200';
-    const ask = () => fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(sparql), { headers: Object.assign({}, UA_HEADERS, { Accept: 'application/sparql-results+json' }) });
+    const ask = () => webFetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(sparql), { headers: Object.assign({}, UA_HEADERS, { Accept: 'application/sparql-results+json' }) });
     let res = await ask();
     // Trop de demandes : une seconde chance après une courte pause.
     if (res.status === 429) { await new Promise((r) => setTimeout(r, 2500)); res = await ask(); }
@@ -2761,7 +2797,7 @@ async function wikiByQid(p) {
   const qid = String(p.qid || '');
   if (!/^Q\d+$/.test(qid)) return { text: '' };
   return memoized('wq:' + qid + ':' + (p.kind || ''), async () => {
-    const res = await fetch('https://www.wikidata.org/w/api.php?action=wbgetentities&props=sitelinks&format=json&origin=*&ids=' + qid);
+    const res = await webFetch('https://www.wikidata.org/w/api.php?action=wbgetentities&props=sitelinks&format=json&origin=*&ids=' + qid);
     const data = await res.json();
     const links = ((data.entities && data.entities[qid]) || {}).sitelinks || {};
     const order = ['fr', 'en'].concat(OTHER_LANGS[p.style] || [], ['br', 'de', 'es', 'it', 'pt', 'nl', 'sv', 'ja', 'ko']);
@@ -2794,17 +2830,17 @@ async function deezerTrack(p) {
     // Recherche précise d'abord, puis recherche simple (la précise ne trouve parfois rien : BTS, AC/DC…).
     let list = [];
     for (const q of ['artist:"' + artist.replace(/"/g, ' ') + '" track:"' + title.replace(/"/g, ' ') + '"', artist + ' ' + title]) {
-      const data = await (await fetch('https://api.deezer.com/search?limit=15&q=' + encodeURIComponent(q))).json();
+      const data = await (await webFetch('https://api.deezer.com/search?limit=15&q=' + encodeURIComponent(q))).json();
       list = ((data && data.data) || []).filter(good);
       if (list.length) break;
     }
     if (!list.length) return {};
     // Le bon : durée la plus proche de celle du titre joué, sinon le plus écouté.
     list.sort((x, y) => (want ? Math.abs(x.duration - want) - Math.abs(y.duration - want) : 0) || y.rank - x.rank);
-    const tr = await (await fetch('https://api.deezer.com/track/' + list[0].id)).json();
+    const tr = await (await webFetch('https://api.deezer.com/track/' + list[0].id)).json();
     if (!tr || tr.error) return {};
     let label = '';
-    try { const al = await (await fetch('https://api.deezer.com/album/' + tr.album.id)).json(); label = (al && al.label) || ''; } catch (e) { /* facultatif */ }
+    try { const al = await (await webFetch('https://api.deezer.com/album/' + tr.album.id)).json(); label = (al && al.label) || ''; } catch (e) { /* facultatif */ }
     return { bpm: Math.round(Number(tr.bpm) || 0), release: tr.release_date || '', label, rank: Number(tr.rank) || 0, album: (tr.album && tr.album.title) || '' };
   });
 }
@@ -2827,7 +2863,7 @@ async function lastfmGet(method, params) {
   const { lastfmKey } = await chrome.storage.local.get(['lastfmKey']);
   if (!lastfmKey) throw new Error('pas de clé Last.fm');
   const q = new URLSearchParams(Object.assign({ method, api_key: lastfmKey, format: 'json', autocorrect: '1' }, params));
-  const res = await fetch('https://ws.audioscrobbler.com/2.0/?' + q.toString());
+  const res = await webFetch('https://ws.audioscrobbler.com/2.0/?' + q.toString());
   const data = await res.json().catch(() => ({}));
   if (data && data.error) {
     if (data.error === 10 || data.error === 26) throw new Error('clé Last.fm refusée');
@@ -2902,7 +2938,7 @@ async function discogsGet(path) {
       const wait = dgLast + 1100 - Date.now();
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       dgLast = Date.now();
-      const res = await fetch('https://api.discogs.com/' + path, { headers: Object.assign({}, UA_HEADERS, { Authorization: 'Discogs token=' + discogsToken }) });
+      const res = await webFetch('https://api.discogs.com/' + path, { headers: Object.assign({}, UA_HEADERS, { Authorization: 'Discogs token=' + discogsToken }) });
       if (res.status === 429) { await new Promise((r) => setTimeout(r, 3000 * (attempt + 1))); continue; }
       if (res.status === 401) throw new Error('jeton Discogs refusé');
       if (res.status === 404) return null;
@@ -2975,7 +3011,7 @@ async function setlistGet(path) {
       const wait = slLast + 600 - Date.now();
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       slLast = Date.now();
-      const res = await fetch('https://api.setlist.fm/rest/1.0/' + path, { headers: { 'x-api-key': setlistfmKey, Accept: 'application/json', 'Accept-Language': 'fr' } });
+      const res = await webFetch('https://api.setlist.fm/rest/1.0/' + path, { headers: { 'x-api-key': setlistfmKey, Accept: 'application/json', 'Accept-Language': 'fr' } });
       if (res.status === 429) { await new Promise((r) => setTimeout(r, 1500 * (attempt + 1))); continue; }
       if (res.status === 403 || res.status === 401) throw new Error('clé Setlist.fm refusée');
       if (res.status === 404) return null;
@@ -3080,14 +3116,12 @@ function parseConcerts(text, today, limit) {
 // Google demande d'afficher quand un résultat de sa recherche est montré.
 async function geminiSearch(key, prompt) {
   const call = async (model, withThinking) => {
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+    const { res, data } = await askJson('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
       method: 'POST',
       headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }],
         generationConfig: Object.assign({ maxOutputTokens: 2000 }, withThinking ? { thinkingConfig: { thinkingLevel: 'low' } } : {}) })
-    });
-    let data = null;
-    try { data = await res.json(); } catch (e) { /* ignore */ }
+    }, textAbortMs({ max_tokens: 2000 }), 'Gemini');
     if (!res.ok) geminiHttpError(res, data, 'texte');
     return data;
   };
@@ -3255,11 +3289,11 @@ function weatherDays(fj) {
 async function getWeather(p) {
   const city = String(p.city || '').trim();
   if (!city) throw new Error('Aucune ville indiquée.');
-  const g = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&format=json&name=' + encodeURIComponent(city));
+  const g = await webFetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&format=json&name=' + encodeURIComponent(city));
   const gj = await g.json();
   const place = gj && gj.results && gj.results[0];
   if (!place) throw new Error('Ville introuvable : ' + city);
-  const f = await fetch('https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code,is_day' +
+  const f = await webFetch('https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code,is_day' +
     '&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
     '&forecast_days=3&timezone=auto&latitude=' + place.latitude + '&longitude=' + place.longitude);
   const fj = await f.json();
@@ -3297,6 +3331,14 @@ const FREE_BACK = { jour: 'elle se recharge sous 24 heures', minute: 'elle revie
 // modèle (scope) : à sa limite du jour avec Flash TTS, elle sert encore pour Flash-Lite TTS. Les textes gardent le repos
 // d'avant (freeKeyRestUntil, freeKeyRestKind).
 const freeRest = {};
+// 2.77.9 : la clé gratuite a changé, ou un essai vient de réussir : ses repos ne valent plus.
+function clearRests() {
+  freeKeyRestUntil = 0;
+  for (const k of Object.keys(freeRest)) delete freeRest[k];
+}
+try {
+  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.geminiKey) clearRests(); });
+} catch (e) { /* ignore */ }
 const restOf = (scope) => (scope ? freeRest[scope] || { until: 0, kind: '' } : { until: freeKeyRestUntil, kind: freeKeyRestKind });
 function setRest(scope, until, kind) {
   if (scope) freeRest[scope] = { until, kind };
@@ -3333,7 +3375,7 @@ async function speakGemini(p) {
   return r;
 }
 
-// Essaie la clé gratuite, puis la payante en relais (limite atteinte, clé refusée). Sert aux voix et
+// Essaie la clé gratuite, puis la payante en relais (limite atteinte, clé refusée, paiement demandé, accès refusé). Sert aux voix et
 // aux textes. Le résultat (objet) reçoit « cle » : quelle clé a servi.
 async function withGeminiKeys(fn, scope) {
   const { geminiKey, geminiKey2 } = await chrome.storage.local.get(['geminiKey', 'geminiKey2']);
@@ -3371,6 +3413,12 @@ async function withGeminiKeys(fn, scope) {
       if (e.refused) {
         e.message = e.message.replace('Clé Gemini refusée', 'Clé Gemini ' + keys[i].id + ' refusée');
         if (i + 1 < keys.length) { if (keys[i].id === 'gratuite') refusedFreeKey = keys[i].key; continue; }
+      }
+      // 2.77.9 : pareil quand Google demande un paiement (402) ou refuse l'accès au projet de la gratuite (403). Avant, la
+      // payante n'était pas essayée. La gratuite, qui peut revenir, se repose une heure pour ce modèle.
+      if (keys[i].id === 'gratuite' && (e.keyState === 'credits' || e.keyState === 'acces') && i + 1 < keys.length) {
+        setRest(scope, Date.now() + 3600000, e.keyState);
+        continue;
       }
       throw explainKeys(e, has, keys[i].id, scope);
     }
@@ -3553,21 +3601,17 @@ function geminiToClaudeShape(data, model) {
 }
 
 async function geminiGenerate(key, model, body, thinkingLevel) {
-  const ask = (withThinking) => fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+  const ask = (withThinking) => askJson('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
     method: 'POST',
     headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
     body: JSON.stringify(geminiTextBody(body, withThinking, thinkingLevel))
-  });
-  let res = await ask(true);
-  let data = null;
-  try { data = await res.json(); } catch (e) { /* ignore */ }
+  }, textAbortMs(body), 'Gemini');
+  let { res, data } = await ask(true);
   if (!res.ok) {
     try { geminiHttpError(res, data, 'texte'); } catch (e) {
       // Modèle sans réglage de réflexion : on redemande sans.
       if (!e.thinkingRefused) throw e;
-      res = await ask(false);
-      data = null;
-      try { data = await res.json(); } catch (err) { /* ignore */ }
+      ({ res, data } = await ask(false));
       if (!res.ok) geminiHttpError(res, data, 'texte');
     }
   }
@@ -3576,8 +3620,7 @@ async function geminiGenerate(key, model, body, thinkingLevel) {
 
 // Modèle introuvable (renommé par Google) : on prend le Flash le plus récent que la clé peut utiliser.
 async function findGeminiTextModel(key) {
-  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
-  const data = await res.json().catch(() => ({}));
+  const { data } = await askJson('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } }, WEB_ABORT_MS, 'Gemini');
   const ver = (n) => (String(n).match(/gemini-(\d+(?:\.\d+)?)/) || [0, '0'])[1];
   const names = ((data && data.models) || [])
     .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
@@ -3648,6 +3691,7 @@ async function testGeminiKey(p) {
       data = await geminiGenerate(key, model, body, 'low');
     }
     await noteKeyHealth(name, key, 'ok', '', true);
+    if (name === 'geminiKey') clearRests();
     return { ok: true, model: (data && data.model) || model };
   } catch (e) {
     if (e.limit) { await noteKeyHealth(name, key, 'ok', '', true); return { ok: true, limit: e.limit, model }; }
@@ -3659,11 +3703,9 @@ async function testGeminiKey(p) {
 // existe et est acceptée ; il ne dit pas si la facturation est active. Une panne réseau ne change rien.
 async function checkOneKey(name, key) {
   try {
-    const res = name === 'apiKey'
-      ? await fetch('https://api.anthropic.com/v1/models?limit=1', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } })
-      : await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': key } });
-    let data = null;
-    try { data = await res.json(); } catch (e) { /* ignore */ }
+    const { res, data } = name === 'apiKey'
+      ? await askJson('https://api.anthropic.com/v1/models?limit=1', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } }, WEB_ABORT_MS, 'Claude')
+      : await askJson('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': key } }, WEB_ABORT_MS, 'Gemini');
     const msg = (data && data.error && data.error.message) || '';
     if (res.ok) { await noteKeyHealth(name, key, 'ok', '', true); return 'ok'; }
     if (name === 'apiKey') {
@@ -3697,13 +3739,19 @@ async function testGeminiText() {
 // YouTube Music la lance ; s'il n'y en a pas d'ouvert (réveil, par exemple), il est ouvert, et l'émission
 // démarre dès qu'il est prêt. Chrome doit être ouvert et l'ordinateur allumé.
 const GRID_ALARM = 'mdj-grid';
-function ensureGridAlarm() {
-  try { chrome.alarms.get(GRID_ALARM, (a) => { if (!a) chrome.alarms.create(GRID_ALARM, { periodInMinutes: 1, delayInMinutes: 0.1 }); }); } catch (e) { /* ignore */ }
+// 2.77.9 : seulement si la grille a une émission ; sinon l'extension ne se réveille plus pour rien.
+const gridList = (settings) => (settings && Array.isArray(settings.schedule) ? settings.schedule : []).filter((e) => e && e.on !== false && e.time && Array.isArray(e.days) && e.days.length);
+async function ensureGridAlarm() {
+  try {
+    const { settings } = await chrome.storage.local.get(['settings']);
+    if (!gridList(settings).length) { chrome.alarms.clear(GRID_ALARM); return; }
+    chrome.alarms.get(GRID_ALARM, (a) => { if (!a) chrome.alarms.create(GRID_ALARM, { periodInMinutes: 1, delayInMinutes: 0.1 }); });
+  } catch (e) { /* ignore */ }
 }
 const gridDayKey = (d) => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
 async function checkGrid() {
   const { settings, gridFired } = await chrome.storage.local.get(['settings', 'gridFired']);
-  const list = (settings && Array.isArray(settings.schedule) ? settings.schedule : []).filter((e) => e && e.on !== false && e.time && Array.isArray(e.days) && e.days.length);
+  const list = gridList(settings);
   if (!list.length) return;
   const now = new Date();
   const mins = now.getHours() * 60 + now.getMinutes();
@@ -3738,6 +3786,8 @@ try {
   chrome.alarms.onAlarm.addListener((a) => { if (a && a.name === GRID_ALARM) checkGrid().catch(() => {}); });
   chrome.runtime.onStartup.addListener(ensureGridAlarm);
   chrome.runtime.onInstalled.addListener(ensureGridAlarm);
+  // Une émission ajoutée, éteinte ou supprimée dans le panneau.
+  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.settings) ensureGridAlarm(); });
   ensureGridAlarm();
 } catch (e) { /* ignore */ }
 
@@ -3766,7 +3816,7 @@ async function paidLimit(kind) {
 }
 // Plafond sur 24 heures glissantes, en plus du plafond par heure : huit heures au plafond, au plus.
 const DAY_FACTOR = 8;
-const PAID_ACTIONS = { tracks: 'texte', autoblock: 'texte', conducteur: 'texte', announce: 'texte', hostcities: 'texte', hostpick: 'texte', classify: 'texte', asianartists: 'texte', test: 'texte', testgeminitext: 'texte', newstyle: 'texte', 'gemini-tts': 'voix' };
+const PAID_ACTIONS = { tracks: 'texte', autoblock: 'texte', conducteur: 'texte', announce: 'texte', hostcities: 'texte', hostpick: 'texte', guestpick: 'texte', classify: 'texte', asianartists: 'texte', test: 'texte', testgeminitext: 'texte', testgeminikey: 'texte', newstyle: 'texte', 'gemini-tts': 'voix' };
 let paidLog = null;
 let paidLoad = null;
 async function paidGuard(action) {

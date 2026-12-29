@@ -17,7 +17,6 @@ const fmt = (sec) => {
 };
 
 let tab = null;
-let state = null;
 let dragging = false;
 let lastVolume = 80;
 
@@ -51,7 +50,6 @@ function setData(el, data, fallback) {
 }
 
 function show(st) {
-  state = st;
   const has = !!(st && tab);
   $('none').hidden = has;
   $('player').hidden = !has;

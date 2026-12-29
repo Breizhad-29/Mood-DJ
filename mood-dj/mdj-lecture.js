@@ -391,6 +391,14 @@ function tightSegueOk(s, nx) {
 // l'antenne (journal du 12 décembre : un titre promis, puis l'ambiance changée une minute après, et il n'est jamais venu).
 // 2.73.0 : et la proposition d'un invité ou la contre-offre de l'animateur (dites ou promises à l'antenne).
 const keepOnChange = (t) => !!((t.dedic && !t.dedic.done) || (t.pick && t.pick.teased) || (t.gpick && t.gpick.kind !== 'sel'));
+// La suite non verrouillée est retirée pour être refaite ; ces titres-là restent (2.77.9 : aussi quand le réglage des clips
+// change et avec « Regénérer la suite »). Renvoie les titres retirés.
+function cutTail(s) {
+  const cut = s.queue.slice(lockedCount(s)).filter((t) => !keepOnChange(t));
+  s.queue = s.queue.filter((t) => !cut.includes(t));
+  for (const t of cut) s.usedKeys.delete(t.key);
+  return cut;
+}
 function changeAmbianceNow() {
   const s = session;
   if (!s || s.status !== 'playing' || !s.ambianceChange || s.ambianceChange.done || s.switching) return;
@@ -443,13 +451,16 @@ function pendingAmb(s) {
   // 2.77.8 : la réserve d'artistes similaires a été faite pour un style et une époque : un autre style ou une autre époque
   // demandent d'autres artistes de départ (sauf un « Mix de ce titre », qui part toujours du même).
   const near = !promptUsed(sel) && ((sel.source === 'similar' && !sel.seed) || (sel.source === 'likes' && Number(sel.likesMix) > 0)) && ['style', 'sub', 'era'].some(diff);
+  // 2.77.9 : pareil pour l'époque « Actuel » : ses nouveautés ont été cherchées pour un style (avant, le nouveau style
+  // était annoncé, et la file gardait l'ancien).
+  const news = sourceOf(sel) === 'live' && sourceOf(was) === 'live' && ['style', 'sub'].some(diff);
   if (!prompt && !plus && !consigne && !others && !curve && !mix) return null;
   // 2.51 : seule une sélection fixe demande encore de relancer (sa liste est prête d'avance). Une autre source (radio
   // automatique ou ambiance composée, J'aime, similaires et leur point de départ, nouveautés, description, mélange)
   // s'applique à l'émission en cours, sans couper la musique (switchSource).
   // 2.56 : une nouvelle consigne aussi : la programmation repart de zéro, avec sa nouvelle lecture.
   const relaunch = s.mode !== 'continu' && (others || curve || prompt || plus || consigne || mix) ? 'fixe' : '';
-  const source = !relaunch && (prompt || plus || steer || consigne || mix || near || sel.source !== s.sel.source || (diff('era') && (sel.era === 'actuel') !== (was.era === 'actuel')) ||
+  const source = !relaunch && (prompt || plus || steer || consigne || mix || near || news || sel.source !== s.sel.source || (diff('era') && (sel.era === 'actuel') !== (was.era === 'actuel')) ||
     (sel.source === 'similar' && !sameJ(sel.seed, s.sel.seed)));
   return { prompt, plus, consigne, others, curve, mix, relaunch, source, curveOnly: curve && !others && !prompt && !plus && !consigne && !mix };
 }
@@ -535,7 +546,8 @@ function applyAmbiance(now) {
 // en cours finit et les titres déjà annoncés restent : ils servent de sas, le temps que la nouvelle source se prépare
 // et que les animateurs annoncent le changement. Puis ses titres suivent. Si elle ne peut pas être préparée (J'aime
 // illisibles…), l'émission garde l'ancienne. « Annuler » la rétablit tant que la nouvelle n'a pas commencé.
-const SOURCE_KEYS = ['sel', 'source', 'label', 'levels', 'pool', 'poolKeys', 'poolExhausted', 'poolFame', 'fetchingPool', 'discover', 'sim', 'mix', 'auto', 'loop', 'span', 'spanOffset'];
+// 2.77.9 : la lecture de la description (focus) revient avec elle ; avant, l'IA gardait celle de la description annulée.
+const SOURCE_KEYS = ['sel', 'source', 'label', 'levels', 'pool', 'poolKeys', 'poolExhausted', 'poolFame', 'fetchingPool', 'discover', 'sim', 'mix', 'auto', 'loop', 'span', 'spanOffset', 'focus', 'covers', 'liveNames'];
 async function switchSource(now) {
   const s = session;
   const p = pendingAmb(s);
@@ -564,7 +576,7 @@ async function switchSource(now) {
     removed.push(t);
   }
   Object.assign(s, { sel: snap, source: sourceOf(snap), discover: snap.source === 'discover', levels: C.catalogLevels(CATALOG, snap, apartOk(snap)),
-    pool: [], poolKeys: new Set(), poolExhausted: false, fetchingPool: false, sim: null, mix: null, auto: undefined, focus: null });
+    pool: [], poolKeys: new Set(), poolExhausted: false, fetchingPool: false, sim: null, mix: null, auto: undefined, focus: null, covers: false, liveNames: null });
   if (s.source === 'auto') s.auto = autoState(s);
   if (snap.seed && snap.seed.artist) s.usedKeys.add(C.keyOf(snap.seed.artist, snap.seed.title || ''));
   // L'onglet Ambiance montre l'ambiance de l'émission (celle d'une radio automatique est complétée par son format).
@@ -626,7 +638,8 @@ function undoAmbiance() {
   const ch = s.ambianceChange;
   const oldKeys = new Set(u.curveOnly ? s.queue.slice(0, lockedCount(s)).map((t) => t.key) : (ch ? ch.locked : []));
   const keep = s.queue.filter((t) => oldKeys.has(t.key));
-  const asked = s.queue.filter((t) => !oldKeys.has(t.key) && t.dedic && !t.dedic.done);
+  // 2.77.9 : les titres promis à l'antenne aussi (avant, les dédicaces seulement).
+  const asked = s.queue.filter((t) => !oldKeys.has(t.key) && keepOnChange(t));
   for (const t of s.queue) if (!keep.includes(t) && !asked.includes(t)) s.usedKeys.delete(t.key);
   const back = u.lockedDropped.concat(u.removed).filter((t) => !keep.includes(t) && !asked.includes(t) && !s.played.includes(t) && s.current !== t);
   for (const t of back) s.usedKeys.add(t.key);

@@ -6,7 +6,7 @@ A Chrome extension that turns YouTube Music into your own radio station: moods, 
 
 Full changelog, in French: [LISEZMOI.txt](LISEZMOI.txt) · Legal notice, privacy, sources and credits: [legal.en.html](legal.en.html)
 
-Up to date with version 2.77.8.
+Up to date with version 2.77.9.
 
 ---
 
@@ -87,7 +87,7 @@ The panel has five tabs: **Vibe**, **Now playing**, **Hosts**, **Show** and **Se
 ### Playback mode and cycle length
 
 - **Continuous**: Mood DJ keeps a few tracks ahead and follows your changes live. The **Cycle length** (15 min to 4 h, by quarter hours) sets how fast the energy moves: short cycle, quick changes; long cycle, gradual ones. **Auto** uses the length planned for the moment. You can change it before starting or from Now playing. The cycle length is not the length of the show: when it runs out, the curve starts over and the music goes on. A continuous show only ends when you end it (**End the show**, **Stop** or the **Timer**, in Now playing).
-- **Fixed selection**: choose a length, or **Until a set time**. The energy curve spreads over the whole length. The length is a target: the selection ends a few minutes before or after, always at the end of a track. **Save as playlist** creates a private playlist in your library.
+- **Fixed selection**: choose a length, or **Until a set time**. The energy curve spreads over the whole length. The length is a target: the selection ends a few minutes before or after, always at the end of a track. **Save as playlist** creates a private playlist in your library. During a show, the playlist is prepared on the side and the show goes on (2.77.9; before, the show stopped).
 
 ### Track source
 
@@ -106,7 +106,8 @@ Vibe › **Music videos**, for every source (the Automatic radio too):
 - **Preferably**: when a track has an official music video, Mood DJ plays the video; otherwise the song version.
 - **Only**: only tracks that have an official music video, played as videos. The selection is shorter: many old or rare tracks have no video, and they are skipped.
 - Videos are looked up among YouTube Music's videos (official music videos and videos from the artist's official channel; fan uploads and covers are left out), and remembered for a week. Tracks found as videos are marked "video" in Up next, and the Now playing tab shows "Music videos preferred" or "Music videos only".
-- During a show, the change applies at once: the unlocked part of Up next is rebuilt (like **Regenerate the rest**), no **Update vibe** needed.
+- During a show, the change applies at once: the unlocked part of Up next is rebuilt (like **Regenerate the rest**), no **Update vibe** needed. Dedications and tracks promised on air stay (2.77.9).
+- Since 2.77.9, the choice is saved with a vibe and with a scheduled show. A vibe saved before keeps whatever the panel is set to.
 
 ### Describe your vibe in words
 
@@ -530,7 +531,7 @@ Show tab › **Show schedule** › **New show**: name, days, start time, length 
 
 ### Gentle wake-up
 
-An option for a scheduled show: if no YouTube Music tab is open, Mood DJ opens one; the volume starts low and rises over three minutes; the hosts take a morning tone and give the time. Without a chosen vibe, the Wake-up moment is used.
+An option for a scheduled show: if no YouTube Music tab is open, Mood DJ opens one; the volume starts low and rises over three minutes; the hosts take a morning tone and give the time. Without a chosen vibe, the Wake-up moment is used. If you touch the volume while it rises, the rise stops and your setting stays; a show stopped on the way gives your usual volume back (2.77.9).
 
 For the schedule to work, Chrome must be open and the computer on (not asleep). Depending on Chrome's settings, a tab opened on its own may wait for a click before playing sound.
 
@@ -549,7 +550,7 @@ For the schedule to work, Chrome must be open and the computer on (not asleep). 
 - **My Likes**: **Refresh my Likes**, and **Sort all** to have the AI sort them by style and energy (done once, kept in the browser). Unsorted Likes are also sorted in the background.
 - **My discoveries**: every track discovered and sorted joins your personal catalog (up to 20,000 tracks), also used by catalog selections. You can turn them off or clear them in Settings › Playback and library.
 - **Blocklist**: a blocked artist never plays again, whatever the source, even as a featured artist. Add one from the thumb-down message (**Never again …**), from History (the no-entry sign next to a track) or in Settings › Playback and library › **Blocklist**. An artist added while playing is skipped immediately. The same card lists your Dislikes, which you can remove one by one.
-- Skipping a track tells Mood DJ something too: an artist you often skip comes back less.
+- Skipping a track tells Mood DJ something too: an artist you often skip comes back less. It fades with time: one skip less every 30 days (2.77.9).
 
 ### Playback settings
 
@@ -612,7 +613,7 @@ Settings › **AI and keys** (the first sub-tab since 2.71.0) › **Enter key…
 
 - Free key: on [aistudio.google.com](https://aistudio.google.com), **Get API key** button, in a project **without billing**. A Google AI Pro subscription does not include a key, but the free key is enough.
 - On the free tier, quotas are limited and Google may use the text sent to improve its products.
-- Optional **paid key, as backup**: used when the free key hits its limit (per minute or per day). The two keys take turns: the free one refills every day, the paid one covers the gap. As long as one of them answers, nothing is shown; when neither does, the message says which key is in which state and when the free one comes back.
+- Optional **paid key, as backup**: used when the free key hits its limit (per minute or per day). The two keys take turns: the free one refills every day, the paid one covers the gap. As long as one of them answers, nothing is shown; when neither does, the message says which key is in which state and when the free one comes back. It also takes over when Google asks for a payment or refuses access on the free key, which is then retried once an hour (2.77.9).
 - **Gemini model** for texts: Gemini 3.8 Flash (fast, recommended) or Gemini 4 Argon (newer, more expensive). If Google renames a model, Mood DJ picks the latest Flash by itself. For voices: Gemini 3.8 Flash TTS (best quality) or Flash-Lite TTS (more economical).
 - If Google refuses a key, the message says which one (free or paid) and why. If the free key is refused and a paid one is saved, the paid one takes over.
 - Error 402: the key's Google project uses prepaid billing with no credit. Free fix: create a key in a **new** project without billing. Paid fix: add credits at aistudio.google.com/billing ($5 minimum).
@@ -649,7 +650,7 @@ Settings › AI and keys › **AI power**, for the hosts' scripts:
 - **Normal** (the default before 2.65.1; an existing install keeps its setting): the model you chose writes the scripts, with personalities and memories.
 - **Full power**: the most powerful model (Claude Opus 5.5 or Gemini 4 Argon) writes longer, more polished dialogues (except over track intros). Livelier, but more expensive (with Claude, about twice the price of Sonnet) and a little slower; announcements are prepared in advance, so you don't hear the difference.
 
-Claude Opus 5.5 can also be picked directly as the **Claude model**.
+Claude Opus 5.5 can also be picked directly as the **Claude model**. Since 2.77.9, so can Claude Sonnet 5.6 and Claude Opus 5.6, at the same prices as the 5.5 models; Sonnet 5.5 stays the default. If you pick an Opus, Full power uses that one.
 
 ### Today's usage
 
@@ -691,6 +692,7 @@ Full details: [legal.en.html](legal.en.html).
 ### Good to know
 
 - With a free YouTube Music account, ads play normally: Mood DJ waits for them to end.
+- If the internet connection drops (2.77.9), Mood DJ keeps looking for the next tracks and the show resumes once it is back, for up to five minutes.
 - For "made for kids" content, YouTube forbids the mini player, so Mood DJ keeps the big player page open during those tracks.
 - An artist never comes back within the next 3 tracks, and rarely before 6.
 

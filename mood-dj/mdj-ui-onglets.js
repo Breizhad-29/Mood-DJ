@@ -318,9 +318,7 @@ function applyClipsNow() {
   const s = session;
   if (!s || !(s.status === 'playing' || s.status === 'suspended') || clipMode(s.sel) === clipMode(sel)) return;
   s.sel.clips = clipMode(sel);
-  const n = lockedCount(s);
-  const cut = s.queue.splice(n);
-  for (const t of cut) s.usedKeys.delete(t.key);
+  const cut = cutTail(s);
   autoDrop(s, cut);
   ensureQueue();
   dlog('session', 'clips vidéo changés pendant l’émission', { choix: s.sel.clips, titres_refaits: cut.length });
@@ -433,7 +431,7 @@ function tabAmbiance() {
         onclick: () => { sel.prompt = ''; saveSel(); render(); }
       }, icon('close', 16)) : null,
       h('button', {
-        class: 'sq', type: 'button', 'aria-label': live ? 'Appliquer à l’émission en cours' : 'Demander à Claude', title: live ? 'Appliquer à l’émission en cours' : 'Demander à Claude',
+        class: 'sq', type: 'button', 'aria-label': live ? 'Appliquer à l’émission en cours' : 'Demander à l’IA', title: live ? 'Appliquer à l’émission en cours' : 'Demander à l’IA',
         onclick: () => { if (!sel.prompt.trim()) { input.focus(); return; } launchOrApply(); }
       }, icon('sparkle', 20))),
     // 2.71.0 : sans clé, une ligne neutre (avant : un texte orange, qui faisait croire à une panne).
@@ -638,12 +636,6 @@ function tabAmbiance() {
 }
 
 // ------------------------------------------------------ onglet En cours
-function statusLabel(s) {
-  if (s.status === 'preparing') return 'Préparation';
-  if (s.status === 'suspended') return 'En pause';
-  if (s.status === 'ended') return 'Terminé';
-  return ps.paused ? 'En pause' : 'En lecture';
-}
 
 // 2.55.3 : « Terminer l'émission ». Une fois demandé : ce qui va se passer, et de quoi revenir en arrière. Rien quand
 // la fin est déjà en route d'elle-même (heure d'arrivée d'une sélection fixe atteinte).
@@ -740,7 +732,7 @@ function tabEnCours() {
     h('div', { class: 'muted' }, 'Ambiance'),
     h('div', { class: 'big' }, rawText(selLabelUi(s.sel))),
     h('div', { class: 'pills' },
-      pill({ auto: 'Radio automatique', claude: 'Proposé par Claude', likes: "Mes J'aime", live: 'Nouveautés YouTube Music', similar: 'Artistes similaires' }[s.source] || 'Catalogue intégré'),
+      pill({ auto: 'Radio automatique', claude: 'Proposé par l’IA', likes: "Mes J'aime", live: 'Nouveautés YouTube Music', similar: 'Artistes similaires' }[s.source] || 'Catalogue intégré'),
       s.source === 'auto' ? pill(libertyPill(s.sel)) : null,
       s.discover ? pill('Découverte') : null,
       promptUsed(s.sel) && !s.sel.promptPlus ? null : pillRaw(styleTextUi(s.sel)),
@@ -891,7 +883,7 @@ function tabEnCours() {
     } else if (!s.finishAsked) {
       btns.appendChild(h('button', {
         class: 'btn grow', type: 'button',
-        onclick: () => { const n = lockedCount(s); const cut = s.queue.splice(n); for (const t of cut) s.usedKeys.delete(t.key); autoDrop(s, cut); ensureQueue(); toast('Suite regénérée (' + (n === 1 ? 'le prochain titre reste verrouillé' : 'les ' + n + ' prochains titres restent verrouillés') + ').'); render(); }
+        onclick: () => { const n = lockedCount(s); autoDrop(s, cutTail(s)); ensureQueue(); toast('Suite regénérée (' + (n === 1 ? 'le prochain titre reste verrouillé' : 'les ' + n + ' prochains titres restent verrouillés') + ').'); render(); }
       }, 'Regénérer la suite'));
     }
   } else if (s.status === 'ended') {
@@ -1134,7 +1126,8 @@ function showCard(e) {
       e.sel ? h('button', {
         class: 'btn small', type: 'button', title: 'Recharger les réglages de cette émission dans l\'onglet Ambiance',
         onclick: () => {
-          sel = Object.assign(clone(sel), clone(ambSnap(e.sel))); saveSel();
+          sel = Object.assign(clone(sel), ambLoad(e.sel)); saveSel();
+          if (!pendingAmb(session)) applyClipsNow();
           // 2.47 : la formule de cette émission revient avec son ambiance.
           const f = recallFormula(e.formula, tr('Ambiance de cette émission chargée.'));
           setTab('ambiance');

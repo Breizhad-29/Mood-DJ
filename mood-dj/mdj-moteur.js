@@ -463,7 +463,7 @@ async function fetchClaudePool(s, count) {
     });
     // 2.53 : la réponse porte les titres et la lecture de la description (avant : la liste seule).
     const list = Array.isArray(res) ? res : (res && res.tracks) || [];
-    if (session === s && !s.focus && res && res.focus) {
+    if (alive(s) && !s.focus && res && res.focus) {
       s.focus = res.focus;
       dlog('session', 'description comprise', { compris: res.focus.sum, artistes_imposes: res.focus.artists, autres_artistes: res.focus.artists.length ? (res.focus.open ? 'proches acceptés' : 'aucun') : '', style: res.focus.style, epoque: res.focus.era, energie: res.focus.energy || '', moment: res.focus.moment || '', reglages: s.sel.panel ? 'en pause' : 'ajoutés' });
       // 2.77.5 : description seule : la courbe, le ton et le fond sonore suivent le moment et l'énergie qu'elle évoque.
@@ -597,8 +597,54 @@ function needMore(s) {
   return s.queue.length < LOOKAHEAD;
 }
 
-function ensureQueue() {
-  const s = session;
+// 2.77.9 : une coupure Internet. Avant, chaque recherche ratée rayait son titre pour toute l'émission (26 par passage), et
+// une émission décrite en toutes lettres repassait au catalogue intégré. Maintenant : quatre nouveaux essais, de plus en
+// plus espacés, puis un toutes les 30 secondes.
+const NET_WAITS = [2000, 5000, 10000, 20000];
+const NET_LATER_MS = 30000;
+const NET_GIVE_UP_MS = 5 * 60000;
+const netError = (e) => navigator.onLine === false || /failed to fetch|networkerror|load failed/i.test(String((e && e.message) || ''));
+// L'IA est injoignable : une vraie coupure (on attend) ou elle seule (le catalogue intégré prend le relais, comme avant) ?
+async function aiLost(s, e) {
+  if (!netError(e)) return false;
+  if (navigator.onLine === false || (s.netFails || 0) < NET_WAITS.length) return true;
+  return !(await call('search', 'radio', true).then(() => true, () => false));
+}
+async function netPause(s, what) {
+  s.netFails = (s.netFails || 0) + 1;
+  if (s.netFails === 1) dlog('piste', 'pas de réponse (' + what + ') : nouvel essai, aucun titre rayé');
+  if (s.netFails <= NET_WAITS.length) {
+    await sleep(NET_WAITS[s.netFails - 1]);
+    return alive(s) && s.status !== 'ended';
+  }
+  if (!s.saveOnly && !s.netTimer) {
+    s.netTimer = setTimeout(() => {
+      s.netTimer = 0;
+      if (session === s && (s.status === 'playing' || s.status === 'suspended')) ensureQueue();
+    }, NET_LATER_MS);
+  }
+  return false;
+}
+function netBack(s) {
+  if (s.netFails > 1) dlog('piste', 'les recherches passent de nouveau', { essais: s.netFails });
+  s.netFails = 0;
+}
+// La file est vide à cause de la coupure : l'émission attend son retour, 5 minutes au plus, au lieu de se terminer.
+async function waitOnline(s) {
+  if (!s.netFails) return;
+  s.note = 'Connexion perdue : l’émission reprendra dès son retour.';
+  render();
+  const end = Date.now() + NET_GIVE_UP_MS;
+  while (session === s && s.status === 'playing' && !s.queue.length && s.netFails && Date.now() < end) {
+    ensureQueue();
+    await waitQueue(s, 1, 30000);
+    if (!s.queue.length) await sleep(5000);
+  }
+}
+
+function ensureQueue(job) {
+  // job : la playlist préparée à côté de l'émission (2.77.9).
+  const s = job || session;
   if (!s) return Promise.resolve();
   // 2.51 : une nouvelle source se prépare (switchSource) : la file attend qu'elle soit prête.
   if (s.switching) return Promise.resolve();
@@ -608,28 +654,32 @@ function ensureQueue() {
     try {
       let guard = 0;
       let misses = 0;
-      while (session === s && s.status !== 'ended' && !s.switching && guard++ < 300 && needMore(s)) {
+      while (alive(s) && s.status !== 'ended' && !s.switching && guard++ < 300 && needMore(s)) {
         if (s.source === 'claude' && (availablePool(s) < 3 || famePoolShort(s)) && !s.poolExhausted) {
           const before = s.pool.length;
-          try { await fetchClaudePool(s, 12); } catch (e) { s.poolError = e.message; }
-          if (session !== s) return;
+          let lost = false;
+          try { await fetchClaudePool(s, 12); } catch (e) { s.poolError = e.message; lost = await aiLost(s, e); }
+          if (!alive(s)) return;
+          if (lost) { if (await netPause(s, 'IA')) continue; break; }
           if (s.pool.length === before && availablePool(s) < 3) s.poolExhausted = true;
         }
         if (s.source === 'auto' && availablePool(s) < 3 && !s.poolExhausted) {
           let got = 0;
-          try { got = await fetchAutoBlock(s, s.auto.blocks ? AUTO_BLOCK : AUTO_FIRST); } catch (e) { s.poolError = e.message; dlog('auto', 'bloc impossible : ' + e.message); }
-          if (session !== s) return;
+          let lost = false;
+          try { got = await fetchAutoBlock(s, s.auto.blocks ? AUTO_BLOCK : AUTO_FIRST); } catch (e) { s.poolError = e.message; dlog('auto', 'bloc impossible : ' + e.message); lost = await aiLost(s, e); }
+          if (!alive(s)) return;
+          if (lost) { if (await netPause(s, 'IA')) continue; break; }
           // Deux blocs vides ou en erreur de suite : le catalogue intégré prend le relais.
           if (!got && ++s.auto.fails >= 2) s.poolExhausted = true;
         }
         if (s.source === 'similar' && s.sim && (availablePool(s) < 4 || needSimDiversity(s, s.levels)) && !s.poolExhausted) {
           const got = await expandSimilar(s, 7).catch(() => 0);
-          if (session !== s) return;
+          if (!alive(s)) return;
           if (!got && !s.sim.queue.length) s.poolExhausted = true;
         }
         if (s.mix && s.sim && (availableMix(s) < 4 || needSimDiversity(s, s.mix.levels)) && !s.mix.exhausted) {
           const got = await expandSimilar(s, 6).catch(() => 0);
-          if (session !== s) return;
+          if (!alive(s)) return;
           if (!got && !s.sim.queue.length) s.mix.exhausted = true;
         }
         const target = C.targetEnergy(s.sel, posFromSec(s, plannedTotal(s)));
@@ -643,13 +693,22 @@ function ensureQueue() {
           s.source = 'catalog';
           panelBack(s);
           s.levels = C.catalogLevels(CATALOG, s.sel, apartOk(s.sel));
-          toast('Claude ne propose plus de titres : je continue avec le catalogue intégré.');
+          toast('L’IA ne propose plus de titres : je continue avec le catalogue intégré.');
           cand = pickFor(s, target);
         }
         if (!cand) break;
         s.usedKeys.add(cand.key);
         let res = await resolveFor(s, cand);
-        if (session !== s) return;
+        if (!alive(s)) return;
+        if (res === undefined) {
+          s.usedKeys.delete(cand.key);
+          // Un titre dont la recherche échoue trois fois alors que les autres passent est laissé de côté.
+          s.netKeys = s.netKeys || {};
+          if (!s.netFails && (s.netKeys[cand.key] = (s.netKeys[cand.key] || 0) + 1) >= 3) { s.failedKeys.add(cand.key); continue; }
+          if (await netPause(s, 'YouTube Music')) continue;
+          break;
+        }
+        netBack(s);
         // Radio automatique : le titre a quitté la réserve pendant sa recherche (une envie de virage, une nouvelle
         // ambiance) : il ne passe pas.
         if (s.source === 'auto' && !s.poolKeys.has(cand.key)) { s.usedKeys.delete(cand.key); continue; }
@@ -682,7 +741,7 @@ function ensureQueue() {
 
 async function waitQueue(s, n, ms) {
   const start = Date.now();
-  while (session === s) {
+  while (alive(s)) {
     if (s.queue.length >= n) return true;
     const waited = Date.now() - start;
     // 2.51 : une nouvelle source se prépare (switchSource) et remplira la file : on l'attend, jusqu'à 3 minutes.
@@ -709,7 +768,7 @@ async function prepareSource(s) {
       if (s.source === 'likes') return e.message;
       toast(e.message + ' La découverte écarte seulement ton historique Mood DJ.', null, 8000);
     }
-    if (session !== s) return 'replaced';
+    if (!alive(s)) return 'replaced';
   }
   if (s.source === 'likes') {
     try {
@@ -717,7 +776,7 @@ async function prepareSource(s) {
     } catch (e) {
       return e.message;
     }
-    if (session !== s) return 'replaced';
+    if (!alive(s)) return 'replaced';
     const ratio = Number(s.sel.likesMix) || 0;
     if (ratio > 0) {
       s.mix = { ratio, n: 0, pool: [], poolKeys: new Set(), levels: [], exhausted: false };
@@ -729,7 +788,7 @@ async function prepareSource(s) {
         toast('Titres similaires indisponibles (' + e.message + "). Je joue tes J'aime seuls.", null, 7000);
         s.mix = null;
       }
-      if (session !== s) return 'replaced';
+      if (!alive(s)) return 'replaced';
     }
   } else if (s.source === 'similar') {
     try {
@@ -740,7 +799,7 @@ async function prepareSource(s) {
       s.source = 'catalog';
       s.levels = C.catalogLevels(CATALOG, s.sel, apartOk(s.sel));
     }
-    if (session !== s) return 'replaced';
+    if (!alive(s)) return 'replaced';
   } else if (s.source === 'live') {
     try {
       await buildLivePool(s);
@@ -750,7 +809,7 @@ async function prepareSource(s) {
       s.source = snap.prompt.trim() && hasKey ? 'claude' : 'catalog';
       s.levels = C.catalogLevels(CATALOG, s.sel, apartOk(s.sel));
     }
-    if (session !== s) return 'replaced';
+    if (!alive(s)) return 'replaced';
   }
 
   if (s.source === 'auto') {
@@ -760,13 +819,13 @@ async function prepareSource(s) {
       await fetchAutoBlock(s, AUTO_FIRST);
       if (!s.pool.length) throw new Error('aucun titre reçu');
     } catch (e) {
-      if (session !== s) return 'replaced';
+      if (!alive(s)) return 'replaced';
       autoFallback(s, e.message);
     }
-    if (session !== s) return 'replaced';
+    if (!alive(s)) return 'replaced';
   }
   if (s.source === 'claude') {
-    s.note = 'Claude prépare la sélection…';
+    s.note = 'L’IA prépare la sélection…';
     render();
     try {
       const n = s.mode === 'fixe' ? Math.ceil(s.targetSec / 220) + 6 : 16;
@@ -776,11 +835,50 @@ async function prepareSource(s) {
       s.source = 'catalog';
       panelBack(s);
       s.levels = C.catalogLevels(CATALOG, s.sel, apartOk(s.sel));
-      toast('Claude : ' + e.message + '. Je prends le catalogue intégré.');
+      toast('Sélection par l’IA : ' + e.message + '. Je prends le catalogue intégré.');
     }
-    if (session !== s) return 'replaced';
+    if (!alive(s)) return 'replaced';
   }
   return '';
+}
+
+// 2.77.9 : l'émission qu'une autre remplace se ferme proprement et rend le lecteur. Avant, elle était seulement marquée
+// terminée : si la suivante ne démarrait pas (J'aime sans connexion, aucun titre trouvé), le pont tenait encore la barre
+// de YouTube Music, et le titre d'après restait muet. La nouvelle émission reprend le lecteur à son premier titre.
+async function closeReplaced(s) {
+  if (!s || s.status === 'ended') return;
+  const held = s.status !== 'preparing';
+  s.status = 'ended';
+  s.endedReason = 'replaced';
+  s.skipInterlude = true;
+  if (s.abortInterlude) s.abortInterlude();
+  if (s.fadeVoice) { s.fadeVoice = null; s.announcing = false; }
+  wakeEnd(s);
+  if (!held) return;
+  hush();
+  if (s.current) { s.playedSec += s.current.lastTime || 0; s.played.push(s.current); if (!s.current.guest) remember(s.current); s.current = null; }
+  recordShow(s);
+  dlog('session', 'émission remplacée : le lecteur est rendu', { titres: s.played.length });
+  await callSafe('fadeTo', 1, 0.5);
+  await callSafe('setRate', 1);
+  await callSafe('setInterceptNext', false);
+}
+// 2.77.9 : « Enregistrer en playlist » pendant une émission. Avant, l'émission en cours s'arrêtait sans le dire.
+async function playlistBeside(snap) {
+  if (playlistJob) { toast('Une playlist se prépare déjà : un instant.', null, 4000); return; }
+  const s = newSession(snap, { saveOnly: true });
+  playlistJob = s;
+  toast('La playlist se prépare. L’émission continue.', null, 6000);
+  try {
+    const err = await prepareSource(s);
+    if (err) { if (err !== 'replaced') toast(err); return; }
+    await ensureQueue(s);
+    await savePlaylist(s);
+  } finally {
+    s.status = 'ended';
+    s.endedReason = 'saved';
+    if (playlistJob === s) playlistJob = null;
+  }
 }
 
 async function startSession(snap, opts) {
@@ -809,11 +907,13 @@ async function startSession(snap, opts) {
     fondu: effectiveFade(), radio: settings.radio, formule: formulaName(formulaId()), annonces: settings.radioFreq, programme: programmeOn(), interludes: ilPct() + ' %', contenu: mixLine(), invites: guestEvery() ? 'toutes les ' + guestEvery() + ' min' : 'non', choix_animateurs: pickPct() + ' %', univers: lorePct() + ' %', moment_annonce: settings.announceAt,
     voix: settings.voiceEngine, duo: settings.duo, prioritaire: settings.priority, jingles: settings.jingles, fond: settings.radioBed, claude: settings.claudeAnnounce
   });
-  if (session && session.status !== 'ended') { session.status = 'ended'; session.endedReason = 'replaced'; }
+  if (opts.saveOnly && session && session.status !== 'ended') return playlistBeside(snap);
+  const closing = closeReplaced(session);
   const s = newSession(snap, opts);
   session = s;
   if (!opts.saveOnly) { tab = 'encours'; liveView = 'direct'; }
   render();
+  await closing;
 
   const err = await prepareSource(s);
   if (err === 'replaced') return;
